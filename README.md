@@ -82,6 +82,16 @@ Stay inside an objective ring to capture it; opposing presence freezes progress.
 
 Green supply crates restore health, reserve ammo and grenades; reload your magazine yourself. Infantry health regenerates after six seconds without damage.
 
+## 设置与本机成绩 / Settings and local records
+
+画质、视野、音量及最佳成绩保存在当前浏览器，不会随 GitHub 账号同步。发布更新不意味着重新开始一局或取得新的测试成绩。
+
+Quality, field of view, volume and personal records are stored in the current browser, not synced through a GitHub account. A published update is not a new play-test result.
+
+需要重置时，只清除本游戏的 `frontline.settings.v2` 与 `frontline.record.v2`。同一 `github.io` 域名下可能还有其他工具；不要为重置游戏清空整个域名的存储。
+
+To reset, remove only this game's `frontline.settings.v2` and `frontline.record.v2` entries. Other tools can share the same `github.io` origin; do not clear the entire origin just to reset this game.
+
 ## 开发与检查 / Development and checks
 
 源代码为原生 ES 模块，无构建步骤。Three.js 0.128.0 随仓库附带，MIT 许可见 `vendor/THREE-LICENSE.txt`。
