@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import http.server
 import socket
-import socketserver
 import threading
 import webbrowser
 from pathlib import Path
@@ -41,7 +40,7 @@ def main() -> None:
     print(f"游戏地址 / Game URL: {url}")
     print("按 Ctrl+C 停止服务器。 / Press Ctrl+C to stop the server.")
     threading.Timer(0.7, lambda: webbrowser.open(url)).start()
-    with socketserver.TCPServer(("127.0.0.1", port), handler) as server:
+    with http.server.ThreadingHTTPServer(("127.0.0.1", port), handler) as server:
         try:
             server.serve_forever()
         except KeyboardInterrupt:

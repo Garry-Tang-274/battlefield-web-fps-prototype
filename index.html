@@ -9,21 +9,47 @@
     <meta name="theme-color" content="#101e22" />
     <meta
       name="description"
-      content="群岛前线 Archipelago Frontline — 免费单人海岛据点战。五类武器、双方 AI、侦察车与程序化空间音效。"
+      content="群岛前线 Archipelago Frontline — 免费单人 3D 海岛据点战。雨后或骤雨，与队友争夺港区。支持键鼠、空间音效和侦察车驾驶。"
     />
     <title>群岛前线 · ARCHIPELAGO FRONTLINE</title>
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="群岛前线 · Archipelago Frontline" />
+    <meta
+      property="og:description"
+      content="雨后港区，6 对 6 单人据点战。驾驶侦察车争夺中继塔，跟随空投穿越海岸。 / A solo 6v6 island battle in the browser."
+    />
+    <meta
+      property="og:image"
+      content="https://garry-tang-274.github.io/battlefield-web-fps-prototype/assets/screenshots/breakwater.jpg"
+    />
+    <meta
+      property="og:image:alt"
+      content="雨后港区上空的运输机 / Transport crossing the port after rain"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="src/style.css?rev=20261028-r3" />
+    <link
+      rel="preload"
+      as="image"
+      href="assets/breakwater.jpg?rev=20261213-r4"
+    />
+    <link rel="stylesheet" href="src/style.css?rev=20261213-r4" />
   </head>
   <body>
-    <div id="game" aria-label="三维战场 / 3D battlefield"></div>
+    <div
+      id="game"
+      aria-busy="true"
+      aria-label="三维战场 / 3D battlefield"
+    ></div>
     <div class="grain" aria-hidden="true"></div>
     <section id="menu" class="screen">
       <header class="masthead">
         <a class="brand" href="./" aria-label="群岛前线 / Archipelago Frontline"
           ><span class="brand-symbol">A<span>F</span></span
           ><span>群岛前线 <small>ARCHIPELAGO FRONTLINE</small></span></a
-        ><span class="build-label">SINGLE PLAYER <i></i> v0.2</span>
+        ><span class="build-label"
+          >SINGLE PLAYER <i></i> v0.3.0 / 20261213-r4</span
+        >
       </header>
       <main class="menu-content">
         <div class="menu-intro">
@@ -33,13 +59,52 @@
           <h1>潮线之上，<br />寸土不让<span class="accent">。</span></h1>
           <p class="english-title">HOLD THE LINE.</p>
           <p class="intro-copy">
-            夺取群岛的最后一道防线。<br /><span
-              >Capture the islands. Turn the tide.</span
+            穿过潮汐站，夺回中继塔与机库。<br /><span
+              >Retake the relay and hangar.</span
             >
           </p>
           <div class="theatre">
             <i></i> 北部群岛 / NORTHERN ARCHIPELAGO <span>17:40 LOCAL</span>
           </div>
+          <div class="weather" role="group" aria-label="天气 / Weather">
+            <button
+              type="button"
+              data-weather="sunbreak"
+              aria-pressed="true"
+              disabled
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="4.75" />
+                <path
+                  d="M12 1v3m0 16v3M1 12h3m16 0h3M4.3 4.3l2.1 2.1m11.2 11.2 2.1 2.1m0-15.4-2.1 2.1M6.4 17.6l-2.1 2.1"
+                /></svg
+              >雨后 / CLEAR
+            </button>
+            <button
+              type="button"
+              data-weather="squall"
+              aria-pressed="false"
+              disabled
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M5 14a4 4 0 0 1 .1-8A6.8 6.8 0 0 1 18 7a3.6 3.6 0 1 1 .2 7H5zm3 3-1.6 3.8m6.5-3.8-1.6 3.8m6.5-3.8-1.6 3.8"
+                /></svg
+              >骤雨 / SQUALL
+            </button>
+          </div>
+        </div>
+        <div
+          id="inspectOperator"
+          inert
+          role="slider"
+          tabindex="0"
+          aria-label="左右旋转，+ 或 - 缩放，Home 复位 / Rotate operator, +/- zoom, Home to reset"
+          aria-valuemin="0"
+          aria-valuemax="359"
+          aria-valuenow="0"
+        >
+          <span>↔　拖动旋转<b> · 滚轮缩放　/　DRAG · SCROLL</b></span>
         </div>
         <div class="deployment-panel">
           <div class="panel-heading">
@@ -51,15 +116,19 @@
             role="group"
             aria-label="游戏模式 / Game mode"
           >
-            <button class="mode active" data-mode="conquest">
+            <button
+              class="mode active"
+              data-mode="conquest"
+              aria-pressed="true"
+            >
               <b>据点争夺</b><small>CONQUEST · 6 vs 6</small></button
-            ><button class="mode" data-mode="training">
+            ><button class="mode" data-mode="training" aria-pressed="false">
               <b>自由靶场</b><small>FIRING RANGE</small>
             </button>
           </div>
           <p id="modeDescription" class="mode-copy">
-            控制 A / B / C 据点，消耗敌方增援。<br /><span
-              >Hold the majority. Exhaust enemy tickets.</span
+            守住三个据点中的两个，消耗敌方增援。<br /><span
+              >Hold two objectives to drain enemy tickets.</span
             >
           </p>
           <div class="section-label">
@@ -84,6 +153,7 @@
               </select></label
             ><button
               id="menuSettings"
+              disabled
               class="icon-button"
               aria-label="设置 / Settings"
             >
@@ -94,13 +164,13 @@
             <span>正在准备战场 / PREPARING</span><span>↗</span>
           </button>
           <div class="deploy-hint">
-            耳机体验更佳 · 键鼠操作 / Headphones · Mouse & keyboard
+            需键盘和鼠标 / Mouse & keyboard required
           </div>
         </div>
       </main>
       <footer class="menu-footer">
-        <span>原创程序化世界 / AN ORIGINAL PROCEDURAL WORLD</span
-        ><button id="helpButton" class="text-button">
+        <span>潮线行动 / OPERATION BREAKWATER</span
+        ><button id="helpButton" disabled class="text-button">
           操作指南 / FIELD MANUAL ↗</button
         ><a
           href="https://github.com/Garry-Tang-274/battlefield-web-fps-prototype"
@@ -135,8 +205,16 @@
       <div id="damageDirection" class="damage-direction"><i></i></div>
       <div id="damageVignette" class="damage-vignette"></div>
       <div id="scope" class="scope hidden">
-        <div class="scope-line horizontal"></div>
-        <div class="scope-line vertical"></div>
+        <svg viewBox="-300 -300 600 600" aria-hidden="true">
+          <g stroke="#141a19" fill="none" stroke-width="1.35">
+            <path d="M-300 0H-5 M5 0H300 M0 -300V-5 M0 5V300" />
+            <path stroke-width="5" d="M-300 0H-147 M147 0H300 M0 147V300" />
+            <path
+              d="M-120 -9v18 M-90 -4v8 M-60 -7v14 M-30 -4v8 M120 -9v18 M90 -4v8 M60 -7v14 M30 -4v8 M-5 -30h10 M-7 -60h14 M-4 -90h8 M-6 -120h12 M-6 30h12 M-10 60h20 M-14 90h28 M-18 120h36"
+            />
+            <circle r="291" stroke-width="2" opacity=".64" />
+          </g>
+        </svg>
         <div class="scope-center"></div>
         <span>4× / S-82</span>
       </div>
@@ -154,11 +232,16 @@
         <div class="minimap-frame">
           <canvas
             id="minimap"
-            width="224"
-            height="224"
+            width="672"
+            height="672"
             aria-label="战术地图 / Tactical map"
           ></canvas
           ><span>N</span><b>北部群岛 / ARCHIPELAGO</b>
+        </div>
+        <div class="drive-panel">
+          <span id="driveGear">N</span><strong id="groundSpeed">0</strong
+          ><small>KM/H</small>
+          <span class="exit-scout"><kbd>E</kbd> 下车 / EXIT</span>
         </div>
         <div class="vitals">
           <div>
@@ -179,6 +262,14 @@
         </div>
         <div id="reloadStatus" class="reload-status"><span></span><i></i></div>
         <div id="weaponSlots" class="weapon-slots"></div>
+        <div id="vehicleControls" class="hidden">
+          W / S　油门 · 倒车　 A / D　转向　 SPACE　制动<br />
+          <span id="scoutView">V 车外视角 / CHASE CAM</span><br />
+          <b
+            ><i id="driveBearing" aria-hidden="true">↑</i>　按住 F 跟随车头 /
+            HOLD F TO ALIGN</b
+          >
+        </div>
         <div class="equipment">
           <span>G <b id="grenadeCount">2</b> 手雷 / FRAG</span
           ><span>V 近战 / MELEE</span>
@@ -211,7 +302,7 @@
       <div class="dialog pause-dialog">
         <p class="overline">TACTICAL PAUSE</p>
         <h2>暂离火线<span>PAUSED</span></h2>
-        <p>战场已暂停。 / The battlefield is paused.</p>
+        <p id="pauseHint">战场已暂停。 / The battlefield is paused.</p>
         <button id="resumeButton" class="primary">
           <span>继续战斗 / RESUME</span><span>↗</span></button
         ><button id="windowedButton" class="secondary hidden">
@@ -280,6 +371,7 @@
           ><label class="setting-row"
             >画面质量 / QUALITY<select id="quality">
               <option value="high">高 / HIGH</option>
+              <option value="balanced">均衡 / BALANCED</option>
               <option value="low">性能优先 / PERFORMANCE</option>
             </select></label
           ><label class="setting-row"
@@ -307,7 +399,7 @@
         <div class="dialog-header">
           <div>
             <p class="overline">FIELD MANUAL / 01</p>
-            <h2>拿起武器 <span>CONTROLS</span></h2>
+            <h2>操作指南 <span>CONTROLS</span></h2>
           </div>
           <button
             class="close-button"
@@ -329,10 +421,13 @@
           <div>
             <kbd>1 – 5 / 滚轮 / Wheel</kbd><span>切换武器 / Switch weapon</span>
           </div>
+          <div><kbd>I</kbd><span>按住查看模型 / Hold to inspect</span></div>
           <div><kbd>G</kbd><span>投掷手雷 / Throw grenade</span></div>
           <div><kbd>V</kbd><span>近战 / Melee</span></div>
           <div><kbd>E</kbd><span>载具或补给 / Vehicle or resupply</span></div>
           <div><kbd>M</kbd><span>战术地图 / Tactical map</span></div>
+          <div><kbd>F</kbd><span>按住跟随车头 / Align in scout</span></div>
+          <div><kbd>H</kbd><span>隐藏或显示界面 / Toggle HUD</span></div>
           <div><kbd>TAB</kbd><span>按住查看战况 / Hold scoreboard</span></div>
           <div><kbd>ESC / P</kbd><span>暂停 / Pause</span></div>
         </div>
@@ -343,9 +438,17 @@
           >
         </p>
         <p class="manual-note">
-          侦察车：W/S 油门与倒车，A/D 转向，空格制动，左键机枪，E 下车。<br /><span
-            >Scout: W/S throttle & reverse, A/D steering, Space brake, LMB
-            turret, E exit.</span
+          橙色烟雾标记空投，靠近后按 E 领取。木箱破碎后可以穿过。<br /><span
+            >Orange smoke marks an airdrop. Press E to collect it. Broken crates
+            open new paths.</span
+          >
+        </p>
+        <p class="manual-note">
+          侦察车：W/S 油门与倒车，A/D 转向，空格制动，按住 F 跟随车头。V
+          切换车外视角，按住右键回到车内瞄准，左键射击，E 下车。<br /><span
+            >Scout: W/S throttle & reverse, A/D steering, Space brake, hold F to
+            face forward. V toggles chase view; hold RMB for the seat view. LMB
+            fires, E exits.</span
           >
         </p>
       </div>
@@ -396,6 +499,8 @@
       >此游戏需要 JavaScript。 / This game requires JavaScript.</noscript
     >
     <script src="vendor/three.min.js"></script>
-    <script type="module" src="src/game.js?rev=20261028-r3"></script>
+    <script src="vendor/meshopt_decoder.js"></script>
+    <script src="vendor/GLTFLoader.js"></script>
+    <script type="module" src="src/game.js?rev=20261213-r4"></script>
   </body>
 </html>

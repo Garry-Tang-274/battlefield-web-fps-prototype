@@ -14,3 +14,7 @@ venv/
 *.log
 *.tmp
 .env
+
+# Local art source downloads and modelling tools
+.artwork/
+node_modules/

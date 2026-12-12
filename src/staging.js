@@ -1,0 +1,157 @@
+// Finish initial shader compilation and static uploads while the progress
+// screen is still visible. Cold WebGL drivers may take several seconds here.
+const T = window.THREE;
+export const paint = () =>
+  new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
+
+export async function warmUp(renderer, scene, camera, progress) {
+  const preview = new T.Scene();
+  preview.environment = scene.environment;
+  preview.fog = scene.fog;
+  const materials = new Set(),
+    items = [];
+  scene.traverse((o) => {
+    if (o.isLight) preview.add(o.clone(false));
+    if (!o.material) return;
+    const key = o.material.id + ":" + !!o.isInstancedMesh;
+    if (materials.has(key)) return;
+    materials.add(key);
+    items.push(o);
+  });
+  // Compile against the real fog, reflection probe and light counts. Keep
+  // the original objects in their scene; only the material cache is shared.
+  let start = performance.now();
+  for (let i = 0; i < items.length; i++) {
+    const sample = items[i].clone(false);
+    preview.add(sample);
+    renderer.compile(preview, camera);
+    preview.remove(sample);
+    if (performance.now() - start > 60) {
+      progress((i + 1) / items.length);
+      await paint();
+      start = performance.now();
+    }
+  }
+}
+
+// Compilation doesn't upload vertex/index buffers, compressed scans or
+// cutouts. Submit the hidden poses and effect pools once, while the real
+// framebuffer is still covered. Restore visibility before the first game tick.
+export function primeGeometry(scene, draw) {
+  const hidden = [],
+    culled = [],
+    empty = [];
+  scene.traverse((o) => {
+    if (!o.visible) {
+      hidden.push(o);
+      o.visible = true;
+    }
+    if (o.frustumCulled && o.geometry) {
+      culled.push(o);
+      o.frustumCulled = false;
+    }
+    if (o.isInstancedMesh && !o.count) {
+      empty.push(o);
+      o.count = 1;
+    }
+  });
+  try {
+    draw();
+  } finally {
+    for (const o of hidden) o.visible = false;
+    for (const o of culled) o.frustumCulled = true;
+    for (const o of empty) o.count = 0;
+  }
+}
+
+// An actual orthographic survey of the island, cached once for both map
+// scales. Do not bake transient icons, destructibles or the moving scout.
+export function survey(renderer, scene, world) {
+  const n = 768,
+    span = 224 / 1.15 / 2;
+  const camera = new T.OrthographicCamera(-span, span, span, -span, 1, 210);
+  camera.position.set(0, 143, 0);
+  camera.up.set(0, 0, -1);
+  camera.lookAt(0, 0, 0);
+  const frame = new T.WebGLRenderTarget(n, n, { encoding: T.sRGBEncoding });
+  const pixels = new Uint8Array(n * n * 4);
+  const density = scene.fog.density;
+  const transient = [
+    world.pallets,
+    world.jeep.group,
+    ...world.destructibles.map((o) => o.group),
+  ];
+  scene.fog.density = 0;
+  for (const o of transient) o.visible = false;
+  renderer.setRenderTarget(frame);
+  renderer.render(scene, camera);
+  renderer.readRenderTargetPixels(frame, 0, 0, n, n, pixels);
+  renderer.setRenderTarget(null);
+  frame.dispose();
+  scene.fog.density = density;
+  for (const o of transient) o.visible = true;
+  const sheet = document.createElement("canvas");
+  sheet.width = sheet.height = n;
+  const c = sheet.getContext("2d");
+  const image = c.createImageData(n, n);
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      const a = 4 * ((n - y - 1) * n + x),
+        b = 4 * (y * n + x);
+      const luma =
+        pixels[a] * 0.32 + pixels[a + 1] * 0.59 + pixels[a + 2] * 0.09;
+      const k =
+        Math.max(Math.abs(x - n / 2), Math.abs(y - n / 2)) >
+        (83 * n) / (span * 2)
+          ? 0.26
+          : 0.56;
+      image.data[b] = 10 + luma * k * 0.72;
+      image.data[b + 1] = 27 + luma * k;
+      image.data[b + 2] = 34 + luma * k * 0.9;
+      image.data[b + 3] = 255;
+    }
+  c.putImageData(image, 0, 0);
+  // A light cartographic overlay keeps solid cover and routes legible even
+  // under palm shadows. It uses the same metres-to-pixels scale as the icons.
+  c.save();
+  c.translate(n / 2, n / 2);
+  c.scale(n / (2 * span), n / (2 * span));
+  c.strokeStyle = "#cee1ce77";
+  c.lineWidth = 0.31;
+  c.fillStyle = "#081b24a6";
+  c.fillRect(-5.5, -70, 11, 148);
+  c.fillRect(-51, -16.5, 102, 9);
+  c.setLineDash([2.5, 2]);
+  c.beginPath();
+  c.moveTo(0, -70);
+  c.lineTo(0, 78);
+  c.moveTo(-51, -12);
+  c.lineTo(51, -12);
+  c.stroke();
+  c.setLineDash([]);
+  for (const b of world.staticMap) {
+    if (b.minY > 0 || b.maxY < 0.55) continue;
+    const w = b.maxX - b.minX,
+      d = b.maxZ - b.minZ;
+    if (w * d < 0.56) continue;
+    c.fillStyle = b.maxY > 2.25 ? "#b7cdc68a" : "#b8ae947a";
+    c.fillRect(b.minX, b.minZ, w, d);
+    c.strokeRect(b.minX, b.minZ, w, d);
+  }
+  c.restore();
+  c.lineWidth = 1.5;
+  c.strokeStyle = "#cdeae435";
+  for (let i = 1; i < 8; i++) {
+    c.beginPath();
+    c.moveTo((i * n) / 8, 0);
+    c.lineTo((i * n) / 8, n);
+    c.moveTo(0, (i * n) / 8);
+    c.lineTo(n, (i * n) / 8);
+    c.stroke();
+  }
+  c.strokeStyle = "#ebd2a991";
+  c.setLineDash([10, 9]);
+  const limit = (83 * n) / (span * 2);
+  c.strokeRect(n / 2 - limit, n / 2 - limit, limit * 2, limit * 2);
+  return sheet;
+}

@@ -1,10 +1,51 @@
-# v0.2.0 验证记录 / Validation record
+# 验证记录 / Playtest record
+
+## v0.3.0 · 雨后港区 / After the squall
+
+版本 `20261213-r4`。本节是 Windows 上独立 Chrome 160.0.8195.19（无头模式）的自动化键鼠交互及画面、声音检查。v0.2 的玩家实机反馈单列在后面。
+
+Build `20261213-r4`. This section describes automated input in standalone Chrome 160.0.8195.19 (headless) on Windows, with visual and audio checks. The player's physical mouse test of v0.2 is recorded separately below.
+
+### 据点战与帧时间 / Conquest and frame times
+
+- 从本地 HTTP 服务载入，高画质、1920 × 1080、原始鼠标输入。GPU 为 NVIDIA GeForce RTX 5070 Ti Laptop GPU，Chrome 通过 ANGLE / Direct3D 11 使用硬件加速。该次从导航到“部署出击”可用为 9.76 秒。
+- Served locally over HTTP, High at 1920 × 1080 with raw mouse input. Chrome used hardware acceleration on an NVIDIA GeForce RTX 5070 Ti Laptop GPU via ANGLE / Direct3D 11. Navigation to an enabled Deploy button took 9.76 s in this run.
+- 老兵难度据点战运行 246.1 秒，3 次阵亡后均能重新部署，联军增援耗尽（0 比 162）后进入败局结算。记录保存为 1 场，点击“再次出击”后对局时间和战绩重新开始，暂停可返回主菜单。该流程没有页面或控制台错误。
+- Veteran conquest ran for 246.1 s. Redeployed after each of three deaths. The match ended in defeat at 0–162 tickets. One match was saved; Play Again reset the timer and stats. Pausing allowed a return to the menu. No page or console errors occurred on this path.
+- 开局约第 2.1 秒开始，记录冲刺、投掷、瞄准与交火的 12.43 秒。1,492 个显示帧间隔，平均 120.0 帧/秒，第 95 百分位 8.4 毫秒，最长 8.6 毫秒。这一小段不含载入、首次打开音频设备和菜单切换。
+- Starting about 2.1 s into the match, a 12.43 s sprint, throw, aim and combat sample contained 1,492 animation frame intervals. Mean 120.0 fps, 95th percentile 8.4 ms, maximum 8.6 ms. This sample excludes loading, first audio device activation and menu transitions.
+- 另一次记录中，首次部署时有约 106 毫秒的长帧。进入对局后，首次瞄准和向海岸快速转身未再触发长帧或增加着色器程序。不同设备、浏览器和网络的表现会有差异。
+- A separate trace recorded a roughly 106 ms long frame on initial deployment. Once in play, the first aim and fast turn toward the sea produced no further long frames or new shader programs. Device, browser and network conditions vary.
+
+### 操作与交互 / Input and interaction
+
+- 原始锁定模式，9 段快速往返、29 个输入事件。横纵位移和均归零；各段相对预期角度的最大误差小于 `1e-12` 弧度。另在当前测试页禁用指针锁定，验证手动切换窗口操作、右键拖动和 Q 瞄准。
+- In raw capture mode, nine rapid sweeps delivered 29 events with zero net displacement on both axes. Maximum angular error at the checkpoints was below `1e-12` radians. With pointer capture disabled on the test page, manually selecting windowed controls, RMB drag and Q aiming worked.
+- 骤雨和均衡档设置在刷新后保留。1600 × 900 窗口、像素比 1.25 下，三档绘图缓冲区分别为高 2000 × 1125、均衡 1600 × 900、性能优先 1365 × 768。暂停时对局时间不变，音频挂起；继续后音频恢复。
+- Squall and Balanced persisted through a reload. With a 1600 × 900 viewport at device scale 1.25, the drawing buffers measured 2000 × 1125 on High, 1600 × 900 on Balanced and 1365 × 768 on Performance. Pausing stopped match time and suspended audio. Resuming restored audio.
+- 部署页拖动、滚轮与复位；五件装备检视、瞄准中断检视、H 隐藏界面与 M 地图。靶场换弹中途切换装备，切回后余量保留，完整换弹只扣除实际补入的数量。
+- Exercised portrait rotation, zoom and reset; inspected all five loadouts, interrupted inspection by aiming and tested H and M. Switching in the middle of a range reload preserved the partial magazine. Completing it deducted only the rounds transferred.
+- 检查侦察车出入、独立转向、F 跟随、V 切换外视角、右键临时回到车载视角、制动与倒车。靠近电线杆时，跟随镜头距离从 7.87 米缩至 2.24 米，转离后回到 7.86 米。复测出车路线时，AI 避开行驶中的车辆。
+- Exercised boarding, dismounting, independent steering, F alignment, V chase view, temporary RMB on-board view, braking and reverse. Near a utility pole the camera arm retracted from 7.87 m to 2.24 m, then returned to 7.86 m when clear. AI stepped out of the driving line on the revised route.
+- 木箱从 32 组减为 31 组，破碎处可以穿过，重开恢复。东侧停机坪落伞后按 E，补给箱消失，手雷补至 3 枚；重开清空空投，初始手雷恢复为 2 枚。
+- A broken crate stack changed the count from 32 to 31 and opened a passage. Restart restored it. Pressing E after the eastern drop landed removed the crate and brought grenades to three. Restart cleared the drop and restored the initial two.
+- 目视检查角色与护目镜、第一人称身体和投影、鞋印与车辙、两种天气、室内外与海岸。回听游戏的立体声音轨，检查脚步、旋翼、雨声、引擎、交火和补给提示。[35 秒实机剪辑](https://github.com/Garry-Tang-274/battlefield-web-fps-prototype/releases/download/v0.3.0/Archipelago-Frontline-v0.3.0.mp4)以 1080p、30 帧/秒导出，与上述实时性能采样分开录制。
+- Inspected the portrait and visor, visible body and shadow, prints, tyre tracks, both weather presets, interiors and coast. Reviewed the stereo game mix for footsteps, rotors, rain, engine, combat and supply cues. The [35-second gameplay reel](https://github.com/Garry-Tang-274/battlefield-web-fps-prototype/releases/download/v0.3.0/Archipelago-Frontline-v0.3.0.mp4) is a separate capture exported at 1080p, 30 fps.
+
+### 工程检查 / Engineering checks
+
+- `npm test`：37 项通过，包括车身转向碰撞、前进与倒车让行、有半径的扫掠、可变障碍物寻路和鼠标输入。`npm run check` 检查运行模块、版本、页面引用和 50 项三维场景资源。
+- `npm test`: 37 checks passed, including oriented collision, yielding to forward and reversing vehicles, swept radius, dynamic navigation and mouse input. `npm run check` validates modules, revisions, page references and 50 scene assets.
+- 本地启动器通过 Python 编译检查，首页、模块、样式、全景和模型并发请求均成功并返回缓存重验证指令。离线工具已导出 12 件原创模型和菜单剪影。
+- The local launcher passed Python compilation. Concurrent requests for the page, module, stylesheet, panorama and models succeeded with revalidation headers. The offline tools exported all 12 original models and the loadout silhouettes.
+
+## v0.2.0 · 历史记录 / Previous validation
 
 验收版本：`20261028-r3`。以下记录区分自动化规则检查、实际浏览器交互和玩家实机反馈。
 
 Accepted build: `20261028-r3`. The evidence below distinguishes automated rule checks, browser interaction and physical player feedback.
 
-## 规则与工程检查 / Rules and source checks
+### 规则与工程检查 / Rules and source checks
 
 - `npm test`：29 项通过，覆盖高速防穿透、滑动碰撞、门楣高度、最近遮挡、视线、弹药守恒、伤害衰减、据点中立化与争夺、A\*、快速甩鼠与高频事件累积。
 - `npm test`: 29 passed, covering movement tunnelling/sliding, lintel clearance, nearest occlusion, sight, ammo conservation, damage falloff, capture neutralization/contests, A\*, fast turns and high-rate mouse accumulation.
@@ -13,7 +54,7 @@ Accepted build: `20261028-r3`. The evidence below distinguishes automated rule c
 - `python -m py_compile scripts/start_server.py`：通过。
 - Python launcher compilation check: passed.
 
-## 浏览器实际流程 / Exercised browser paths
+### 浏览器实际流程 / Exercised browser paths
 
 - 靶场中五种武器均可切换和射击；自动步枪按住连射，霰弹枪与精确射手步枪按住只射击一次。
 - All five weapons switched/fired in range. Automatic rifle held-fire repeats; shotgun and marksman rifle held-fire produce one shot per press.
@@ -32,7 +73,7 @@ Accepted build: `20261028-r3`. The evidence below distinguishes automated rule c
 - Web Audio 实测产生非零输出，枪声峰值约 `0.38`；实际检查路径未出现项目控制台错误。
 - Web Audio produced non-zero output, with observed gunfire peaks around `0.38`; exercised paths produced no project console errors.
 
-## 甩鼠问题的实机闭环 / Physical mouse issue resolution
+### 甩鼠问题的实机闭环 / Physical mouse issue resolution
 
 玩家报告快速大幅转身时视角跳动或反弹。先前独立浏览器仍加载旧页面，缺少新增的原始输入设置。之后给入口、样式和所有运行模块加入一致修订号，并在界面标明实际构建版本。
 
@@ -42,7 +83,7 @@ The player reported angle jumps/reversals during fast large turns. Their standal
 
 `r3` uses complete per-frame displacement accumulation, raw pointer capture, windowed coordinate differences and transition resets, without turn-induced camera roll. A standalone Chrome session confirmed `raw` mode at approximately `120 FPS` and an `8.5 ms` 95th-percentile frame interval. The player explicitly confirmed that large turns no longer jumped. These timings describe that session, not a cross-device benchmark.
 
-## 支持范围 / Supported scope
+### 支持范围 / Supported scope
 
 桌面键鼠单人游戏；内嵌浏览器无法锁鼠时使用明确选择的窗口操作。手机触控、联网多人、飞行载具和通用刚体物理不在此版本范围内。
 

@@ -1,421 +1,354 @@
-import { box, rng, terrainHeight, clamp } from "./core.js?rev=20261028-r3";
-import { POINTS } from "./config.js?rev=20261028-r3";
-
+import { createTracks } from "./tracks.js?rev=20261213-r4";
+import { createAirdrop } from "./airdrop.js?rev=20261213-r4";
+import { createSquall } from "./squall.js?rev=20261213-r4";
+import { fitOut } from "./interiors.js?rev=20261213-r4";
+import { box, surfaceHeight } from "./core.js?rev=20261213-r4";
+import { POINTS } from "./config.js?rev=20261213-r4";
+import {
+  model,
+  glowMap,
+  canvasMap,
+  srgb,
+  rainfall,
+} from "./art.js?rev=20261213-r4";
+import { atmosphere } from "./atmosphere.js?rev=20261213-r4";
+import {
+  makeGround,
+  contact,
+  grassCover,
+  paved,
+} from "./ground.js?rev=20261213-r4";
+import { vegetation } from "./nature.js?rev=20261213-r4";
+import {
+  station,
+  freight,
+  relay,
+  harbour,
+  utilities,
+  wires,
+  pad,
+  checkpoint,
+} from "./outpost.js?rev=20261213-r4";
+import {
+  group as subgroup,
+  cube,
+  tube,
+  sign,
+  finish,
+  place,
+  lamp,
+  sides,
+  half,
+  batchScenery,
+} from "./scenery.js?rev=20261213-r4";
 const T = window.THREE;
-const unitBox = new T.BoxGeometry(1, 1, 1);
-const sphere = new T.SphereGeometry(1, 10, 8);
-const cylinder = new T.CylinderGeometry(1, 1, 1, 10);
-const materials = new Map();
-export function material(color, metalness = 0, roughness = 0.82) {
-  const key = `${color}-${metalness}-${roughness}`;
-  if (!materials.has(key))
-    materials.set(
-      key,
-      new T.MeshStandardMaterial({ color, metalness, roughness }),
-    );
-  return materials.get(key);
-}
-export function cube(parent, x, y, z, w, h, d, color, shadow = true) {
-  const m = new T.Mesh(
-    unitBox,
-    typeof color === "number" ? material(color) : color,
-  );
-  m.position.set(x, y, z);
-  m.scale.set(w, h, d);
-  m.castShadow = shadow;
-  m.receiveShadow = true;
-  parent.add(m);
-  return m;
-}
-export function tube(parent, x, y, z, r, h, color) {
-  const m = new T.Mesh(cylinder, material(color));
-  m.position.set(x, y, z);
-  m.scale.set(r, h, r);
-  m.castShadow = true;
-  m.receiveShadow = true;
-  parent.add(m);
-  return m;
-}
-function ball(parent, x, y, z, r, color) {
-  const m = new T.Mesh(sphere, material(color));
-  m.position.set(x, y, z);
-  m.scale.setScalar(r);
-  m.castShadow = true;
-  parent.add(m);
-  return m;
-}
-function labelTexture(
-  text,
-  fg = "#e9e7c9",
-  bg = "#253e40",
-  width = 512,
-  height = 128,
-) {
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext("2d");
-  ctx.fillStyle = bg;
-  ctx.fillRect(0, 0, width, height);
-  ctx.fillStyle = fg;
-  ctx.font = `700 ${height * 0.48}px Arial`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(text, width / 2, height / 2);
-  const texture = new T.CanvasTexture(canvas);
-  texture.anisotropy = 4;
-  return texture;
-}
-function sign(parent, text, x, y, z, w, h, rotation = 0, bg) {
-  const m = new T.Mesh(
-    new T.PlaneGeometry(w, h),
-    new T.MeshStandardMaterial({
-      map: labelTexture(text, "#ede9cf", bg),
-      roughness: 0.9,
+
+function objective(root, point) {
+  const ring = new T.Mesh(
+    new T.RingGeometry(7.86, 8, 96),
+    new T.MeshBasicMaterial({
+      color: 0xe5c58e,
+      transparent: true,
+      opacity: 0.49,
       side: T.DoubleSide,
+      depthWrite: false,
+      toneMapped: false,
     }),
   );
-  m.position.set(x, y, z);
-  m.rotation.y = rotation;
-  parent.add(m);
-  return m;
+  ring.rotation.x = -half;
+  ring.position.set(point.x, 0.048, point.z);
+  root.add(ring);
+  const flag = subgroup(
+    root,
+    point.x + 3.2,
+    0,
+    point.z + (point.id === "C" ? 4.65 : 2.2),
+  );
+  flag.userData.dynamic = true;
+  tube(flag, 0, 2.65, 0, 0.049, 5.3, 0x576162);
+  tube(flag, 0, 0.19, 0, 0.28, 0.39, 0x45483e);
+  tube(flag, 0, 5.32, 0, 0.066, 0.099, 0xbd9351);
+  const map = canvasMap(512, 256, (c) => {
+    c.fillStyle = "#efefef";
+    c.fillRect(0, 0, 512, 256);
+    c.fillStyle = "#263339";
+    c.fillRect(0, 8, 512, 9);
+    c.fillRect(0, 239, 512, 9);
+    c.font = "900 184px Arial";
+    c.fillText(point.id, 93, 194);
+    for (let i = 0; i < 3; i++) c.fillRect(306, 92 + i * 31, 113, 13);
+  });
+  const cloth = new T.Mesh(
+    new T.PlaneGeometry(1.87, 1.01, 20, 5),
+    new T.MeshStandardMaterial({ side: T.DoubleSide, map, roughness: 1 }),
+  );
+  cloth.position.set(0.98, 4.58, 0);
+  cloth.castShadow = cloth.receiveShadow = true;
+  flag.add(cloth);
+  return {
+    ...point,
+    ring,
+    flag,
+    cloth,
+    progress: 0,
+    owner: 0,
+    contested: false,
+  };
 }
-function sandTexture() {
-  const c = document.createElement("canvas");
-  c.width = c.height = 256;
-  const ctx = c.getContext("2d");
-  const r = rng(18);
-  ctx.fillStyle = "#b8b291";
-  ctx.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 11000; i++) {
-    const v = Math.floor(125 + r() * 65);
-    ctx.fillStyle = `rgba(${v + 12},${v + 8},${v - 8},${0.1 + r() * 0.2})`;
-    ctx.fillRect(r() * 256, r() * 256, 1 + r() * 2, 1 + r() * 2);
+function wave(p, time) {
+  const color = p.owner === 1 ? 0x60ccbd : p.owner === -1 ? 0xec6f49 : 0xe8c686;
+  p.ring.material.color.copy(srgb(color));
+  p.cloth.material.color.copy(srgb(color));
+  const g = p.cloth.geometry,
+    v = g.attributes.position,
+    uv = g.attributes.uv;
+  for (let j = 0; j < v.count; j++) {
+    const t = uv.getX(j),
+      phase = t * 8 - time * 4 + uv.getY(j) * 0.7 + p.x;
+    v.setZ(j, t * (0.23 * Math.sin(phase) + 0.066 * Math.cos(phase * 2.31)));
+    v.setY(j, uv.getY(j) - 0.5 - t * 0.13 + t * 0.062 * Math.cos(phase));
   }
-  const texture = new T.CanvasTexture(c);
-  texture.wrapS = texture.wrapT = T.RepeatWrapping;
-  texture.repeat.set(48, 48);
-  texture.anisotropy = 8;
-  return texture;
+  v.needsUpdate = true;
+  g.computeVertexNormals();
 }
 
-export function buildWorld(scene) {
+export function buildWorld(scene, renderer) {
   const colliders = [],
     destructibles = [],
     supplies = [],
-    animated = [],
     staticMap = [];
-  const root = new T.Group();
-  scene.add(root);
-  function solid(x, z, w, h, d, color, y = 0, extra = {}) {
-    const mesh = cube(root, x, y + h / 2, z, w, h, d, color);
-    const b = box(x, z, w, h, d, y, { surface: "concrete", ...extra });
+  const root = subgroup(scene);
+  const rain = rainfall,
+    clock = { value: 0 };
+  const air = atmosphere(scene, renderer, rain);
+  function solid(x, z, w, h, d, surface = "concrete", y = 0) {
+    const b = box(x, z, w, h, d, y, { surface });
     colliders.push(b);
     staticMap.push(b);
-    return { mesh, collider: b };
+    return b;
   }
-  function container(x, z, w = 5, d = 11, color = 0x507476) {
-    solid(x, z, w, 3.1, d, color, 0, { surface: "metal" });
-    for (let i = -w / 2 + 0.25; i < w / 2; i += 0.55)
-      cube(
-        root,
-        x + i,
-        1.55,
-        z + d / 2 + 0.035,
-        0.055,
-        2.9,
-        0.08,
-        0x29494c,
-        false,
-      );
-    for (const side of [-1, 1])
-      for (let i = -d / 2 + 0.3; i < d / 2; i += 0.65)
-        cube(
-          root,
-          x + side * (w / 2 + 0.035),
-          1.55,
-          z + i,
-          0.07,
-          2.9,
-          0.045,
-          color,
-          false,
+  let serial = 203;
+  function container(x, z, d, color) {
+    solid(x, z, 5, 3.1, d, "metal");
+    freight(root, x, z, 5, d, color, serial++);
+  }
+  const pallets = subgroup(scene),
+    crates = [];
+  let revision = 0;
+  function crate(x, z, w = 1.4, count = 2) {
+    const collider = box(x, z, w, 0.526 * count, w, 0, { surface: "wood" });
+    const shade = contact(pallets, 2.15 * w, 2.15 * w, 0.019, 0.69);
+    shade.position.set(x, surfaceHeight(x, z) + 0.018, z);
+    const item = { x, z, collider, shade, health: 0, max: count * 48 };
+    item.health = item.max;
+    collider.crate = item;
+    colliders.push(collider);
+    const index = crates.push(item) - 1;
+    for (let level = 0; level < count; level++)
+      for (const s of sides) {
+        const row = place(
+          pallets,
+          "cargo",
+          x,
+          level * 0.526,
+          z + s * w * 0.25,
+          w,
+          0.525,
+          w * 0.49,
+          s === 1 ? 0 : Math.PI,
         );
-    cube(root, x, 3.13, z, w + 0.12, 0.12, d + 0.1, 0x334d4e);
-    sign(root, "AF / LOGISTICS", x, 2.3, z + d / 2 + 0.09, w * 0.8, 0.42);
+        row.traverse((part) => {
+          if (part.isMesh) part.userData.coverIndex = index;
+        });
+      }
   }
-  function barricade(x, z, w = 5, alongZ = false) {
-    const a = solid(x, z, alongZ ? 1 : w, 1.15, alongZ ? w : 1, 0xa7a68e);
-    cube(
-      root,
-      x,
-      0.93,
-      z,
-      alongZ ? 1.08 : w + 0.1,
-      0.12,
-      alongZ ? w + 0.1 : 1.08,
-      0x555d51,
-    );
-    return a;
+  function openCrate(item) {
+    item.collider.disabled = true;
+    item.shade.visible = false;
+    revision++;
   }
-  function crate(x, z, w = 1.4) {
-    const m = solid(x, z, w, 1.05, w, 0x7c8261, 0, { surface: "wood" });
-    for (const side of [-1, 1])
-      cube(root, x + side * w * 0.36, 0.55, z, 0.08, 1.1, w + 0.05, 0x424f43);
-    return m;
-  }
-  function building(x, z, w, d, color, name) {
-    // Separate wall colliders leave a real walkable doorway and interior.
-    solid(x - w / 2, z, 0.55, 4.5, d, color);
-    solid(x + w / 2, z, 0.55, 4.5, d, color);
-    solid(x, z - d / 2, w, 4.5, 0.55, color);
-    solid(x - w * 0.32, z + d / 2, w * 0.36, 4.5, 0.55, color);
-    solid(x + w * 0.32, z + d / 2, w * 0.36, 4.5, 0.55, color);
-    solid(x, z + d / 2, w * 0.28, 1.1, 0.55, color, 3.4);
-    solid(x, z, w + 1, 0.35, d + 1, 0x44585a, 4.5, { surface: "metal" });
-    cube(root, x, 0.025, z, w, 0.05, d, 0x858d7e, false);
-    sign(root, name, x, 3.87, z + d / 2 + 0.31, w * 0.72, 0.63);
-    for (const side of [-1, 1]) {
-      cube(
-        root,
-        x + side * (w / 2 + 0.29),
-        2.6,
-        z,
-        0.035,
-        1.2,
-        d * 0.45,
-        0x29474c,
-        false,
-      );
-      cube(
-        root,
-        x + side * (w / 2 + 0.31),
-        2.6,
-        z,
-        0.04,
-        0.07,
-        d * 0.47,
-        0xb6b797,
-        false,
-      );
+  const rooms = [];
+  function building(x, z, w, d, title, hangar = false) {
+    rooms.push(box(x, z, w, 4.5, d));
+    for (const side of sides) {
+      solid(x + side * w * 0.5, z, 0.55, 4.5, d);
+      solid(x + side * w * 0.32, z + d * 0.5, w * 0.36, 4.5, 0.55);
     }
-    cube(root, x, 4.73, z, w * 0.6, 0.15, d * 0.55, 0x637978);
+    solid(x, z - d * 0.5, w, 4.5, 0.55);
+    solid(x, z + d * 0.5, w * 0.28, 1.1, 0.55, "concrete", 3.4);
+    solid(x, z, w + 1, 0.35, d + 1, "metal", 4.5);
+    solid(
+      x,
+      z - (hangar ? 0 : 0.8),
+      w * (hangar ? 0.83 : 0.7),
+      hangar ? 3.46 : 2.72,
+      d * (hangar ? 1 : 0.52),
+      "metal",
+      4.85,
+    );
+    station(root, x, z, w, d, hangar, title);
   }
   function barrel(x, z) {
-    const g = new T.Group();
-    root.add(g);
-    g.position.set(x, 0, z);
-    tube(g, 0, 0.7, 0, 0.48, 1.4, 0x975a3c);
-    tube(g, 0, 0.12, 0, 0.5, 0.09, 0x353e3c);
-    tube(g, 0, 1.28, 0, 0.5, 0.09, 0x353e3c);
-    sign(g, "!", 0, 0.8, 0.485, 0.3, 0.4, 0, "#975a3c");
+    const group = subgroup(root, x, 0, z);
+    group.userData.dynamic = true;
+    const drum = place(group, "drum", 0, 0, 0, 0.98, 1.398, 0.98);
+    drum.traverse((m) => {
+      if (m.isMesh) {
+        m.material = m.material.clone();
+        m.material.color.copy(srgb(0xff9c72));
+      }
+    });
+    for (const h of [0.21, 1.16])
+      tube(group, 0, h, 0, 0.493, 0.076, 0xb84022, 32);
+    for (const a of [0, half, Math.PI, -half]) {
+      const side = subgroup(group, 0, 0, 0, a);
+      sign(side, "!", 0, 0.75, 0.494, 0.24, 0.27, 0, "#aa3813").rotation.z =
+        Math.PI / 4;
+    }
+    contact(group, 1.76, 1.76);
     const b = box(x, z, 1, 1.4, 1, 0, { surface: "metal" });
-    const item = { group: g, collider: b, x, z, health: 45, exploded: false };
+    const item = { group, collider: b, x, z, health: 45, exploded: false };
     b.barrel = item;
     colliders.push(b);
     destructibles.push(item);
   }
   function supply(x, z) {
-    const group = new T.Group();
-    group.position.set(x, 0, z);
-    root.add(group);
-    cube(group, 0, 0.6, 0, 2, 1.2, 1.4, 0x405f50);
-    cube(group, 0, 1.25, 0, 2.1, 0.12, 1.5, 0x78836a);
-    for (const a of [-0.75, 0.75])
-      cube(group, a, 0.65, 0, 0.08, 1.2, 1.48, 0x213e38);
-    sign(group, "+  AMMO", 0, 0.65, 0.715, 1.6, 0.4, 0, "#405f50");
-    const b = box(x, z, 2, 1.25, 1.5);
-    colliders.push(b);
+    const group = subgroup(root, x, 0, z);
+    for (const a of sides)
+      for (const b of sides) {
+        place(
+          group,
+          "case",
+          a * 0.503,
+          0,
+          b * 0.35,
+          0.996,
+          0.62,
+          0.7,
+          b === 1 ? 0 : Math.PI,
+        );
+        place(
+          group,
+          "case",
+          a * 0.503,
+          0.622,
+          b * 0.35,
+          0.996,
+          0.62,
+          0.7,
+          b === 1 ? Math.PI : 0,
+        );
+      }
+    for (const s of sides) {
+      cube(group, s * 0.76, 0.63, 0, 0.073, 1.27, 1.47, 0x596149, false);
+      sign(
+        group,
+        "+   AMMO",
+        0,
+        0.648,
+        0.75 * s,
+        1.16,
+        0.326,
+        s > 0 ? 0 : Math.PI,
+        "#1f4e43",
+      );
+      lamp(group, s * 0.83, 1.28, 0, 0x71ffce, 0.74);
+    }
+    colliders.push(box(x, z, 2, 1.25, 1.5));
     supplies.push({ x, z, group });
   }
 
-  // Atmosphere and a large, softly coloured sea — no remote texture dependencies.
-  scene.fog = new T.Fog(0xb0b9a6, 85, 300);
-  const sky = new T.Mesh(
-    new T.SphereGeometry(900, 24, 16),
-    new T.ShaderMaterial({
-      side: T.BackSide,
-      depthWrite: false,
-      uniforms: {
-        top: { value: new T.Color(0x477b8e) },
-        horizon: { value: new T.Color(0xe5ca9f) },
-      },
-      vertexShader:
-        "varying vec3 vWorld;void main(){vWorld=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-      fragmentShader:
-        "uniform vec3 top;uniform vec3 horizon;varying vec3 vWorld;void main(){float h=normalize(vWorld).y;gl_FragColor=vec4(mix(horizon,top,pow(max(0.,h),.55)),1.);}",
-    }),
-  );
-  scene.add(sky);
-  const sea = new T.Mesh(
-    new T.PlaneGeometry(1800, 1800, 1, 1),
-    new T.ShaderMaterial({
-      uniforms: {
-        time: { value: 0 },
-        deep: { value: new T.Color(0x256776) },
-        light: { value: new T.Color(0x82b8ac) },
-      },
-      vertexShader:
-        "varying vec3 vPos;void main(){vPos=(modelMatrix*vec4(position,1.)).xyz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-      fragmentShader:
-        "uniform float time;uniform vec3 deep;uniform vec3 light;varying vec3 vPos;void main(){float w=sin(vPos.x*.25+time*.6+sin(vPos.z*.1))*sin(vPos.z*.3-time*.4);float stripe=pow(max(0.,sin(vPos.x*.3+vPos.z*.12+time*.7)),18.);gl_FragColor=vec4(mix(deep,light,w*.12+.16)+stripe*.065,1.);}",
-    }),
-  );
-  sea.rotation.x = -Math.PI / 2;
-  sea.position.y = -1.8;
-  scene.add(sea);
-  scene.add(new T.HemisphereLight(0xc1d8dc, 0x666747, 0.55));
-  const sun = new T.DirectionalLight(0xffdb9a, 1.05);
-  sun.position.set(-100, 130, -90);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.camera.left = -105;
-  sun.shadow.camera.right = 105;
-  sun.shadow.camera.top = 105;
-  sun.shadow.camera.bottom = -105;
-  sun.shadow.camera.near = 1;
-  sun.shadow.camera.far = 340;
-  sun.shadow.normalBias = 0.035;
-  sun.shadow.bias = -0.00015;
-  sun.target.position.set(0, 0, -5);
-  scene.add(sun, sun.target);
-  const sunDisc = new T.Mesh(
-    new T.SphereGeometry(14, 16, 16),
-    new T.MeshBasicMaterial({ color: 0xffdfad }),
-  );
-  sunDisc.position.set(-280, 185, -310);
-  scene.add(sunDisc);
-  const groundGeo = new T.PlaneGeometry(254, 274, 96, 96);
-  groundGeo.rotateX(-Math.PI / 2);
-  const p = groundGeo.attributes.position,
-    colors = [],
-    c = new T.Color();
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i),
-      z = p.getZ(i),
-      y = terrainHeight(x, z);
-    p.setY(i, y);
-    c.set(y < -0.6 ? 0xc6b78f : 0xb2b198);
-    colors.push(c.r, c.g, c.b);
-  }
-  groundGeo.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
-  groundGeo.computeVertexNormals();
-  const ground = new T.Mesh(
-    groundGeo,
-    new T.MeshStandardMaterial({
-      map: sandTexture(),
-      vertexColors: true,
-      roughness: 1,
-    }),
-  );
-  ground.receiveShadow = true;
-  root.add(ground);
-  // Distant islands form a silhouette beyond the playable shoreline.
-  const random = rng(9401);
-  for (const [x, z, s] of [
-    [-230, -190, 75],
-    [240, -230, 90],
-    [310, 50, 60],
-    [-240, 140, 45],
-  ]) {
-    const island = new T.Mesh(new T.ConeGeometry(s, 28, 9), material(0x607d72));
-    island.position.set(x, 4, z);
-    island.scale.z = 0.55;
-    root.add(island);
-  }
-  // Connected road spine and readable, open flanking routes.
-  cube(root, 0, 0.018, 4, 11, 0.035, 148, 0x6b736b, false);
-  cube(root, 0, 0.022, -12, 101, 0.04, 9, 0x6b736b, false);
-  for (let z = -62; z < 73; z += 9)
-    cube(root, 0, 0.045, z, 0.15, 0.025, 3, 0xc5bfa0, false);
-  for (const x of [-5.4, 5.4])
-    cube(root, x, 0.044, 3, 0.12, 0.025, 148, 0xc2baa0, false);
-  for (let x = -45; x <= 45; x += 9)
-    cube(root, x, 0.05, -12, 3, 0.02, 0.13, 0xbeb99c, false);
-  // The three objectives have different cover rhythms.
-  building(-46, 8, 11, 15, 0xb4b293, "A / TIDAL STATION");
-  cube(root, -46, 5.15, 8, 5, 0.55, 9, 0x3b6065);
-  sign(root, "01", -40.18, 2.3, 8, 1.5, 1.5, Math.PI / 2);
-  barricade(-29, 27, 7);
-  barricade(-25, 9, 6, true);
-  crate(-43, 22);
-  crate(-41, 25);
-  container(-23, -16, 5, 13, 0x507a7b);
-  container(-25, -2, 5, 10, 0x9d805c);
-  container(20, -17, 5, 12, 0x98785a);
-  container(23, -2, 5, 10, 0x577671);
-  for (const [x, z, w, az] of [
-    [-7, 10, 5, false],
-    [8, -31, 6, false],
+  building(-46, 8, 11, 15, "TIDAL STATION");
+  building(47, -43, 22, 23, "AIR STATION", true);
+  pad(root, 38, 28);
+  for (const [x, z, d, c] of [
+    [-23, -16, 13, 0x70a4ad],
+    [-25, -2, 10, 0xd28150],
+    [20, -17, 12, 0xbd6840],
+    [23, -2, 10, 0x789cad],
+    [52, -16, 9, 0xe4ac5b],
+    [-26, 74, 10, 0x557e79],
+    [26, 74, 10, 0x699292],
+    [-26, -73, 10, 0xaa5136],
+    [26, -73, 10, 0xb2734a],
+    [-34, 53, 12, 0xb95c3a],
+    [32, 65, 11, 0xc99e64],
+    [-49, -35, 11, 0x4d777b],
+    [59, 32, 10, 0x50737b],
+  ])
+    container(x, z, d, c);
+
+  for (const [x, z, w, along = false] of [
+    [-29, 27, 7],
+    [-25, 9, 6, true],
+    [-7, 10, 5],
+    [8, -31, 6],
     [-11, -24, 5, true],
     [12, 8, 4, true],
-    [-14, 38, 5, false],
-    [15, 41, 6, false],
-    [-31, -43, 8, false],
-    [42, 2, 8, false],
+    [-14, 38, 5],
+    [15, 41, 6],
+    [-31, -43, 8],
+    [42, 2, 8],
     [50, -14, 6, true],
-  ])
-    barricade(x, z, w, az);
-  // Relay tower: slender geometry and a low skirt leave the capture circle open.
-  solid(0, -8, 2.8, 0.65, 2.8, 0x8a927b);
-  for (const x of [-0.8, 0.8])
-    for (const z of [-8.8, -7.2]) solid(x, z, 0.16, 15, 0.16, 0x465a59);
-  for (let y = 2; y < 15; y += 2) {
-    const beam = cube(root, 0, y, -8, 2.4, 0.09, 0.09, 0x68756a);
-    beam.rotation.z = 0.85;
-    cube(root, 0, y, -8, 1.8, 0.08, 1.8, 0x68756a);
+    [-9, 49, 5, true],
+    // Leave a turning apron between the parked scout and the main road.
+    [8, 42.6, 5, true],
+    [-31, 62, 7],
+    [33, 56, 6],
+    [12, -61, 7],
+    [-12, -54, 5],
+    [-47, 36, 6],
+    [-51, -23, 5],
+    [65, -4, 7],
+    [-8, 59, 4, true],
+    [14, 63, 6, true],
+  ]) {
+    const n = Math.round(w / 2.25);
+    solid(x, z, along ? 0.86 : w, 1.15, along ? w : 0.86);
+    for (let i = 0; i < n; i++) {
+      const shift = ((i + 0.5) / n - 0.5) * w;
+      place(
+        root,
+        "barrier",
+        x + (along ? 0 : shift),
+        -0.025,
+        z + (along ? shift : 0),
+        w / n - 0.022,
+        1.175,
+        0.86,
+        (along ? half : 0) + (i % 2) * Math.PI,
+      );
+    }
   }
-  const dish = new T.Group();
-  dish.position.set(0, 14, -8);
-  root.add(dish);
-  animated.push({ kind: "radar", group: dish });
-  const bowl = new T.Mesh(
-    new T.SphereGeometry(2.4, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.48),
-    material(0xc5c6a7),
-  );
-  bowl.rotation.x = Math.PI * 0.7;
-  bowl.scale.y = 0.35;
-  dish.add(bowl);
-  cube(dish, 0, 0.3, 0.7, 0.12, 0.12, 4, 0x526568);
-  ball(dish, 0, 0.5, 2.1, 0.2, 0xce9272);
-  building(47, -43, 22, 23, 0x939f8d, "C / AIR STATION");
-  for (const x of [35.6, 58.4])
-    for (let z = -53; z < -32; z += 2)
-      cube(root, x, 2.5, z, 0.07, 4.8, 0.08, 0x596f69, false);
-  cube(root, 47, 5, -43, 23, 0.3, 24, 0x4a6e73);
-  container(52, -16, 5, 9, 0x9b7c56);
-  crate(38, -50, 2);
-  crate(42, -51, 2);
-  crate(48, -50, 2);
-  sign(root, "03", 35.68, 2.7, -43, 2, 2, -Math.PI / 2);
-  // An empty helipad is a landmark, not an unimplemented aircraft interaction.
-  const pad = new T.Mesh(
-    new T.CylinderGeometry(11.5, 11.5, 0.12, 48),
-    material(0x717f73),
-  );
-  pad.position.set(38, 0.065, 28);
-  pad.receiveShadow = true;
-  root.add(pad);
-  const padRing = new T.Mesh(
-    new T.RingGeometry(9.5, 9.7, 48),
-    new T.MeshBasicMaterial({ color: 0xc7b98e, side: T.DoubleSide }),
-  );
-  padRing.rotation.x = -Math.PI / 2;
-  padRing.position.set(38, 0.14, 28);
-  root.add(padRing);
-  for (const x of [35.3, 40.7])
-    cube(root, x, 0.15, 28, 0.5, 0.03, 6, 0xd6c69a, false);
-  cube(root, 38, 0.15, 28, 5.7, 0.03, 0.5, 0xd6c69a, false);
+  crate(-43, 22);
+  crate(-41, 25);
+  // Service lane pallets, leaving the centreline open to the scout.
+  for (const [x, z] of [
+    [3.47, 42],
+    [-3.49, -37],
+    [-60, 33],
+  ]) {
+    crate(x, z, 1.44, 4);
+    crate(x + Math.sign(x) * 1.52, z + 0.36);
+  }
+  for (const [x, z] of [
+    [38, -50],
+    [42, -51],
+    [48, -50],
+  ])
+    crate(x, z, 2);
   for (const [x, z] of [
     [-13, 27],
     [17, 20],
     [-36, -28],
     [29, -47],
     [48, -25],
+    [-14, 53],
+    [15, 51],
   ]) {
     crate(x, z);
     crate(x + 1.7, z + 0.4);
-    crate(x + 0.7, z, 1.1);
+    crate(x + 0.7, z + 1.62, 1.1);
   }
   for (const [x, z] of [
     [-18, 17],
@@ -425,173 +358,214 @@ export function buildWorld(scene) {
     [55, 8],
   ])
     barrel(x, z);
-  supply(-8, 62);
-  supply(-38, 29);
-  supply(11, -2);
-  supply(43, -27);
-  // Bases have equipment, radio masts and faction banners.
-  for (const [z, color, text] of [
-    [74, 0x477e78, "ALLIED / 01"],
-    [-73, 0x9a6652, "GARRISON / 02"],
-  ]) {
-    for (const x of [-26, 26]) container(x, z, 5, 10, color);
-    sign(
-      root,
-      text,
-      0,
-      3,
-      z,
-      9,
-      1.4,
-      0,
-      color === 0x477e78 ? "#315f5b" : "#7a503f",
-    );
-    for (const x of [-5, 5]) tube(root, x, 1.5, z, 0.07, 3, 0x414f48);
-  }
-  // Shooting lane on the west flank; targets are active only in range mode.
-  cube(root, -65, 0.025, 13, 16, 0.05, 73, 0x8b9481, false);
-  solid(-74, 12, 0.7, 2.8, 76, 0x727f6c);
-  solid(-65, -26, 18, 4, 0.7, 0x727f6c);
-  sign(root, "RANGE / 50 M", -65, 3.1, -25.6, 10, 0.9);
-  for (let z = -20; z < 46; z += 10)
-    cube(root, -65, 0.06, z, 14, 0.02, 0.1, 0xc2c0a1, false);
-  // Rocks and palms sit outside lanes, giving cover without random spawn traps.
-  function palm(x, z, h) {
-    const trunk = tube(root, x, h / 2, z, 0.22, h, 0x827459);
-    trunk.rotation.z = 0.06;
-    const crown = new T.Group();
-    crown.position.set(x + 0.15, h, z);
-    root.add(crown);
-    for (let j = 0; j < 6; j++) {
-      const leaf = new T.Mesh(
-        new T.ConeGeometry(0.7, 5.5, 3),
-        material(j % 2 ? 0x527c63 : 0x698468),
-      );
-      leaf.rotation.z = Math.PI * 0.42;
-      leaf.position.x = 1.9;
-      const pivot = new T.Group();
-      pivot.rotation.y = (j * Math.PI) / 3;
-      pivot.add(leaf);
-      crown.add(pivot);
-    }
-    colliders.push(box(x, z, 0.6, h, 0.6, 0, { surface: "wood" }));
-  }
   for (const [x, z] of [
-    [-78, 57],
-    [-81, 30],
-    [-83, -10],
-    [-63, -49],
-    [-55, -65],
-    [-38, -77],
-    [-9, -80],
-    [16, -80],
-    [62, -66],
-    [76, -48],
-    [81, -10],
-    [79, 15],
-    [71, 43],
-    [60, 65],
-    [43, 75],
-    [14, 83],
-    [-16, 83],
-    [-48, 77],
-    [-69, 69],
+    [-8, 62],
+    [-38, 29],
+    [11, -2],
+    [43, -27],
   ])
-    palm(x, z, 7 + random() * 4);
-  for (let i = 0; i < 37; i++) {
-    const angle = (i / 37) * Math.PI * 2,
-      rad = 93 + random() * 8,
-      x = Math.sin(angle) * rad,
-      z = Math.cos(angle) * rad;
-    const rock = new T.Mesh(
-      new T.DodecahedronGeometry(1, 0),
-      material(i % 2 ? 0x808b7d : 0x939b85),
-    );
-    const sx = 1 + random() * 3,
-      sy = 1 + random() * 2;
-    rock.position.set(x, terrainHeight(x, z) + sy * 0.3, z);
-    rock.scale.set(sx, sy, sx * 1.3);
-    rock.rotation.set(random(), random() * 6, random());
-    rock.castShadow = true;
-    root.add(rock);
+    supply(x, z);
+  for (const [x, z] of [
+    [-12, 63],
+    [-42, 4],
+    [50, -47],
+    [30, 60],
+  ]) {
+    place(root, "compressor", x, 0, z, 0.96, 1.61, 2.32);
+    solid(x, z, 0.96, 1.61, 2.32, "metal");
   }
-  // Instanced scrub avoids hundreds of separate foliage draw calls.
-  const scrub = new T.InstancedMesh(
-    new T.ConeGeometry(0.65, 0.75, 4),
-    material(0x818e62),
-    250,
+
+  function revetment(x, z, along = false) {
+    const count = 6;
+    const g = subgroup(root, x, 0, z, along ? half : 0);
+    solid(x, z, along ? 0.66 : 4.5, 0.92, along ? 4.5 : 0.66, "sand");
+    for (let j = 0; j < 5; j++) {
+      const n = count - (j % 2);
+      for (let k = 0; k < n; k++) {
+        const wave = Math.sin((k * 7 + j * 13 + x) * 2.412);
+        place(
+          g,
+          "sack",
+          (k - n * 0.5 + 0.5) * 0.746,
+          j * 0.178 - 0.024,
+          wave * 0.053,
+          0.624,
+          0.221,
+          0.766,
+          half + wave * 0.095 + (k % 2) * Math.PI,
+        );
+      }
+    }
+  }
+  for (const [x, z, a] of [
+    [-18, 46],
+    [-38, 16, true],
+    [-5, -29, true],
+    [18, -29],
+    [34, -28],
+    [11, 21],
+    [30, 39],
+    [-27, 47, true],
+  ]) {
+    revetment(x, z, a);
+  }
+  function workshop(x, z, angle) {
+    const g = subgroup(root, x, 0, z, angle);
+    const along = angle === half;
+    solid(x, z, along ? 0.62 : 1.32, 1.51, along ? 1.32 : 0.62, "metal");
+    place(g, "utility", 0, 0.094, 0, 1.22, 1.46, 0.576);
+    cube(g, 0, 0.053, 0, 1.32, 0.13, 0.612, finish("bunker"));
+    const offset = 1.38;
+    for (let i = 0; i < 3; i++) {
+      const stand = subgroup(
+        g,
+        offset + i * 0.068,
+        0.132 + i * 0.239,
+        0.12 + i * 0.065,
+      );
+      stand.rotation.x = half;
+      place(stand, "tyre", 0, -0.457, 0, 0.914, 0.914, 0.254).rotation.z =
+        i * 1.13;
+    }
+    solid(
+      x + (along ? 0 : Math.cos(angle) * 1.46),
+      z - Math.sin(angle) * 1.46,
+      1.06,
+      0.737,
+      1.06,
+      "rubber",
+    );
+  }
+  for (const [x, z, a] of [
+    [-15.2, 63, 0],
+    [19, 53, Math.PI],
+    [62, 14, half],
+    [-49.6, 18, 0],
+    [31, -22, half],
+    [30, -48, 0],
+    [-25, -39, 0],
+    [9.1, -6, Math.PI],
+  ])
+    workshop(x, z, a);
+
+  solid(0, -8, 2.8, 0.65, 2.8);
+  for (const x of [-0.8, 0.8])
+    for (const z of [-8.8, -7.2]) solid(x, z, 0.16, 16, 0.16, "metal");
+  const dish = relay(root);
+  for (const z of [74, -73]) {
+    checkpoint(root, 0, z, z < 0);
+    for (const x of [-5.75, 5.75]) solid(x, z, 0.55, 5.88, 0.55, "metal");
+    solid(0, z, 11.5, 1, 0.52, "metal", 4.9);
+  }
+  const lines = [
+    [
+      [-6.6, 63, 8.2],
+      [-6.73, 43, 8.4],
+      [-6.62, 21, 8.14],
+      [-7.1, -1, 8.65],
+      [-7.4, -21, 8.32],
+      [-7.4, -42, 8.5],
+      [-7.5, -64, 8],
+    ],
+    [
+      [7.4, 46.3, 8.9],
+      [7.4, 29, 8.12],
+      [7.4, 6, 8.41],
+      [7.4, -22, 8.3],
+      [7.4, -44, 8.45],
+      [7.4, -71, 8.1],
+    ],
+    [
+      [-55, 43, 8.3],
+      [-55.5, 21, 8.14],
+      [-55.3, -1, 8.33],
+      [-55.4, -22, 8.16],
+    ],
+  ];
+  for (const line of lines)
+    line.forEach(([x, z, h], i) => {
+      utilities(root, x, z, h);
+      solid(x, z, 0.4, h, 0.4, "metal");
+      if (i) wires(root, line[i - 1], line[i]);
+    });
+  wires(root, lines[0][1], lines[1][0]);
+  wires(root, lines[0][3], lines[1][2]);
+
+  // Range lane and two full-height backstops.
+  cube(root, -65, 0.02, 13, 16, 0.045, 73, finish("slab", 0xc2c1b8, 5), false);
+  for (const [x, z, w, h, d] of [
+    [-74, 12, 0.7, 2.8, 76],
+    [-65, -26, 18, 4, 0.7],
+  ]) {
+    solid(x, z, w, h, d);
+    cube(root, x, h * 0.5, z, w, h, d, finish("bunker", 0xe8e1d2, 4.8));
+    cube(root, x, h, z, w + 0.18, 0.128, d + 0.21, 0x4c5757);
+  }
+  sign(root, "RANGE  /  50 M", -65, 3.14, -25.602, 9, 0.884);
+  for (let z = -20; z < 46; z += 10) {
+    cube(root, -65, 0.046, z, 14, 0.006, 0.093, 0xb5874f, false);
+    sign(root, String(50 - z) + " M", -73.6, 1.38, z, 1.58, 0.52, half);
+  }
+
+  harbour(root);
+  const roomsDetail = rooms.map((room) =>
+    fitOut(scene, room, colliders, solid),
   );
-  const dummy = new T.Object3D();
-  let count = 0;
-  for (let i = 0; i < 600 && count < 250; i++) {
-    const x = (random() - 0.5) * 182,
-      z = (random() - 0.5) * 190;
-    if (Math.abs(x) < 57 && Math.abs(z) < 76) continue;
-    dummy.position.set(x, terrainHeight(x, z) + 0.2, z);
-    dummy.rotation.y = random() * Math.PI;
-    dummy.scale.set(1 + random(), 0.5 + random(), 1 + random());
-    dummy.updateMatrix();
-    scrub.setMatrixAt(count++, dummy.matrix);
-  }
-  scrub.count = count;
-  root.add(scrub);
-  const points = POINTS.map((p) => {
-    const ring = new T.Mesh(
-      new T.RingGeometry(7.7, 8, 64),
-      new T.MeshBasicMaterial({
-        color: 0xdfcba0,
-        transparent: true,
-        opacity: 0.65,
-        side: T.DoubleSide,
-        depthWrite: false,
-      }),
+  const flora = vegetation(scene, colliders, rooms);
+  makeGround(scene, colliders, rain, clock);
+  const points = POINTS.map((p) => objective(root, p));
+  const selectDetail = batchScenery(root);
+  const selectPallets = batchScenery(pallets, crates);
+  const jeep = createJeep(scene, rain);
+  const airdrop = createAirdrop(scene);
+  colliders.push(...airdrop.drops.map((item) => item.collider));
+  const showers = createSquall(scene, colliders, clock);
+  const withScout = [...colliders, jeep.collider];
+  function indoors({ x, z }) {
+    return rooms.some(
+      (q) => x > q.minX && x < q.maxX && z > q.minZ && z < q.maxZ,
     );
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.set(p.x, 0.08, p.z);
-    root.add(ring);
-    const flag = new T.Group();
-    flag.position.set(p.x + 3.2, 0, p.z + 2.2);
-    root.add(flag);
-    tube(flag, 0, 2.5, 0, 0.055, 5, 0x536361);
-    const cloth = cube(
-      flag,
-      0.7,
-      4.4,
-      0,
-      1.4,
-      0.7,
-      0.035,
-      material(0xa9ac8d),
-      false,
-    );
-    return { ...p, ring, flag, cloth, owner: 0, progress: 0, contested: false };
-  });
-  const jeep = createJeep(scene);
-  // Batch static, untextured scenery by material. Animated flags, barrels and
-  // radar stay separate; collision geometry and source transforms are retained.
-  for (const d of destructibles) d.group.userData.dynamic = true;
-  for (const a of animated) a.group.userData.dynamic = true;
-  for (const p of points) p.flag.userData.dynamic = true;
-  batchStatic(root);
-  function update(time, dt) {
-    sea.material.uniforms.time.value = time;
-    for (const a of animated)
-      if (a.kind === "radar") a.group.rotation.y += dt * 0.18;
-    for (const p of points) {
-      const color =
-        p.owner === 1 ? 0x83d5c8 : p.owner === -1 ? 0xe59a7e : 0xdfcba0;
-      p.ring.material.color.setHex(color);
-      p.cloth.material = material(color);
-      p.cloth.rotation.y = Math.sin(time * 2) * 0.08;
-    }
   }
-  function reset() {
-    for (const item of destructibles) {
-      item.health = 45;
-      item.exploded = false;
-      item.group.visible = true;
-      item.collider.disabled = false;
+  function floorAt(point) {
+    const { x, z } = point;
+    if (indoors(point)) return "slab";
+    if (paved(x, z))
+      return Math.abs(x + 65) < 8.5 || Math.hypot(x - 38, z - 28) < 11.95
+        ? "slab"
+        : "pavement";
+    return grassCover(x, z) > 0.53 ? "grass" : "sand";
+  }
+  const tracks = createTracks(scene, { rain, floorAt, indoors });
+  function update(time, dt, camera, high) {
+    clock.value = time;
+    jeep.lights();
+    showers(!!rain.value, high);
+    selectDetail(camera, high);
+    selectPallets(camera, high, revision);
+    for (const detail of roomsDetail) detail(camera, high);
+    air.update(time, camera);
+    flora.update(time, camera, high);
+    dish.rotation.y += dt * 0.18;
+    for (const p of points) wave(p, time);
+  }
+  function reset(refresh) {
+    tracks.reset();
+    airdrop.reset(refresh);
+    for (const item of [...crates, ...destructibles]) {
+      if (item.collider.disabled) {
+        item.collider.disabled = false;
+        refresh(item.collider);
+      }
+      if (item.shade) {
+        item.shade.visible = true;
+        item.health = item.max;
+      } else {
+        item.health = 45;
+        item.exploded = false;
+        item.group.visible = true;
+      }
     }
+    revision++;
     for (const p of points) {
       p.owner = 0;
       p.progress = 0;
@@ -601,180 +575,113 @@ export function buildWorld(scene) {
   }
   return {
     root,
+    airdrop,
+    tracks,
+    forecast: air.forecast,
+    rain,
     colliders,
+    withScout,
+    indoors,
+    floorAt,
     destructibles,
     supplies,
     points,
     staticMap,
+    pallets,
+    crates,
+    openCrate,
     jeep,
-    sun,
+    sun: air.sun,
     update,
     reset,
   };
 }
 
-function batchStatic(root) {
-  root.updateMatrixWorld(true);
-  const groups = new Map();
-  root.traverse((m) => {
-    if (
-      !m.isMesh ||
-      m.isInstancedMesh ||
-      m.material.map ||
-      m.material.transparent ||
-      Array.isArray(m.material)
-    )
-      return;
-    for (let parent = m; parent && parent !== root; parent = parent.parent)
-      if (parent.userData.dynamic) return;
-    if (!groups.has(m.material)) groups.set(m.material, []);
-    groups.get(m.material).push(m);
-  });
-  for (const [mat, meshes] of groups) {
-    if (meshes.length < 2) continue;
-    const positions = [],
-      normals = [];
-    for (const mesh of meshes) {
-      const geo = mesh.geometry.index
-        ? mesh.geometry.toNonIndexed()
-        : mesh.geometry.clone();
-      geo.applyMatrix4(mesh.matrixWorld);
-      positions.push(...geo.attributes.position.array);
-      normals.push(...geo.attributes.normal.array);
-      geo.dispose();
-    }
-    const geo = new T.BufferGeometry();
-    geo.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
-    geo.setAttribute("normal", new T.Float32BufferAttribute(normals, 3));
-    geo.computeBoundingSphere();
-    const merged = new T.Mesh(geo, mat);
-    merged.castShadow = meshes.some((m) => m.castShadow);
-    merged.receiveShadow = true;
-    for (const mesh of meshes) mesh.parent.remove(mesh);
-    root.add(merged);
-  }
-}
-
-export function createSoldier(scene, team = 1, target = false) {
-  const group = new T.Group();
+function createJeep(scene, rain) {
+  const group = model("scout");
   scene.add(group);
-  const cloth = target ? 0x9d9279 : team === 1 ? 0x516f63 : 0x9b7560,
-    vest = target ? 0x777d68 : team === 1 ? 0x304d49 : 0x625e4e;
-  const torso = cube(group, 0, 1.16, 0, 0.58, 0.7, 0.35, cloth);
-  cube(group, 0, 1.19, -0.2, 0.51, 0.49, 0.12, vest);
-  cube(group, 0, 1.18, 0.22, 0.42, 0.5, 0.18, vest);
-  for (const x of [-0.16, 0.04, 0.2])
-    cube(group, x, 1.06, -0.3, 0.14, 0.2, 0.1, 0x6b7760);
-  ball(group, 0, 1.71, 0, 0.205, 0xbaa488);
-  const helmet = ball(group, 0, 1.82, 0, 0.235, vest);
-  helmet.scale.y = 0.145;
-  cube(group, 0, 1.73, -0.18, 0.31, 0.1, 0.09, 0x293e40);
-  cube(
-    group,
-    0.26,
-    1.47,
-    -0.01,
-    0.06,
-    0.12,
-    0.39,
-    team === 1 ? 0x7cc9bb : 0xd59b78,
-  );
-  const legs = [];
-  for (const x of [-0.17, 0.17]) {
-    const pivot = new T.Group();
-    pivot.position.set(x, 0.83, 0);
-    group.add(pivot);
-    cube(pivot, 0, -0.34, 0, 0.23, 0.65, 0.26, cloth);
-    cube(pivot, 0, -0.72, -0.08, 0.24, 0.22, 0.39, 0x303f3b);
-    legs.push(pivot);
-  }
-  const arms = [];
-  for (const x of [-0.41, 0.41]) {
-    const pivot = new T.Group();
-    pivot.position.set(x, 1.45, 0);
-    group.add(pivot);
-    cube(pivot, 0, -0.25, -0.06, 0.21, 0.48, 0.23, cloth);
-    cube(pivot, 0, -0.43, -0.21, 0.18, 0.18, 0.4, vest);
-    arms.push(pivot);
-  }
-  const gun = new T.Group();
-  gun.position.set(0.25, 1.15, -0.42);
-  group.add(gun);
-  cube(gun, 0, 0, 0, 0.16, 0.16, 0.65, 0x2d3d3c);
-  cube(gun, 0, 0.01, -0.47, 0.055, 0.055, 0.4, 0x344544);
-  cube(gun, 0, -0.16, 0.05, 0.1, 0.23, 0.13, 0x273836);
-  const muzzle = new T.Mesh(
-    new T.OctahedronGeometry(0.16),
-    new T.MeshBasicMaterial({ color: 0xffd497 }),
-  );
-  muzzle.position.set(0.25, 1.17, -1.12);
-  muzzle.visible = false;
-  group.add(muzzle);
-  const marker = new T.Mesh(
-    new T.OctahedronGeometry(0.075),
-    new T.MeshBasicMaterial({
-      color: team === 1 ? 0x99e4ce : 0xefaa88,
-      depthTest: false,
-    }),
-  );
-  marker.position.y = 2.25;
-  marker.renderOrder = 2;
-  marker.visible = team === 1;
-  group.add(marker);
-  // Keep limb pivots and transient signals separate, batch the rigid torso,
-  // helmet and rifle. This removes small draw-call bursts during fast turns.
-  for (const part of [...legs, ...arms, muzzle, marker])
-    part.userData.dynamic = true;
-  batchStatic(group);
-  return { group, torso, legs, arms, muzzle, marker };
-}
-
-function createJeep(scene) {
-  const group = new T.Group();
-  scene.add(group);
-  const wheels = [];
-  cube(group, 0, 0.76, 0, 2.3, 0.65, 4.1, 0x4b675a);
-  cube(group, 0, 1.16, -1.15, 2.15, 0.35, 1.5, 0x637869);
-  cube(group, 0, 0.45, 0, 1.65, 0.25, 4.4, 0x303d37);
-  for (const x of [-1.12, 1.12]) {
-    cube(group, x, 1.45, 0.3, 0.07, 0.85, 2.1, 0x465b52);
-    cube(group, x, 1.91, 0.3, 0.07, 0.08, 2.3, 0x465b52);
-    cube(group, x, 1.55, 1.3, 0.07, 0.85, 0.07, 0x465b52);
-  }
-  cube(group, 0, 1.94, 0.25, 2.3, 0.12, 2.4, 0x526c5e);
-  for (const x of [-0.58, 0.58]) {
-    cube(group, x, 1.04, 0.25, 0.7, 0.25, 0.8, 0x2a413b);
-    cube(group, x, 1.35, 0.65, 0.7, 0.55, 0.18, 0x2a413b);
-    ball(group, x, 0.96, -2.08, 0.19, 0xc9c69a);
-  }
-  for (const x of [-1.2, 1.2])
-    for (const z of [-1.28, 1.3]) {
-      const pivot = new T.Group();
-      pivot.position.set(x, 0.48, z);
-      group.add(pivot);
-      const wheel = new T.Mesh(cylinder, material(0x293630));
-      wheel.rotation.z = Math.PI / 2;
-      wheel.scale.set(0.5, 0.34, 0.5);
+  const wheels = [],
+    tyre = group.getObjectByName("wheel"),
+    turret = group.getObjectByName("turret");
+  tyre.parent.remove(tyre);
+  // Wheel pivots are separated from mirror transforms so steer never flips the tread.
+  for (const dir of sides)
+    for (const z of [-1.333, 1.331]) {
+      const pivot = subgroup(group, dir * 1.105, 0.491, z);
+      pivot.rotation.order = "YXZ";
+      const wheel = tyre.clone();
+      wheel.position.set(0, 0, 0);
+      if (dir > 0) wheel.rotation.y = Math.PI;
       pivot.add(wheel);
-      const hub = new T.Mesh(cylinder, material(0x80877a, 0.4));
-      hub.rotation.z = Math.PI / 2;
-      hub.scale.set(0.23, 0.36, 0.23);
-      pivot.add(hub);
       wheels.push(pivot);
     }
-  const turret = new T.Group();
-  turret.position.set(0, 2.05, 0.15);
-  group.add(turret);
-  tube(turret, 0, 0.1, 0, 0.12, 0.55, 0x263d38);
-  cube(turret, 0, 0.4, -0.2, 0.3, 0.22, 0.9, 0x34483f);
-  cube(turret, 0, 0.41, -0.95, 0.09, 0.09, 0.85, 0x263a36);
-  const flash = new T.Mesh(
-    new T.OctahedronGeometry(0.25),
-    new T.MeshBasicMaterial({ color: 0xffce7a }),
+  const spare = tyre.clone();
+  spare.position.set(0, 1.08, 2.142);
+  spare.rotation.y = half;
+  group.add(spare);
+  turret.rotation.order = "YXZ";
+  const flash = new T.Sprite(
+    new T.SpriteMaterial({
+      map: glowMap(),
+      color: 0xffae59,
+      transparent: true,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+    }),
   );
-  flash.position.set(0, 0.42, -1.45);
+  flash.scale.setScalar(0.64);
+  flash.position.set(0, 0.306, -1.46);
   flash.visible = false;
   turret.add(flash);
+  const footprint = subgroup(scene);
+  const tail = new T.MeshBasicMaterial({ toneMapped: false });
+  const backing = tail.clone();
+  const halo = new T.SpriteMaterial({
+    map: glowMap(),
+    color: 0xff1b08,
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+  });
+  // The tyre shadows and reflected tail lights lie flat even when the
+  // suspension pitches forward under braking.
+  const spill = new T.MeshBasicMaterial({
+    map: glowMap(),
+    color: 0xff270a,
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+  });
+  sign(group, "AF  07", 0, 0.48, 2.161, 0.58, 0.153, 0, "#20282c", "#f9e9b1");
+  for (const s of sides) {
+    const red = new T.Sprite(halo);
+    red.position.set(s * 0.838, 0.89, 2.23);
+    red.scale.set(0.97, 0.75, 1);
+    group.add(red);
+    cube(group, s * 0.838, 0.887, 2.202, 0.153, 0.062, 0.01, tail, false);
+    cube(group, s * 0.838, 0.77, 2.202, 0.153, 0.062, 0.01, backing, false);
+    const reflection = new T.Mesh(new T.PlaneGeometry(1.08, 2.89), spill);
+    reflection.rotation.x = -half;
+    reflection.position.set(s * 0.838, 0.017, 2.85);
+    footprint.add(reflection);
+    const label = subgroup(group, s * 1.053, 0.946, -0.064, s * half);
+    sign(label, "SC  /  07", 0, 0, 0, 0.45, 0.138, 0, "#4a4b38");
+    const light = new T.Sprite(
+      new T.SpriteMaterial({
+        map: glowMap(),
+        color: 0xffcb7d,
+        transparent: true,
+        depthWrite: false,
+        opacity: 0.61,
+        blending: T.AdditiveBlending,
+      }),
+    );
+    light.scale.setScalar(1.28);
+    light.position.set(s * 0.753, 0.911, -2.307);
+    group.add(light);
+  }
+  contact(footprint, 4.07, 6.43, 0.032, 0.86);
+  contact(footprint, 3.08, 5.11, 0.042, 0.71);
   const collider = box(10, 61, 2.7, 2.15, 4.5, 0, { surface: "metal" });
   const state = {
     group,
@@ -786,6 +693,9 @@ function createJeep(scene) {
     z: 61,
     yaw: 0,
     speed: 0,
+    steering: 0,
+    drift: 0,
+    braking: false,
     health: 250,
     destroyed: false,
     respawn: 0,
@@ -796,28 +706,52 @@ function createJeep(scene) {
       this.x = 10;
       this.z = 61;
       this.yaw = 0;
-      this.speed = 0;
+      this.speed = this.steering = this.drift = 0;
+      this.braking = false;
       this.health = 250;
       this.destroyed = false;
       this.respawn = 0;
-      this.heat = 0;
+      this.heat = this.cooldown = this.flashTime = 0;
+      this.overheated = false;
+      this.group.rotation.set(0, 0, 0);
+      turret.rotation.set(0, 0, 0, "YXZ");
+      for (const wheel of wheels) wheel.rotation.set(0, 0, 0, "YXZ");
+      flash.visible = false;
       this.group.visible = true;
       this.sync();
     },
+    lights() {
+      footprint.visible = !this.destroyed;
+      const reverse = this.speed < -0.4;
+      tail.color.setHex(this.braking ? 0xff3211 : 0x912008);
+      backing.color.setHex(reverse ? 0xefedcf : 0x300f09);
+      halo.opacity = this.braking ? 0.94 : 0.23;
+      spill.color.setHex(reverse ? 0xffedd7 : 0xff270a);
+      spill.opacity =
+        (reverse || this.braking ? 0.53 : 0.084) * (rain.value ? 1 : 0.38);
+    },
     sync() {
-      this.group.position.set(this.x, 0, this.z);
+      this.group.position.set(this.x, surfaceHeight(this.x, this.z), this.z);
       this.group.rotation.y = this.yaw;
+      footprint.position.copy(this.group.position);
+      footprint.rotation.y = this.yaw;
       const w =
           Math.abs(Math.cos(this.yaw)) * 2.7 +
           Math.abs(Math.sin(this.yaw)) * 4.5,
         d =
           Math.abs(Math.sin(this.yaw)) * 2.7 +
           Math.abs(Math.cos(this.yaw)) * 4.5;
-      Object.assign(this.collider, box(this.x, this.z, w, 2.15, d), {
-        disabled: this.destroyed,
-      });
+      Object.assign(
+        this.collider,
+        box(this.x, this.z, w, 2.15, d, this.group.position.y),
+        {
+          disabled: this.destroyed,
+        },
+      );
     },
   };
+  group.rotation.order = "YXZ";
   state.reset();
+  state.lights();
   return state;
 }

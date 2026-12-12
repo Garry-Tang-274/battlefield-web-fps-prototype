@@ -1,5 +1,24 @@
 # 更新记录 / Changelog
 
+## v0.3.0 — 雨后港区 / After the squall
+
+- 用三级细节的原创角色替换方块士兵。部署模型可旋转、缩放，护目镜反射实际港区。第一人称使用独立手套、走时腕表和五套装备，按住 I 检视，H 切换界面。
+- Three character meshes replace the block soldiers. Rotate or zoom the deployment portrait and see the harbour reflected in the visor. The first-person view has gloves, a working watch and five loadouts. Hold I to inspect; H toggles the HUD.
+- 加入 TIDE-01 刺绣与海岛肩章、低头可见的身体和随动作变化的全身投影。移动距离同步双腿、手持起伏、落脚声和脚印，车轮会留下连续车辙。
+- TIDE-01 stitching and a wave patch identify the player. Look down to see your body and full shadow. Movement drives the stride, held gear, footfalls and fading prints. Wheels leave continuous tracks.
+- 海岛加入可进入的气象站和机库、码头吊机、搁浅货轮、灯塔、山间海雾、风动植被、扫描道具、路面积水和近海倒影。部署前可选雨后或骤雨。高、均衡、性能优先三档画质分别控制渲染成本。
+- Explore the weather station and hangar, cranes, stranded freighter, lighthouse, misty peaks, swaying foliage, scanned props, puddles and coastal reflections. Choose clear skies after rain or a squall before deploying. Three quality presets control rendering cost.
+- SK-32 运输机交替向两处投放补给，加入开伞、落地、收伞、烟雾和领取。32 组木箱可破碎；碰撞和寻路随掩体变化。
+- The SK-32 alternates between two drop zones. Cargo deploys a canopy, lands, sheds the chute and signals with smoke. Breaking any of 32 crate stacks changes collision and navigation.
+- 侦察车加入朝向碰撞和湿地侧滑。转向不带动视角，按住 F 可平滑跟随车头。投掷物按半径扫掠，地坪高度与角色、落点和碎片对齐。
+- Scout movement now checks an oriented footprint and models wet slip. Steering leaves aim independent; hold F to align. Throwable sweeps include radius. Actors, impacts and debris use shared floor elevations.
+- 放宽出生点的出车弯道，AI 会给驶近的车辆让路。侦察车增加车顶编号、车尾行囊、刹车灯、倒车灯、速度和挡位显示。V 切换车外视角，镜头在墙前收近。修复部分步兵装备使车载射击无法连发的问题。
+- Widened the turn out of base and taught AI to make way for approaching vehicles. Added roof numbers, stowage, brake and reverse lights, speed and gear displays. Toggle the wall-aware chase camera with V. Fixed the turret inheriting the infantry loadout's trigger mode.
+- 重做原创音效。加入分材质脚步、室内混响、海浪、随位置变化的旋翼声、木板破裂声和空投提示。
+- Rebuilt the synthesized soundscape with surface-specific footsteps, room reflections, surf, moving rotor audio, breaking boards and cargo cues.
+- 统一海面反射和主场景的光源配置，预热瞄准和受击图层，减少转向海岸及首次交火时的长帧。保留 r3 的鼠标输入修复。随仓库附带压缩模型、材质、解码器、原创建模源码和素材来源。
+- Matched lighting layouts across ocean and world passes and warmed up aim and damage overlays to reduce stalls on the first coastal turn and first contact. Kept the r3 input fix. The repository includes compressed meshes, textures, decoders, original modelling sources and asset credits.
+
 ## v0.2.0 — 潮线行动 / Operation Breakwater
 
 ### 战斗 / Combat

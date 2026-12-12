@@ -2,8 +2,8 @@ import {
   WEAPONS,
   DEFAULT_SETTINGS,
   START_TICKETS,
-} from "./config.js?rev=20261028-r3";
-import { clamp, distance } from "./core.js?rev=20261028-r3";
+} from "./config.js?rev=20261213-r4";
+import { clamp, distance } from "./core.js?rev=20261213-r4";
 
 export const $ = (id) => document.getElementById(id);
 export const show = (id, on = true) => $(id).classList.toggle("hidden", !on);
@@ -22,9 +22,10 @@ export function readSettings() {
     ["hudScale", 0.85, 1.2],
   ])
     if (Number.isFinite(stored[key])) s[key] = clamp(stored[key], min, max);
-  for (const key of ["invertY", "rawInput", "hitSound", "showFps"])
+  for (const key of ["invertY", "rawInput", "hitSound", "showFps", "rain"])
     if (typeof stored[key] === "boolean") s[key] = stored[key];
-  if (["high", "low"].includes(stored.quality)) s.quality = stored.quality;
+  if (["high", "balanced", "low"].includes(stored.quality))
+    s.quality = stored.quality;
   if (
     matchMedia("(prefers-reduced-motion: reduce)").matches &&
     !("shake" in stored)
@@ -32,13 +33,6 @@ export function readSettings() {
     s.shake = 0;
   return s;
 }
-const paths = [
-  "M2 10h9V7h18v2h17v3H30v4h-4l-2-4h-6l-1 8h-5l1-8H8v4H2z",
-  "M5 8h24v2h10v3H27v5h-5l1-5h-6l-1 8h-4l1-8H5z",
-  "M1 9h44v2H23v4h-9l-2-3H7v5H1z",
-  "M1 10h18V6h12v3h16v2H30v3h-8v6h-4l1-8H9v4H1z",
-  "M12 6h23v7H24l-2 9h-7l2-10h-5z",
-];
 export class Interface {
   constructor(settings, callbacks) {
     this.settings = settings;
@@ -51,9 +45,10 @@ export class Interface {
     this.damageTime = 0;
     this.feed = [];
     this.map = $("minimap").getContext("2d");
+    this.map.scale(3, 3);
     $("loadoutOptions").innerHTML = WEAPONS.map(
       (w, i) =>
-        `<button class="loadout ${i === 0 ? "active" : ""}" data-weapon="${i}" aria-label="${w.name} ${w.zh} / ${w.en}" aria-pressed="${i === 0}"><small>0${i + 1}</small><svg viewBox="0 0 48 24" aria-hidden="true"><path d="${paths[i]}" fill="currentColor"/></svg></button>`,
+        `<button class="loadout ${i === 0 ? "active" : ""}" data-weapon="${i}" aria-label="${w.name} ${w.zh} / ${w.en}" aria-pressed="${i === 0}"><small>0${i + 1}</small><i style="--pose:${i * 25}%" aria-hidden="true"></i></button>`,
     ).join("");
     $("weaponSlots").innerHTML = WEAPONS.map(
       (w, i) =>
@@ -64,16 +59,26 @@ export class Interface {
         this.selectWeapon(Number(button.dataset.weapon));
         callbacks.uiSound();
       };
+    for (const button of document.querySelectorAll("[data-weather]")) {
+      button.onclick = () => {
+        settings.rain = button.dataset.weather === "squall";
+        this.saveSettings();
+        callbacks.weatherChanged();
+        callbacks.uiSound();
+      };
+    }
     for (const button of document.querySelectorAll("[data-mode]"))
       button.onclick = () => {
         this.mode = button.dataset.mode;
-        for (const b of document.querySelectorAll("[data-mode]"))
+        for (const b of document.querySelectorAll("[data-mode]")) {
           b.classList.toggle("active", b === button);
+          b.setAttribute("aria-pressed", String(b === button));
+        }
         $("difficulty").disabled = this.mode === "training";
         $("modeDescription").innerHTML =
           this.mode === "training"
-            ? "无敌人干扰，熟悉所有武器与载具。<br><span>Test every weapon and vehicle without incoming fire.</span>"
-            : "控制 A / B / C 据点，消耗敌方增援。<br><span>Hold the majority. Exhaust enemy tickets.</span>";
+            ? "自由练习，靶标倒下后自动复位。<br><span>Practice on resetting targets or try the scout.</span>"
+            : "守住三个据点中的两个，消耗敌方增援。<br><span>Hold two objectives to drain enemy tickets.</span>";
         callbacks.uiSound();
       };
     for (const id of [
@@ -120,6 +125,12 @@ export class Interface {
     this.syncSettings();
   }
   syncSettings() {
+    for (const button of document.querySelectorAll("[data-weather]")) {
+      button.setAttribute(
+        "aria-pressed",
+        String(this.settings.rain === (button.dataset.weather === "squall")),
+      );
+    }
     for (const [key, value] of Object.entries(this.settings)) {
       if (!$(key)) continue;
       if ($(key).type === "checkbox") $(key).checked = value;
@@ -144,7 +155,10 @@ export class Interface {
     $("loadoutName").textContent = w.name;
     $("loadoutType").textContent = `${w.zh} / ${w.en}`;
     $("weaponIndex").textContent = `0${i + 1} / 05`;
-    $("loadoutDescription").textContent = w.description;
+    const [zh, en] = w.description.split(" / ");
+    const translation = document.createElement("span");
+    translation.textContent = en;
+    $("loadoutDescription").replaceChildren(zh, translation);
     $("weaponBars").innerHTML = ["威力 / DMG", "射速 / RPM", "射程 / RNG"]
       .map(
         (label, j) =>
@@ -170,9 +184,104 @@ export class Interface {
           `<div class="objective-marker" id="marker${p.id}"><b>${p.id}</b><small>${p.name} / ${p.en}</small><span></span></div>`,
       )
       .join("");
+    this.markers = points.map((point) => ({
+      point,
+      el: $("marker" + point.id),
+      v: new window.THREE.Vector3(),
+    }));
   }
+  // Aim-sensitive graphics run at render cadence, not the roster's 30 Hz.
+  project(g, sight = null) {
+    const p = g.player;
+    const heading = Math.round((-p.yaw * 180) / Math.PI + 360) % 360;
+    if (this.heading !== heading) {
+      this.heading = heading;
+      const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+      const index = Math.round(heading / 45);
+      $("compass").innerHTML =
+        `${dirs[(index + 7) % 8]}　╎　${(heading + 330) % 360}　╎　<b>${dirs[index % 8]}　${heading}°</b>　╎　${(heading + 30) % 360}　╎　${dirs[(index + 1) % 8]}`;
+    }
+    const reticle = $("crosshair");
+    const h = innerHeight,
+      w = innerWidth;
+    if (sight || g.mode === "conquest") g.camera.updateMatrixWorld();
+    let aimX = 0,
+      aimY = 0;
+    if (sight) {
+      sight.project(g.camera);
+      aimX = 0.5 * w * sight.x;
+      aimY = -0.5 * h * sight.y;
+    }
+    if (sight || this.offsetSight) {
+      const offset = sight ? `${aimX.toFixed(1)}px ${aimY.toFixed(1)}px` : "";
+      reticle.style.translate = $("hitmarker").style.translate = offset;
+      this.offsetSight = !!sight;
+    }
+    reticle.style.setProperty(
+      "--gap",
+      `${4 + (1 - p.ads) * 5 + p.bloom * 450 + Math.hypot(p.vx, p.vz) * 0.6}px`,
+    );
+    reticle.classList.toggle("ads", p.ads > 0.6);
+    reticle.classList.toggle("reflex", p.weapon < 2 && p.ads > 0.6);
+    reticle.classList.toggle("turret", p.vehicle);
+    const scoped = p.weapon === 3 && p.ads > 0.85 && !p.vehicle;
+    show("scope", !p.dead && scoped);
+    show("crosshair", !p.dead && !scoped && p.inspect < 0.16);
+    show(
+      "objectiveMarkers",
+      g.mode === "conquest" && !scoped && !p.dead && p.inspect < 0.32,
+    );
+    if (g.mode !== "conquest" || scoped || p.dead) return;
+    for (const item of this.markers) {
+      const { point, v, el } = item;
+      v.set(point.x, 6.6, point.z).project(g.camera);
+      const d = distance(p, point);
+      item.visible =
+        v.z >= -1 &&
+        v.z < 1 &&
+        Math.abs(v.x) < 1 &&
+        Math.abs(v.y) < 0.97 &&
+        d > 7.85;
+      el.hidden = !item.visible;
+      if (!item.visible) continue;
+      item.x = w * 0.5 * (1 + v.x);
+      item.y = h * 0.5 * (1 - v.y);
+      item.dist = Math.round(d);
+    }
+    for (const item of this.markers) {
+      if (!item.visible) continue;
+      const { el, x, y, dist } = item;
+      let crowded = false,
+        occluded = false;
+      for (const other of this.markers) {
+        if (other === item || !other.visible || Math.abs(y - other.y) > 65)
+          continue;
+        const dx = Math.abs(x - other.x);
+        if (dx < 152) crowded = true;
+        if (dx < 40 && dist > other.dist) occluded = true;
+      }
+      const center = Math.hypot(x - w * 0.5 - aimX, y - h * 0.5 - aimY);
+      const short = crowded || center < 105 || p.ads > 0.25 || w < 900;
+      const dim = occluded || center < 29 || y < 128;
+      el.classList.toggle("compact", short);
+      el.style.opacity = dim
+        ? "0"
+        : p.ads > 0.25
+          ? ".32"
+          : center < 70
+            ? ".52"
+            : ".96";
+      el.style.transform = `translate3d(${x | 0}px,${y | 0}px,0) translate(-50%,-70%)`;
+      if (item.shown !== dist) {
+        item.shown = dist;
+        el.lastElementChild.textContent = dist + " m";
+      }
+    }
+  }
+
   message(text, seconds = 2.4) {
     $("message").textContent = text;
+    $("message").style.opacity = 1;
     this.messageTime = seconds;
   }
   score(text, seconds = 1.5) {
@@ -209,6 +318,30 @@ export class Interface {
     this.feed.push({ el, time: 5.5 });
     if (this.feed.length > 5) this.feed.shift().el.remove();
   }
+  // First-use raster pipelines for rings, clip paths and inset shadows can
+  // stall the GPU on the first aim or hit. Draw both HUD states underneath
+  // the loading screen before we allow input, without changing player state.
+  async warmHud(game, paint) {
+    const hud = $("hud");
+    hud.inert = true;
+    this.project(game);
+    this.update(0, game);
+    show("hud");
+    await paint();
+    await paint();
+    $("crosshair").classList.add("ads", "reflex");
+    this.hit();
+    this.damage(Math.PI / 4);
+    this.update(0, game);
+    show("scope");
+    await paint();
+    await paint();
+    show("hud", false);
+    this.reset();
+    this.project(game);
+    this.update(0, game);
+    hud.inert = false;
+  }
   reset() {
     this.messageTime = this.scoreTime = this.hitTime = this.damageTime = 0;
     for (const f of this.feed) f.el.remove();
@@ -221,6 +354,8 @@ export class Interface {
     this.scoreTime = Math.max(0, this.scoreTime - dt);
     this.hitTime = Math.max(0, this.hitTime - dt);
     this.damageTime = Math.max(0, this.damageTime - dt);
+    if (this.messageTime < 0.34)
+      $("message").style.opacity = this.messageTime / 0.34;
     if (!this.messageTime) $("message").textContent = "";
     $("scorePop").style.opacity = this.scoreTime > 0 ? "1" : "0";
     $("hitmarker").style.opacity = clamp(this.hitTime * 12, 0, 1);
@@ -294,16 +429,22 @@ export class Interface {
             : "";
     $("reloadStatus").querySelector("i").style.width =
       `${p.vehicle ? jeep.heat * 100 : reload * 100}%`;
-    $("crosshair").style.setProperty(
-      "--gap",
-      `${3 + (1 - p.ads) * 5 + p.bloom * 450 + Math.hypot(p.vx, p.vz) * 0.6}px`,
-    );
-    $("crosshair").classList.toggle("ads", p.ads > 0.6);
-    show(
-      "crosshair",
-      !p.dead && (p.vehicle || !(p.weapon === 3 && p.ads > 0.8)),
-    );
-    show("scope", !p.dead && p.weapon === 3 && p.ads > 0.85 && !p.vehicle);
+    $("hud").classList.toggle("mounted", p.vehicle);
+    show("bottomHint", !p.vehicle && (g.time < 16 || g.windowed));
+    show("vehicleControls", p.vehicle);
+    if (p.vehicle) {
+      $("driveBearing").style.transform = `rotate(${p.yaw - jeep.yaw}rad)`;
+      const speed = Math.round(jeep.speed * 3.6);
+      $("groundSpeed").textContent = Math.abs(speed);
+      $("driveGear").textContent = speed < 0 ? "R" : speed > 0 ? "D" : "N";
+      $("driveGear").classList.toggle("reverse", speed < 0);
+      $("scoutView").textContent = p.chase
+        ? g.windowed
+          ? "V 车内 / SEAT　Q 瞄准 / AIM"
+          : "V 车内 / SEAT　右键瞄准 / RMB AIM"
+        : "V 车外视角 / CHASE CAM";
+    }
+    show("weaponSlots", !p.vehicle);
     $("blueTickets").textContent = Math.max(0, Math.ceil(g.tickets.blue));
     $("redTickets").textContent = Math.max(0, Math.ceil(g.tickets.red));
     $("blueTicketBar").style.width =
@@ -316,33 +457,14 @@ export class Interface {
         : `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
     $("modeLabel").textContent =
       g.mode === "training" ? "自由靶场 / RANGE" : "据点争夺 / CONQUEST";
-    const degrees = ((((-p.yaw * 180) / Math.PI) % 360) + 360) % 360,
-      dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
-    $("compass").innerHTML =
-      `${dirs[(Math.round(degrees / 45) + 7) % 8]}　 ┊　 ${Math.round((degrees + 330) % 360)}　 ┊　 <b>${dirs[Math.round(degrees / 45) % 8]} ${Math.round(degrees)}°</b>　 ┊　 ${Math.round((degrees + 30) % 360)}　 ┊　 ${dirs[(Math.round(degrees / 45) + 1) % 8]}`;
     let capture = null;
     for (const point of g.world.points) {
       const badge = $("badge" + point.id);
       badge.className = `point-badge${point.owner === 1 ? " owned" : point.owner === -1 ? " enemy" : ""}${point.contested ? " contested" : ""}`;
       if (distance(p, point) < 8) capture = point;
       const marker = $("marker" + point.id);
-      marker.className = `objective-marker${point.owner === 1 ? " owned" : point.owner === -1 ? " enemy" : ""}`;
-      const v = new window.THREE.Vector3(point.x, 5.7, point.z).project(
-        g.camera,
-      );
-      marker.style.display =
-        v.z > 1 ||
-        v.x < -1.1 ||
-        v.x > 1.1 ||
-        v.y < -1 ||
-        v.y > 1 ||
-        g.mode === "training"
-          ? "none"
-          : "flex";
-      marker.style.left = `${(v.x * 0.5 + 0.5) * innerWidth}px`;
-      marker.style.top = `${(-v.y * 0.5 + 0.5) * innerHeight}px`;
-      marker.querySelector("span").textContent =
-        `${Math.round(distance(p, point))} m`;
+      marker.classList.toggle("owned", point.owner === 1);
+      marker.classList.toggle("enemy", point.owner === -1);
     }
     show("captureStatus", !!capture && !p.dead && g.mode !== "training");
     if (capture) {
@@ -363,7 +485,7 @@ export class Interface {
       const row = (b) =>
         `<div class="roster-row${b.you ? " you" : ""}"><span>${b.name}</span><b>${b.kills || 0}</b><b>${b.deaths || 0}</b><i>${b.alive ? "●" : "−"}</i></div>`;
       const you = {
-        name: "你 / YOU",
+        name: "TIDE-01 · 你 / YOU",
         kills: g.stats.kills,
         deaths: g.stats.deaths,
         alive: !p.dead,
@@ -420,46 +542,62 @@ export class Interface {
       s = 224,
       scale = 1.15,
       xy = (v) => v * scale + s / 2;
-    c.clearRect(0, 0, s, s);
-    c.fillStyle = "#163c44";
-    c.fillRect(0, 0, s, s);
-    c.fillStyle = "#576b5d";
+    c.drawImage(this.chart, 0, 0, s, s);
+    c.textAlign = "center";
+    c.lineWidth = 0.6;
+    c.fillStyle = "#dae9d85c";
+    c.font = "5.3px Arial";
+    for (let i = 0; i < 8; i++) {
+      c.fillText("ABCDEFGH"[i], 14 + 28 * i, 8);
+      c.fillText(String(i + 1), 5, 16 + 28 * i);
+    }
+    if (g.mode === "conquest") {
+      c.fillStyle = "#9becd7";
+      c.fillRect(xy(0) - 6, xy(75) - 1, 12, 1.6);
+      c.fillStyle = "#ff9373";
+      c.fillRect(xy(0) - 6, xy(-74) - 1, 12, 1.6);
+    } else
+      for (const target of g.targets) {
+        c.fillStyle = target.alive ? "#ffbc71" : "#c8c5ba";
+        c.fillRect(xy(target.x) - 1.8, xy(target.z) - 1.8, 3.6, 3.6);
+      }
+    c.fillStyle = "#c8a879ba";
+    for (const crate of g.world.crates) {
+      if (!crate.collider.disabled)
+        c.fillRect(xy(crate.x) - 1, xy(crate.z) - 1, 2, 2);
+    }
+    const player = g.player;
+    c.save();
+    c.translate(xy(player.x), xy(player.z));
+    c.rotate(-player.yaw);
+    const arc = Math.atan(
+      Math.tan((g.camera.fov * Math.PI) / 360) * g.camera.aspect,
+    );
+    const beam = c.createRadialGradient(0, 0, 0, 0, 0, 62);
+    beam.addColorStop(0, "#fff1caba");
+    beam.addColorStop(1, "#e6e5bb00");
     c.beginPath();
-    c.ellipse(s / 2, s / 2, 107, 114, 0, 0, Math.PI * 2);
+    c.moveTo(0, 0);
+    c.arc(0, 0, 62, -Math.PI * 0.5 - arc, -Math.PI * 0.5 + arc);
+    c.closePath();
+    c.fillStyle = beam;
     c.fill();
-    c.strokeStyle = "#bbd1b014";
-    c.lineWidth = 0.5;
-    for (let i = 0; i < 224; i += 28) {
-      c.beginPath();
-      c.moveTo(i, 0);
-      c.lineTo(i, 224);
-      c.moveTo(0, i);
-      c.lineTo(224, i);
-      c.stroke();
-    }
-    c.fillStyle = "#acb79644";
-    c.fillRect(xy(-5), xy(-70), 11 * scale, 142 * scale);
-    c.fillRect(xy(-52), xy(-16), 103 * scale, 8 * scale);
-    c.fillStyle = "#bcc3a78c";
-    for (const b of g.world.staticMap)
-      c.fillRect(
-        xy(b.minX),
-        xy(b.minZ),
-        (b.maxX - b.minX) * scale,
-        Math.max(1, (b.maxZ - b.minZ) * scale),
-      );
-    for (const p of g.world.points) {
-      c.strokeStyle =
-        p.owner === 1 ? "#8fdfcc" : p.owner === -1 ? "#f09c80" : "#e5ce9b";
-      c.lineWidth = 1;
-      c.beginPath();
-      c.arc(xy(p.x), xy(p.z), 10, 0, Math.PI * 2);
-      c.stroke();
-      c.fillStyle = c.strokeStyle;
-      c.textAlign = "center";
-      c.font = "bold 9px Arial";
-      c.fillText(p.id, xy(p.x), xy(p.z) + 3);
-    }
+    c.restore();
+    if (g.mode === "conquest")
+      for (const p of g.world.points) {
+        c.strokeStyle =
+          p.owner === 1 ? "#8fdfcc" : p.owner === -1 ? "#f09c80" : "#e5ce9b";
+        c.lineWidth = 1;
+        c.beginPath();
+        c.arc(xy(p.x), xy(p.z), 10, 0, Math.PI * 2);
+        c.fillStyle = "#071a20cd";
+        c.fill();
+        c.stroke();
+        c.fillStyle = c.strokeStyle;
+        c.textAlign = "center";
+        c.font = "bold 9px Arial";
+        c.fillText(p.id, xy(p.x), xy(p.z) + 3);
+      }
     for (const b of g.bots) {
       if (
         !b.alive ||
@@ -474,13 +612,55 @@ export class Interface {
     }
     const j = g.world.jeep;
     if (!j.destroyed) {
+      c.save();
+      c.translate(xy(j.x), xy(j.z));
+      c.rotate(-j.yaw);
       c.fillStyle = "#d3c69a";
-      c.fillRect(xy(j.x) - 2, xy(j.z) - 3, 4, 6);
+      if (player.vehicle) {
+        // The cone and centre arrow follow the player; cyan marks the nose.
+        c.beginPath();
+        c.moveTo(0, -13);
+        c.lineTo(-4, -8);
+        c.lineTo(4, -8);
+        c.closePath();
+        c.lineWidth = 1.4;
+        c.strokeStyle = "#071619";
+        c.stroke();
+        c.fillStyle = "#92e5d2";
+        c.fill();
+      } else {
+        c.fillRect(-2, -3, 4, 6);
+        c.fillStyle = "#eafacc";
+        c.fillRect(-1.8, -4.5, 3.6, 1);
+      }
+      c.restore();
     }
     for (const supply of g.world.supplies) {
       c.fillStyle = "#afcfab";
       c.font = "10px Arial";
       c.fillText("+", xy(supply.x), xy(supply.z) + 3);
+    }
+    for (const item of g.world.airdrop.drops) {
+      if (!item.load.visible) continue;
+      const x = xy(item.load.position.x),
+        y = xy(item.load.position.z);
+      c.save();
+      c.translate(x, y);
+      c.fillStyle = "#0c2529";
+      c.fillRect(-4, -4, 8, 8);
+      c.strokeStyle = "#ffc276";
+      c.lineWidth = 0.9;
+      c.strokeRect(-4, -4, 8, 8);
+      c.fillStyle = "#ffc276";
+      c.fillRect(-0.65, -2.7, 1.3, 5.4);
+      c.fillRect(-2.7, -0.65, 5.4, 1.3);
+      if (item.airborne) {
+        c.beginPath();
+        c.arc(0, -6, 5, Math.PI, Math.PI * 2);
+        c.closePath();
+        c.fill();
+      }
+      c.restore();
     }
     for (const grenade of g.grenades) {
       c.fillStyle = "#f6be71";
@@ -505,6 +685,9 @@ export class Interface {
     c.lineTo(0, 2);
     c.lineTo(4, 4);
     c.closePath();
+    c.lineWidth = 2;
+    c.strokeStyle = "#071619";
+    c.stroke();
     c.fill();
     c.restore();
   }

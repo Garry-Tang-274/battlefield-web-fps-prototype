@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   box,
   moveCircle,
+  moveScout,
+  yieldToPlayer,
   circleFree,
   rayBox,
   raySphere,
@@ -16,6 +18,7 @@ import {
   damp,
   rng,
   terrainHeight,
+  surfaceHeight,
 } from "../src/core.js";
 import { WEAPONS, FIXED_DT } from "../src/config.js";
 
@@ -57,6 +60,20 @@ test("rays choose the near face and report a usable bounce normal", () => {
   assert.equal(
     rayBox({ x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: 1 }, b, 10).distance,
     0,
+  );
+});
+test("swept props contact a wall or ground before a point ray", () => {
+  const wall = box(0, 0, 2, 3, 2);
+  const start = { x: 1.06, y: 2, z: 5 },
+    forward = { x: 0, y: 0, z: -1 };
+  assert.equal(castWorld(start, forward, [wall], 6), null);
+  const hit = castWorld(start, forward, [wall], 6, 0.11);
+  assert.equal(hit.collider, wall);
+  assert.ok(Math.abs(hit.distance - 3.89) < 1e-8);
+  assert.equal(wall.maxZ, 1);
+  assert.equal(
+    castWorld(start, { x: 0, y: -1, z: 0 }, [], 4, 0.11).distance,
+    1.89,
   );
 });
 test("closest wall wins regardless of collider array order", () => {
@@ -156,6 +173,108 @@ test("A* walks around a solid obstacle and all waypoints are collision-free", ()
   for (const p of path) assert.ok(circleFree(p.x, p.z, 0.6, [wall]));
   assert.ok(Math.hypot(path.at(-1).x - end.x, path.at(-1).z - end.z) < 2);
 });
+test("paths cannot pass through a thin post between two open cells", () => {
+  const post = box(0, 0, 0.32, 3, 0.32),
+    nav = createNav([post], 9, 3);
+  const from = { x: 0, z: 4.5 },
+    to = { x: 0, z: -4.5 };
+  // Put an obstacle exactly between nodes, not at a node centre.
+  const narrow = box(0, 1.5, 0.32, 2, 0.32);
+  const routes = createNav([narrow], 9, 3);
+  assert.equal(nav.cells[3 * nav.n + 3], 0);
+  assert.equal(routes.cells[3 * routes.n + 3], 1);
+  assert.equal(routes.cells[4 * routes.n + 3], 1);
+  for (const path of [routes.path(from, to), routes.route(from, to)]) {
+    assert.ok(path.some((p) => Math.abs(p.x) > 1));
+    let at = from;
+    for (const next of path) {
+      for (let i = 0; i < 100; i++) {
+        assert.ok(
+          circleFree(
+            at.x + ((next.x - at.x) * i) / 100,
+            at.z + ((next.z - at.z) * i) / 100,
+            0.43,
+            [narrow],
+          ),
+        );
+      }
+      at = next;
+    }
+  }
+});
+test("a parked vehicle diverts a route without getting baked into the static grid", () => {
+  const nav = createNav([], 16, 2),
+    vehicle = box(0, 0, 2.7, 2.15, 4.5);
+  const from = { x: 0, z: 10 },
+    to = { x: 0, z: -10 };
+  assert.ok(nav.route(from, to, vehicle).some((p) => Math.abs(p.x) >= 2));
+  vehicle.disabled = true;
+  assert.deepEqual(nav.route(from, to, vehicle), [to]);
+});
+test("breaking and restoring cover reopens exactly the affected lanes", () => {
+  const cover = box(0, 0, 6, 1.1, 0.45),
+    gate = box(0, 3, 7, 1.1, 0.45);
+  const nav = createNav([cover, gate], 12, 2);
+  const from = { x: 0, z: 8 },
+    to = { x: 0, z: -6 };
+  for (const b of [cover, gate, cover, gate]) {
+    b.disabled = !b.disabled;
+    nav.refresh(b);
+    const fresh = createNav([cover, gate], 12, 2);
+    assert.deepEqual(nav.cells, fresh.cells);
+    for (const [a, c] of [
+      [from, to],
+      [to, from],
+    ]) {
+      assert.deepEqual(nav.path(a, c), fresh.path(a, c));
+      assert.equal(
+        nav.route(a, c).length === 1,
+        !!(cover.disabled && gate.disabled),
+      );
+    }
+  }
+});
+test("scout clears a narrow lane lengthwise but not sideways", () => {
+  const walls = [box(-1.65, 0, 0.4, 3, 10), box(1.65, 0, 0.4, 3, 10)];
+  const p = { x: 0, z: 0, yaw: 0 };
+  moveScout(p, 0, -2, 0, walls);
+  assert.ok(Math.abs(p.z + 2) < 1e-10);
+  moveScout(p, 0, 0, Math.PI / 2, walls);
+  assert.ok(p.yaw < 0.2);
+  const rail = box(0, -6, 10, 1, 0.1);
+  const hit = moveScout(p, 0, -12, 0, [...walls, rail]);
+  assert.equal(hit.hitZ, rail);
+  assert.ok(p.z >= -3.71);
+  rail.disabled = true;
+  moveScout(p, 0, -6, 0, [...walls, rail]);
+  assert.ok(p.z < -9);
+});
+test("stationary bots clear an approaching or reversing scout before contact", () => {
+  for (const speed of [19, -7]) {
+    const scout = { yaw: Math.PI / 2, speed };
+    const player = { x: Math.sign(speed) * 16, z: 0, vehicle: true };
+    const bot = { id: 2, x: 0, z: 0 };
+    for (let n = 0; n < (120 * 20) / Math.abs(speed); n++) {
+      player.x -= speed * FIXED_DT;
+      const oldZ = bot.z;
+      yieldToPlayer(bot, player, scout, [], FIXED_DT);
+      assert.ok(Math.abs(bot.z - oldZ) <= 4.31 * FIXED_DT);
+      if (Math.abs(player.x) <= 2.68) assert.ok(Math.abs(bot.z) >= 1.74);
+    }
+  }
+});
+test("yielding respects walls and resolves side contact without a moving route", () => {
+  const scout = { yaw: 0, speed: 0 },
+    p = { x: 0, z: 0, vehicle: true };
+  const bot = { id: 1, x: 1.65, z: 1 };
+  yieldToPlayer(bot, p, scout, [], FIXED_DT);
+  assert.ok(Math.abs(bot.x - 1.74) < 1e-8);
+  const post = box(2.24, 1, 0.12, 4, 1);
+  scout.speed = -6;
+  for (let n = 0; n < 20; n++) yieldToPlayer(bot, p, scout, [post], FIXED_DT);
+  assert.ok(circleFree(bot.x, bot.z, 0.43, [post]));
+  assert.ok(bot.x < 2);
+});
 test("navigation rejects a completely blocked arena", () => {
   const nav = createNav([box(0, 0, 100, 3, 100)], 12, 2);
   assert.deepEqual(nav.path({ x: 0, z: 0 }, { x: 8, z: 8 }), []);
@@ -175,6 +294,15 @@ test("procedural layout random source is reproducible", () => {
     assert.equal(v, b());
     assert.ok(v >= 0 && v < 1);
   }
+});
+test("decks support actors, decals and swept objects at the same elevation", () => {
+  const p = { x: 38, y: 2, z: 28 };
+  assert.equal(terrainHeight(p.x, p.z), 0);
+  assert.equal(surfaceHeight(p.x, p.z), 0.124);
+  const h = castWorld(p, { x: 0, y: -1, z: 0 }, [], 2, 0.11, surfaceHeight);
+  assert.ok(Math.abs(h.distance - (2 - 0.124 - 0.11)) < 1e-9);
+  assert.equal(surfaceHeight(-65, 44), 0.046);
+  assert.equal(surfaceHeight(0, 68), 0);
 });
 test("playable corners remain above the sea", () => {
   for (const x of [-83, 0, 83])

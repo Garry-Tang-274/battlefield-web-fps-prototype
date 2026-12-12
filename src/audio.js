@@ -1,4 +1,70 @@
-import { clamp } from "./core.js?rev=20261028-r3";
+import { clamp, rng } from "./core.js?rev=20261213-r4";
+
+// Each report has a brittle onset, overlapping noisy bands and the early
+// reflections from the quayside. Bake the short events in advance so a
+// whole squad can play them without allocating many live filters per shot.
+// Columns: body (Hz), brightness, decay (s), gain and slapback delay (s).
+const reports = {
+  rifle: [146, 0.75, 0.34, 0.92, 0.079],
+  smg: [192, 0.91, 0.235, 0.76, 0.063],
+  shotgun: [93, 0.54, 0.53, 1.16, 0.098],
+  sniper: [106, 0.89, 0.67, 1.18, 0.124],
+  pistol: [233, 0.93, 0.28, 0.8, 0.092],
+  turret: [117, 0.58, 0.44, 1.07, 0.088],
+};
+
+function reportBank(seed, sampleRate) {
+  function voice([pitch, bright, decay, level, slap]) {
+    const length = Math.ceil((decay + (slap + 0.007) * 2.52) * sampleRate);
+    const buffer = new AudioBuffer({ numberOfChannels: 1, length, sampleRate });
+    const row = buffer.getChannelData(0);
+    const w = (2 * Math.PI * pitch * (0.95 + seed() * 0.1)) / sampleRate;
+    const offset = Math.round((slap + seed() * 0.007) * sampleRate);
+    const second = Math.round(offset * (1.63 + seed() * 0.2));
+    const third = Math.round(offset * 2.51);
+    let lp = 0,
+      bp = 0,
+      mid = 0,
+      soft = 0,
+      air = 0;
+    let bass = 1,
+      body = 1,
+      snap = 1,
+      tail = 0;
+    const fade = (seconds) => Math.exp(-1 / (seconds * sampleRate));
+    const a = fade(decay * 0.136),
+      b = fade(decay * 0.091),
+      c = fade(0.009);
+    for (let i = 0; i < Math.floor(decay * sampleRate); i++) {
+      const noise = seed() * 2 - 1;
+      mid += (noise - mid) * (0.16 + 0.31 * bright);
+      soft += (noise - soft) * 0.077;
+      air += (noise - air) * 0.67;
+      // Damped resonator excited by a noisy burst, not a pitched kick.
+      bp += w * (noise - lp - bp * 0.52);
+      lp += w * bp;
+      const transient = (air - soft) * snap * (0.94 + bright);
+      const crunch = (mid - soft) * body * 1.67 + (9 * lp + soft) * bass;
+      const attack = Math.min(1, i / (sampleRate * 0.00055));
+      const dry = level * attack * Math.tanh(transient + crunch);
+      row[i] += dry;
+      tail += (dry - tail) * 0.32;
+      row[i + offset] += tail * 0.297;
+      row[i + second] -= tail * 0.153;
+      row[i + third] += tail * 0.072;
+      bass *= a;
+      body *= b;
+      snap *= c;
+    }
+    return buffer;
+  }
+  return Object.fromEntries(
+    Object.entries(reports).map(([id, profile]) => [
+      id,
+      [voice(profile), voice(profile), voice(profile)],
+    ]),
+  );
+}
 
 // Original, layered Web Audio synthesis. No samples or network requests.
 export class BattlefieldAudio {
@@ -7,13 +73,92 @@ export class BattlefieldAudio {
     this.volume = 0.65;
     this.listener = { x: 0, y: 0, z: 0, yaw: 0 };
     this.voices = 0;
+    this.lastPass = -1;
     this.active = false;
+  }
+  // These free-running loops do not require an output device. Build them
+  // during loading; the Web Audio source handles the device sample rate.
+  prepare() {
+    if (!window.AudioBuffer) return;
+    const seed = rng(431),
+      sampleRate = 48000;
+    // Two decorrelated beds: wind-driven spray and resonant drops on metal.
+    const shower = new AudioBuffer({
+      numberOfChannels: 2,
+      length: sampleRate * 3,
+      sampleRate,
+    });
+    for (let ch = 0; ch < 2; ch++) {
+      const v = shower.getChannelData(ch);
+      let air = 0;
+      for (let i = 0; i < v.length; i++) {
+        air += (seed() * 2 - 1 - air) * 0.237;
+        v[i] = air * 0.64;
+      }
+      // Reuse the short decay envelope instead of evaluating a fresh
+      // exponential for every sample of every drop.
+      const env = Float32Array.from(
+        { length: Math.round(0.026 * sampleRate) },
+        (_, i) => Math.exp((-267 * i) / sampleRate),
+      );
+      for (let j = 0; j < 682; j++) {
+        const start = Math.floor(seed() * v.length),
+          gain = 0.164 + 0.42 * seed() ** 4;
+        const pitch = 680 + 3180 * seed();
+        for (let k = 0; k < env.length; k++) {
+          const t = k / sampleRate;
+          v[(start + k) % v.length] +=
+            gain * env[k] * (0.5 * Math.sin(t * pitch * 6.283) + seed() - 0.5);
+        }
+      }
+    }
+    // A seamless two-second loop. Two slightly different rotor rates produce
+    // a slow beat. The moving source only updates three parameters at runtime.
+    const loop = new AudioBuffer({
+      numberOfChannels: 1,
+      length: sampleRate * 2,
+      sampleRate,
+    });
+    const a = loop.getChannelData(0);
+    let rumble = 0,
+      buzz = 0;
+    for (let i = 0; i < a.length; i++) {
+      const t = (i / sampleRate) * Math.PI * 2;
+      const pulse =
+        (0.5 + 0.5 * Math.cos(17.5 * t)) ** 5 +
+        0.74 * (0.5 + 0.5 * Math.cos(17 * t)) ** 6;
+      const air = seed() * 2 - 1;
+      rumble += (air - rumble) * 0.035;
+      buzz += (air - buzz) * 0.145;
+      a[i] =
+        (0.34 + pulse) *
+          (0.85 * rumble +
+            0.35 * buzz +
+            0.14 * Math.sin(t * 51) +
+            0.067 * Math.sin(t * 87.5)) +
+        0.073 * Math.sin(132 * t) +
+        0.019 * Math.sin(557 * t + 0.4 * Math.sin(t * 3));
+    }
+    this.beds = { shower, loop, reports: reportBank(seed, sampleRate) };
+  }
+  // A gesture can open the output device before the subsequent click.
+  // No sources are connected until the player actually deploys.
+  prime() {
+    if (this.device || !this.beds) return;
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (AudioContext) {
+      try {
+        this.device = new AudioContext({ latencyHint: "interactive" });
+      } catch {
+        this.device = null;
+      }
+    }
   }
   async unlock() {
     if (!this.ctx) {
-      const AudioContext = window.AudioContext || window.webkitAudioContext;
-      if (!AudioContext) return false;
-      this.ctx = new AudioContext();
+      this.prime();
+      if (!this.device) return false;
+      this.ctx = this.device;
       const c = this.ctx;
       this.master = c.createGain();
       this.master.gain.value = this.volume;
@@ -38,6 +183,8 @@ export class BattlefieldAudio {
         last = (last + 0.02 * white) / 1.02;
         data[i] = white * 0.7 + last * 3;
       }
+      this.buildSoundstage();
+      this.forecast(this.squall);
       this.ambience = c.createGain();
       this.ambience.gain.value = 0.045;
       this.ambience.connect(this.master);
@@ -49,7 +196,34 @@ export class BattlefieldAudio {
       low.frequency.value = 380;
       wind.connect(low);
       low.connect(this.ambience);
+      const gust = c.createOscillator(),
+        gustDepth = c.createGain();
+      gust.frequency.value = 0.118;
+      gustDepth.gain.value = 97;
+      gust.connect(gustDepth);
+      gustDepth.connect(low.frequency);
+      gust.start();
       wind.start();
+      this.surf = c.createGain();
+      this.surf.gain.value = 0;
+      this.surf.connect(this.master);
+      const swell = c.createOscillator(),
+        depth = c.createGain();
+      swell.frequency.value = 0.164;
+      depth.gain.value = 284;
+      const foam = c.createBiquadFilter(),
+        wash = c.createBufferSource();
+      foam.type = "lowpass";
+      foam.frequency.value = 663;
+      wash.buffer = this.noise;
+      wash.loop = true;
+      wash.playbackRate.value = 0.719;
+      swell.connect(depth);
+      depth.connect(foam.frequency);
+      wash.connect(foam);
+      foam.connect(this.surf);
+      swell.start();
+      wash.start();
       this.engine = c.createOscillator();
       this.engine.type = "sawtooth";
       this.engine.frequency.value = 35;
@@ -71,6 +245,95 @@ export class BattlefieldAudio {
       return false;
     }
   }
+  buildSoundstage() {
+    const c = this.ctx;
+    // Short, asymmetric early returns followed by a filtered outdoor tail.
+    // One shared stereo impulse for the entire scene, never on UI sounds.
+    const seed = rng(169);
+    const impulse = c.createBuffer(
+      2,
+      Math.round(c.sampleRate * 1.15),
+      c.sampleRate,
+    );
+    for (let ch = 0; ch < 2; ch++) {
+      const row = impulse.getChannelData(ch);
+      let hf = 0;
+      for (let i = 0; i < row.length; i++) {
+        const t = i / c.sampleRate;
+        hf += (seed() * 2 - 1 - hf) * (0.47 - 0.24 * t);
+        row[i] =
+          hf *
+          Math.exp(-5.42 * t) *
+          Math.min(1, Math.max(0, t - 0.023) * 19) *
+          0.126;
+      }
+      for (const t of [0.027, 0.048, 0.089, 0.126, 0.235]) {
+        row[Math.round(c.sampleRate * (t + 0.009 * seed()))] =
+          0.53 * Math.exp(-t * 6.5);
+      }
+    }
+    const echo = c.createConvolver();
+    echo.normalize = false;
+    echo.buffer = impulse;
+    this.wet = c.createGain();
+    this.wet.gain.value = 0.147;
+    this.wet.connect(echo);
+    echo.connect(this.master);
+    this.cabin = false;
+    const { shower, loop } = this.beds;
+    const noise = c.createBufferSource();
+    noise.buffer = shower;
+    noise.loop = true;
+    this.rainGain = c.createGain();
+    this.rainGain.gain.value = 0;
+    this.damper = c.createBiquadFilter();
+    this.damper.type = "lowpass";
+    this.damper.frequency.value = 6400;
+    noise.connect(this.damper);
+    this.damper.connect(this.rainGain);
+    this.rainGain.connect(this.master);
+    noise.start();
+
+    this.rotor = c.createBufferSource();
+    this.rotor.buffer = loop;
+    this.rotor.loop = true;
+    this.lift = c.createGain();
+    this.lift.gain.value = 0;
+    this.azimuth = c.createStereoPanner();
+    this.rotor.connect(this.lift);
+    this.lift.connect(this.azimuth);
+    this.azimuth.connect(this.master);
+    this.rotor.start();
+    this.lastFlight = null;
+  }
+  flyover(position) {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    if (!position) {
+      if (this.lastFlight) this.lift.gain.setTargetAtTime(0, now, 0.095);
+      this.lastFlight = null;
+      return;
+    }
+    const { x, y, z, yaw } = this.listener;
+    const dx = position.x - x,
+      dz = position.z - z;
+    const d = Math.hypot(dx, dz, position.y - y);
+    const elapsed = now - (this.lastFlight?.time ?? 0);
+    if (this.lastFlight && elapsed < 0.024) return;
+    const radial =
+      this.lastFlight && elapsed < 0.15
+        ? clamp((d - this.lastFlight.distance) / elapsed, -48, 48)
+        : 0;
+    this.lastFlight = { time: now, distance: d };
+    const pan = (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / Math.max(1, d);
+    this.azimuth.pan.setTargetAtTime(pan, now, 0.042);
+    this.rotor.playbackRate.setTargetAtTime(342 / (342 + radial), now, 0.085);
+    this.lift.gain.setTargetAtTime(
+      (this.cabin ? 0.19 : 0.58) / (1 + (d / 51) ** 2),
+      now,
+      0.076,
+    );
+  }
   setVolume(value) {
     this.volume = clamp(value, 0, 1);
     if (this.master)
@@ -87,12 +350,41 @@ export class BattlefieldAudio {
     if (this.ctx?.state === "running") this.ctx.suspend();
     this.active = false;
   }
-  setListener(p, yaw) {
-    Object.assign(this.listener, { x: p.x, y: p.y, z: p.z, yaw });
+  forecast(wet) {
+    this.squall = wet;
+    if (this.rainGain)
+      this.rainGain.gain.setTargetAtTime(
+        wet ? 0.164 : 0,
+        this.ctx.currentTime,
+        0.18,
+      );
   }
-  engineSpeed(speed, on) {
+  setListener(p, yaw, inside = false) {
+    Object.assign(this.listener, { x: p.x, y: p.y, z: p.z, yaw });
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
+    if (inside !== this.cabin) {
+      this.cabin = inside;
+      this.damper.frequency.setTargetAtTime(inside ? 980 : 6400, now, 0.104);
+      this.wet.gain.setTargetAtTime(inside ? 0.34 : 0.147, now, 0.135);
+      this.ambience.gain.setTargetAtTime(inside ? 0.014 : 0.045, now, 0.25);
+    }
+    if (!this.lastSurf || now - this.lastSurf > 0.19) {
+      const edge = clamp((Math.hypot(p.x, p.z) - 47) / 53, 0, 1);
+      this.surf.gain.setTargetAtTime(
+        inside ? 0 : edge * edge * 0.155,
+        now,
+        0.45,
+      );
+      this.lastSurf = now;
+    }
+  }
+  engineSpeed(speed, on) {
+    if (!this.ctx || (!on && !this.driving)) return;
+    const now = this.ctx.currentTime;
+    if (on === this.driving && now - this.engineUpdate < 0.024) return;
+    this.driving = on;
+    this.engineUpdate = now;
     this.engine.frequency.setTargetAtTime(32 + Math.abs(speed) * 3, now, 0.12);
     this.engineGain.gain.setTargetAtTime(
       on ? 0.025 + Math.abs(speed) * 0.002 : 0,
@@ -100,7 +392,7 @@ export class BattlefieldAudio {
       0.15,
     );
   }
-  bus(position, volume = 1) {
+  bus(position, volume = 1, worldSound = !!position) {
     if (!this.ctx || this.ctx.state !== "running" || this.voices > 52)
       return null;
     const c = this.ctx,
@@ -131,6 +423,7 @@ export class BattlefieldAudio {
     gain.connect(low);
     low.connect(pan);
     pan.connect(this.master);
+    if (worldSound) pan.connect(this.wet);
     this.voices++;
     return {
       input: gain,
@@ -156,6 +449,7 @@ export class BattlefieldAudio {
       f = c.createBiquadFilter(),
       env = c.createGain();
     source.buffer = this.noise;
+    source.loop = true;
     source.playbackRate.value = rate;
     f.type = type;
     f.frequency.value = filter;
@@ -201,48 +495,69 @@ export class BattlefieldAudio {
     source.addEventListener("ended", bus.close, { once: true });
   }
   gun(kind, position = null) {
-    const bus = this.bus(position, position ? 0.7 : 0.8);
+    const bus = this.bus(position, position ? 0.57 : 0.72, true);
     if (!bus) return;
-    const now = this.ctx.currentTime;
-    const k = {
-      rifle: [0.24, 150, 1.05, 3000],
-      smg: [0.17, 180, 0.78, 3600],
-      shotgun: [0.45, 100, 1.4, 1900],
-      sniper: [0.5, 85, 1.35, 2400],
-      pistol: [0.22, 190, 0.85, 4000],
-      turret: [0.3, 110, 1.05, 2400],
-    }[kind] || [0.24, 150, 1, 3000];
-    this.noiseBurst(bus, now, 0.032, k[2] * 0.75, 8500, "highpass");
-    this.tone(bus, now, k[0] * 0.7, k[1], 35, k[2] * 0.75, "triangle");
-    this.noiseBurst(
-      bus,
-      now,
-      k[0],
-      k[2],
-      k[3],
-      "lowpass",
-      0.92 + Math.random() * 0.16,
-    );
-    this.noiseBurst(bus, now + 0.055, k[0] * 0.9, k[2] * 0.17, 900, "bandpass");
-    const tail = this.noiseBurst(bus, now + 0.1, k[0] * 1.6, k[2] * 0.11, 750);
-    this.finish(bus, tail);
+    const bank = this.beds.reports[kind] || this.beds.reports.rifle;
+    const event = this.ctx.createBufferSource();
+    event.buffer = bank[Math.floor(Math.random() * bank.length)];
+    event.playbackRate.value = 0.965 + Math.random() * 0.07;
+    event.connect(bus.input);
+    this.finish(bus, event);
+    event.onended = () => event.disconnect();
+    event.start();
   }
   step(surface = "sand", sprint = false, position = null) {
-    const bus = this.bus(position, sprint ? 0.19 : 0.13);
+    const bus = this.bus(
+      position,
+      position ? 0.105 : sprint ? 0.204 : 0.148,
+      true,
+    );
     if (!bus) return;
-    const t = this.ctx.currentTime;
-    this.tone(bus, t, 0.065, surface === "metal" ? 180 : 95, 45, 0.45);
+    const hard = surface === "pavement" || surface === "slab",
+      brush = surface === "grass";
+    const t = this.ctx.currentTime,
+      rate = 0.89 + Math.random() * 0.235;
+    this.tone(
+      bus,
+      t,
+      hard ? 0.095 : 0.082,
+      (hard ? 154 : 96) * rate,
+      41,
+      hard ? 0.59 : 0.37,
+    );
+    this.noiseBurst(bus, t, 0.106, 0.52, hard ? 3120 : 1010, "lowpass", rate);
+    if (brush)
+      this.noiseBurst(bus, t + 0.013, 0.19, 0.24, 4360, "bandpass", rate);
+    // A thin splash under the heel, followed by the lighter toe release.
+    if (this.squall && !this.cabin && surface !== "slab") {
+      this.noiseBurst(bus, t + 0.009, 0.074, 0.51, 5830, "highpass", rate);
+      this.noiseBurst(bus, t + 0.071, 0.122, 0.32, 3340, "bandpass", rate);
+    }
+    if (surface === "slab")
+      this.tone(bus, t + 0.021, 0.093, 610 * rate, 235, 0.088, "triangle");
     this.finish(
       bus,
       this.noiseBurst(
         bus,
-        t,
-        0.12,
-        surface === "sand" ? 0.7 : 0.5,
-        surface === "sand" ? 1600 : 3800,
-        "lowpass",
-        0.9 + Math.random() * 0.2,
+        t + 0.052,
+        0.163,
+        hard ? 0.14 : 0.43,
+        brush ? 3300 : 1720,
+        "bandpass",
+        rate,
       ),
+    );
+  }
+  pass(position) {
+    if (!this.ctx || this.ctx.currentTime - this.lastPass < 0.19) return;
+    const b = this.bus(position, 0.25);
+    if (!b) return;
+    const t = (this.lastPass = this.ctx.currentTime);
+    this.noiseBurst(b, t, 0.026, 0.66, 4900, "highpass");
+    this.tone(b, t + 0.012, 0.068, 1440, 382, 0.143, "triangle");
+    this.finish(
+      b,
+      this.noiseBurst(b, t + 0.011, 0.123, 0.29, 1990, "bandpass", 0.88),
     );
   }
   reload(stage = 0) {
@@ -251,6 +566,43 @@ export class BattlefieldAudio {
     const t = this.ctx.currentTime;
     this.tone(b, t, 0.06, stage ? 1100 : 650, 200, 0.12, "square");
     this.finish(b, this.noiseBurst(b, t, 0.12, 0.75, 2300, "highpass"));
+  }
+  touchdown(position) {
+    const b = this.bus(position, 0.74);
+    if (!b) return;
+    const t = this.ctx.currentTime;
+    this.tone(b, t, 0.39, 118, 34, 0.81);
+    this.noiseBurst(b, t, 0.35, 0.95, 1130, "lowpass");
+    this.noiseBurst(b, t + 0.101, 0.13, 0.48, 2130, "bandpass");
+    for (const at of [0.29, 0.49]) this.tone(b, t + at, 0.124, 917, 917, 0.167);
+    this.finish(b, this.noiseBurst(b, t + 0.59, 0.38, 0.106, 2145, "highpass"));
+  }
+  breakWood(position) {
+    const b = this.bus(position, 0.46);
+    if (!b) return;
+    const t = this.ctx.currentTime;
+    this.tone(b, t, 0.24, 155, 51, 0.51);
+    this.noiseBurst(b, t, 0.162, 1.05, 1260, "bandpass");
+    for (const at of [0.017, 0.051, 0.096, 0.295, 0.456, 0.555]) {
+      this.noiseBurst(
+        b,
+        t + at,
+        0.079,
+        0.38,
+        1180 + 2200 * Math.random(),
+        "bandpass",
+      );
+      this.tone(
+        b,
+        t + at,
+        0.066,
+        410 + Math.random() * 220,
+        129,
+        0.13,
+        "triangle",
+      );
+    }
+    this.finish(b, this.noiseBurst(b, t + 0.62, 0.19, 0.17, 1180, "highpass"));
   }
   impact(surface, position) {
     const b = this.bus(position, 0.18);
@@ -273,9 +625,24 @@ export class BattlefieldAudio {
     const b = this.bus(position, 1.1);
     if (!b) return;
     const t = this.ctx.currentTime;
-    this.tone(b, t, 0.8, 90, 24, 1.3);
-    this.noiseBurst(b, t, 0.7, 1.5, 1600);
-    this.finish(b, this.noiseBurst(b, t + 0.05, 1.8, 0.55, 420));
+    this.tone(b, t, 0.64, 86, 28, 0.82);
+    this.noiseBurst(b, t, 0.15, 0.86, 3460, "bandpass");
+    this.noiseBurst(b, t + 0.006, 0.78, 2.17, 1530);
+    this.noiseBurst(b, t + 0.038, 1.31, 1.12, 500);
+    this.noiseBurst(b, t + 0.093, 0.77, 0.59, 820, "bandpass");
+    // Debris and a second, softer rumble come back across the apron.
+    for (let i = 0; i < 6; i++) {
+      const at = 0.104 + Math.random() * 0.616;
+      this.noiseBurst(
+        b,
+        t + at,
+        0.082 + Math.random() * 0.087,
+        0.18 * (1 - at),
+        1360 + Math.random() * 2810,
+        "bandpass",
+      );
+    }
+    this.finish(b, this.noiseBurst(b, t + 0.23, 2.09, 0.89, 330));
   }
   confirm(kill = false, head = false) {
     const b = this.bus(null, 0.22);

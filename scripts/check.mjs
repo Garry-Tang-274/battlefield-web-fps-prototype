@@ -1,3 +1,4 @@
+import { checkArt } from "./check-art.mjs";
 import fs from "node:fs";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
@@ -34,13 +35,28 @@ for (const file of fs
 }
 const html = fs.readFileSync(path.join(root, "index.html"), "utf8"),
   ids = [...html.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]);
+const { version } = JSON.parse(
+  fs.readFileSync(path.join(root, "package.json"), "utf8"),
+);
+const config = fs.readFileSync(path.join(root, "src/config.js"), "utf8");
+if (
+  !config.includes(`export const VERSION = "${version}"`) ||
+  !html.includes(`v${version} / ${build}`)
+) {
+  failed = true;
+  console.error("Mismatched client version or loading-screen revision");
+}
 if (new Set(ids).size !== ids.length) {
   failed = true;
   console.error("Duplicate HTML ids");
 }
 for (const match of html.matchAll(/(?:src|href)="([^"#]+)"/g)) {
   if (/^(https?:|data:|\.\/)/.test(match[1])) continue;
-  if (match[1].startsWith("src/") && !match[1].endsWith(`?rev=${build}`)) {
+  if (
+    (match[1].startsWith("src/") ||
+      match[1].startsWith("assets/breakwater.")) &&
+    !match[1].endsWith(`?rev=${build}`)
+  ) {
     failed = true;
     console.error("Stale entry revision:", match[1]);
   }
@@ -53,7 +69,20 @@ if (/https?:\/\//.test(html.match(/<script[\s\S]*$/)?.[0] || "")) {
   failed = true;
   console.error("Runtime scripts must be local");
 }
-if (failed) process.exit(1);
-console.log(
-  "Source syntax, module graph, release revisions, page assets and DOM ids: OK",
-);
+const css = fs.readFileSync(path.join(root, "src/style.css"), "utf8");
+for (const [, url] of css.matchAll(/url\(["']?([^"')]+)["']?\)/g)) {
+  if (/^(data:|#|%23)/.test(url)) continue;
+  if (
+    !url.endsWith(`?rev=${build}`) ||
+    !fs.existsSync(path.resolve(root, "src", url.split("?")[0]))
+  ) {
+    failed = true;
+    console.error("Missing or stale CSS asset:", url);
+  }
+}
+checkArt(root);
+if (failed) process.exitCode = 1;
+else
+  console.log(
+    "Source syntax, module graph, release revisions, page assets and DOM ids: OK",
+  );

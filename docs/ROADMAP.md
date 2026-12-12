@@ -1,25 +1,19 @@
 # 路线图 / Roadmap
 
-## 已完成：可反复游玩的单人据点战 / Complete: replayable solo conquest
+## 已发布的玩法 / Playable now
 
-v0.2.0 已实现部署、五武器战斗、碰撞、手雷、程序化音效、双方 AI、三个据点、侦察车、补给、重部署、战况与结算。附带靶场、设置保存、输入回归测试和静态在线入口。
+v0.3 在 v0.2 的单人 6 对 6 据点战和自由靶场上，加入了可检视的三维装备、可进入的两处室内空间、两套天气、轮换空投、可破碎木箱、车身碰撞与空间声场。详见[更新记录](../CHANGELOG.md)和[实测记录](PLAYTEST.md)。
 
-v0.2.0 implements deployment, five-weapon combat, collision, grenades, synthesized audio, opposing AI teams, three objectives, a scout, resupply, redeployment, scoreboard and results. It also includes a firing range, saved settings, input regression tests and a static web entry point.
+v0.3 builds on solo 6-v-6 conquest and the firing range with inspectable equipment, two furnished interiors, two weather presets, alternating supply drops, breakable crates, oriented vehicle collision and spatial audio. See the [changelog](../CHANGELOG.md) and [playtest record](PLAYTEST.md).
 
-## 下一步：深化现有玩法 / Next: deepen the current loop
+## 下一步 / Next
 
-- 在玩家实测的基础上继续调整武器与鼠标输入；保留可对比的版本和异常输入记录。
-- 改进 AI 的门口通行、协同攻防和掩体探头行为。
-- 增加风格一致的第二张地图、战场细节和更多可交互掩体。
-- 将现有自动化检查接入完整的浏览器 CI。
+1. **先看帧时间 / Frame pacing.** 在更多中端显卡上记录第一次部署、大幅转向和首次交火时的长帧，区分加载停顿和输入跳变。Measure first deployment, fast turns and first contact on more midrange hardware. Separate frame stalls from jumps in camera angle.
+2. **打磨动作和协同 / Animation and teamwork.** 改进近距离动作衔接、穿门和小队协同，让 AI 在据点进攻与防守间做出更有差异的选择。Improve close-up transitions, doorway movement and squad decisions about advancing or holding.
+3. **扩展战场 / Another battlefield.** 用现有材质、建模工具与导航规则制作布局不同的第二张地图。Reuse the material library, modelling tools and route checks for a second map with a distinct layout.
 
-- Tune weapons and mouse input against real playtests, retaining comparable builds and abnormal-input traces.
-- Improve AI doorway traversal, coordinated objective play and cover peeking.
-- Add a second coherent map, environmental detail and additional interactive cover.
-- Integrate the existing automated checks into full browser CI.
+## 需要独立设计的项目 / Separate projects
 
-## 独立的后续项目 / Separate future projects
+联网多人需要权威服务器和同步架构。可驾驶飞行载具需要飞行控制和更大的活动空间。触屏设备需要新的控制方案。现有运输机自动执行补给航线。
 
-联网多人需要权威服务器、同步与安全设计；飞行载具需要独立的飞行和关卡设计；移动端需要完整触控方案。这些不是当前版本里尚未接通的按钮。
-
-Online multiplayer needs an authoritative server, synchronization and security design. Aircraft need dedicated flight and level design, and mobile play needs a complete touch scheme. These are future projects rather than disconnected controls in the current build.
+Online multiplayer needs authoritative servers and synchronization. Piloted aircraft would need flight controls and a larger play space. Touchscreens require another control scheme. The current aircraft flies an automated supply route.

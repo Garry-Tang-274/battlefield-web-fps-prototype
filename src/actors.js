@@ -1,0 +1,681 @@
+import {
+  loadout,
+  model,
+  glowMap,
+  canvasMap,
+  srgb,
+  maps,
+} from "./art.js?rev=20261213-r4";
+import { contact } from "./ground.js?rev=20261213-r4";
+import {
+  group,
+  cube,
+  tube,
+  material,
+  sign,
+  sides,
+} from "./scenery.js?rev=20261213-r4";
+import { clamp, damp } from "./core.js?rev=20261213-r4";
+
+const T = window.THREE;
+const variants = new Map();
+function teamFinish(base, team) {
+  if (team === 1 && base.name !== "patch") return base;
+  const id = base.id + "/" + team;
+  if (!variants.has(id)) {
+    const m = base.clone();
+    // Three r128 does not preserve these shader hooks in Material.clone.
+    m.onBeforeCompile = base.onBeforeCompile;
+    m.customProgramCacheKey = base.customProgramCacheKey;
+    if (base.name === "patch") {
+      m.color.setRGB(...(team === 1 ? [0.58, 0.94, 1.03] : [4.7, 0.31, 0.122]));
+      m.emissive.copy(srgb(team === 1 ? 0x113436 : 0x762b0f));
+    } else if (base.name === "canvas" || base.name === "camo") {
+      m.color.setRGB(1.79, 1.02, 0.81);
+    } else if (base.name === "visor") m.color.setRGB(0.28, 0.76, 0.9);
+    variants.set(id, m);
+  }
+  return variants.get(id);
+}
+
+function makeRig(parent, team, close, lead = false) {
+  const rig = model(lead ? "lead" : close ? "operator" : "patrol");
+  parent.add(rig);
+  rig.traverse((m) => {
+    if (m.isMesh) m.material = teamFinish(m.material, team);
+  });
+  const at = (name) => rig.getObjectByName(name);
+  const torso = group(rig, 0, 0.91, 0),
+    jack = group(torso, 0, -0.91, 0);
+  const head = at("head"),
+    carrier = group(jack, 0, 1.44, -0.078),
+    arms = group(carrier, 0, -1.44, 0.078);
+  const carried = at("carried");
+  jack.add(at("chest"), head);
+  arms.add(carried);
+  const left = at("sleeveL"),
+    compact = at("sleeveShort");
+  if (lead) arms.add(compact);
+  if (close) arms.add(left, at("sleeveR"));
+  const legs = ["L", "R"].map((side) => ({
+    upper: at("hip" + side),
+    lower: at("knee" + side),
+    foot: at("boot" + side),
+  }));
+  return { rig, torso, carrier, carried, arms, head, left, compact, legs };
+}
+
+// The sound cue and the two legs use distance, not a timer. During stance
+// the inverse displacement of the ankle cancels the body's forward travel.
+export const stepLength = 1.126;
+// The collision capsule and hit volumes stay simulation-owned.
+function animateLegs(
+  rig,
+  phase,
+  amount,
+  forward = 1,
+  lateral = 0,
+  sink = 0,
+  strideLength = stepLength,
+) {
+  const bob = sink + amount * (0.077 + 0.024 * Math.cos(phase * 2 - 1.76));
+  rig.torso.position.y = 0.906 - bob;
+  for (let i = 0; i < 2; i++) {
+    const sign = i ? 1 : -1;
+    const leg = rig.legs[i],
+      hip = 0.905 - bob;
+    const cycle = (phase / (2 * Math.PI) + i * 0.5) % 1,
+      contact = Math.min(0.29, 0.33 / strideLength);
+    const flight = clamp((cycle - contact) / (1 - contact), 0, 1);
+    const lift = Math.sin(flight * Math.PI);
+    const swing =
+      2 *
+      strideLength *
+      (contact * 0.5 - cycle + flight * flight * (3 - 2 * flight));
+    const rest = rig.firstPerson ? 0.089 - sign * 0.157 : sign * 0.078;
+    const stride = rest * (1 - amount) + swing * amount * forward;
+    const out = swing * 0.82 * amount * lateral + 0.031 * sign * (1 - amount);
+    const height =
+      hip -
+      lift * (0.241 + 0.132 * Math.cos(Math.PI * flight)) * amount * (1 - sink);
+    const lean = Math.atan2(out, height),
+      drop = Math.hypot(height, out);
+    const length = Math.min(0.905, Math.hypot(stride, drop)),
+      axis = Math.atan2(stride, drop);
+    const a =
+      axis +
+      Math.acos(
+        clamp(
+          (length * length + 0.415 ** 2 - 0.492 ** 2) / (0.83 * length),
+          -1,
+          1,
+        ),
+      );
+    const b =
+      axis -
+      Math.acos(
+        clamp(
+          (length * length + 0.492 ** 2 - 0.415 ** 2) / (0.984 * length),
+          -1,
+          1,
+        ),
+      );
+    const knee = 0.415 * Math.cos(a),
+      sole = knee + 0.492 * Math.cos(b);
+    leg.upper.position.y = hip;
+    leg.upper.rotation.set(a - 0.067, 0, lean, "ZXY");
+    leg.lower.position.set(
+      sign * 0.139 + Math.sin(lean) * knee,
+      hip - knee * Math.cos(lean),
+      -0.415 * Math.sin(a),
+    );
+    leg.lower.rotation.set(b + 0.079, 0, lean, "ZXY");
+    // Independent ankle pivots keep the sole planted during the support
+    // phase. The trailing heel only rotates while it is in the air.
+    leg.foot.position.set(
+      sign * 0.154 + Math.sin(lean) * sole,
+      hip - sole * Math.cos(lean),
+      -0.415 * Math.sin(a) - 0.492 * Math.sin(b),
+    );
+    leg.foot.rotation.set(
+      lift * amount * (-0.38 + 1.29 * swing) * forward,
+      -sign * 0.146 - 0.31 * lateral * amount,
+      0,
+    );
+  }
+}
+
+const markerGeo = new T.OctahedronGeometry(0.061);
+const markerMat = new T.MeshBasicMaterial({
+  color: 0x86f0e3,
+  toneMapped: false,
+});
+// Stamp the actual boot once at the start of its support phase. Distance
+// LOD changes do not restart a step or leave two prints at the same spot.
+function footfalls(stamp) {
+  let previous = -1;
+  return (rig, phase, grounded = true) => {
+    const step = Math.floor(phase / Math.PI);
+    if (grounded && previous >= 0 && step > previous)
+      stamp(rig.legs[step % 2].foot);
+    previous = grounded ? step : -1;
+  };
+}
+export function createSoldier(scene, team, stamp) {
+  const contactStep = footfalls(stamp);
+  const body = group(scene);
+  const close = makeRig(body, team, true),
+    far = makeRig(body, team, false);
+  const marker = new T.Mesh(markerGeo, markerMat);
+  marker.position.y = 2.16;
+  marker.visible = team === 1;
+  body.add(marker);
+  const muzzle = new T.Sprite(
+    new T.SpriteMaterial({
+      color: 0xffba69,
+      map: glowMap(),
+      transparent: true,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+    }),
+  );
+  muzzle.scale.setScalar(0.48);
+  muzzle.position.set(0.067, 1.42, -1.01);
+  muzzle.visible = false;
+  body.add(muzzle);
+  const occlusion = contact(body, 1.4, 0.93, 0.028, 0.74);
+  let amount = 0,
+    forward = 1,
+    side = 0,
+    engagement = 0;
+  function pose(bot, time, dt, camera) {
+    const d2 = body.position.distanceToSquared(camera.position);
+    const near = d2 < (close.rig.visible ? 27 : 23) ** 2;
+    close.rig.visible = near;
+    far.rig.visible = !near;
+    occlusion.visible = d2 < 60 ** 2;
+    const active = near ? close : far;
+    amount = damp(amount, bot.moving ? 1 : 0, 13, dt);
+    const t = (bot.walk * Math.PI) / stepLength,
+      look = time * 1.78 + bot.id;
+    const c = Math.cos(bot.yaw),
+      s = Math.sin(bot.yaw);
+    forward = damp(forward, -bot.motionX * s - bot.motionZ * c, 15, dt);
+    side = damp(side, bot.motionX * c - bot.motionZ * s, 15, dt);
+    engagement = damp(engagement, bot.target ? 1 : 0, 8, dt);
+    animateLegs(active, t, amount, forward, side);
+    contactStep(active, t);
+    active.torso.rotation.set(
+      -0.113 * amount * forward - 0.049 * engagement + Math.sin(look) * 0.014,
+      Math.sin(t) * 0.106 * amount + 0.136 * side * amount,
+      0.044 * Math.cos(t) * amount - 0.127 * side * amount,
+    );
+    active.head.rotation.y =
+      Math.sin(look * 0.63) * 0.21 * (bot.target ? 0.17 : 1) -
+      active.torso.rotation.y * 0.7;
+    const inclination = bot.target
+      ? Math.atan2(
+          bot.target.y - bot.y,
+          Math.max(1, Math.hypot(bot.target.x - bot.x, bot.target.z - bot.z)),
+        )
+      : 0;
+    active.head.rotation.x = 0.035 * Math.sin(look) - 0.02 + inclination;
+    active.head.rotation.z = -active.torso.rotation.z * 0.69;
+    const rest = -0.178 * (1 - engagement) - active.torso.rotation.x;
+    const reload =
+      bot.reloadTime > 0 ? Math.sin((Math.PI * bot.reloadTime) / 2.4) : 0;
+    active.carrier.rotation.set(
+      rest +
+        inclination -
+        reload * 0.58 +
+        bot.flash * 1.72 +
+        0.033 * Math.cos(t * 2) * amount,
+      -active.torso.rotation.y * 0.89,
+      reload * 0.47 - 0.07 * amount,
+    );
+    if (muzzle.visible) {
+      muzzle.position.set(0.062, 1.426, -1.004);
+      active.arms.updateWorldMatrix(true, false);
+      active.arms.localToWorld(muzzle.position);
+      body.worldToLocal(muzzle.position);
+    }
+  }
+  function fall(bot, time) {
+    const rig = close.rig.visible ? close : far;
+    const ease = T.MathUtils.smoothstep;
+    const sink = ease(time, 0, 0.43),
+      tilt = ease(time, 0.07, 0.57);
+    const bounce =
+      Math.sin(Math.max(0, time - 0.51) * 22) *
+      Math.exp(-Math.max(0, time - 0.51) * 8);
+    const side = bot.id % 2 ? 1 : -1;
+    rig.torso.position.y = 0.862 - 0.681 * sink + 0.083 * bounce;
+    rig.torso.rotation.set(
+      0.053 + 1.39 * tilt - 0.084 * bounce,
+      0.34 * side * tilt,
+      -0.22 * side * tilt,
+    );
+    rig.head.rotation.set(-0.29 * tilt, -0.54 * side * tilt, 0.21 * tilt);
+    rig.carrier.rotation.set(-0.51 * tilt, 0.41 * side * tilt, 0.23 * tilt);
+    for (let i = 0; i < 2; i++) {
+      const leg = rig.legs[i],
+        sign = i === 1 ? 1 : -1;
+      const a = sink * (sign === side ? 2.13 : 1.84);
+      const b = tilt * (sign === side ? 0.63 : 1.1);
+      leg.upper.position.y = rig.torso.position.y;
+      leg.upper.rotation.set(a - 0.07, -sign * 0.18 * tilt, 0);
+      leg.lower.position.set(
+        sign * (0.139 + 0.071 * tilt),
+        rig.torso.position.y - 0.415 * Math.cos(a),
+        -0.415 * Math.sin(a),
+      );
+      leg.lower.rotation.set(b + 0.079, -sign * 0.18 * tilt, 0);
+      leg.foot.position.set(
+        sign * (0.154 + 0.14 * tilt),
+        Math.max(0.018, leg.lower.position.y - 0.492 * Math.cos(b)),
+        leg.lower.position.z - 0.492 * Math.sin(b),
+      );
+      leg.foot.rotation.set(0.7 * tilt, -sign * 0.52 * tilt, 0);
+    }
+    occlusion.scale.set(1, 1 + 1.91 * tilt, 1);
+  }
+  function reset() {
+    contactStep(null, 0, false);
+    amount = side = engagement = 0;
+    forward = 1;
+    occlusion.scale.setScalar(1);
+    muzzle.visible = false;
+  }
+  return { group: body, muzzle, marker, pose, fall, reset };
+}
+
+// The portrait and the player's cast shadow share the same selected silhouette.
+function equip(rig) {
+  rig.carried.visible = false;
+  const gear = loadout.map((key, i) => {
+    const prop = model(key);
+    prop.scale.setScalar(i === 4 ? 1.12 : 0.88);
+    prop.position.set(0.096, 1.427, i === 4 ? -0.419 : -0.47);
+    prop.rotation.y = 0.119;
+    rig.arms.add(prop);
+    return prop;
+  });
+  return (index) => {
+    rig.left.visible = index !== 4;
+    rig.compact.visible = index === 4;
+    rig.left.scale.z = index === 1 ? 0.89 : 1;
+    gear.forEach((p, i) => {
+      p.visible = i === index;
+    });
+  };
+}
+
+export function createPlayerBody(scene, stamp) {
+  const contactStep = footfalls(stamp);
+  const body = group(scene);
+  const rig = makeRig(body, 1, true, true);
+  rig.firstPerson = true;
+  const select = equip(rig);
+  const contactShade = contact(body, 1.16, 0.88, 0.017, 0.63);
+  // The foreground pass already renders the hands. Cast the head and arms
+  // into the sun's depth map, but keep them out of the eye-level camera.
+  const caster = new T.MeshBasicMaterial({
+    colorWrite: false,
+    depthWrite: false,
+  });
+  for (const part of [rig.head, rig.carrier])
+    part.traverse((m) => {
+      if (m.isMesh) m.material = caster;
+    });
+  let jump = 0,
+    stride = 0,
+    forward = 0,
+    side = 0;
+  function reset() {
+    body.visible = false;
+    contactStep(null, 0, false);
+    jump = stride = forward = side = 0;
+  }
+  function pose(player, dt, shadows) {
+    if (player.dead || player.vehicle) {
+      reset();
+      return;
+    }
+    const { x, y, z, yaw, pitch, eye, vx, vz, grounded, sprint, gait, ads } =
+      player;
+    body.visible = true;
+    const s = Math.sin(yaw),
+      c = Math.cos(yaw);
+    const speed = Math.hypot(vx, vz);
+    const low = clamp((1.7 - eye) / 0.62, 0, 1);
+    jump = damp(jump, grounded ? 0 : 1, grounded ? 24 : 11, dt);
+    stride = damp(stride, Math.min(1, speed / 3.4), 15, dt);
+    if (speed > 0.05) {
+      forward = damp(forward, (-vx * s - vz * c) / speed, 16, dt);
+      side = damp(side, (vx * c - vz * s) / speed, 16, dt);
+    }
+    // Keep the vest behind the eye even at the widest field of view.
+    // Crouching shifts the hips back instead of pushing the camera forward.
+    const offset = 0.385 + low * 0.15;
+    body.position.set(x + s * offset, y + jump * 0.124, z + c * offset);
+    body.rotation.y = yaw;
+    contactShade.visible = grounded;
+    animateLegs(
+      rig,
+      gait,
+      stride * (1 - 0.7 * jump),
+      forward,
+      side,
+      0.377 * low + 0.124 * jump + 0.032 * (1 - stride),
+      player.strideLength,
+    );
+    contactStep(rig, gait, grounded);
+    rig.torso.rotation.set(
+      0.026 - 0.066 * sprint - 0.223 * low,
+      Math.sin(gait) * stride * 0.067,
+      -0.086 * stride * side,
+    );
+    rig.head.rotation.x = 0.54 * pitch - rig.torso.rotation.x;
+    rig.carrier.rotation.set(
+      0.8 * pitch -
+        rig.torso.rotation.x -
+        0.2 * (1 - ads) -
+        0.38 * sprint +
+        player.recoil -
+        (player.reloadTime > 0 ? 0.38 : 0),
+      -rig.torso.rotation.y,
+      -0.11 * sprint - 0.34 * player.inspect,
+    );
+    rig.head.visible = rig.carrier.visible = shadows;
+    select(player.weapon);
+  }
+  reset();
+  return { reset, pose };
+}
+
+// Capture the actual apron once per forecast. A curved, amber-coated lens
+// reflects this cube as the user rotates the model, not a painted highlight.
+function visorProbe(head) {
+  const target = new T.WebGLCubeRenderTarget(256, {
+    encoding: T.sRGBEncoding,
+    generateMipmaps: true,
+    minFilter: T.LinearMipmapLinearFilter,
+  });
+  const probe = new T.CubeCamera(0.11, 1040, target);
+  probe.position.set(15.04, 1.66, 40.42);
+  probe.rotation.y = 0.661;
+  head.traverse((obj) => {
+    if (!obj.isMesh || obj.material.name !== "visor") return;
+    const m = (obj.material = obj.material.clone());
+    m.envMapIntensity = 0.77;
+    m.roughness = 0.183;
+    m.customProgramCacheKey = () => "amber lens";
+    m.onBeforeCompile = (s) => {
+      s.uniforms.quay = { value: target.texture };
+      s.uniforms.specks = { value: maps.get("wear") };
+      s.fragmentShader =
+        "uniform samplerCube quay; uniform sampler2D specks;\n" +
+        s.fragmentShader.replace(
+          "gl_FragColor = vec4( outgoingLight, diffuseColor.a );",
+          `
+          vec3 ray=reflect(-normalize(vViewPosition),normal);
+          vec3 colour=textureCube(quay,ray).rgb;
+          float edge=pow(1.-max(0.,dot(normalize(vViewPosition),normal)),2.);
+          vec3 coat=mix(vec3(1.,.533,.21),vec3(.232,.443,.61),min(1.,edge*2.45));
+          float speck=texture2D(specks,ray.xy*.63).g;
+          vec3 mirror=pow(colour,vec3(2.56))*coat*1.57;
+          outgoingLight=outgoingLight*.287+mirror+vec3(.11,.086,.056)*speck;
+          gl_FragColor = vec4(outgoingLight,1.);
+        `,
+        );
+    };
+  });
+  let last;
+  return (renderer, world) => {
+    if (last === world.environment) return;
+    const shadow = renderer.shadowMap;
+    const { autoUpdate, needsUpdate } = shadow;
+    shadow.autoUpdate = shadow.needsUpdate = false;
+    probe.update(renderer, world);
+    shadow.autoUpdate = autoUpdate;
+    shadow.needsUpdate = needsUpdate;
+    last = world.environment;
+  };
+}
+
+// The live selection uses the same articulated rig and equipment as the match,
+// but a separate camera: changing the presentation never changes player aim.
+export function createPortrait(environment, control) {
+  const scene = new T.Scene();
+  scene.environment = environment;
+  const camera = new T.PerspectiveCamera(32, 1, 0.04, 10);
+  const body = group(scene);
+  const hero = makeRig(body, 1, true, true);
+  const capture = visorProbe(hero.head);
+  const select = equip(hero);
+  animateLegs(hero, 0, 0);
+  const key = new T.DirectionalLight(srgb(0xffdfb1), 2.42);
+  key.position.set(-2.4, 3.15, 1.58);
+  key.target.position.y = 1.2;
+  key.castShadow = true;
+  key.shadow.mapSize.set(1536, 1536);
+  Object.assign(key.shadow.camera, {
+    left: -1.15,
+    right: 1.15,
+    bottom: -1.15,
+    top: 1.15,
+    near: 1.4,
+    far: 5.5,
+  });
+  key.shadow.camera.updateProjectionMatrix();
+  key.shadow.bias = -0.00012;
+  key.shadow.normalBias = 0.0016;
+  const fill = new T.DirectionalLight(srgb(0xadcde6), 0.86);
+  fill.position.set(0.6, 0.14, 3.1);
+  const rim = new T.DirectionalLight(srgb(0xaddcff), 4.6);
+  rim.position.set(2.8, 1.93, -2.71);
+  const edge = new T.DirectionalLight(srgb(0xffbe73), 3.48);
+  edge.position.set(-1.6, 1.36, -3.1);
+  scene.add(key, key.target, fill, rim, edge);
+
+  let dragging = null,
+    origin = 0,
+    turn = 0,
+    target = 0,
+    zoom = 0,
+    zoomTarget = 0;
+  function angle(value) {
+    target = value;
+    const deg =
+      Math.round(((((target * 180) / Math.PI) % 360) + 360) % 360) % 360;
+    control.setAttribute("aria-valuenow", String(deg));
+  }
+  control.addEventListener("pointerdown", (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    control.focus({ preventScroll: true });
+    dragging = e.pointerId;
+    control.setPointerCapture(e.pointerId);
+    origin = e.clientX - target * 107;
+  });
+  control.addEventListener("pointermove", (e) => {
+    if (e.pointerId === dragging) angle((e.clientX - origin) / 107);
+  });
+  control.addEventListener("lostpointercapture", () => {
+    dragging = null;
+  });
+  control.addEventListener(
+    "wheel",
+    (event) => {
+      if (innerWidth <= 950 || event.ctrlKey) return;
+      event.preventDefault();
+      const delta = event.deltaMode === 0 ? event.deltaY : event.deltaY * 21;
+      zoomTarget = clamp(zoomTarget - delta * 0.0025, 0, 1);
+    },
+    { passive: false },
+  );
+  function reset() {
+    zoomTarget = 0;
+    angle(Math.round(target / (Math.PI * 2)) * Math.PI * 2);
+  }
+  control.addEventListener("dblclick", reset);
+  control.addEventListener("keydown", (e) => {
+    if (e.key === "Home" || e.key === "Enter") reset();
+    else if (e.key === "ArrowLeft" || e.key === "ArrowDown")
+      angle(target - Math.PI / 12);
+    else if (innerWidth > 950 && (e.key === "+" || e.key === "="))
+      zoomTarget = Math.min(zoomTarget + 0.25, 1);
+    else if (innerWidth > 950 && e.key === "-")
+      zoomTarget = Math.max(zoomTarget - 0.25, 0);
+    else if (e.key === "ArrowRight" || e.key === "ArrowUp")
+      angle(target + Math.PI / 12);
+    else return;
+    e.preventDefault();
+  });
+  let framing = 0.52;
+  function resize() {
+    if (!control.getClientRects().length) return;
+    const rect = control.getBoundingClientRect();
+    camera.aspect = innerWidth / innerHeight;
+    // Keep some breathing room between the masthead, character and gear list.
+    const compact = innerWidth <= 720;
+    if (innerWidth <= 950) zoom = zoomTarget = 0;
+    framing = clamp(
+      (rect.x + rect.width * (compact ? 0.47 : 0.58)) / innerWidth,
+      compact ? 0.65 : 0.412,
+      compact ? 0.79 : 0.61,
+    );
+    camera.fov = compact
+      ? clamp(
+          (360 / Math.PI) *
+            Math.atan((0.128 * innerHeight) / Math.max(1, rect.width)),
+          34,
+          76,
+        )
+      : clamp(((32.4 * innerHeight) / Math.max(1, rect.width)) * 0.51, 31, 47);
+    camera.updateProjectionMatrix();
+    camera.projectionMatrix.elements[8] = 1 - 2 * framing;
+    if (compact) {
+      const head = (rect.y + rect.height * 0.34) / innerHeight;
+      camera.projectionMatrix.elements[9] =
+        2 * head - 1 + 0.18 * camera.projectionMatrix.elements[5];
+    }
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+  }
+  function pose(index, time, dt, background) {
+    const t = time * 0.23;
+    turn = damp(turn, target, dragging === null ? 13 : 31, dt);
+    body.rotation.y = 2.446 + turn;
+    hero.head.rotation.set(
+      -0.055 + Math.sin(t * 7) * 0.017,
+      0.434 + 0.148 * Math.sin(t * 1.79),
+      -0.039,
+    );
+    hero.torso.rotation.set(
+      -0.025 + 0.009 * Math.sin(t * 5),
+      0.136 + 0.031 * Math.sin(t),
+      -0.051,
+    );
+    hero.carrier.rotation.set(
+      (index === 3 ? -0.699 : index === 4 ? -0.296 : -0.573) +
+        0.015 * Math.cos(t * 6),
+      index === 3 ? -0.169 : -0.247,
+      -0.08,
+    );
+    select(index);
+    zoom = damp(zoom, zoomTarget, 10, dt);
+    camera.position.set(
+      0.029 * Math.sin(t),
+      1.395 + Math.cos(t) * 0.011 + zoom * 0.193,
+      3.063 + Math.sin(t) * 0.038 - 1.17 * zoom,
+    );
+    camera.lookAt(0, 1.141 + zoom * 0.337, 0);
+    background.position.set(
+      15.02 + Math.sin(t) * 0.36,
+      1.65,
+      40.51 + Math.sin(t * 0.78) * 0.34,
+    );
+    background.lookAt(-19.46, 7.12, -3.7);
+    background.fov = 42;
+    background.updateProjectionMatrix();
+  }
+  function forecast(wet, environment) {
+    scene.environment = environment;
+    key.color.copy(srgb(wet ? 0xe0ebf2 : 0xffdfb1));
+    edge.color.copy(srgb(wet ? 0xb9dcff : 0xffbe73));
+    rim.intensity = wet ? 5.6 : 4.6;
+  }
+  return { body, scene, camera, key, pose, resize, reset, forecast, capture };
+}
+
+export function createTarget(scene, id) {
+  const body = group(scene);
+  const m = material(0x363b3c, 0.36, 0.62);
+  for (const s of sides) {
+    tube(body, s * 0.172, 0.326, 0, 0.047, 0.652, m);
+    cube(body, s * 0.172, 0.082, 0, 0.14, 0.105, 0.52, m);
+  }
+  cube(body, 0, 0.092, 0, 0.658, 0.145, 0.19, m);
+  const path = new T.Shape();
+  for (const [i, [x, y]] of [
+    [-0.27, 0.45],
+    [0.27, 0.45],
+    [0.328, 1.329],
+    [0.19, 1.511],
+    [0.15, 1.511],
+    [0.188, 1.811],
+    [0.108, 1.92],
+    [-0.12, 1.92],
+    [-0.188, 1.811],
+    [-0.15, 1.511],
+    [-0.19, 1.511],
+    [-0.328, 1.329],
+  ].entries()) {
+    if (i === 0) path.moveTo(x, y);
+    else path.lineTo(x, y);
+  }
+  path.closePath();
+  const shell = new T.ExtrudeGeometry(path, {
+    depth: 0.037,
+    bevelEnabled: true,
+    bevelSize: 0.006,
+    bevelThickness: 0.005,
+    bevelSegments: 2,
+  });
+  const tex = canvasMap(512, 1024, (c) => {
+    c.fillStyle = "#ded7b9";
+    c.fillRect(0, 0, 512, 1024);
+    for (const [y, r] of [
+      [151, 101],
+      [491, 189],
+      [829, 152],
+    ]) {
+      for (let j = 4; j > 0; j--) {
+        c.strokeStyle = "#282926";
+        c.lineWidth = 8;
+        c.fillStyle = j <= 1 ? "#cf4e20" : "#ded8bf";
+        c.beginPath();
+        c.arc(256, y, (j * r) / 4, 0, Math.PI * 2);
+        c.fill();
+        c.stroke();
+      }
+    }
+  });
+  tex.encoding = T.sRGBEncoding;
+  const v = shell.attributes.position,
+    uv = shell.attributes.uv;
+  for (let i = 0; i < v.count; i++)
+    uv.setXY(i, v.getX(i) / 0.75 + 0.5, (v.getY(i) - 0.438) / 1.5);
+  const target = new T.Mesh(
+    shell,
+    new T.MeshStandardMaterial({ map: tex, roughness: 0.79 }),
+  );
+  const hinge = group(body, 0, 0.459, 0);
+  target.position.y = -0.459;
+  target.receiveShadow = target.castShadow = true;
+  hinge.add(target);
+  sign(body, "0" + (id + 1), 0, 0.284, -0.079, 0.21, 0.14, Math.PI);
+  contact(body, 1.12, 0.96, 0.05);
+  // Targets share the damage notifications with infantry, but do not carry effects.
+  return { group: body, hinge };
+}
