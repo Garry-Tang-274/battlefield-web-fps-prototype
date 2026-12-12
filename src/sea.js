@@ -1,4 +1,4 @@
-import { maps } from "./art.js?rev=20261213-r4";
+import { maps } from "./art.js?rev=20261213-r5";
 const T = window.THREE;
 const level = -1.8;
 
@@ -16,11 +16,15 @@ function tideMirror(scene, renderer, uniforms) {
   return (time, camera) => {
     const { x, y, z } = camera.position;
     const range = Math.hypot(x, z);
+    const channel = Math.abs(Math.abs(x) - 134);
     camera.getWorldDirection(direction);
     const facing = (direction.x * x + direction.z * z) / Math.max(range, 1);
-    const strength =
-      T.MathUtils.smoothstep(range, 48, 71) *
-      T.MathUtils.smoothstep(facing, -0.7, -0.16);
+    const strength = Math.max(
+      T.MathUtils.smoothstep(range, 55, 86) *
+        T.MathUtils.smoothstep(facing, -0.7, -0.16),
+      1 - T.MathUtils.smoothstep(channel, 47, 85),
+      T.MathUtils.smoothstep(y, 6, 22),
+    );
     uniforms.mirror.value = renderer.shadowMap.enabled ? strength : 0;
     if (time > 0 && uniforms.mirror.value === 0) return;
     view.position.set(x, level * 2 - y, z);
@@ -100,7 +104,10 @@ export function ocean(scene, renderer, state, sun, skyFunctions) {
           float edge=1.-smoothstep(.43,.497,max(abs(uv.x-.5),abs(uv.y-.5)));
           reflected=mix(reflected,texture2D(distant,uv).rgb,mirror*edge);
         }
-        float bank=length(p/vec2(128.,138.));
+        float outside=max(abs(p.x)+4.2*sin(p.y*.063),abs(p.y)+3.6*sin(p.x*.081))/302.;
+        float cut=abs(abs(p.x)-134.-2.4*sin(.073*p.y)-1.3*sin(.131*p.y+.03*p.x));
+        float channel=min(abs(p.y+12.),abs(abs(p.y)-184.));
+        float bank=max(outside,1.19-max(cut/155.,max(0.,33.-channel)/117.));
         float shelf=1.-smoothstep(1.019,1.21,bank+.024*sin(chop));
         vec3 blue=mix(vec3(.064,.202,.242),vec3(.144,.417,.384),shelf);
         vec3 colour=mix(blue,reflected*vec3(.79,.86,.9),fresnel);
@@ -114,7 +121,10 @@ export function ocean(scene, renderer, state, sun, skyFunctions) {
         foam+=.37*smoothstep(.66,.83,a.x+b.x-.54)*(1.-smoothstep(48.,142.,range));
         colour=mix(colour,vec3(.86,.936,.935),clamp(foam,0.,.86));
         colour=mix(colour,mix(vec3(.727,.813,.85),vec3(.47,.559,.63),rain),
-          smoothstep(89.,536.,range));
+          smoothstep(89.,546.,range)*.91);
+        // Thin the sea into the actual sky colour, even from a high cockpit.
+        vec3 horizon=pow(1.-exp(-radiance(-v)*1.57),vec3(.4545));
+        colour=mix(colour,horizon,smoothstep(332.,767.,range));
         gl_FragColor=vec4(colour,1.);
       }`,
   });

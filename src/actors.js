@@ -5,8 +5,9 @@ import {
   canvasMap,
   srgb,
   maps,
-} from "./art.js?rev=20261213-r4";
-import { contact } from "./ground.js?rev=20261213-r4";
+} from "./art.js?rev=20261213-r5";
+import { skipHidden } from "./staging.js?rev=20261213-r5";
+import { contact } from "./ground.js?rev=20261213-r5";
 import {
   group,
   cube,
@@ -14,8 +15,8 @@ import {
   material,
   sign,
   sides,
-} from "./scenery.js?rev=20261213-r4";
-import { clamp, damp } from "./core.js?rev=20261213-r4";
+} from "./scenery.js?rev=20261213-r5";
+import { clamp, damp } from "./core.js?rev=20261213-r5";
 
 const T = window.THREE;
 const variants = new Map();
@@ -161,11 +162,80 @@ function footfalls(stamp) {
     previous = grounded ? step : -1;
   };
 }
-export function createSoldier(scene, team, stamp) {
+// Keep articulated legs, heads and gestures in the distance. All patrol
+// models have the same hierarchy, so each team needs only one draw per
+// part, not one draw per part per soldier. Rigs stay available for tracks.
+export function createPatrolBatch(scene, capacity) {
+  const batches = new Map();
+  const bounds = new T.Sphere(new T.Vector3(), 2.2);
+  const frustum = new T.Frustum(),
+    clip = new T.Matrix4();
+  function register(rig, team) {
+    const parts = [];
+    rig.traverse((o) => {
+      if (o.isMesh) parts.push(o);
+    });
+    if (!batches.has(team))
+      batches.set(
+        team,
+        parts.map((part) => {
+          const m = new T.InstancedMesh(part.geometry, part.material, capacity);
+          m.instanceMatrix.setUsage(T.DynamicDrawUsage);
+          m.frustumCulled = false;
+          m.matrixAutoUpdate = false;
+          m.castShadow = part.castShadow;
+          m.receiveShadow = part.receiveShadow;
+          m.count = 0;
+          m.visible = false;
+          scene.add(m);
+          return m;
+        }),
+      );
+    const column = batches.get(team);
+    rig.visible = false;
+    return (body) => {
+      bounds.center.copy(body.position);
+      bounds.center.y += 0.9;
+      // Adjacent off-screen actors still cast shadows into the view.
+      if (
+        !frustum.intersectsSphere(bounds) &&
+        bounds.center.distanceToSquared(eye) > 36 ** 2
+      )
+        return;
+      rig.updateWorldMatrix(true, true);
+      for (let i = 0; i < parts.length; i++) {
+        const m = column[i];
+        m.setMatrixAt(m.count++, parts[i].matrixWorld);
+      }
+    };
+  }
+  const eye = new T.Vector3();
+  function sync(bots, camera) {
+    for (const column of batches.values()) for (const m of column) m.count = 0;
+    eye.copy(camera.position);
+    camera.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(
+      clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
+    );
+    for (const { model } of bots) model.submit();
+    for (const column of batches.values())
+      for (const m of column) {
+        m.visible = m.count > 0;
+        if (m.visible) m.instanceMatrix.needsUpdate = true;
+      }
+  }
+  return { register, sync };
+}
+export function createSoldier(scene, team, stamp, patrol) {
   const contactStep = footfalls(stamp);
   const body = group(scene);
   const close = makeRig(body, team, true),
     far = makeRig(body, team, false);
+  for (const part of [body, close.rig, far.rig]) skipHidden(part);
+  const batch = patrol.register(far.rig, team);
+  function submit() {
+    if (body.visible && !close.rig.visible) batch(body);
+  }
   const marker = new T.Mesh(markerGeo, markerMat);
   marker.position.y = 2.16;
   marker.visible = team === 1;
@@ -192,7 +262,6 @@ export function createSoldier(scene, team, stamp) {
     const d2 = body.position.distanceToSquared(camera.position);
     const near = d2 < (close.rig.visible ? 27 : 23) ** 2;
     close.rig.visible = near;
-    far.rig.visible = !near;
     occlusion.visible = d2 < 60 ** 2;
     const active = near ? close : far;
     amount = damp(amount, bot.moving ? 1 : 0, 13, dt);
@@ -240,7 +309,9 @@ export function createSoldier(scene, team, stamp) {
       body.worldToLocal(muzzle.position);
     }
   }
-  function fall(bot, time) {
+  function fall(bot, time, camera) {
+    const near = body.position.distanceToSquared(camera.position) < 26 ** 2;
+    close.rig.visible = near;
     const rig = close.rig.visible ? close : far;
     const ease = T.MathUtils.smoothstep;
     const sink = ease(time, 0, 0.43),
@@ -286,7 +357,7 @@ export function createSoldier(scene, team, stamp) {
     occlusion.scale.setScalar(1);
     muzzle.visible = false;
   }
-  return { group: body, muzzle, marker, pose, fall, reset };
+  return { group: body, muzzle, marker, pose, fall, reset, submit };
 }
 
 // The portrait and the player's cast shadow share the same selected silhouette.
@@ -356,7 +427,10 @@ export function createPlayerBody(scene, stamp) {
     }
     // Keep the vest behind the eye even at the widest field of view.
     // Crouching shifts the hips back instead of pushing the camera forward.
-    const offset = 0.385 + low * 0.15;
+    const prone = clamp((1.08 - eye) / 0.62, 0, 1) * (1 - player.slideWeight);
+    const offset = 0.385 + low * 0.15 + prone * 1.37;
+    rig.rig.rotation.x = -prone * 1.49;
+    rig.rig.position.y = prone * 0.21;
     body.position.set(x + s * offset, y + jump * 0.124, z + c * offset);
     body.rotation.y = yaw;
     contactShade.visible = grounded;
@@ -366,14 +440,17 @@ export function createPlayerBody(scene, stamp) {
       stride * (1 - 0.7 * jump),
       forward,
       side,
-      0.377 * low + 0.124 * jump + 0.032 * (1 - stride),
+      0.377 * low * (1 - prone) +
+        0.124 * jump +
+        0.032 * (1 - stride) +
+        0.148 * player.slideWeight,
       player.strideLength,
     );
-    contactStep(rig, gait, grounded);
+    contactStep(rig, gait, grounded && !player.slide && !player.prone);
     rig.torso.rotation.set(
       0.026 - 0.066 * sprint - 0.223 * low,
       Math.sin(gait) * stride * 0.067,
-      -0.086 * stride * side,
+      -0.086 * stride * side - player.lean * 0.37,
     );
     rig.head.rotation.x = 0.54 * pitch - rig.torso.rotation.x;
     rig.carrier.rotation.set(
@@ -390,7 +467,7 @@ export function createPlayerBody(scene, stamp) {
     select(player.weapon);
   }
   reset();
-  return { reset, pose };
+  return { body, reset, pose };
 }
 
 // Capture the actual apron once per forecast. A curved, amber-coated lens
@@ -402,7 +479,6 @@ function visorProbe(head) {
     minFilter: T.LinearMipmapLinearFilter,
   });
   const probe = new T.CubeCamera(0.11, 1040, target);
-  probe.position.set(15.04, 1.66, 40.42);
   probe.rotation.y = 0.661;
   head.traverse((obj) => {
     if (!obj.isMesh || obj.material.name !== "visor") return;
@@ -430,9 +506,11 @@ function visorProbe(head) {
         );
     };
   });
-  let last;
-  return (renderer, world) => {
-    if (last === world.environment) return;
+  let last, lastMap;
+  return (renderer, world, map) => {
+    if (last === world.environment && lastMap === map) return;
+    lastMap = map;
+    probe.position.set(...map.camera);
     const shadow = renderer.shadowMap;
     const { autoUpdate, needsUpdate } = shadow;
     shadow.autoUpdate = shadow.needsUpdate = false;
@@ -478,6 +556,62 @@ export function createPortrait(environment, control) {
   edge.position.set(-1.6, 1.36, -3.1);
   scene.add(key, key.target, fill, rim, edge);
 
+  const table = group(scene, 0, 1.17, 0);
+  const showcase = group(table);
+  const shadow = contact(scene, 2.5, 1.95, 0, 0.77);
+  const base = new T.Mesh(
+    new T.PlaneGeometry(4, 4),
+    new T.ShadowMaterial({ opacity: 0.29 }),
+  );
+  base.rotation.x = -Math.PI * 0.5;
+  base.receiveShadow = true;
+  scene.add(base);
+  let studio = false,
+    preview = null,
+    grounded = false,
+    wide = 1.8;
+  let tilt = 0,
+    tiltTarget = 0,
+    originY = 0;
+  const poses = new Map();
+  function display(slot, source, isVehicle = false) {
+    studio = !!slot;
+    if (preview) preview.visible = false;
+    preview = null;
+    grounded = isVehicle;
+    if (source) {
+      if (!poses.has(slot)) {
+        const prop = source.clone();
+        prop.position.set(0, 0, 0);
+        prop.rotation.set(0, 0, 0);
+        prop.visible = true;
+        prop.updateMatrixWorld(true);
+        const bounds = new T.Box3();
+        prop.traverseVisible((o) => {
+          if (o.isMesh && o.geometry.boundingBox)
+            bounds.union(
+              o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld),
+            );
+        });
+        const size = bounds.getSize(new T.Vector3());
+        const center = bounds.getCenter(new T.Vector3());
+        prop.position.copy(center).negate();
+        const pivot = group(showcase);
+        pivot.add(prop);
+        pivot.userData.extent = size;
+        poses.set(slot, pivot);
+      }
+      preview = poses.get(slot);
+      preview.visible = true;
+    }
+    body.visible = !preview;
+    table.visible = !!preview;
+    shadow.visible = base.visible = studio && (!preview || isVehicle);
+    reset();
+    turn = target = zoom = tilt = 0;
+    resize();
+  }
+  table.visible = base.visible = shadow.visible = false;
   let dragging = null,
     origin = 0,
     turn = 0,
@@ -497,9 +631,18 @@ export function createPortrait(environment, control) {
     dragging = e.pointerId;
     control.setPointerCapture(e.pointerId);
     origin = e.clientX - target * 107;
+    originY = e.clientY - tiltTarget * 163;
   });
   control.addEventListener("pointermove", (e) => {
-    if (e.pointerId === dragging) angle((e.clientX - origin) / 107);
+    if (e.pointerId === dragging) {
+      angle((e.clientX - origin) / 107);
+      if (preview)
+        tiltTarget = clamp(
+          (e.clientY - originY) / 163,
+          grounded ? -0.32 : -1.4,
+          1.31,
+        );
+    }
   });
   control.addEventListener("lostpointercapture", () => {
     dragging = null;
@@ -515,12 +658,18 @@ export function createPortrait(environment, control) {
     { passive: false },
   );
   function reset() {
-    zoomTarget = 0;
+    tiltTarget = zoomTarget = 0;
     angle(Math.round(target / (Math.PI * 2)) * Math.PI * 2);
   }
   control.addEventListener("dblclick", reset);
   control.addEventListener("keydown", (e) => {
     if (e.key === "Home" || e.key === "Enter") reset();
+    else if (preview && ["ArrowUp", "ArrowDown"].includes(e.key))
+      tiltTarget = clamp(
+        tiltTarget + (e.key === "ArrowUp" ? 0.169 : -0.169),
+        grounded ? -0.32 : -1.4,
+        1.31,
+      );
     else if (e.key === "ArrowLeft" || e.key === "ArrowDown")
       angle(target - Math.PI / 12);
     else if (innerWidth > 950 && (e.key === "+" || e.key === "="))
@@ -545,6 +694,7 @@ export function createPortrait(environment, control) {
       compact ? 0.65 : 0.412,
       compact ? 0.79 : 0.61,
     );
+    if (studio) framing = (rect.x + rect.width * 0.5) / innerWidth;
     camera.fov = compact
       ? clamp(
           (360 / Math.PI) *
@@ -553,16 +703,41 @@ export function createPortrait(environment, control) {
           76,
         )
       : clamp(((32.4 * innerHeight) / Math.max(1, rect.width)) * 0.51, 31, 47);
+    if (studio) {
+      camera.fov = compact ? 51 : 36;
+      const arc = 6.32 * Math.tan((camera.fov * Math.PI) / 360);
+      wide = Math.min(2.46, (rect.width / innerHeight) * arc * 0.845);
+      if (preview) {
+        const size = preview.userData.extent;
+        const height = compact
+          ? ((arc * rect.height) / innerHeight) * 0.69
+          : 1.25;
+        const scale = Math.min(
+          wide / Math.max(size.z, size.x),
+          height / size.y,
+        );
+        preview.scale.setScalar(scale);
+        shadow.position.y = 1.17 - size.y * scale * 0.5;
+        shadow.scale.set(wide * 0.49, wide * 0.31, 1);
+      } else {
+        shadow.scale.set(0.6, 0.5, 1);
+        shadow.position.y = 0;
+      }
+      base.position.y = shadow.position.y - 0.001;
+    }
     camera.updateProjectionMatrix();
     camera.projectionMatrix.elements[8] = 1 - 2 * framing;
     if (compact) {
-      const head = (rect.y + rect.height * 0.34) / innerHeight;
+      const head =
+        (rect.y + rect.height * (studio ? 0.458 : 0.34)) / innerHeight;
       camera.projectionMatrix.elements[9] =
-        2 * head - 1 + 0.18 * camera.projectionMatrix.elements[5];
+        2 * head -
+        1 +
+        (studio ? 0 : 0.18) * camera.projectionMatrix.elements[5];
     }
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
   }
-  function pose(index, time, dt, background) {
+  function pose(index, time, dt, background, map) {
     const t = time * 0.23;
     turn = damp(turn, target, dragging === null ? 13 : 31, dt);
     body.rotation.y = 2.446 + turn;
@@ -590,12 +765,35 @@ export function createPortrait(environment, control) {
       3.063 + Math.sin(t) * 0.038 - 1.17 * zoom,
     );
     camera.lookAt(0, 1.141 + zoom * 0.337, 0);
+    if (studio) {
+      if (preview) {
+        tilt = damp(tilt, tiltTarget, 16, dt);
+        table.rotation.x = tilt;
+        showcase.rotation.y = (grounded ? 2.352 : 1.399) + turn;
+        shadow.rotation.z = showcase.rotation.y;
+        shadow.visible = base.visible = grounded && Math.abs(tilt) < 0.053;
+        camera.position.set(
+          0.012,
+          1.17 + (grounded ? 0.97 : 0.41),
+          3.16 - zoom * (grounded ? 1.14 : 1.57),
+        );
+        camera.lookAt(0, 1.17, 0);
+      } else {
+        const distance =
+          innerWidth <= 720
+            ? Math.max(3.87, (innerHeight / control.clientHeight) * 2.67)
+            : 4.31;
+        camera.position.set(0.012, 1.29 + zoom * 0.22, distance - zoom * 2.18);
+        camera.lookAt(0, 0.994 + zoom * 0.446, 0);
+      }
+    }
+    const [x, y, z] = map.camera;
     background.position.set(
-      15.02 + Math.sin(t) * 0.36,
-      1.65,
-      40.51 + Math.sin(t * 0.78) * 0.34,
+      x + Math.sin(t) * 0.36,
+      y,
+      z + Math.sin(t * 0.78) * 0.34,
     );
-    background.lookAt(-19.46, 7.12, -3.7);
+    background.lookAt(...map.look);
     background.fov = 42;
     background.updateProjectionMatrix();
   }
@@ -605,7 +803,21 @@ export function createPortrait(environment, control) {
     edge.color.copy(srgb(wet ? 0xb9dcff : 0xffbe73));
     rim.intensity = wet ? 5.6 : 4.6;
   }
-  return { body, scene, camera, key, pose, resize, reset, forecast, capture };
+  return {
+    body,
+    scene,
+    camera,
+    key,
+    pose,
+    resize,
+    reset,
+    forecast,
+    capture,
+    display,
+    get studio() {
+      return studio;
+    },
+  };
 }
 
 export function createTarget(scene, id) {

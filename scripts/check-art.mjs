@@ -18,7 +18,59 @@ const joints = {
   operator: close,
   lead: [...close, "sleeveShort"],
   gloves: ["grip", "support", "hour", "minute", "second"],
+  switcher: ["switcher"],
+  cistern: ["cistern"],
   scout: ["chassis", "turret", "wheel"],
+  mako: ["makoFrame", "quadWheel", "bars", "distant_mako"],
+  petrel: ["petrelHull", "liftHub", "tailHub", "canopy", "distant_petrel"],
+  swift: [
+    "swiftFrame",
+    "spoked",
+    "fork",
+    "clutch",
+    "cuff",
+    "shoulder",
+    "distant_swift",
+  ],
+  bison: [
+    "bisonHull",
+    "roller",
+    "trackLink",
+    "bridge",
+    "helm",
+    "powerGauge",
+    "rateGauge",
+    "distant_bison",
+  ],
+  atlas: [
+    "atlasBody",
+    "haulerWheel",
+    "bridge",
+    "helm",
+    "powerGauge",
+    "rateGauge",
+    "distant_atlas",
+  ],
+  ray: [
+    "rayHull",
+    "airScrew",
+    "skirt",
+    "vane",
+    "bridge",
+    "helm",
+    "powerGauge",
+    "rateGauge",
+    "distant_ray",
+  ],
+  osprey: [
+    "ospreyHull",
+    "flapL",
+    "flapR",
+    "tiltPod",
+    "sweep",
+    "bridge",
+    "distant_osprey",
+  ],
   coaster: ["kestrel"],
   skylark: ["hull", "port", "starboard"],
   ...Object.fromEntries(
@@ -48,6 +100,18 @@ function inspectModel(id, bytes) {
   const names = new Set(doc.nodes.map((n) => n.name));
   for (const joint of joints[id] ?? [])
     assert.ok(names.has(joint), "Missing pivot: " + joint);
+  if (joints[id]?.includes("distant_" + id)) {
+    const shell = doc.meshes.find((m) => m.name === "distant_" + id + "_mesh");
+    assert.ok(shell, "Missing distant vehicle shell");
+    assert.ok(
+      shell.primitives.length <= 2,
+      "Distant vehicle exceeds two draw calls",
+    );
+    assert.ok(
+      shell.primitives.some((p) => doc.materials[p.material]?.name === "paint"),
+      "Distant livery surface missing",
+    );
+  }
   if (paired.has(id))
     assert.ok(names.has("distant_" + id), "Missing distant mesh");
   for (const mesh of doc.meshes)
@@ -87,14 +151,26 @@ function inspectModel(id, bytes) {
 }
 
 export function checkArt(root) {
-  const files = artFiles();
+  const files = [
+    ...artFiles(),
+    "breakwater.webp",
+    "railhead.webp",
+    ...["soundings", "beacon", "wake", "arrival", "adrift"].map(
+      (name) => `music/${name}.ogg`,
+    ),
+  ];
   for (const file of files) {
     try {
       const data = readFileSync(path.join(root, "assets", file));
       if (file.endsWith(".glb"))
         inspectModel(path.basename(file, ".glb"), data);
       else if (file.endsWith(".webp"))
-        assert.ok(isWebP(data), "Damaged surface");
+        assert.ok(isWebP(data), "Damaged WebP");
+      else if (file.endsWith(".ogg"))
+        assert.ok(
+          data.toString("ascii", 0, 4) === "OggS" && data.includes("OpusHead"),
+          "Damaged Opus score",
+        );
       else
         assert.ok(
           data.readUInt16BE(0) === 0xffd8 &&
@@ -107,6 +183,6 @@ export function checkArt(root) {
   }
   console.log(
     files.length +
-      " battlefield assets: model joints, UVs, vertex colours, cutouts and textures OK",
+      " battlefield assets: model joints, UVs, vertex colours, cutouts, textures, map previews and music headers OK",
   );
 }

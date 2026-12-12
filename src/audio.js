@@ -1,4 +1,10 @@
-import { clamp, rng } from "./core.js?rev=20261213-r4";
+import {
+  hornHz,
+  motorVoice,
+  trafficMixer,
+} from "./motor-audio.js?rev=20261213-r5";
+import { Score } from "./music.js?rev=20261213-r5";
+import { clamp, rng } from "./core.js?rev=20261213-r5";
 
 // Each report has a brittle onset, overlapping noisy bands and the early
 // reflections from the quayside. Bake the short events in advance so a
@@ -70,6 +76,7 @@ function reportBank(seed, sampleRate) {
 export class BattlefieldAudio {
   constructor() {
     this.ctx = null;
+    this.score = new Score();
     this.volume = 0.65;
     this.listener = { x: 0, y: 0, z: 0, yaw: 0 };
     this.voices = 0;
@@ -142,7 +149,7 @@ export class BattlefieldAudio {
     this.beds = { shower, loop, reports: reportBank(seed, sampleRate) };
   }
   // A gesture can open the output device before the subsequent click.
-  // No sources are connected until the player actually deploys.
+  // Only create a device in response to a user gesture.
   prime() {
     if (this.device || !this.beds) return;
     const AudioContext = window.AudioContext || window.webkitAudioContext;
@@ -169,6 +176,7 @@ export class BattlefieldAudio {
       limiter.attack.value = 0.002;
       limiter.release.value = 0.16;
       this.master.connect(limiter);
+      this.score.connect(c, this.master);
       this.analyser = c.createAnalyser();
       this.analyser.fftSize = 256;
       this.meterData = new Float32Array(256);
@@ -236,6 +244,32 @@ export class BattlefieldAudio {
       engineLow.connect(this.engineGain);
       this.engineGain.connect(this.master);
       this.engine.start();
+      this.motorLow = engineLow;
+      this.whine = c.createOscillator();
+      this.whineGain = c.createGain();
+      this.whineGain.gain.value = 0;
+      this.whine.type = "triangle";
+      this.whine.connect(this.whineGain);
+      this.whineGain.connect(this.master);
+      this.whine.start();
+      const air = c.createBufferSource();
+      air.buffer = this.noise;
+      air.loop = true;
+      this.airFilter = c.createBiquadFilter();
+      this.airFilter.type = "lowpass";
+      this.airGain = c.createGain();
+      this.airGain.gain.value = 0;
+      air.connect(this.airFilter);
+      this.airFilter.connect(this.airGain);
+      this.airGain.connect(this.master);
+      air.start();
+      this.blades = c.createOscillator();
+      this.blades.type = "sine";
+      this.bladePulse = c.createGain();
+      this.bladePulse.gain.value = 0;
+      this.blades.connect(this.bladePulse);
+      this.bladePulse.connect(this.airGain.gain);
+      this.blades.start();
     }
     try {
       await this.ctx.resume();
@@ -304,6 +338,7 @@ export class BattlefieldAudio {
     this.lift.connect(this.azimuth);
     this.azimuth.connect(this.master);
     this.rotor.start();
+    this.traffic = trafficMixer(c, this.master, loop);
     this.lastFlight = null;
   }
   flyover(position) {
@@ -370,7 +405,13 @@ export class BattlefieldAudio {
       this.ambience.gain.setTargetAtTime(inside ? 0.014 : 0.045, now, 0.25);
     }
     if (!this.lastSurf || now - this.lastSurf > 0.19) {
-      const edge = clamp((Math.hypot(p.x, p.z) - 47) / 53, 0, 1);
+      // The outlying islands are mostly dry. Follow the two shipping lanes
+      // and the outer coast, with less surf at flight altitude.
+      const coast = 310 - Math.max(Math.abs(p.x), Math.abs(p.z));
+      const inlet = Math.abs(Math.abs(p.x) - 134) - 24;
+      const edge =
+        clamp(1 - Math.min(coast, inlet) / 53, 0, 1) *
+        clamp((37 - p.y) / 32, 0, 1);
       this.surf.gain.setTargetAtTime(
         inside ? 0 : edge * edge * 0.155,
         now,
@@ -379,34 +420,60 @@ export class BattlefieldAudio {
       this.lastSurf = now;
     }
   }
-  engineSpeed(speed, on) {
+  convoy(fleet) {
+    this.traffic?.(fleet, this.listener, this.cabin);
+  }
+  engineSpeed(speed, on, ride = null) {
     if (!this.ctx || (!on && !this.driving)) return;
     const now = this.ctx.currentTime;
     if (on === this.driving && now - this.engineUpdate < 0.024) return;
     this.driving = on;
     this.engineUpdate = now;
-    this.engine.frequency.setTargetAtTime(32 + Math.abs(speed) * 3, now, 0.12);
-    this.engineGain.gain.setTargetAtTime(
-      on ? 0.025 + Math.abs(speed) * 0.002 : 0,
-      now,
-      0.15,
-    );
+    const sweep = (param, v, dt = 0.08) => param.setTargetAtTime(v, now, dt);
+    if (!on) {
+      for (const stage of [
+        this.engineGain,
+        this.whineGain,
+        this.airGain,
+        this.bladePulse,
+      ])
+        sweep(stage.gain, 0);
+      return;
+    }
+    const m = motorVoice(ride || { speed, throttle: 0, chassis: {} });
+    sweep(this.engine.frequency, m.body, 0.125);
+    sweep(this.motorLow.frequency, m.cutoff);
+    sweep(this.engineGain.gain, m.level);
+    sweep(this.whine.frequency, m.whine);
+    sweep(this.whineGain.gain, m.tone);
+    sweep(this.airFilter.frequency, m.filter);
+    sweep(this.airGain.gain, m.wind);
+    sweep(this.blades.frequency, m.beat);
+    sweep(this.bladePulse.gain, m.pulse);
+  }
+  horn(id) {
+    const bus = this.bus(null, 0.184, true);
+    if (!bus) return;
+    const t = this.ctx.currentTime;
+    const a = hornHz[id] ?? hornHz.scout;
+    this.tone(bus, t, 0.38, a, a - 6, 0.38, "triangle");
+    this.tone(bus, t + 0.017, 0.335, a * 1.265, a * 1.244, 0.22, "square");
+    this.finish(bus, this.noiseBurst(bus, t + 0.27, 0.14, 0.17, 710));
   }
   bus(position, volume = 1, worldSound = !!position) {
     if (!this.ctx || this.ctx.state !== "running" || this.voices > 52)
       return null;
-    const c = this.ctx,
-      gain = c.createGain(),
-      low = c.createBiquadFilter(),
-      pan = c.createStereoPanner();
-    low.type = "lowpass";
     let attenuation = 1,
       stereo = 0,
       d = 0;
     if (position) {
       const dx = position.x - this.listener.x,
         dz = position.z - this.listener.z;
-      d = Math.hypot(dx, dz);
+      d = Math.hypot(dx, dz, (position.y ?? 0) - this.listener.y);
+      // Large operations have several simultaneous fronts. Reserve the final
+      // voices for the local player, HUD and horn. Cull before allocating.
+      if (d > 220 || this.voices >= (d > 96 ? 16 : d > 42 ? 28 : 44))
+        return null;
       attenuation = 1 / (1 + d * 0.045 + d * d * 0.0007);
       stereo = clamp(
         (dx * Math.cos(this.listener.yaw) - dz * Math.sin(this.listener.yaw)) /
@@ -415,6 +482,11 @@ export class BattlefieldAudio {
         0.95,
       );
     }
+    const c = this.ctx,
+      gain = c.createGain(),
+      low = c.createBiquadFilter(),
+      pan = c.createStereoPanner();
+    low.type = "lowpass";
     low.frequency.value = position
       ? clamp(14000 / (1 + d * 0.05), 900, 14000)
       : 16000;
@@ -513,6 +585,16 @@ export class BattlefieldAudio {
       true,
     );
     if (!bus) return;
+    if (surface === "water") {
+      const t = this.ctx.currentTime;
+      this.noiseBurst(bus, t, 0.24, 0.62, 980, "lowpass", 0.81);
+      this.noiseBurst(bus, t + 0.055, 0.153, 0.35, 3340, "bandpass");
+      this.finish(
+        bus,
+        this.noiseBurst(bus, t + 0.13, 0.29, 0.45, 1250, "bandpass", 0.62),
+      );
+      return;
+    }
     const hard = surface === "pavement" || surface === "slab",
       brush = surface === "grass";
     const t = this.ctx.currentTime,
@@ -692,6 +774,28 @@ export class BattlefieldAudio {
     if (!b) return;
     const t = this.ctx.currentTime;
     this.finish(b, this.noiseBurst(b, t, 0.23, 0.7, 550));
+  }
+  motion(cue, surface) {
+    const slide = cue === "slide";
+    const bus = this.bus(
+      null,
+      slide ? 0.19 : cue === "crawl" ? 0.046 : 0.125,
+      true,
+    );
+    if (!bus) return;
+    const t = this.ctx.currentTime,
+      hard = surface === "slab" || surface === "pavement";
+    if (slide || cue === "vault") this.tone(bus, t, 0.18, 112, 45, 0.54);
+    this.noiseBurst(bus, t, 0.13, 0.55, 1600, "bandpass");
+    const end = this.noiseBurst(
+      bus,
+      t + 0.06,
+      slide ? 0.63 : 0.22,
+      0.64,
+      slide && hard ? 2900 : 930,
+      "lowpass",
+    );
+    this.finish(bus, end);
   }
   jump(land = false) {
     const b = this.bus(null, land ? 0.24 : 0.1);

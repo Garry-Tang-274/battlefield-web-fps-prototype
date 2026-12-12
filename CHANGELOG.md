@@ -1,5 +1,16 @@
 # 更新记录 / Changelog
 
+## v0.4.0 · 全域行动 / All Islands
+
+- 潮线港与新地图岬角货场均可选近距 6 对 6、全域 16 对 16 或 32 对 32。全域边界 640 × 640 米，三座岛、两条航道、六座桥、七个据点。32 对 32 是一名玩家与 63 名 AI。
+- Play Breakwater or the new Railhead yard in close 6v6 or full 16v16 and 32v32. The 640 × 640 m theatre spans three islands, two channels, six bridges and seven flags. The largest roster includes one player and 63 bots.
+- 八款可驾驶载具各有座舱、车外视角、音效与涂装。用飞鳐气垫船横渡海峡，停下野牛履带车建立机动部署点，或从鱼鹰倾转机跳伞。全域据点争夺和团队交锋还有四辆往返接送队员的 AI 运输车。
+- Eight vehicles have cockpit and chase cameras, distinct sounds and selectable finishes. Cross the channels in Ray, park Bison as a mobile spawn or parachute from Osprey. Four AI shuttles carry reinforcements in full Conquest and Skirmish.
+- 新增前线推进、信标夺运、团队交锋和限时挑战。加入队友集结、救援、滑铲、翻越、卧倒与游泳。全图和重部署界面显示当前战况。
+- Breakthrough, Signal Run, Skirmish and Time Trial join Conquest and Free Range. Rally and revive teammates, slide, vault, go prone and swim. The map and redeployment screen track the match.
+- 原创配乐《北行》随对局切换声部。远景建筑与士兵分级绘制，减少大场景开销。
+- The original score *Northbound* shifts layers during play. Distant scenery and soldiers use cheaper rendering paths.
+
 ## v0.3.0 — 雨后港区 / After the squall
 
 - 用三级细节的原创角色替换方块士兵。部署模型可旋转、缩放，护目镜反射实际港区。第一人称使用独立手套、走时腕表和五套装备，按住 I 检视，H 切换界面。

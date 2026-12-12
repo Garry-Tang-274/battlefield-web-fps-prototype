@@ -1,0 +1,391 @@
+// Pure match rules. game.js owns the live round and dispatches returned events.
+import { MATCH_SECONDS, START_TICKETS } from "./config.js?rev=20261213-r5";
+import {
+  clamp,
+  distance,
+  ticketDrain,
+  updateCapture,
+} from "./core.js?rev=20261213-r5";
+
+export const MODES = {
+  conquest: {
+    title: "据点争夺 / CONQUEST",
+    seconds: MATCH_SECONDS,
+    copy: [
+      "守住多数据点，消耗敌方增援。",
+      "Hold the majority to drain enemy tickets.",
+    ],
+    briefing: "控制更多据点，消耗敌方增援 / HOLD MORE OBJECTIVES",
+  },
+  breakthrough: {
+    title: "前线推进 / BREAKTHROUGH",
+    seconds: 135,
+    copy: [
+      "按 A → B → C 推进，每突破一区增加 90 秒。",
+      "Take A → B → C. Each sector adds 90 seconds.",
+    ],
+    defend: [
+      "阻止敌军逐区突破，守到倒计时结束。",
+      "Hold the line until the sector clock expires.",
+    ],
+  },
+  signal: {
+    title: "信标夺运 / SIGNAL RUN",
+    seconds: 360,
+    goal: 3,
+    copy: [
+      "徒步接近信标，运回己方接收区。先送达 3 次。",
+      "Collect on foot. Bring it home three times to win.",
+    ],
+    briefing: "徒步拾取信标 · 运回蓝色接收区 / BRING THE BEACON HOME",
+  },
+  skirmish: {
+    title: "团队交锋 / SKIRMISH",
+    seconds: 300,
+    goal: 36,
+    copy: [
+      "快速重部署。全队先取得 36 次击倒获胜。",
+      "Fast respawns. First team to 36 wins.",
+    ],
+    briefing: "全队率先取得 36 次击倒 / FIRST TEAM TO 36",
+  },
+  challenge: {
+    title: "限时挑战 / TIME TRIAL",
+    seconds: 60,
+    range: true,
+    copy: [
+      "60 秒移动靶。一击倒靶，连续命中加分。",
+      "60 s · One hit per target. Chain hits for a bonus.",
+    ],
+    briefing: "连中加分 · 脱靶断连 / CHAIN HITS · MISSES BREAK THE STREAK",
+  },
+  training: {
+    title: "自由靶场 / FREE RANGE",
+    seconds: 0,
+    range: true,
+    copy: [
+      "不限时间，靶标自动复位。可自由探索或驾驶。",
+      "Resetting targets, free roaming and driving.",
+    ],
+    briefing: "右键瞄准 · 1–5 切换装备 / RMB TO AIM · 1–5 TO SWITCH",
+  },
+};
+export const isRange = (mode) => !!MODES[mode].range;
+export const teamKey = (team) => (team === 1 ? "blue" : "red");
+export const home = (team) => ({ x: 0, z: 46 * team });
+export const FRONT_BONUS = 90;
+export const UPLINK_TIME = 1.5;
+export const HOME_RADIUS = 5;
+export const PICKUP_RADIUS = 2.3;
+
+export const scoreLimit = (mode, size) =>
+  mode === "skirmish" && size > 6 ? (size === 32 ? 144 : 88) : MODES[mode].goal;
+export function newRound(mode, attack = 1, teamSize = 6) {
+  const large = teamSize > 6;
+  const bank =
+    mode === "conquest"
+      ? large
+        ? teamSize === 32
+          ? 620
+          : 400
+        : START_TICKETS
+      : 0;
+  const extended = { conquest: 720, skirmish: 420, breakthrough: 160 };
+  return {
+    mode,
+    attack,
+    teamSize,
+    bank,
+    goal: scoreLimit(mode, teamSize),
+    stage: 0,
+    remaining: (large && extended[mode]) || MODES[mode].seconds,
+    overtime: false,
+    grace: 0,
+    tickets: { blue: bank, red: bank },
+    signal: mode === "signal" ? newSignal(0) : null,
+    order: null,
+    intel: { blue: null, red: null },
+    stats: {
+      score: 0,
+      kills: 0,
+      deaths: 0,
+      shots: 0,
+      hits: 0,
+      headshots: 0,
+      captures: 0,
+      deliveries: 0,
+      pickups: 0,
+      streak: 0,
+      bestStreak: 0,
+      assists: 0,
+      revives: 0,
+      objectiveTime: 0,
+    },
+  };
+}
+export function setupPoints(g, points) {
+  for (const q of points) {
+    const owner =
+      g.mode === "breakthrough"
+        ? -g.attack
+        : g.mode !== "conquest"
+          ? 0
+          : points.length > 3
+            ? "AB".includes(q.id)
+              ? 1
+              : "FG".includes(q.id)
+                ? -1
+                : 0
+            : q.id === "C"
+              ? -1
+              : 0;
+    Object.assign(q, {
+      owner,
+      progress: owner,
+      contested: false,
+      pressure: 0,
+      blue: 0,
+      red: 0,
+    });
+  }
+}
+export function activePoint(g, q) {
+  return (
+    g.mode === "conquest" ||
+    (g.mode === "breakthrough" && q === g.world.points[g.stage])
+  );
+}
+
+export function casualty(g, team, player = false) {
+  const key = teamKey(team);
+  if (g.mode === "conquest")
+    g.tickets[key] = Math.max(0, g.tickets[key] - (player ? 3 : 1));
+  if (g.mode === "skirmish") g.tickets[teamKey(-team)]++;
+}
+
+export function scorePlate(stats, head) {
+  stats.streak++;
+  stats.bestStreak = Math.max(stats.bestStreak, stats.streak);
+  stats.kills++;
+  if (head) stats.headshots++;
+  const earned = 100 + (head ? 50 : 0) + Math.min(10, stats.streak - 1) * 10;
+  stats.score += earned;
+  return earned;
+}
+
+export function countZone(g, q) {
+  let blue = 0,
+    red = 0;
+  for (const b of g.bots)
+    if (b.alive && distance(b, q) < 8) {
+      if (b.team === 1) blue++;
+      else red++;
+    }
+  const present =
+    !g.player.dead &&
+    g.player.y < 3 &&
+    !g.player.para &&
+    distance(g.player, q) < 8;
+  if (present) blue++;
+  q.blue = blue;
+  q.red = red;
+  return present;
+}
+
+// One-way sectors: attackers need local superiority. A tie stalls progress;
+// defenders can push it back, but never undo a completed sector.
+function frontStep(g, dt) {
+  const q = g.world.points[g.stage],
+    present = countZone(g, q);
+  if (present) g.stats.objectiveTime += dt;
+  const advancing = g.attack === 1 ? q.blue : q.red;
+  const holding = g.attack === 1 ? q.red : q.blue;
+  const advantage = advancing - holding;
+  q.contested = !!(advancing && holding);
+  if (advantage > 0)
+    q.pressure = Math.min(
+      1,
+      q.pressure + (dt * Math.min(1.8, 1 + 0.2 * (advantage - 1))) / 11,
+    );
+  else if (advantage < 0)
+    q.pressure = Math.max(0, q.pressure - dt * (advancing ? 0.028 : 0.065));
+  q.progress = g.attack * (q.pressure * 2 - 1);
+  if (q.pressure >= 1) {
+    q.owner = g.attack;
+    q.contested = false;
+    g.stage++;
+    if (present && g.attack === 1) {
+      g.stats.captures++;
+      g.stats.score += 250;
+    }
+    if (g.stage === g.world.points.length)
+      return { winner: g.attack, reason: "全线突破 / ALL SECTORS TAKEN" };
+    g.remaining += FRONT_BONUS;
+    g.grace = 0;
+    g.overtime = false;
+    return { type: "advance", point: q };
+  }
+  if (g.remaining > 0) return null;
+  // A live push can finish after zero. Four seconds to re-enter before the
+  // last push collapses. There is no overtime for a deserted sector.
+  if (!g.overtime && advancing) {
+    g.overtime = true;
+    g.grace = 4;
+    return { type: "overtime" };
+  }
+  g.grace = advancing ? 4 : Math.max(0, g.grace - dt);
+  if (g.grace <= 0)
+    return {
+      winner: -g.attack,
+      reason: q.id + " 区守住了 / SECTOR " + q.id + " HELD",
+    };
+  return null;
+}
+
+function newSignal(delay) {
+  return { x: 0, z: 0, carrier: null, side: 0, delay, resetIn: 0, uplink: 0 };
+}
+export function carries(g, unit) {
+  return g.signal?.carrier === unit;
+}
+export function dropSignal(g, unit) {
+  if (!carries(g, unit)) return false;
+  // Clamp the drop to the navigation grid. Newly dropped cases are locked
+  // briefly so the drop is visible before a second player picks it up.
+  const edge = g.teamSize > 6 ? 298 : 78;
+  Object.assign(g.signal, newSignal(0.65), {
+    x: clamp(unit.x, -edge, edge),
+    z: clamp(unit.z, -edge, edge),
+    resetIn: 18,
+  });
+  return true;
+}
+function signalStep(g, dt, reachable) {
+  const s = g.signal;
+  if (s.delay > 0) {
+    s.delay = Math.max(0, s.delay - dt);
+    return null;
+  }
+  if (s.carrier) {
+    const unit = s.carrier;
+    if (unit === g.player ? unit.dead : !unit.alive) {
+      dropSignal(g, unit);
+      return { type: "drop" };
+    }
+    s.x = unit.x;
+    s.z = unit.z;
+    if (Math.hypot(s.x, s.z - 46 * s.side) < HOME_RADIUS) s.uplink += dt;
+    else s.uplink = 0;
+    if (s.uplink >= UPLINK_TIME) {
+      const team = s.side;
+      g.tickets[teamKey(team)]++;
+      if (unit === g.player) {
+        g.stats.deliveries++;
+        g.stats.score += 450;
+      } else if (
+        team === 1 &&
+        !g.player.dead &&
+        distance(g.player, unit) < 14
+      ) {
+        g.stats.assists++;
+        g.stats.score += 120;
+      }
+      Object.assign(s, newSignal(5));
+      return { type: "delivery", team };
+    }
+    return null;
+  }
+  if (s.resetIn > 0) {
+    s.resetIn -= dt;
+    if (s.resetIn <= 0) {
+      Object.assign(s, newSignal(0));
+      return { type: "return" };
+    }
+  }
+  let nearest = null,
+    min = PICKUP_RADIUS;
+  for (let i = -1; i < g.bots.length; i++) {
+    const unit = i < 0 ? g.player : g.bots[i];
+    if (i < 0 ? unit.dead || unit.vehicle : !unit.alive) continue;
+    const d = (unit.x - s.x) ** 2 + (unit.z - s.z) ** 2;
+    if (d < min * min && (!reachable || reachable(unit, s))) {
+      nearest = unit;
+      min = Math.sqrt(d);
+    }
+  }
+  if (!nearest) return null;
+  s.carrier = nearest;
+  s.side = nearest === g.player ? 1 : nearest.team;
+  s.resetIn = 0;
+  if (nearest === g.player) g.stats.pickups++;
+  return { type: "pickup", team: s.side };
+}
+
+function race(g, dt, reachable) {
+  const event = g.signal ? signalStep(g, dt, reachable) : null;
+  const { blue, red } = g.tickets;
+  const leader = Math.sign(blue - red);
+  if (leader && Math.max(blue, red) >= g.goal)
+    return {
+      winner: leader,
+      reason: g.signal
+        ? "三次传输完成 / THREE UPLINKS"
+        : "达到目标分数 / SCORE LIMIT",
+    };
+  if (g.overtime && leader && (!g.signal || event?.type === "delivery"))
+    return { winner: leader, reason: "加时决胜 / OVERTIME FINISH" };
+  if (g.remaining <= 0) {
+    // A courier one delivery behind gets a final run. Ties are sudden death.
+    if (
+      !g.overtime &&
+      (!leader || (g.signal?.side === -leader && Math.abs(blue - red) === 1))
+    ) {
+      g.overtime = true;
+      g.remaining = 45;
+      return { type: "overtime" };
+    }
+    return { winner: leader, reason: "时间结束 / TIME LIMIT" };
+  }
+  return event;
+}
+
+export function tickRound(g, dt, reachable) {
+  if (g.mode === "training") return null;
+  g.remaining = Math.max(0, g.remaining - dt);
+  if (g.mode === "challenge")
+    return g.remaining <= 0
+      ? { winner: 0, reason: "60 秒移动靶 / 60-SECOND TRIAL" }
+      : null;
+  if (g.mode === "breakthrough") return frontStep(g, dt);
+  if (g.mode !== "conquest") return race(g, dt, reachable);
+  let blue = 0,
+    red = 0,
+    report = null;
+  for (const q of g.world.points) {
+    const present = countZone(g, q);
+    if (present) g.stats.objectiveTime += dt;
+    const changed = updateCapture(q, q.blue, q.red, dt);
+    if (changed) {
+      if (changed === 1 && present) {
+        g.stats.captures++;
+        g.stats.score += 250;
+      }
+      report = { type: "capture", point: q, team: changed, present };
+    }
+    if (q.owner === 1) blue++;
+    else if (q.owner === -1) red++;
+  }
+  const drain = ticketDrain(blue, red);
+  for (const key of ["blue", "red"])
+    g.tickets[key] = Math.max(0, g.tickets[key] - drain[key] * dt * 0.6);
+  if (!g.remaining || !g.tickets.blue || !g.tickets.red) {
+    const diff = g.tickets.blue - g.tickets.red;
+    return {
+      winner: Math.abs(diff) < 0.01 ? 0 : Math.sign(diff),
+      reason: !g.remaining
+        ? "作战时间结束 / TIME LIMIT REACHED"
+        : "增援耗尽 / TICKETS EXHAUSTED",
+    };
+  }
+  return report;
+}

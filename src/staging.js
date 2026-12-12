@@ -1,6 +1,16 @@
+import { chartSpan, CROSSINGS } from "./theatre.js?rev=20261213-r5";
+import { TRACKS } from "./maps.js?rev=20261213-r5";
 // Finish initial shader compilation and static uploads while the progress
 // screen is still visible. Cold WebGL drivers may take several seconds here.
 const T = window.THREE;
+// In r128, an invisible hierarchy still walks every bone and composes
+// every transform. A newly visible rig refreshes on its first draw.
+export function skipHidden(group) {
+  const update = group.updateMatrixWorld;
+  group.updateMatrixWorld = function (force) {
+    if (this.visible) update.call(this, force);
+  };
+}
 export const paint = () =>
   new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
 
@@ -67,8 +77,9 @@ export function primeGeometry(scene, draw) {
 // An actual orthographic survey of the island, cached once for both map
 // scales. Do not bake transient icons, destructibles or the moving scout.
 export function survey(renderer, scene, world) {
-  const n = 768,
-    span = 224 / 1.15 / 2;
+  const large = world.limit > 83;
+  const n = large ? 1536 : 768,
+    span = chartSpan(large);
   const camera = new T.OrthographicCamera(-span, span, span, -span, 1, 210);
   camera.position.set(0, 143, 0);
   camera.up.set(0, 0, -1);
@@ -78,9 +89,9 @@ export function survey(renderer, scene, world) {
   const density = scene.fog.density;
   const transient = [
     world.pallets,
-    world.jeep.group,
+    ...world.fleet.flatMap((v) => [v.group, v.group.distant].filter(Boolean)),
     ...world.destructibles.map((o) => o.group),
-  ];
+  ].filter((o) => o.visible);
   scene.fog.density = 0;
   for (const o of transient) o.visible = false;
   renderer.setRenderTarget(frame);
@@ -102,7 +113,7 @@ export function survey(renderer, scene, world) {
         pixels[a] * 0.32 + pixels[a + 1] * 0.59 + pixels[a + 2] * 0.09;
       const k =
         Math.max(Math.abs(x - n / 2), Math.abs(y - n / 2)) >
-        (83 * n) / (span * 2)
+        (world.limit * n) / (span * 2)
           ? 0.26
           : 0.56;
       image.data[b] = 10 + luma * k * 0.72;
@@ -119,16 +130,33 @@ export function survey(renderer, scene, world) {
   c.strokeStyle = "#cee1ce77";
   c.lineWidth = 0.31;
   c.fillStyle = "#081b24a6";
-  c.fillRect(-5.5, -70, 11, 148);
-  c.fillRect(-51, -16.5, 102, 9);
+  c.lineWidth = large ? 0.75 : 0.31;
+  const road = (a, b, x, z) => {
+    c.fillRect(a - 5.5, b - 5.5, x - a + 11, z - b + 11);
+    c.beginPath();
+    c.moveTo(a, b);
+    c.lineTo(x, z);
+    c.stroke();
+  };
   c.setLineDash([2.5, 2]);
-  c.beginPath();
-  c.moveTo(0, -70);
-  c.lineTo(0, 78);
-  c.moveTo(-51, -12);
-  c.lineTo(51, -12);
-  c.stroke();
+  if (large) {
+    for (const x of [-220, 0, 220]) road(x, -277, x, 277);
+    for (const z of CROSSINGS) road(-262, z, 262, z);
+  } else {
+    road(0, -84, 0, 84);
+    road(-84, -12, 84, -12);
+  }
   c.setLineDash([]);
+  if (world.map.id === "railhead") {
+    c.strokeStyle = "#efe2c374";
+    for (const [x, a, b] of TRACKS)
+      for (const d of [-0.75, 0.75]) {
+        c.beginPath();
+        c.moveTo(x + d, a);
+        c.lineTo(x + d, b);
+        c.stroke();
+      }
+  }
   for (const b of world.staticMap) {
     if (b.minY > 0 || b.maxY < 0.55) continue;
     const w = b.maxX - b.minX,
@@ -151,7 +179,7 @@ export function survey(renderer, scene, world) {
   }
   c.strokeStyle = "#ebd2a991";
   c.setLineDash([10, 9]);
-  const limit = (83 * n) / (span * 2);
+  const limit = (world.limit * n) / (span * 2);
   c.strokeRect(n / 2 - limit, n / 2 - limit, limit * 2, limit * 2);
   return sheet;
 }

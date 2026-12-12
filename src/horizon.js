@@ -1,6 +1,6 @@
-import { noise } from "./ground.js?rev=20261213-r4";
-import { maps } from "./art.js?rev=20261213-r4";
-import { clamp, rng } from "./core.js?rev=20261213-r4";
+import { noise } from "./ground.js?rev=20261213-r5";
+import { maps } from "./art.js?rev=20261213-r5";
+import { clamp, rng } from "./core.js?rev=20261213-r5";
 import {
   group,
   place,
@@ -10,7 +10,7 @@ import {
   finish,
   lamp,
   batchScenery,
-} from "./scenery.js?rev=20261213-r4";
+} from "./scenery.js?rev=20261213-r5";
 
 const T = window.THREE;
 
@@ -113,7 +113,7 @@ export function islands(root, state, sun, skyFunctions) {
           texture2D(mist,layer*5.12).b*.11;
         float bank=exp(-max(0.,p.y)*.044);
         float veil=smoothstep(.31,.77,low)*smoothstep(55.,205.,range);
-        float aerosol=1.-exp(-range*mix(.00393,.00491,rain));
+        float aerosol=1.-exp(-range*mix(.00194,.00353,rain));
         float glare=pow(max(0.,dot(ray,sunDir)),4.);
         vec3 fog=vec3(.672,.741,.789)+glare*vec3(.177,.092,.014);
         if(rain>.5){
@@ -123,9 +123,9 @@ export function islands(root, state, sun, skyFunctions) {
           fog=mix(vec3(.375,.446,.525),sky,.63);
           fog=mix(fog,vec3(.512,.595,.65),bank*.84);
         }
-        float cover=bank*.4+veil*(.19+.34*rain);
+        float cover=bank*.29+veil*(.19+.34*rain);
         c=mix(c,fog,clamp(aerosol+cover*(1.-aerosol)+.08*(grain-.5),.0,.98));
-        c+=vec3(.061,.058,.055)*veil*(.29+bank+.24*rain);
+        c+=vec3(.05,.05,.052)*veil*(.29+.5*bank+.24*rain);
         gl_FragColor=vec4(c,1.);
       }`,
     toneMapped: false,
@@ -145,8 +145,17 @@ export function islands(root, state, sun, skyFunctions) {
     [318, 235, 104, 85, 33],
     [88, 365, 104, 74, 49],
   ]) {
-    const hill = new T.Mesh(relief(w, d, h, random() * 73), rock);
-    hill.position.set(x, 0, z);
+    const size = 1.53;
+    const hill = new T.Mesh(
+      relief(w * size, d * size, h * 1.87, random() * 73),
+      rock,
+    );
+    const factor = Math.max(
+      1.54,
+      (399 + size * (Math.abs(x) > Math.abs(z) ? w : d)) /
+        Math.max(Math.abs(x), Math.abs(z)),
+    );
+    hill.position.set(x * factor, 0, z * factor);
     root.add(hill);
   }
   return (time) => {

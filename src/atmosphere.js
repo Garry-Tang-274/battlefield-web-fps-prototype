@@ -1,9 +1,9 @@
-import { noise } from "./ground.js?rev=20261213-r4";
-import { maps, srgb, canvasMap, model } from "./art.js?rev=20261213-r4";
-import { sign } from "./scenery.js?rev=20261213-r4";
-import { islands, beacon } from "./horizon.js?rev=20261213-r4";
-import { ocean } from "./sea.js?rev=20261213-r4";
-import { rng } from "./core.js?rev=20261213-r4";
+import { noise } from "./ground.js?rev=20261213-r5";
+import { maps, srgb, canvasMap, model } from "./art.js?rev=20261213-r5";
+import { sign } from "./scenery.js?rev=20261213-r5";
+import { islands, beacon } from "./horizon.js?rev=20261213-r5";
+import { ocean } from "./sea.js?rev=20261213-r5";
+import { rng } from "./core.js?rev=20261213-r5";
 const T = window.THREE;
 
 // Sky, wet ground, ocean and both lighting rigs share the same solar direction.
@@ -38,7 +38,13 @@ vec3 radiance(vec3 d){
     light+=vec3(.152,.136,.094)*pow(f,7.)+vec3(.095,.111,.13)*exp(-d.y*9.);
   }
   vec3 shore=vec3(.082,.091,.085)+vec3(.026,.032,.031)*pow(max(0.,d.y+1.),8.);
-  return mix(shore,light,smoothstep(-.08,.004,d.y));
+  // At flight altitude the distant ocean looks into the lower hemisphere.
+  // Carry the marine haze below the skyline, leaving the dim ground bounce
+  // at steep angles for the light probe. Water and sky sample the same ray.
+  vec3 marine=mix(vec3(.348,.496,.575),vec3(.133,.19,.245),rain);
+  marine+=(1.-rain)*vec3(.145,.068,.022)*pow(f,4.);
+  shore=mix(shore,marine,smoothstep(-.45,-.16,d.y));
+  return mix(shore,light,smoothstep(-.075,.016,d.y));
 }`;
 
 function skyDome(state, probe = false) {
@@ -310,7 +316,7 @@ export function atmosphere(scene, renderer, rain) {
   dome.geometry.dispose();
   dome.material.dispose();
   scene.environment = clear.texture;
-  scene.fog = new T.FogExp2(0xb3c2cb, 0.0049);
+  scene.fog = new T.FogExp2(0xb3c2cb, 0.00358);
   const coast = new T.Group();
   scene.add(coast);
   coast.add(skyDome(state));
@@ -358,11 +364,34 @@ export function atmosphere(scene, renderer, rain) {
   coast.traverse((object) => object.layers.enable(1));
   hemi.layers.enable(1);
   sun.layers.enable(1);
+  // Keep a high-density shadow region around the active camera. Quantize
+  // in light space, not world X/Z, so straight edges do not crawl when moving.
+  const right = new T.Vector3()
+    .crossVectors(new T.Vector3(0, 1, 0), sunlight)
+    .normalize();
+  const above = new T.Vector3().crossVectors(sunlight, right);
+  const focus = new T.Vector3();
+  function follow(camera) {
+    if (!sun.castShadow) return;
+    const loc = camera.position;
+    focus.set(loc.x, 0, loc.z);
+    const n = sun.shadow.mapSize.x;
+    for (const [axis, width] of [
+      [right, 230],
+      [above, 140],
+    ]) {
+      const d = focus.dot(axis),
+        step = width / n;
+      focus.addScaledVector(axis, Math.round(d / step) * step - d);
+    }
+    sun.position.copy(focus).addScaledVector(sunlight, 203);
+    sun.target.position.copy(focus);
+  }
   function forecast(wet) {
     rain.value = wet ? 1 : 0;
     state.panorama.value = maps.get(wet ? "squall" : "cloudbreak");
     scene.environment = wet ? storm.texture : clear.texture;
-    scene.fog.density = wet ? 0.0095 : 0.0049;
+    scene.fog.density = wet ? 0.0079 : 0.00358;
     scene.fog.color.setHex(wet ? 0x8ca4b1 : 0xb3c2cb);
     sun.color.copy(srgb(wet ? 0xe6edf3 : 0xffdfb0));
     sun.intensity = wet ? 1.08 : 2.58;
@@ -373,6 +402,7 @@ export function atmosphere(scene, renderer, rain) {
     sun,
     forecast,
     update(time, camera) {
+      follow(camera);
       smoke(time);
       birds(time);
       mist(time);

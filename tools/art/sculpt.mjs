@@ -289,7 +289,11 @@ export async function writeModel(root, file, { distance = 0.13, ao = 64, lod = n
     }
     if (g.index) for (const j of g.index.array) b.i.push(j + start);
   });
-  const batches = Array.from(groups.values()).flatMap((g) => Array.from(g.values()));
+  // A distant shell occupies the same space as the moving close-up assembly;
+  // including it in the bake would shadow the interior and the rolling parts.
+  const batches = Array.from(groups)
+    .filter(([part]) => !part.name.startsWith("distant_"))
+    .flatMap(([, g]) => Array.from(g.values()));
   if (ao) obscurance(batches, distance, ao);
   let total = 0;
   const attr = (type, data) => doc.createAccessor().setType(type).setArray(data).setBuffer(buf);
@@ -336,5 +340,5 @@ export async function writeModel(root, file, { distance = 0.13, ao = 64, lod = n
   );
   const output = modelPath(file);
   await io.write(output, doc);
-  console.log(file, total, "triangles before compression", batches.length, "draws");
+  console.log(file, total, "triangles before compression", batches.length, "close-up batches");
 }

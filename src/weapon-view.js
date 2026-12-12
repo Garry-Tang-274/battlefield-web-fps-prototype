@@ -1,12 +1,12 @@
-import { damp, lerp } from "./core.js?rev=20261213-r4";
+import { damp, lerp } from "./core.js?rev=20261213-r5";
 import {
   model,
   loadout,
   srgb,
   glowMap,
   canvasMap,
-} from "./art.js?rev=20261213-r4";
-import { sunlight, smokeTexture } from "./atmosphere.js?rev=20261213-r4";
+} from "./art.js?rev=20261213-r5";
+import { sunlight, smokeTexture } from "./atmosphere.js?rev=20261213-r5";
 
 const T = window.THREE;
 // All offsets are local to the authored model, independent of the world FOV.
@@ -259,6 +259,11 @@ export class WeaponView {
     {
       ads = 0,
       sprint = 0,
+      vault = 0,
+      slide = 0,
+      lean = 0,
+      prone = false,
+      rescue = 0,
       speed = 0,
       gait = 0,
       time = 0,
@@ -370,6 +375,15 @@ export class WeaponView {
         toss * 0.5 -
         lower * 0.32,
     );
+    const fold = Math.max(vault, rescue);
+    this.root.position.y -= fold * 0.16 + slide * 0.019;
+    this.root.position.x += lean * 0.022 * hip;
+    this.root.rotation.x -= fold * 0.39;
+    this.root.rotation.z += fold * 0.91 - slide * 0.37 + lean * 0.087 * hip;
+    if (prone && speed > 0.3) {
+      this.root.rotation.z += Math.sin(gait) * 0.09 * hip;
+      this.root.position.z += Math.sin(gait) * 0.021 * hip;
+    }
     // Inspection is entirely local to the foreground scene. It never rotates
     // the world camera and an action returns to the normal pose immediately.
     if (inspect > 0.001) {
@@ -404,7 +418,9 @@ export class WeaponView {
         pull * (i === 2 ? 0.092 : 0.204),
       lerp(pose.hand, palm, reach) + pump * 0.086,
     );
-    this.left.rotation.z = 0.25 * reach;
+    this.left.position.z -= fold * 0.125;
+    this.left.position.x -= fold * 0.082;
+    this.left.rotation.z = 0.25 * reach - 0.35 * fold;
     this.right.position.set(0, pistol ? 0.008 : 0, pistol ? -0.062 : 0);
     if (m.mag) {
       m.mag.position.y = m.magY - pull * 0.204;

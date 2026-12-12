@@ -1,15 +1,19 @@
-import { BUILD } from "./config.js?rev=20261213-r4";
-import { rng } from "./core.js?rev=20261213-r4";
+import { BUILD } from "./config.js?rev=20261213-r5";
+import { rng } from "./core.js?rev=20261213-r5";
+import { FLEET } from "./vehicles.js?rev=20261213-r5";
 
 const T = globalThis.THREE;
 export const loadout = ["ar", "vx", "m12", "s82", "p17"];
+const transports = Object.keys(FLEET);
 const gear = [
   ...loadout,
   "gloves",
   "lead",
   "operator",
   "patrol",
-  "scout",
+  ...transports,
+  "switcher",
+  "cistern",
   "skylark",
   "coaster",
 ];
@@ -118,6 +122,20 @@ export async function loadArt(progress) {
           kind === "camo",
         );
         a.envMapIntensity = textile ? 0.48 : 1.05;
+        // Mark eligible panels on the master, never recolour a shared NPC material.
+        if (["lead", "operator", "gloves", "swift"].includes(key) && textile)
+          a.userData.livery = "operator";
+        if (
+          loadout.includes(key) &&
+          ["polymer", "paint", "alloy"].includes(kind)
+        )
+          a.userData.livery = key;
+        if (
+          transports.includes(key) &&
+          (["paint", "enamel", "polymer"].includes(kind) ||
+            (key === "atlas" && kind === "canvas"))
+        )
+          a.userData.livery = key;
       }
     });
   }

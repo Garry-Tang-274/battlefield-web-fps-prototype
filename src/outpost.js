@@ -1,4 +1,4 @@
-import { noise } from "./ground.js?rev=20261213-r4";
+import { noise } from "./ground.js?rev=20261213-r5";
 import {
   group,
   material,
@@ -11,9 +11,9 @@ import {
   lamp,
   sides,
   half,
-} from "./scenery.js?rev=20261213-r4";
-import { tile, canvasMap } from "./art.js?rev=20261213-r4";
-import { rng } from "./core.js?rev=20261213-r4";
+} from "./scenery.js?rev=20261213-r5";
+import { tile, canvasMap } from "./art.js?rev=20261213-r5";
+import { rng } from "./core.js?rev=20261213-r5";
 
 const T = window.THREE;
 const steel = 0x555952,
@@ -230,7 +230,16 @@ export function freight(parent, x, z, w, d, color, id) {
   }
 }
 
-export function station(parent, x, z, w, d, hangar, title) {
+export function station(
+  parent,
+  x,
+  z,
+  w,
+  d,
+  hangar,
+  title,
+  marker = hangar ? "C" : "A",
+) {
   const shell = group(parent, x, 0, z);
   const wall = finish("bunker", hangar ? 0xe2ebe3 : 0xfff1d0, 5.6);
   const roof = finish("oxide", hangar ? 0x849796 : 0x9d9c8d);
@@ -334,7 +343,7 @@ export function station(parent, x, z, w, d, hangar, title) {
     ).rotation.z = Math.PI;
     sign(
       front,
-      s === -1 ? (hangar ? "C" : "A") : "AF",
+      s === -1 ? marker : "AF",
       offset,
       3.207,
       0.046,
@@ -703,13 +712,16 @@ export function pad(root, x, z) {
 
 // Beyond the playable shoreline: a deep-water port and fuel yard. No invisible
 // interior blockers; these silhouettes sit outside the navigation limits.
-export function harbour(root) {
+export function harbour(root, solid) {
   for (const [x, z, a, h] of [
     [-91, -58, 0.64, 27],
     [91, 11, -1.1, 28],
     [70, -92, -0.5, 32],
     [-68, 92, 2.3, 23],
   ]) {
+    solid(x, z, 9.1, 0.44, 8.2, "concrete");
+    solid(x, z, 7.12, h * 0.725, 5.99, "metal", 0.36);
+    solid(x, z, 12.33, 3.6, 6.48, "metal", h * 0.69);
     const p = group(root, x, 0, z, a);
     const paint = finish("patina", 0xb45d31, 3);
     cube(p, 0, -0.75, 0, 11.2, 2.26, 8.39, finish("bunker"));
@@ -768,6 +780,14 @@ export function harbour(root) {
     [-91, 32],
     [29, 93],
   ]) {
+    // Step the circular footprint so the corners remain walkable.
+    for (const [w, d] of [
+      [12.81, 5.48],
+      [10.72, 9.3],
+      [8.1, 11.32],
+      [5.36, 12.86],
+    ])
+      solid(x, z, w, 9.43, d, "metal");
     tube(root, x, 4.65, z, 6.45, 9.3, tank, 42);
     for (const h of [0.53, 8.75, 9.2])
       tube(root, x, h, z, 6.48, 0.216, steel, 42);

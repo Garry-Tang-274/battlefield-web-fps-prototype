@@ -1,6 +1,6 @@
 // Reusable architectural kit. Model and collision extents are chosen by world.js.
-import { srgb, scan, tile, canvasMap, glowMap } from "./art.js?rev=20261213-r4";
-import { rng } from "./core.js?rev=20261213-r4";
+import { srgb, scan, tile, canvasMap, glowMap } from "./art.js?rev=20261213-r5";
+import { rng } from "./core.js?rev=20261213-r5";
 const T = window.THREE;
 const unit = new T.BoxGeometry(1, 1, 1);
 const pipe = new T.CylinderGeometry(1, 1, 1, 14);
@@ -107,8 +107,21 @@ export function cable(parent, pts, r = 0.021, color = 0x232522, n = 18) {
   parent.add(m);
   return m;
 }
+// Beyond the second LOD the slats and seams of each small object cost
+// more than the entire island. Only batched scenery uses these proxies.
+const silhouettes = {
+  cargo: 0x8d6f4c,
+  case: 0x505138,
+  sack: 0x938762,
+  barrier: 0x96958d,
+};
 export function place(parent, key, x, y, z, w, h, d, angle = 0) {
-  if (!scans.has(key)) scans.set(key, scan(key));
+  if (!scans.has(key)) {
+    const source = scan(key);
+    if (silhouettes[key] && source.getObjectByName("distant_" + key))
+      source.userData.proxy = silhouettes[key];
+    scans.set(key, source);
+  }
   const source = scans.get(key),
     item = source.clone();
   const [sx, sy, sz] = item.userData.size;
@@ -233,14 +246,38 @@ export function batchScenery(root, owners) {
     unique = new Map();
   const inverse = root.matrixWorld.clone().invert();
   const levels = [];
-  function visit(m) {
+  function visit(m, anchor = null) {
     if (m.userData.dynamic || m.isInstancedMesh || m.isSprite) return;
+    if (m.userData.proxy) {
+      const [sx, sy, sz] = m.userData.size;
+      const proxy = new T.Mesh(unit, material(m.userData.proxy, 0.025, 0.9));
+      proxy.position.y = sy * 0.5;
+      proxy.scale.set(sx * 0.98, sy * 0.97, sz * 0.99);
+      proxy.castShadow = proxy.receiveShadow = true;
+      proxy.userData.detail = "silhouette";
+      m.traverse((part) => {
+        if (part.userData.detail === "far") part.userData.detail = "middle";
+        if (part.userData.coverIndex != null)
+          proxy.userData.coverIndex = part.userData.coverIndex;
+      });
+      m.add(proxy);
+      proxy.updateMatrixWorld(true);
+      anchor = new T.Vector3()
+        .setFromMatrixPosition(proxy.matrixWorld)
+        .applyMatrix4(inverse);
+    }
     if (m.isMesh && !Array.isArray(m.material) && !m.material.transparent) {
-      const key = m.material.id + "." + m.geometry.id + "." + m.castShadow;
+      if (anchor) m.userData.anchor = anchor;
+      const key = [
+        m.material.id,
+        m.geometry.id,
+        m.castShadow,
+        m.userData.detail,
+      ].join(".");
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(m);
     }
-    for (const child of m.children) visit(child);
+    for (const child of m.children) visit(child, anchor);
   }
   visit(root);
   for (const list of groups.values()) {
@@ -289,10 +326,19 @@ export function batchScenery(root, owners) {
         m,
         detail,
         poses: m.instanceMatrix.array.slice(),
+        // Use the exact same center in every LOD, even for offset GLB pivots.
+        centers: list.map(
+          (part) =>
+            part.userData.anchor ??
+            new T.Vector3()
+              .setFromMatrixPosition(part.matrixWorld)
+              .applyMatrix4(inverse),
+        ),
         blockers,
       });
       m.instanceMatrix.setUsage(T.DynamicDrawUsage);
     }
+    m.matrixAutoUpdate = false;
     root.add(m);
   }
   for (const list of unique.values()) {
@@ -325,6 +371,7 @@ export function batchScenery(root, owners) {
     const merged = new T.Mesh(g, list[0].material);
     merged.castShadow = list[0].castShadow;
     merged.receiveShadow = true;
+    merged.matrixAutoUpdate = false;
     root.add(merged);
   }
   function prune(parent) {
@@ -336,24 +383,27 @@ export function batchScenery(root, owners) {
     }
   }
   prune(root);
+  root.matrixAutoUpdate = false;
   const localEye = new T.Vector3();
   let lastX = Infinity,
+    lastY = Infinity,
     lastZ = Infinity,
     lastHigh,
     lastRevision;
   return (camera, high, revision = 0) => {
-    const { x, z } = localEye.copy(camera.position).applyMatrix4(inverse);
+    const { x, y, z } = localEye.copy(camera.position).applyMatrix4(inverse);
     if (
       revision === lastRevision &&
       high === lastHigh &&
-      (x - lastX) ** 2 + (z - lastZ) ** 2 < 0.72
+      (x - lastX) ** 2 + (y - lastY) ** 2 + (z - lastZ) ** 2 < 0.72
     )
       return;
     lastX = x;
+    lastY = y;
     lastZ = z;
     lastHigh = high;
     lastRevision = revision;
-    for (const { m, detail, poses, blockers } of levels) {
+    for (const { m, detail, poses, centers, blockers } of levels) {
       const limit =
         detail === "shrub"
           ? high
@@ -369,9 +419,19 @@ export function batchScenery(root, owners) {
       let n = 0;
       for (let i = 0; i < poses.length; i += 16) {
         if (blockers?.[i / 16].disabled) continue;
-        const near =
-          (poses[i + 12] - x) ** 2 + (poses[i + 14] - z) ** 2 < limit * limit;
-        if (near === (detail === "far")) continue;
+        const d2 = centers[i / 16].distanceToSquared(localEye);
+        const near = d2 < limit * limit,
+          distant = d2 >= (high ? 46 : 32) ** 2;
+        if (
+          detail === "silhouette"
+            ? !distant
+            : detail === "middle"
+              ? near || distant
+              : detail === "far"
+                ? near
+                : !near
+        )
+          continue;
         for (let j = 0; j < 16; j++)
           m.instanceMatrix.array[n * 16 + j] = poses[i + j];
         n++;

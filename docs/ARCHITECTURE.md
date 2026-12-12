@@ -17,7 +17,12 @@
 | `flight.js`, `airdrop.js`                                                      | 运输机航线、空投时序、伞面与落点 / Flight path, drop schedule, canopy and landing                                     |
 | `tracks.js`                                                                    | 鞋印、轮胎压痕与淡出 / Footprint and tyre-track geometry and fading                                                   |
 | `effects.js`, `audio.js`                                                       | 碎片、粒子、痕迹与空间声场 / Debris, particles, decals and spatial audio                                              |
-| `ui.js`                                                                        | 部署、HUD、战术地图、设置和本机成绩 / Deployment, HUD, tactical map, settings and local records                       |
+| `maps.js`, `theatre.js`, `districts.js`, `breakwater.js`, `railhead.js`        | 双图布局、边界、路桥与外围地标 / Layouts, boundaries, roads, bridges and outer districts                              |
+| `fleet.js`, `vehicles.js`, `aviation.js`, `running-gear.js`, `windscreen.js`   | 车辆与飞行、运动部件与驾驶视野 / Driving, flight, animated parts and cockpit views                                    |
+| `transport.js`, `tactics.js`, `modes.js`, `mission-props.js`                   | 接驳、部署、战术、任务规则及道具 / Shuttles, spawns, tactics, rules and mission props                                 |
+| `movement.js`, `rescue.js`                                                     | 步兵动作与救援 / Locomotion and revival                                                                               |
+| `music.js`, `motor-audio.js`                                                   | 分层配乐及引擎声场 / Layered score and vehicle sound                                                                  |
+| `locker.js`, `finishes.js`, `ui.js`, `match-ui.js`, `tactical-map.js`          | 整备、外观、HUD、战术地图、设置和成绩 / Locker, paints, HUD, map, settings and records                                |
 
 ## 120 Hz 模拟，按显示帧读取鼠标 / 120 Hz simulation, render-frame mouse input
 
@@ -49,9 +54,13 @@ Grenades sweep their radius along each step's complete segment, with gravity, no
 
 ## AI 与据点 / AI and objectives
 
-AI 分批更新感知，使用四邻接 A\* 网格绕障碍。优先队列采用二叉堆；每个显示帧最多计算一条新路径。双方会进攻据点、交火、换弹和重生；受压时可寻找附近能遮蔽来袭方向的掩体。
+两张地图共用近距（边长 166 米）和全域（边长 640 米）边界。全域将原图中心设为 D，外围新增六个据点。地形高度供渲染、移动和遮挡共用，16 米网格索引缩小碰撞查询范围。AI 通过桥面跨岛。在全域据点争夺和团队交锋中，每队两辆接驳车从本队名单接人；乘车者离开步兵模拟，下车后才重新参与占领。
 
-AI staggers perception and navigates a four-connected A\* grid. A binary-heap queue limits path-selection cost; at most one new path is calculated per display frame. Both teams attack objectives, engage, reload and respawn. Under fire they can seek nearby cover that occludes the attacker.
+Both maps use a 166 m or 640 m square. Full play keeps the original centre as D and adds six outer objectives. Drawing, movement and occlusion share terrain heights. A 16 m spatial index narrows collision queries. Bots use bridges to cross channels. Full Conquest and Skirmish run two shuttles per team. Riders come from the existing roster and rejoin infantry simulation and capture checks on disembarkation.
+
+AI 分批更新感知，使用四邻接 A\* 网格绕障碍。优先队列采用二叉堆；近距每个显示帧最多计算一条新路径，全域最多三条。双方会进攻据点、交火、换弹和重生；受压时可寻找附近能遮蔽来袭方向的掩体。
+
+AI staggers perception and navigates a four-connected A\* grid. A binary-heap queue limits path-selection cost; each display frame computes at most one new path in close play or three in full play. Both teams attack objectives, engage, reload and respawn. Under fire they can seek nearby cover that occludes the attacker.
 
 据点进度为 `[-1, 1]`，分别对应守军与联军。双方同时在圈内时冻结。敌方据点需先中立化再完全占领。仅多数据点的一方使对方持续失去增援。
 
@@ -67,9 +76,9 @@ The visible body and full shadow share a gait. Each step samples a boot transfor
 
 ## 空投与重置 / Supply and reset
 
-运输机与补给箱共用对局时间和航线函数。每 65 秒换一次航向，在东侧停机坪和西侧潮汐站轮换投放。未领取时不在同一地点叠箱；有人或车辆占据落点时，暂不插入实体碰撞。重开时复原木箱、油桶和侦察车，清除空投、投掷物与碎片。
+运输机与补给箱共用对局时间和航线函数。每 65 秒换一次航向，在东侧停机坪和西侧潮汐站轮换投放。未领取时不在同一地点叠箱；有人或车辆占据落点时，暂不插入实体碰撞。重开时复原木箱、油桶和载具，清除空投、投掷物与碎片。
 
-The aircraft and cargo share match time and the same flight curve. Passes alternate every 65 seconds between the eastern helipad and the western tidal station. Unclaimed cargo does not stack; collision is deferred while a player, bot or vehicle occupies the site. Restart restores cover, drums and the scout, and clears supplies dropped from the air, throwables and debris.
+The aircraft and cargo share match time and the same flight curve. Passes alternate every 65 seconds between the eastern helipad and the western tidal station. Unclaimed cargo does not stack; collision is deferred while a player, bot or vehicle occupies the site. Restart restores cover, drums and vehicles, and clears supplies dropped from the air, throwables and debris.
 
 ## 从模型到一帧画面 / From asset to frame
 
@@ -83,13 +92,17 @@ Before deployment, the client warms materials in batches, uploads geometry, surv
 
 ## 资源、保存与发布 / Resources, persistence and publishing
 
-静态场景和士兵的刚性部分按材质合批；旗帜、肢体、雷达、爆炸桶和瞬时特效保留独立更新。特效池有固定容量，避免持续交火无限分配 GPU 资源。
+静态场景分档合批，远景士兵按阵营合并实例，近景保留骨骼动画与投影；旗帜、肢体、雷达、爆炸桶和瞬时特效保留独立更新。特效池有固定容量，避免持续交火无限分配 GPU 资源。
 
-Static scenery and rigid soldier parts are batched by material. Flags, limbs, radar, barrels and transient effects remain separately updated. Fixed-capacity effect pools prevent unbounded GPU allocation during sustained combat.
+Static batches use multiple detail levels. Distant soldiers share instanced draws by team; near soldiers retain articulated movement and shadows. Flags, limbs, radar, barrels and transient effects remain separately updated. Fixed-capacity effect pools prevent unbounded GPU allocation during sustained combat.
 
-设置和最佳成绩分别保存在 `frontline.settings.v2`、`frontline.record.v2`。不支持浏览器存储时，在设置或结算处显示本次会话的保存状态。声音素材在载入时合成；用户操作后再打开音频设备，暂停时挂起。雨声和室外声音按室内状态滤波，战场声源共享立体声卷积混响。游戏运行时不访问 CDN。
+`frontline.settings.v2` 保存设置，`frontline.record.v2` 兼容原 6 对 6 据点战纪录，其余按玩法、攻守和规模追加后缀。地图、规模、车库和涂装分别使用 `frontline.region.v1`、`frontline.size.v1`、`frontline.garage.v1`、`frontline.skins.v1`。存储不可用时，设置或结算界面会提示。
 
-Settings and records use `frontline.settings.v2` and `frontline.record.v2`. Unavailable storage is reported in settings/results. Sound buffers are synthesized during loading. The output device opens on a user gesture and suspends on pause. Indoor filtering changes rain and outdoor ambience; world events share a stereo convolution return. Runtime dependencies do not contact a CDN.
+Settings use `frontline.settings.v2`. The unsuffixed `frontline.record.v2` retains old 6v6 Conquest records. Other records add mode, side or team size as applicable. Region, size, garage and skins use the four v1 keys above. Settings and results report unavailable storage.
+
+音效在浏览器合成，室内环境会滤去部分雨声和室外声音。配乐《北行》从本地 Ogg Opus 文件解码，三个同步声部按状态调整音量，结算播放尾声。用户操作后启用音频，暂停时挂起。运行时无需 CDN。
+
+Effects are synthesized in the browser. Indoor filtering changes rain and outdoor ambience. _Northbound_ decodes from bundled Ogg Opus files. Three synchronized layers change gain during play, followed by an ending cue. Audio starts on a user gesture and suspends on pause. The game needs no runtime CDN.
 
 GitHub Pages 直接从 `main` 根目录发布，无构建步骤。入口与模块使用发行修订号防止旧缓存混入；修改发行版本时需同步 `BUILD`、入口和本地模块 URL 的 `rev`。Python 启动器要求本地文件重新验证缓存。
 

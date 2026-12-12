@@ -1,13 +1,14 @@
 import {
   box,
+  indexWalls,
   rng,
   clamp,
   terrainHeight,
   circleFree,
-} from "./core.js?rev=20261213-r4";
-import { model, srgb, canvasMap, tile } from "./art.js?rev=20261213-r4";
-import { grassCover, paved, noise } from "./ground.js?rev=20261213-r4";
-import { place, batchScenery } from "./scenery.js?rev=20261213-r4";
+} from "./core.js?rev=20261213-r5";
+import { model, srgb, canvasMap, tile } from "./art.js?rev=20261213-r5";
+import { grassCover, paved, noise } from "./ground.js?rev=20261213-r5";
+import { place, batchScenery } from "./scenery.js?rev=20261213-r5";
 
 const T = window.THREE,
   turn = Math.PI * 2;
@@ -211,12 +212,12 @@ function windfall(root, map, trees) {
   makeMesh(root, fans, fallenLeaf(map));
 }
 
-function palm(trunks, leaves, x, z, h, r) {
+function palm(trunks, leaves, x, z, h, r, simple = false) {
   const ground = terrainHeight(x, z) - 0.15;
   const dx = (r() - 0.5) * h * 0.3,
     dz = (r() - 0.5) * h * 0.22;
-  const n = 10,
-    k = Math.floor(h * 1.76),
+  const n = simple ? 6 : 10,
+    k = Math.floor(h * (simple ? 0.7 : 1.76)),
     salt = r();
   for (let j = 0; j <= k; j++) {
     const t = j / k,
@@ -244,7 +245,8 @@ function palm(trunks, leaves, x, z, h, r) {
         );
     }
   }
-  const count = 19 + Math.round(r() * 4);
+  const count = (simple ? 13 : 19) + Math.round(r() * 4),
+    steps = simple ? 5 : 10;
   for (let i = 0; i < count; i++) {
     const a = salt * turn + i * 2.39996,
       tier = i / count;
@@ -257,8 +259,8 @@ function palm(trunks, leaves, x, z, h, r) {
       green =
         tier < 0.15 ? srgb(0xb89a62) : srgb(tier < 0.42 ? 0x829754 : 0xb2c774);
     const strip = (i + Math.floor(salt * 11)) % 4;
-    for (let j = 0; j <= 10; j++) {
-      const t = j * 0.1,
+    for (let j = 0; j <= steps; j++) {
+      const t = j / steps,
         u = t * reach * (1 - 0.35 * tier ** 5),
         y = ground + h + reach * (lift * t - fall * t * t);
       const bend = twist * reach * t * t * 0.29,
@@ -277,7 +279,7 @@ function palm(trunks, leaves, x, z, h, r) {
           (0.28 + 1.02 * t) * (0.86 + tier * 0.38) * (1 - 0.39 * side * side);
         leaves.rgb.push(green.r * f, green.g * f, green.b * f);
       }
-      if (j < 10)
+      if (j < steps)
         for (let s = 0; s < 2; s++) {
           const p = base + j * 3 + s;
           leaves.idx.push(p, p + 1, p + 3, p + 3, p + 1, p + 4);
@@ -419,20 +421,25 @@ function scatter(root, colliders, groves, rooms) {
       return [x * off, z * off, 1.44 + r() * 1.42];
     }),
   ]) {
-    if (!circleFree(x, z, 1.3, colliders)) continue;
+    if (
+      paved(x, z) ||
+      !circleFree(x, z, 1.3, colliders) ||
+      !circleFree(x, z, 1.3, rooms)
+    )
+      continue;
     const plant = broadleaf.clone();
     plant.scale.set(s, s * (0.92 + r() * 0.29), s);
     plant.rotation.y = r() * turn;
     plant.position.set(x, terrainHeight(x, z) - 0.035, z);
     root.add(plant);
-    if (Math.max(Math.abs(x), Math.abs(z)) < 84) {
+    {
       colliders.push(
         box(x, z, 0.32 * s, 2.16 * s, 0.32 * s, 0, { surface: "wood" }),
       );
       groves.push([x, z]);
     }
   }
-  const planting = [...colliders, ...rooms];
+  const planting = indexWalls([...colliders, ...rooms]);
   const ferns = variants("ferns"),
     weeds = variants("weeds"),
     grasses = variants("tufts", [3, 5, 6, 7, 9, 11, 15, 17, 18, 20]);
@@ -492,6 +499,26 @@ function scatter(root, colliders, groves, rooms) {
       );
     }
   }
+  for (let i = 0; i < 6400; i++) {
+    const x = (r() - 0.5) * 589,
+      z = (r() - 0.5) * 586;
+    if (
+      Math.max(Math.abs(x), Math.abs(z)) < 87 ||
+      paved(x, z) ||
+      grassCover(x, z) < 0.34 ||
+      !circleFree(x, z, 1.22, planting)
+    )
+      continue;
+    const set = i % 11 ? grasses : ferns;
+    for (let j = 0; j < 3; j++)
+      sprout(
+        set,
+        x + r() * 1.8,
+        z + r() * 1.8,
+        (set === grasses ? 1.62 : 1.05) * (1 + r() * 2.23),
+        r() * turn,
+      );
+  }
   for (let i = 0; i < 11; i++) {
     const a = (i / 11) * turn + 0.3;
     const w = 16 + r() * 14,
@@ -501,9 +528,9 @@ function scatter(root, colliders, groves, rooms) {
     const island = place(
       root,
       "reef",
-      cos(a) * 129,
+      cos(a) * 474,
       -3.15,
-      sin(a) * 138,
+      sin(a) * 472,
       w,
       h,
       d,
@@ -582,7 +609,8 @@ export function vegetation(scene, colliders, rooms) {
     [-12, 1, 8],
   ];
   for (const [x, z, h = 7 + r() * 6] of [...edge, ...at]) {
-    if (!circleFree(x, z, 0.64, colliders)) continue;
+    if (!circleFree(x, z, 0.64, colliders) || !circleFree(x, z, 0.64, rooms))
+      continue;
     palm(trunks, leaves, x, z, h, r);
     colliders.push(box(x, z, 0.53, h, 0.53, 0, { surface: "wood" }));
   }
@@ -592,7 +620,15 @@ export function vegetation(scene, colliders, rooms) {
       x = (92 + r() * 20) * cos(a),
       z = (96 + r() * 21) * sin(a);
     if (Math.abs(x) < 85 && Math.abs(z) < 85) continue;
-    palm(trunks, leaves, x, z, 5.3 + r() * 10, r);
+    if (
+      paved(x, z) ||
+      !circleFree(x, z, 0.94, colliders) ||
+      !circleFree(x, z, 1.4, rooms)
+    )
+      continue;
+    const h = 5.3 + r() * 10;
+    palm(trunks, leaves, x, z, h, r);
+    colliders.push(box(x, z, 0.51, h, 0.51, 0, { surface: "wood" }));
   }
   const bark = tile("bark", 0xb1a697, 0.98, 0, 0.76);
   bark.vertexColors = true;
@@ -630,6 +666,36 @@ export function vegetation(scene, colliders, rooms) {
   wind(depth, clock, 0.129);
   crown.customDepthMaterial = depth;
 
+  // Sector meshes keep the far groves out of both the colour and shadow passes.
+  const distant = rng(15861);
+  const blocks = new Map();
+  for (let i = 0; i < 1180; i++) {
+    const x = (distant() - 0.5) * 609,
+      z = (distant() - 0.5) * 608;
+    const h = 5.4 + distant() * 11;
+    if (
+      Math.max(Math.abs(x), Math.abs(z)) < 98 ||
+      paved(x, z) ||
+      terrainHeight(x, z) < -0.4 ||
+      (noise(x * 0.037, z * 0.032) < 0.53 && distant() > 0.12) ||
+      !circleFree(x, z, 2.44, colliders) ||
+      !circleFree(x, z, 2, rooms)
+    )
+      continue;
+    const tile = Math.floor(x / 98) * 100 + Math.floor(z / 98);
+    if (!blocks.has(tile)) blocks.set(tile, [buffer(), buffer()]);
+    palm(...blocks.get(tile), x, z, h, distant, true);
+    colliders.push(
+      box(x, z, 0.582, h + Math.max(0, terrainHeight(x, z)), 0.582, 0, {
+        surface: "wood",
+      }),
+    );
+  }
+  for (const [stem, blades] of blocks.values()) {
+    makeMesh(root, stem, bark, true);
+    const tips = makeMesh(root, blades, leafMat, true);
+    tips.customDepthMaterial = depth;
+  }
   const props = new T.Group();
   root.add(props);
   for (let i = 0; i < 100; i++) {
@@ -640,8 +706,19 @@ export function vegetation(scene, colliders, rooms) {
     if (Math.abs(x) < 86 + s * 0.55 && Math.abs(z) < 86 + s * 0.55) continue;
     const height = s * (0.45 + 0.38 * r()),
       angle = r() * turn;
+    if (
+      paved(x, z) ||
+      !circleFree(x, z, s * 0.57, colliders) ||
+      !circleFree(x, z, s * 0.55, rooms)
+    )
+      continue;
     const channel =
       (x > 0 && Math.abs(z - 46) < 19) || (x < 0 && Math.abs(z - 63) < 16);
+    colliders.push(
+      box(x, z, s * 0.62, height * (channel ? 0.19 : 0.52), s * 0.71, 0, {
+        surface: "rock",
+      }),
+    );
     place(
       props,
       "basalt",
@@ -655,7 +732,7 @@ export function vegetation(scene, colliders, rooms) {
     );
   }
   scatter(props, colliders, at, rooms);
-  const foliage = grass(root, r, [...colliders, ...rooms], clock);
+  const foliage = grass(root, r, indexWalls([...colliders, ...rooms]), clock);
   const selectDetail = batchScenery(props);
   return {
     update(time, camera, high) {

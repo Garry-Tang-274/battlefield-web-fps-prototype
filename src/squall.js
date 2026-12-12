@@ -1,12 +1,19 @@
-import { rng } from "./core.js?rev=20261213-r4";
+import { relief, WATER } from "./theatre.js?rev=20261213-r5";
+import { rng } from "./core.js?rev=20261213-r5";
 const T = window.THREE;
 
 // Project roofs and cover into a small height map. A nearest sample keeps
 // doorways sharp. Repaint it only when movable cover appears or breaks.
 function rainShadow(walls) {
-  const n = 512,
-    k = n / 192,
+  const n = 1280,
+    k = n / 640,
     data = new Uint8Array(n * n * 4);
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      const h = Math.max(WATER, relief(x / k - 320, y / k - 320));
+      data[(y * n + x) * 4] = Math.round((h + 2) * 8);
+    }
+  const field = data.slice();
   const mask = new T.DataTexture(data, n, n, T.RGBAFormat);
   mask.minFilter = mask.magFilter = T.NearestFilter;
   const props = walls.filter((b) => b.crate || b.barrel || b.airdrop);
@@ -17,17 +24,20 @@ function rainShadow(walls) {
     props.forEach((b, i) => {
       blocked[i] = !b.disabled;
     });
-    data.fill(0);
+    data.set(field);
     for (const b of walls) {
       if (b.disabled) continue;
-      const xa = Math.max(0, Math.floor(k * (96 + b.minX))),
-        xb = Math.min(n, Math.ceil(k * (96 + b.maxX)));
-      const za = Math.max(0, Math.floor(k * (96 + b.minZ))),
-        zb = Math.min(n, Math.ceil(k * (96 + b.maxZ)));
+      const xa = Math.max(0, Math.floor(k * (320 + b.minX))),
+        xb = Math.min(n, Math.ceil(k * (320 + b.maxX)));
+      const za = Math.max(0, Math.floor(k * (320 + b.minZ))),
+        zb = Math.min(n, Math.ceil(k * (320 + b.maxZ)));
       for (let j = za; j < zb; j++)
         for (let i = xa; i < xb; i++) {
           const at = 4 * (j * n + i);
-          data[at] = Math.max(data[at], Math.min(255, Math.ceil(12 * b.maxY)));
+          data[at] = Math.max(
+            data[at],
+            Math.min(255, Math.ceil(8 * (b.maxY + 2))),
+          );
         }
     }
     mask.needsUpdate = true;
@@ -41,7 +51,7 @@ const common = `
   uniform sampler2D cover;
   varying float opacity;
   float heightAt(vec2 p){
-    float b=texture2D(cover,p/192.+.5).r*21.25;
+    float b=texture2D(cover,p/640.+.5).r*31.875-2.;
     if(abs(p.x+65.)<8.&&abs(p.y-13.)<36.5)b=max(b,.043);
     if(length(p-vec2(38.,28.))<11.5)b=max(b,.118);
     return b;
@@ -58,7 +68,8 @@ const rainVertex =
     float length=.115+.216*drop.y;
     vec2 pos=position.xz+vec2(.19,.075)*(age+length*drop.x);
     pos=cameraPosition.xz+mod(pos-cameraPosition.xz+vec2(17.),34.)-vec2(17.);
-    vec3 world=vec3(pos.x,16.9-h-drop.x*length,pos.y);
+    float level=cameraPosition.y+10.5;
+    vec3 world=vec3(pos.x,level-mod(h+level,17.)-drop.x*length,pos.y);
     float d=distance(world,cameraPosition);
     opacity=(.056+.137*drop.x)*smoothstep(.78,2.3,d)*(1.-smoothstep(9.,16.5,d));
     opacity*=step(heightAt(pos),world.y);

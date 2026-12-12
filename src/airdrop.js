@@ -1,5 +1,5 @@
-import { box, clamp, distance } from "./core.js?rev=20261213-r4";
-import { course, overhead, period } from "./flight.js?rev=20261213-r4";
+import { box, clamp, distance } from "./core.js?rev=20261213-r5";
+import { course, overhead, period } from "./flight.js?rev=20261213-r5";
 import {
   group,
   cube,
@@ -9,10 +9,10 @@ import {
   half,
   finish,
   batchScenery,
-} from "./scenery.js?rev=20261213-r4";
-import { srgb, glowMap, tile } from "./art.js?rev=20261213-r4";
-import { contact } from "./ground.js?rev=20261213-r4";
-import { smokeTexture } from "./atmosphere.js?rev=20261213-r4";
+} from "./scenery.js?rev=20261213-r5";
+import { srgb, glowMap, tile } from "./art.js?rev=20261213-r5";
+import { contact } from "./ground.js?rev=20261213-r5";
+import { smokeTexture } from "./atmosphere.js?rev=20261213-r5";
 
 const T = window.THREE;
 const { sin, cos, PI } = Math;
@@ -339,7 +339,12 @@ export function createAirdrop(scene) {
       if (!item.ready || !item.collider.disabled) continue;
       // Never insert a solid collider around an occupant of the landing zone.
       if (!player.dead && distance(player, item) < 1.72) continue;
-      if (!world.jeep.destroyed && distance(world.jeep, item) < 3.71) continue;
+      if (
+        world.fleet.some(
+          (j) => !j.destroyed && j.altitude < 3 && distance(j, item) < 3.71,
+        )
+      )
+        continue;
       if (bots.some((b) => b.alive && distance(b, item) < 1.72)) continue;
       item.collider.disabled = false;
       nav.refresh(item.collider);

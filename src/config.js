@@ -1,6 +1,6 @@
 // Distances are metres, time seconds, and angles radians.
-export const VERSION = "0.3.0";
-export const BUILD = "20261213-r4";
+export const VERSION = "0.4.0";
+export const BUILD = "20261213-r5";
 export const FIXED_DT = 1 / 120;
 export const MATCH_SECONDS = 480;
 export const START_TICKETS = 180;
@@ -137,6 +137,7 @@ export const WEAPONS = [
 ];
 export const DEFAULT_SETTINGS = {
   volume: 0.65,
+  music: 0.6,
   sensitivity: 1,
   fov: 78,
   quality: "high",

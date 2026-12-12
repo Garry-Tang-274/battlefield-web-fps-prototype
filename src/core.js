@@ -1,3 +1,4 @@
+import { relief, WATER } from "./theatre.js?rev=20261213-r5";
 // Engine-independent simulation primitives. Used by the live game and Node tests.
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const lerp = (a, b, t) => a + (b - a) * t;
@@ -12,10 +13,7 @@ export function rng(seed = 74219) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
-export function terrainHeight(x, z) {
-  const edge = Math.sqrt((x / 128) ** 2 + (z / 138) ** 2);
-  return edge < 0.84 ? 0 : -Math.pow(Math.max(0, edge - 0.84) * 9, 1.25);
-}
+export const terrainHeight = relief;
 // Rendered apron, range slab and interior floors sit above the sand. Keep
 // terrainHeight independent: it describes the continuous ground underneath.
 export function surfaceHeight(x, z) {
@@ -26,7 +24,7 @@ export function surfaceHeight(x, z) {
     (Math.abs(x - 47) < 11 && Math.abs(z + 43) < 11.5)
   )
     return 0.028;
-  return terrainHeight(x, z);
+  return Math.max(WATER - 1.14, terrainHeight(x, z));
 }
 export function box(x, z, w, h, d, y = 0, extra = {}) {
   return {
@@ -39,8 +37,56 @@ export function box(x, z, w, h, d, y = 0, extra = {}) {
     ...extra,
   };
 }
+// Broad phase for the full theatre. The static grid retains references to
+// destructibles; live vehicles are checked separately without rebaking it.
+const partitions = new WeakMap();
+const bin = (x) => Math.floor(x / 16);
+export function indexWalls(list, stationary = list, moving = []) {
+  let grid = partitions.get(stationary)?.grid;
+  if (!grid) {
+    grid = new Map();
+    for (const wall of stationary) {
+      for (let x = bin(wall.minX); x <= bin(wall.maxX); x++)
+        for (let z = bin(wall.minZ); z <= bin(wall.maxZ); z++) {
+          const id = x * 1024 + z;
+          let a = grid.get(id);
+          if (!a) grid.set(id, (a = []));
+          a.push(wall);
+        }
+    }
+  }
+  partitions.set(list, { grid, moving, scratch: [] });
+  return list;
+}
+// The view is valid for one direct query, not across nested calls.
+export function local(list, x0, z0, x1, z1) {
+  const group = partitions.get(list);
+  if (!group) return list;
+  const a = bin(x0),
+    b = bin(x1),
+    c = bin(z0),
+    d = bin(z1);
+  if ((b - a + 1) * (d - c + 1) > 44) return list;
+  const { grid, moving, scratch } = group;
+  if (a === b && c === d && !moving.length)
+    return grid.get(a * 1024 + c) || moving;
+  scratch.length = 0;
+  for (let i = a; i <= b; i++)
+    for (let j = c; j <= d; j++) {
+      const chunk = grid.get(i * 1024 + j);
+      if (chunk) scratch.push(...chunk);
+    }
+  scratch.push(...moving);
+  return scratch;
+}
 export function circleFree(x, z, radius, colliders, feet = 0, height = 1.8) {
-  for (const b of colliders) {
+  for (const b of local(
+    colliders,
+    x - radius,
+    z - radius,
+    x + radius,
+    z + radius,
+  )) {
     if (b.disabled || feet >= b.maxY - 0.02 || feet + height <= b.minY + 0.02)
       continue;
     const cx = clamp(x, b.minX, b.maxX),
@@ -58,7 +104,7 @@ export function moveCircle(
   colliders,
   feet = 0,
   height = 1.8,
-  limit = 83,
+  limit = p.limit ?? 83,
 ) {
   const steps = Math.max(
     1,
@@ -78,20 +124,28 @@ export function moveCircle(
 }
 // The scout is longer than it is wide. Project its footprint onto the
 // four separating axes, including when a corner sweeps into a post on a turn.
-const halfWidth = 1.31,
-  halfLength = 2.25;
-function chassisContact(x, z, yaw, colliders) {
+const defaultChassis = { halfWidth: 1.31, halfLength: 2.25, roof: 2.15 };
+function chassisContact(
+  x,
+  z,
+  yaw,
+  colliders,
+  { halfWidth, halfLength, roof, amphibious } = defaultChassis,
+) {
   const c = Math.cos(yaw),
     s = Math.sin(yaw),
     ac = Math.abs(c),
     as = Math.abs(s);
   const w = ac * halfWidth + as * halfLength,
     d = ac * halfLength + as * halfWidth;
-  for (const b of colliders) {
+  const height = amphibious
+    ? Math.max(WATER, surfaceHeight(x, z))
+    : surfaceHeight(x, z);
+  for (const b of local(colliders, x - w, z - d, x + w, z + d)) {
     if (
       b.disabled ||
-      b.minY >= 2.15 ||
-      b.maxY <= 0.04 ||
+      b.minY >= height + roof ||
+      b.maxY <= height + 0.04 ||
       x + w <= b.minX ||
       x - w >= b.maxX ||
       z + d <= b.minZ ||
@@ -110,7 +164,14 @@ function chassisContact(x, z, yaw, colliders) {
   }
   return null;
 }
-export function moveScout(p, dx, dz, turn, colliders, limit = 79) {
+export function moveScout(
+  p,
+  dx,
+  dz,
+  turn,
+  colliders,
+  limit = (p.limit ?? 83) - 4,
+) {
   const steps = Math.max(
     1,
     Math.ceil((Math.hypot(dx, dz) + 2.62 * Math.abs(turn)) / 0.32),
@@ -119,16 +180,17 @@ export function moveScout(p, dx, dz, turn, colliders, limit = 79) {
     hitZ = null;
   for (let i = 0; i < steps; i++) {
     const yaw = p.yaw + turn / steps;
-    if (turn && !chassisContact(p.x, p.z, yaw, colliders)) p.yaw = yaw;
+    if (turn && !chassisContact(p.x, p.z, yaw, colliders, p.chassis))
+      p.yaw = yaw;
     if (dx) {
       const x = clamp(p.x + dx / steps, -limit, limit);
-      const wall = chassisContact(x, p.z, p.yaw, colliders);
+      const wall = chassisContact(x, p.z, p.yaw, colliders, p.chassis);
       if (wall) hitX = wall;
       else p.x = x;
     }
     if (dz) {
       const z = clamp(p.z + dz / steps, -limit, limit);
-      const wall = chassisContact(p.x, z, p.yaw, colliders);
+      const wall = chassisContact(p.x, z, p.yaw, colliders, p.chassis);
       if (wall) hitZ = wall;
       else p.z = z;
     }
@@ -143,7 +205,7 @@ export function yieldToPlayer(bot, player, scout, walls, dt) {
   const dx = bot.x - player.x,
     dz = bot.z - player.z;
   const radius = 0.43;
-  if (!player.vehicle) {
+  if (!player.vehicle && !player.ai) {
     const separation = Math.hypot(dx, dz);
     if (separation >= 0.83 || player.y > bot.y + 1.7) return;
     const push = 0.831 - separation;
@@ -153,9 +215,9 @@ export function yieldToPlayer(bot, player, scout, walls, dt) {
       separation ? (dz * push) / separation : 0,
       radius,
       walls,
-      0,
+      bot.y,
       1.8,
-      80,
+      (bot.limit ?? 83) - 3,
     );
     return;
   }
@@ -163,6 +225,7 @@ export function yieldToPlayer(bot, player, scout, walls, dt) {
     s = Math.sin(scout.yaw);
   const across = dx * c - dz * s,
     along = dx * s + dz * c;
+  const { halfWidth, halfLength } = scout.chassis || defaultChassis;
   const gap = Math.abs(across) - halfWidth - radius;
   const endGap = Math.abs(along) - halfLength - radius;
   if (gap >= 0.5 || endGap > Math.abs(scout.speed) * 0.82) return;
@@ -178,7 +241,16 @@ export function yieldToPlayer(bot, player, scout, walls, dt) {
   const x = side * Math.max(dodge, gap >= endGap ? overlap : 0);
   const z = Math.sign(along) * (gap < endGap ? overlap : 0);
   if (x || z)
-    moveCircle(bot, c * x + s * z, -s * x + c * z, radius, walls, 0, 1.8, 80);
+    moveCircle(
+      bot,
+      c * x + s * z,
+      -s * x + c * z,
+      radius,
+      walls,
+      bot.y,
+      1.8,
+      (bot.limit ?? 83) - 3,
+    );
 }
 // Ray / AABB slab test with the entry face normal, including an inside origin.
 export function rayBox(origin, dir, b, maxDistance = Infinity, padding = 0) {
@@ -230,7 +302,18 @@ export function castWorld(
 ) {
   let closest = null,
     range = maxDistance;
-  for (const b of colliders) {
+  const ex = origin.x + dir.x * maxDistance,
+    ez = origin.z + dir.z * maxDistance;
+  const walls = Number.isFinite(maxDistance)
+    ? local(
+        colliders,
+        Math.min(origin.x, ex) - padding,
+        Math.min(origin.z, ez) - padding,
+        Math.max(origin.x, ex) + padding,
+        Math.max(origin.z, ez) + padding,
+      )
+    : colliders;
+  for (const b of walls) {
     if (b.disabled) continue;
     const hit = rayBox(origin, dir, b, range, padding);
     if (hit && (!closest || hit.distance < range)) {
@@ -238,7 +321,40 @@ export function castWorld(
       range = hit.distance;
     }
   }
-  if (dir.y < -0.00001) {
+  // The original apron is flat. Outside it a horizontal ray can also
+  // meet a ridge, or pass over a channel below the road datum.
+  const reliefField =
+    floor &&
+    (Math.max(Math.abs(origin.x), Math.abs(origin.z)) > 94 ||
+      (Math.max(Math.abs(ex), Math.abs(ez)) > 94 && Math.abs(dir.y) < 0.63));
+  if (reliefField) {
+    const gap = (t) =>
+      origin.y +
+      t * dir.y -
+      padding -
+      floor(origin.x + t * dir.x, origin.z + t * dir.z);
+    const reach = Math.min(range, 980);
+    let prev = 0;
+    for (let t = Math.min(2.2, reach); t > 0; t = Math.min(t + 2.2, reach)) {
+      if (gap(t) <= 0) {
+        let hi = t;
+        for (let i = 0; i < 12; i++) {
+          const mid = (prev + hi) * 0.5;
+          if (gap(mid) > 0) prev = mid;
+          else hi = mid;
+        }
+        if (hi < range)
+          closest = {
+            distance: hi,
+            normal: { x: 0, y: 1, z: 0 },
+            collider: { surface: "sand", ground: true },
+          };
+        break;
+      }
+      if (t >= reach || (dir.y >= 0 && origin.y + dir.y * t > 25)) break;
+      prev = t;
+    }
+  } else if (dir.y < -0.00001) {
     let t = (padding - origin.y) / dir.y;
     if (floor) {
       const h = floor(origin.x + dir.x * t, origin.z + dir.z * t);
@@ -261,6 +377,8 @@ export function lineOfSight(a, b, colliders) {
     { x: (b.x - a.x) / d, y: (b.y - a.y) / d, z: (b.z - a.z) / d },
     colliders,
     d - 0.1,
+    0,
+    surfaceHeight,
   );
 }
 export function transferAmmo(mag, reserve, capacity) {
@@ -311,6 +429,10 @@ export function ticketDrain(bluePoints, redPoints) {
 // an AABB separate on X, Z or the perpendicular of the segment. When only
 // their rounded margins meet, check the four corners against the segment.
 function cutsLane(a, b, wall, r) {
+  if (Array.isArray(wall)) {
+    for (const item of wall) if (cutsLane(a, b, item, r)) return true;
+    return false;
+  }
   if (!wall || wall.disabled || wall.minY >= 1.8 || wall.maxY < 0.02)
     return false;
   const u = wall.minX,
@@ -359,7 +481,14 @@ export function createNav(colliders, size = 83, cell = 2) {
   const edges = Array.from(cells, () => []);
   function clear(a, b, mobile, r = 0.56) {
     if (cutsLane(a, b, mobile, r)) return false;
-    for (const wall of colliders) if (cutsLane(a, b, wall, r)) return false;
+    const nearby = local(
+      colliders,
+      Math.min(a.x, b.x) - r,
+      Math.min(a.z, b.z) - r,
+      Math.max(a.x, b.x) + r,
+      Math.max(a.z, b.z) + r,
+    );
+    for (const wall of nearby) if (cutsLane(a, b, wall, r)) return false;
     return true;
   }
   // Changing a single crate affects only nearby cells and the four lanes
@@ -425,7 +554,15 @@ export function createNav(colliders, size = 83, cell = 2) {
     let at = from;
     for (let i = 0; i < points.length; i++) {
       let last = points.length - 1;
-      while (last > i && !clear(at, points[last], mobile)) last--;
+      if (last > i && !clear(at, points[last], mobile)) {
+        let hi = last;
+        last = i;
+        while (last + 1 < hi) {
+          const mid = (last + hi) >> 1;
+          if (clear(at, points[mid], mobile)) last = mid;
+          else hi = mid;
+        }
+      }
       at = points[last];
       result.push(at);
       i = last;
@@ -443,6 +580,12 @@ export function createNav(colliders, size = 83, cell = 2) {
     size,
     refresh,
     route(from, to, mobile) {
+      if (
+        Math.abs(to.x) <= size &&
+        Math.abs(to.z) <= size &&
+        clear(from, to, mobile)
+      )
+        return [{ x: to.x, z: to.z }];
       return smooth(from, this.path(from, to, mobile), mobile);
     },
     path(from, to, mobile = null) {
@@ -515,7 +658,7 @@ export function createNav(colliders, size = 83, cell = 2) {
           if (cost >= g[next]) continue;
           parent[next] = cur;
           g[next] = cost;
-          push(next, cost + heuristic(next));
+          push(next, cost + heuristic(next) * (size > 100 ? 1.18 : 1));
         }
       }
       return [];

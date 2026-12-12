@@ -9,14 +9,14 @@
     <meta name="theme-color" content="#101e22" />
     <meta
       name="description"
-      content="群岛前线 Archipelago Frontline — 免费单人 3D 海岛据点战。雨后或骤雨，与队友争夺港区。支持键鼠、空间音效和侦察车驾驶。"
+      content="群岛前线 Archipelago Frontline — 单人 3D 海岛战场。与队友攻防据点、夺运信标，或挑战移动靶。支持键鼠、空间音效和载具驾驶。"
     />
     <title>群岛前线 · ARCHIPELAGO FRONTLINE</title>
     <meta property="og:type" content="website" />
     <meta property="og:title" content="群岛前线 · Archipelago Frontline" />
     <meta
       property="og:description"
-      content="雨后港区，6 对 6 单人据点战。驾驶侦察车争夺中继塔，跟随空投穿越海岸。 / A solo 6v6 island battle in the browser."
+      content="穿越海峡与铁路货场。八种载具、六种玩法，单人对战最多 32 对 32。 / Eight vehicles, six modes and up to 32v32 with AI."
     />
     <meta
       property="og:image"
@@ -31,9 +31,9 @@
     <link
       rel="preload"
       as="image"
-      href="assets/breakwater.jpg?rev=20261213-r4"
+      href="assets/breakwater.jpg?rev=20261213-r5"
     />
-    <link rel="stylesheet" href="src/style.css?rev=20261213-r4" />
+    <link rel="stylesheet" href="src/style.css?rev=20261213-r5" />
   </head>
   <body>
     <div
@@ -48,23 +48,61 @@
           ><span class="brand-symbol">A<span>F</span></span
           ><span>群岛前线 <small>ARCHIPELAGO FRONTLINE</small></span></a
         ><span class="build-label"
-          >SINGLE PLAYER <i></i> v0.3.0 / 20261213-r4</span
+          >SINGLE PLAYER <i></i> v0.4.0 / 20261213-r5</span
         >
       </header>
       <main class="menu-content">
         <div class="menu-intro">
           <p class="overline">
-            <span class="line"></span> OPERATION 01 / BREAKWATER
+            <span class="line"></span
+            ><span id="opName">OPERATION 01 / BREAKWATER</span>
           </p>
-          <h1>潮线之上，<br />寸土不让<span class="accent">。</span></h1>
-          <p class="english-title">HOLD THE LINE.</p>
-          <p class="intro-copy">
+          <h1 id="opTitle">
+            潮线之上，<br />寸土不让<span class="accent">。</span>
+          </h1>
+          <p class="english-title" id="opMotto">HOLD THE LINE.</p>
+          <p class="intro-copy" id="opBrief">
             穿过潮汐站，夺回中继塔与机库。<br /><span
               >Retake the relay and hangar.</span
             >
           </p>
           <div class="theatre">
             <i></i> 北部群岛 / NORTHERN ARCHIPELAGO <span>17:40 LOCAL</span>
+          </div>
+          <div class="map-tabs" role="group" aria-label="选择战区 / Select map">
+            <button
+              type="button"
+              data-map="breakwater"
+              aria-pressed="true"
+              disabled
+            >
+              <b>潮线港</b> BREAKWATER
+            </button>
+            <button
+              type="button"
+              data-map="railhead"
+              aria-pressed="false"
+              disabled
+            >
+              <b>岬角货场</b> RAILHEAD
+            </button>
+          </div>
+          <div class="size-options" inert>
+            <div class="section-label">
+              <span id="sizeLabel">战场规模 / SCALE</span>
+              <span id="fieldExtent" aria-live="polite">640 × 640 m</span>
+            </div>
+            <div class="size-switch" role="group" aria-labelledby="sizeLabel">
+              <button type="button" data-size="6" aria-pressed="false">
+                6 v 6
+              </button>
+              <button type="button" data-size="16" aria-pressed="true">
+                16 v 16
+              </button>
+              <button type="button" data-size="32" aria-pressed="false">
+                32 v 32
+              </button>
+            </div>
           </div>
           <div class="weather" role="group" aria-label="天气 / Weather">
             <button
@@ -99,38 +137,38 @@
           inert
           role="slider"
           tabindex="0"
-          aria-label="左右旋转，+ 或 - 缩放，Home 复位 / Rotate operator, +/- zoom, Home to reset"
+          aria-label="拖动旋转，+ 或 - 缩放，Home 复位 / Rotate preview, +/- zoom, Home to reset"
           aria-valuemin="0"
           aria-valuemax="359"
           aria-valuenow="0"
         >
           <span>↔　拖动旋转<b> · 滚轮缩放　/　DRAG · SCROLL</b></span>
         </div>
-        <div class="deployment-panel">
+        <div class="deployment-panel" id="missionPanel">
           <div class="panel-heading">
             <span class="overline">作战部署 / DEPLOYMENT</span
-            ><span class="live-dot">离线 AI / SOLO</span>
+            ><span class="live-dot" id="matchSize">16 vs 16 · AI</span>
+            <div
+              id="frontRole"
+              class="hidden"
+              role="group"
+              aria-label="选择攻防 / Choose side"
+              inert
+            >
+              <button type="button" aria-pressed="true" data-role="attack">
+                进攻 / ATK</button
+              ><button type="button" aria-pressed="false" data-role="defend">
+                防守 / DEF
+              </button>
+            </div>
           </div>
           <div
             class="mode-switch"
+            inert
             role="group"
             aria-label="游戏模式 / Game mode"
-          >
-            <button
-              class="mode active"
-              data-mode="conquest"
-              aria-pressed="true"
-            >
-              <b>据点争夺</b><small>CONQUEST · 6 vs 6</small></button
-            ><button class="mode" data-mode="training" aria-pressed="false">
-              <b>自由靶场</b><small>FIRING RANGE</small>
-            </button>
-          </div>
-          <p id="modeDescription" class="mode-copy">
-            守住三个据点中的两个，消耗敌方增援。<br /><span
-              >Hold two objectives to drain enemy tickets.</span
-            >
-          </p>
+          ></div>
+          <p id="modeDescription" class="mode-copy" aria-live="polite"></p>
           <div class="section-label">
             <span>首发装备 / STARTING WEAPON</span
             ><span id="weaponIndex">01 / 05</span>
@@ -144,6 +182,29 @@
             <div class="weapon-bars" id="weaponBars"></div>
           </div>
           <p id="loadoutDescription" class="loadout-description"></p>
+          <div class="kit-links">
+            <button type="button" id="skinButton" disabled>
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M8 3C8 8 16 8 16 3l6 3-2 6-3-1v10H7V11l-3 1-2-6zM11 14h3"
+                />
+              </svg>
+              <span>外观 / SKINS</span><i>↗</i>
+            </button>
+            <button
+              type="button"
+              id="rideButton"
+              disabled
+              aria-label="选择出发载具 / Choose vehicle"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="9.5" />
+                <circle cx="12" cy="12" r="2" />
+                <path d="M3 10h18m-11 2-6-1m10 1 6-1m-8 3v7" />
+              </svg>
+              <span id="rideName">载具 / VEHICLES</span><i>↗</i>
+            </button>
+          </div>
           <div class="deployment-bottom">
             <label for="difficulty"
               >交战强度 / DIFFICULTY<select id="difficulty">
@@ -167,9 +228,59 @@
             需键盘和鼠标 / Mouse & keyboard required
           </div>
         </div>
+        <aside
+          id="lockerPanel"
+          class="deployment-panel hidden"
+          aria-label="整备间 / Locker"
+        >
+          <div class="panel-heading">
+            <button type="button" class="text-button" id="kitBack">
+              ←　返回 / BACK
+            </button>
+            <span class="overline">整备间 / LOCKER</span>
+          </div>
+          <div class="kit-nav" role="group" aria-label="选择类别 / Category">
+            <button data-category="operator">
+              角色<small>OPERATOR</small>
+            </button>
+            <button data-category="equipment">装备<small>GEAR</small></button>
+            <button data-category="vehicle">载具<small>VEHICLES</small></button>
+          </div>
+          <div class="kit-info">
+            <h2 id="kitName"></h2>
+            <span id="kitCall"></span>
+          </div>
+          <div class="loadout-options" id="kitWeapons"></div>
+          <div class="ride-choices" id="kitVehicles"></div>
+          <p class="mode-copy" id="kitHelp"></p>
+          <div class="section-label">
+            <span>涂装 / FINISH</span><span id="kitCount"></span>
+          </div>
+          <div class="patterns" id="patterns"></div>
+          <div class="kit-actions">
+            <button class="text-button" id="matchKit">
+              全套同色 / MATCH ALL
+            </button>
+            <span id="kitStatus" aria-live="polite"
+              >本机保存 / SAVED LOCALLY</span
+            >
+          </div>
+          <button id="kitDone" class="primary">
+            <span>完成整备 / DONE</span><span>↗</span>
+          </button>
+        </aside>
       </main>
       <footer class="menu-footer">
-        <span>潮线行动 / OPERATION BREAKWATER</span
+        <span id="theatreName">潮线港 / OPERATION BREAKWATER</span
+        ><button
+          type="button"
+          id="musicToggle"
+          class="music-player"
+          aria-pressed="false"
+          disabled
+        >
+          <span aria-hidden="true">▶</span><b>北行 <small>NORTHBOUND</small></b
+          ><em>播放 / PLAY</em></button
         ><button id="helpButton" disabled class="text-button">
           操作指南 / FIELD MANUAL ↗</button
         ><a
@@ -183,21 +294,27 @@
     <div id="hud" class="hidden">
       <div class="match-header">
         <div class="ticket blue">
-          <span>联军 / ALLIED</span><b id="blueTickets">180</b>
+          <span id="blueLabel">联军 / ALLIED</span><b id="blueTickets">180</b>
           <div><i id="blueTicketBar"></i></div>
         </div>
         <div class="match-center">
           <span id="matchTime">08:00</span>
           <div id="pointBadges" class="point-badges"></div>
+          <b id="goalText" class="hidden"></b>
           <small id="modeLabel">据点争夺 / CONQUEST</small>
         </div>
         <div class="ticket red">
-          <span>守军 / HOSTILE</span><b id="redTickets">180</b>
+          <span id="redLabel">敌军 / HOSTILE</span><b id="redTickets">180</b>
           <div><i id="redTicketBar"></i></div>
         </div>
       </div>
       <div id="compass" class="compass"></div>
       <div id="objectiveMarkers"></div>
+      <div id="bearingHint" class="hidden"><i>↑</i><span></span></div>
+      <div id="orderHint" class="hidden"></div>
+      <div id="flightTape" class="hidden" aria-hidden="true">
+        <i></i><span></span><b>⌃</b>
+      </div>
       <div id="crosshair" class="crosshair">
         <i></i><i></i><i></i><i></i><b></b>
       </div>
@@ -236,12 +353,18 @@
             height="672"
             aria-label="战术地图 / Tactical map"
           ></canvas
-          ><span>N</span><b>北部群岛 / ARCHIPELAGO</b>
+          ><span>N</span><b id="mapCaption">潮线港 / BREAKWATER</b>
+          <span class="map-key"
+            ><kbd>M</kbd><span id="mapHint">全图 / MAP</span></span
+          >
         </div>
         <div class="drive-panel">
           <span id="driveGear">N</span><strong id="groundSpeed">0</strong
           ><small>KM/H</small>
-          <span class="exit-scout"><kbd>E</kbd> 下车 / EXIT</span>
+          <span class="exit-scout"
+            ><kbd id="exitRideKey">E</kbd>
+            <span id="exitRide">下车 / EXIT</span></span
+          >
         </div>
         <div class="vitals">
           <div>
@@ -258,16 +381,18 @@
         </div>
         <div class="ammunition">
           <strong id="ammoValue">30</strong
-          ><span>/ <b id="reserveValue">180</b></span>
+          ><span><b id="reserveValue">180</b></span>
         </div>
         <div id="reloadStatus" class="reload-status"><span></span><i></i></div>
         <div id="weaponSlots" class="weapon-slots"></div>
         <div id="vehicleControls" class="hidden">
-          W / S　油门 · 倒车　 A / D　转向　 SPACE　制动<br />
+          <span id="driveInput"
+            >W / S　油门 · 倒车　 A / D　转向　 SPACE　制动</span
+          ><br />
           <span id="scoutView">V 车外视角 / CHASE CAM</span><br />
           <b
-            ><i id="driveBearing" aria-hidden="true">↑</i>　按住 F 跟随车头 /
-            HOLD F TO ALIGN</b
+            ><i id="driveBearing" aria-hidden="true">↑</i>　F 跟随 / ALIGN　B
+            鸣笛 / HORN</b
           >
         </div>
         <div class="equipment">
@@ -276,15 +401,17 @@
         </div>
       </div>
       <div id="scoreboard" class="scoreboard hidden">
-        <p class="overline">战况总览 / SITUATION REPORT</p>
-        <h2>潮线行动 <span>OPERATION BREAKWATER</span></h2>
+        <p class="overline">
+          战况总览 / SITUATION REPORT<span id="reportMap"></span>
+        </p>
+        <h2 id="reportTitle">潮线行动 <span>OPERATION BREAKWATER</span></h2>
         <div class="rosters">
           <section>
             <h3 class="blue">联军 / ALLIED <small>K / D</small></h3>
             <div id="blueRoster"></div>
           </section>
           <section>
-            <h3 class="red">守军 / HOSTILE <small>K / D</small></h3>
+            <h3 class="red">敌军 / HOSTILE <small>K / D</small></h3>
             <div id="redRoster"></div>
           </section>
         </div>
@@ -341,6 +468,9 @@
               min="0"
               max="1"
               step="0.05" /></label
+          ><label
+            >背景音乐 / MUSIC <output id="musicOutput"></output>
+            <input id="music" type="range" min="0" max="1" step="0.05" /></label
           ><label
             >鼠标灵敏度 / SENSITIVITY <output id="sensitivityOutput"></output
             ><input
@@ -415,8 +545,20 @@
           <div><kbd>左键 / LMB</kbd><span>射击 / Fire</span></div>
           <div><kbd>右键 / RMB</kbd><span>按住瞄准 / Hold to aim</span></div>
           <div><kbd>SHIFT</kbd><span>冲刺 / Sprint</span></div>
-          <div><kbd>SPACE</kbd><span>跳跃 / Jump</span></div>
+          <div>
+            <kbd>SPACE</kbd><span>跳跃 · 前进时翻越矮墙 / Jump · Vault</span>
+          </div>
           <div><kbd>C / CTRL</kbd><span>按住蹲伏 / Hold to crouch</span></div>
+          <div>
+            <kbd>⇧ + C</kbd><span>冲刺中滑铲 / Slide while sprinting</span>
+          </div>
+          <div><kbd>Z</kbd><span>卧倒或起身 / Toggle prone</span></div>
+          <div>
+            <kbd>F + A / D</kbd><span>左右探身 / Lean left or right</span>
+          </div>
+          <div>
+            <kbd>⇧ + RMB</kbd><span>静止时屏息 / Focus while stationary</span>
+          </div>
           <div><kbd>R</kbd><span>换弹 / Reload</span></div>
           <div>
             <kbd>1 – 5 / 滚轮 / Wheel</kbd><span>切换武器 / Switch weapon</span>
@@ -424,17 +566,49 @@
           <div><kbd>I</kbd><span>按住查看模型 / Hold to inspect</span></div>
           <div><kbd>G</kbd><span>投掷手雷 / Throw grenade</span></div>
           <div><kbd>V</kbd><span>近战 / Melee</span></div>
-          <div><kbd>E</kbd><span>载具或补给 / Vehicle or resupply</span></div>
-          <div><kbd>M</kbd><span>战术地图 / Tactical map</span></div>
-          <div><kbd>F</kbd><span>按住跟随车头 / Align in scout</span></div>
+          <div>
+            <kbd>E</kbd
+            ><span>载具、补给 · 按住救援 / Use · Hold to revive</span>
+          </div>
+          <div>
+            <kbd>T / X</kbd
+            ><span>指挥两名队友集结 / 取消 · Rally / Dismiss</span>
+          </div>
+          <div><kbd>M</kbd><span>切换战术全图 / Toggle full map</span></div>
+          <div>
+            <kbd>F</kbd><span>按住跟随车头 / Face forward in vehicles</span>
+          </div>
           <div><kbd>H</kbd><span>隐藏或显示界面 / Toggle HUD</span></div>
           <div><kbd>TAB</kbd><span>按住查看战况 / Hold scoreboard</span></div>
           <div><kbd>ESC / P</kbd><span>暂停 / Pause</span></div>
         </div>
+        <h3 class="manual-title">战场与任务 / OPERATIONS</h3>
         <p class="manual-note">
-          留在据点圈内即可占领；双方同时在场时停止占领。控制更多据点会消耗敌方增援。<br /><span
+          全域战场：按 M
+          查看三座岛与跨海桥。蓝绿色是友军，金色车标是可驾驶载具。可从整备间选车出发，也可在前线或南停机坪取车。<br /><span
+            >Press M to see the islands and bridges. Teal marks allies, gold
+            marks available vehicles. Pick a ride in the locker or find one near
+            the front or the south airfield.</span
+          >
+        </p>
+        <p class="manual-note">
+          据点争夺：留在圈内占领，双方在场时暂停。控制更多据点会消耗敌方增援。<br /><span
             >Stay inside a point to capture it. Contested points freeze. Hold
-            the majority to drain enemy tickets.</span
+            more points than your opponents to drain their tickets.</span
+          >
+        </p>
+        <p class="manual-note">
+          前线推进：进攻方在圈内人数占优即推进。时间归零时仍在推进区可加时，离开
+          4 秒后结束。<br /><span
+            >Breakthrough: outnumber defenders in the zone. In overtime,
+            attackers have 4 seconds to return.</span
+          >
+        </p>
+        <p class="manual-note">
+          信标夺运：徒步自动拾取，运回己方接收区停留 1.5 秒。信标掉落 18
+          秒无人拾取则归中。<br /><span
+            >Signal Run: collect on foot. Hold your uplink for 1.5 s. Unclaimed
+            drops reset after 18 s.</span
           >
         </p>
         <p class="manual-note">
@@ -443,12 +617,35 @@
             open new paths.</span
           >
         </p>
+        <h3 class="manual-title">载具与飞行 / VEHICLES &amp; FLIGHT</h3>
         <p class="manual-note">
-          侦察车：W/S 油门与倒车，A/D 转向，空格制动，按住 F 跟随车头。V
-          切换车外视角，按住右键回到车内瞄准，左键射击，E 下车。<br /><span
-            >Scout: W/S throttle & reverse, A/D steering, Space brake, hold F to
-            face forward. V toggles chase view; hold RMB for the seat view. LMB
-            fires, E exits.</span
+          E 上下车，V 切换视角，B 鸣笛。W/S 前进与倒车，A/D
+          转向，空格制动。侦察车可按住右键回车内瞄准，左键射击。<br /><span
+            >E to enter or exit · V camera · B horn. W/S drive · A/D steer ·
+            Space brake. Scout: hold RMB for the seat view, LMB to fire.</span
+          >
+        </p>
+        <p class="manual-note">
+          雨燕摩托与越野车：前进时按住 Shift
+          加速，松油门或制动回充。飞鳐气垫船可跨水道，在岸边用 A/D 原地掉头。<br /><span
+            >Swift and Mako: hold Shift while driving forward to boost. Coast or
+            brake to recharge. Ray: cross water, turn in place with A/D.</span
+          >
+        </p>
+        <p class="manual-note">
+          驾驶野牛履带车远离基地和敌人，仪表显示「就绪」后下车，即可设为部署点。徒步靠近停稳的补给卡车可自动补给。<br /><span
+            >Park the Bison away from base and enemies, then exit to enable
+            respawns when the dash reads READY. Approach a parked Atlas on foot
+            for supplies.</span
+          >
+        </p>
+        <p class="manual-note">
+          海燕与鱼鹰：空格升空，C 下降，W/S 前后，A/D 转向，松开悬停。R
+          自动降落。落地按 E 离机，9 米以上按 E 跳伞，WASD 滑翔。鱼鹰在 7
+          米以上按住 W + Shift 巡航。<br /><span
+            >Petrel and Osprey: Space up · C down · W/S travel · A/D turn ·
+            release to hover · R auto-land. E to exit on land or jump from 9 m ·
+            WASD to glide. Osprey: hold W + Shift above 7 m to cruise.</span
           >
         </p>
       </div>
@@ -458,6 +655,10 @@
         <p class="overline">SIGNAL LOST</p>
         <h2>倒下，不是终点<span>REDEPLOYING</span></h2>
         <p id="deathCause"></p>
+        <p id="medicState" class="hidden"></p>
+        <button id="aidReturn" class="secondary hidden">
+          原地起身 / GET UP
+        </button>
         <strong id="respawnTimer">5</strong
         ><label
           >部署位置 / DEPLOYMENT<select id="spawnSelect">
@@ -501,6 +702,6 @@
     <script src="vendor/three.min.js"></script>
     <script src="vendor/meshopt_decoder.js"></script>
     <script src="vendor/GLTFLoader.js"></script>
-    <script type="module" src="src/game.js?rev=20261213-r4"></script>
+    <script type="module" src="src/game.js?rev=20261213-r5"></script>
   </body>
 </html>

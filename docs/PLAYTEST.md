@@ -1,5 +1,30 @@
 # 验证记录 / Playtest record
 
+## v0.4.0 · 全域行动 / All Islands
+
+`20261213-r5` · Windows · Chrome 160（无头 / headless）· Direct3D 11 · RTX 5070 Ti Laptop · 1440 × 900 · 高画质 / High
+
+### 全域对局与驾驶 / Full theatre and fleet
+
+- 在潮线港从默认 16 对 16 切到 32 对 32，核实 63 名 AI 与 12 辆载具。四辆运输车第一程共载 12 名队员，约 15 秒时已全部下车；在岬角货场还观察到车辆返程和下一轮载客。切回近距及全域团队交锋后，AI 数量分别是 11、31。
+- Switched Breakwater from default 16v16 to 32v32. Verified 63 bots and 12 vehicles. All 12 first-wave passengers disembarked by about 15 s. A separate Railhead run showed shuttles returning and picking up another passenger. Close play and full 16v16 Skirmish returned to 11 and 31 bots respectively.
+- 从整备间分别选择八款载具，检查驾驶、视角切换及离车。野牛开出车位后停稳可作部署点。用预设状态检查阿特拉斯补给和飞鳐下水：生命从 67 回升到 74.5，备弹从 0 恢复至 180；气垫船从岸上开进航道，离车后切换到游泳。
+- Picked each of the eight vehicles in the locker, drove or flew it, switched views and exited. Bison became a mobile spawn away from its bay. With staged starting conditions, Atlas raised health from 67 to 74.5 and replenished the reserve from 0 to 180. Ray drove off the bank into the channel; exiting switched to swimming.
+- 从岬角货场南停机坪驾驶鱼鹰爬升至约 78 米，开关全图、切换座舱、离机跳伞。配乐状态依次为开场、飞行和平静；鼠标保持原始输入。此轮使用正常菜单和键鼠操作，未报告页面错误或 HTTP 错误。
+- Flew Osprey from the south apron to about 78 m, toggled the map, switched to the cockpit and bailed out. Music changed from opening to flying to calm. Raw mouse input stayed active. This run used the normal menus and controls with no page or HTTP errors.
+
+### 32 对 32 性能取样 / 32v32 performance samples
+
+| 场景 / View                                   | 对局秒数 / Match seconds | 帧率 / FPS   | 第 95 百分位帧耗时 / p95 (ms) |
+| --------------------------------------------- | ------------------------ | ------------ | ----------------------------- |
+| 潮线港，地面 / Breakwater, on foot            | 2.2 / 6.9 / 15.0         | 70 / 77 / 83 | 24.9 / 25.0 / 16.8            |
+| 岬角货场，停机坪 / Railhead, apron            | 2.2                      | 62           | 25.0                          |
+| 岬角货场，46.7 / 77.6 米 / Railhead, airborne | 8.7 / 12.2               | 51 / 53      | 25.1 / 25.1                   |
+
+以上为本地运行中几个时点的诊断读数，不是整局平均或最低帧率。高空同时可见三座岛，帧率低于地面。`npm test` 的 88 项自动测试全部通过，包含全域通行、车队、驾驶和视角输入。
+
+These are local diagnostic samples, not match averages or minimums. The aerial view across all three islands was slower than ground play. All 88 tests passed, including theatre traversal, convoys, handling and look input.
+
 ## v0.3.0 · 雨后港区 / After the squall
 
 版本 `20261213-r4`。本节是 Windows 上独立 Chrome 160.0.8195.19（无头模式）的自动化键鼠交互及画面、声音检查。v0.2 的玩家实机反馈单列在后面。

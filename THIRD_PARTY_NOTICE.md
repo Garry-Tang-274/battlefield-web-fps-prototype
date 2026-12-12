@@ -55,8 +55,16 @@ The following models, surfaces and sky photographs are [Poly Haven assets](https
 | `cloudbreak.jpg`        | [Kloppenheim 06 (Pure Sky)](https://polyhaven.com/a/kloppenheim_06_puresky)  | Greg Zaal, Jarod Guest               |
 | `squall.jpg`            | [Overcast Soil (Pure Sky)](https://polyhaven.com/a/overcast_soil_puresky)    | Jarod Guest, Sergej Majboroda        |
 
+## 管弦乐采样 / Orchestral samples
+
+《北行》使用 [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e) 中的单音采样，按 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) 提供。演奏采样库 / Sample library: Sam Gossner & Simon Dalzell. 采样剪辑 / Sample cutting: Elan Hickler (Soundemote).
+
+*Northbound* uses the CC0 instrument notes listed in [orchestra.json](tools/music/orchestra.json). The game ships five rendered audio tracks, not the source sample library.
+
 ## 项目原创 / Original work
 
-角色、手套与手表、五套手持装备、侦察车、运输机和货轮的建模源码见 [tools/art](tools/art/)。建筑、海岛、棕榈、降落伞、植被摆动、界面和 Web Audio 声音由本项目实现。模型表面使用上表所列材质及程序化纹理。
+角色、手套与手表、五套手持装备、八款可驾驶载具、铁路车辆、运输机和货轮的建模源码见 [tools/art](tools/art/)。建筑、海岛、棕榈、降落伞、植被摆动、界面和 Web Audio 声音由本项目实现。模型表面使用上表所列材质及程序化纹理。
 
-The [modelling sources](tools/art/) cover the characters, gloves and watch, five hand-held props, scout, aircraft and coaster. The game generates the architecture, island terrain, palms, parachute, vegetation motion, interface and Web Audio soundscape. Model finishes combine the credited materials above with procedural textures.
+The [modelling sources](tools/art/) cover the characters, gloves and watch, five hand-held props, eight playable vehicles, rolling stock, supply aircraft and coaster. The game generates the architecture, island terrain, palms, parachute, vegetation motion, interface and Web Audio soundscape. Model finishes combine the credited materials above with procedural textures.
+
+原创配乐与编曲 / Original score and arrangement: [Northbound · 北行](tools/music/).

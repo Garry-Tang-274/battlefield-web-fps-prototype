@@ -1,12 +1,13 @@
-import { maps, canvasMap, glowMap, srgb } from "./art.js?rev=20261213-r4";
-import { smokeTexture } from "./atmosphere.js?rev=20261213-r4";
-import { noise } from "./ground.js?rev=20261213-r4";
+import { WATER } from "./theatre.js?rev=20261213-r5";
+import { maps, canvasMap, glowMap, srgb } from "./art.js?rev=20261213-r5";
+import { smokeTexture } from "./atmosphere.js?rev=20261213-r5";
+import { noise } from "./ground.js?rev=20261213-r5";
 import {
   clamp,
   rng,
   moveCircle,
   surfaceHeight,
-} from "./core.js?rev=20261213-r4";
+} from "./core.js?rev=20261213-r5";
 
 const T = window.THREE;
 const rand = Math.random;
@@ -422,7 +423,7 @@ export class Effects {
       this.decals,
       this.shells,
     ];
-    this.vehicleClock = 0;
+    this.vehicleClock = this.trafficClock = 0;
   }
   puff(pool, pos, vel, shade, diameter, growth, life, opacity, lift = 0.14) {
     const p = pool.take();
@@ -646,32 +647,92 @@ export class Effects {
       0.36,
     );
   }
-  vehicle(j, dt, wet) {
+  vehicle(j, dt, wet, fleet, player) {
     this.vehicleClock -= dt;
-    if (this.vehicleClock > 0 || j.destroyed) return;
-    this.vehicleClock = 0.091;
+    if (this.vehicleClock <= 0) {
+      this.vehicleClock = 0.091;
+      if (!j.destroyed && j.enabled !== false) this.wash(j, wet);
+    }
+    // A distant convoy shouldn't evict close billboards from the shared pool.
+    this.trafficClock -= dt;
+    if (!fleet || !player || this.trafficClock > 0) return;
+    this.trafficClock = 0.153;
+    for (const car of fleet) {
+      if (
+        car === j ||
+        (!car.ai && !car.returning) ||
+        car.enabled === false ||
+        car.destroyed
+      )
+        continue;
+      if ((car.x - player.x) ** 2 + (car.z - player.z) ** 2 < 64 ** 2)
+        this.wash(car, wet);
+    }
+  }
+  wash(j, wet) {
+    const { air, tilt, bike, amphibious, halfWidth, halfLength, health } =
+      j.chassis;
     const c = Math.cos(j.yaw),
-      s = Math.sin(j.yaw);
-    if (Math.abs(j.speed) > 4)
-      for (const d of [-1, 1]) {
-        const p = normalised.set(
-          j.x + 1.2 * d * c + 1.56 * s,
-          0.19,
-          j.z - 1.2 * d * s + 1.56 * c,
-        );
+      s = Math.sin(j.yaw),
+      speed = Math.abs(j.speed);
+    if (air) {
+      if (j.rpm < 0.5 || j.altitude > 6) return;
+      for (let i = 0; i < (tilt ? 2 : 1); i++) {
+        const a = rand() * Math.PI * 2,
+          u = Math.sin(a),
+          v = Math.cos(a);
+        const rotor = tilt ? (i ? 4.45 : -4.45) : 0;
+        const x = j.x + c * rotor + u * 1.7,
+          z = j.z - s * rotor + v * 1.7;
+        const floor = Math.max(WATER, surfaceHeight(x, z));
+        const spray = wet || floor === WATER;
         this.puff(
           this.clouds,
-          p,
-          this.v.set(s * 1.3, 1.49, c * 1.3),
-          wet ? 0xbdcfd4 : 0xbbac93,
-          0.36,
-          1.97,
-          wet ? 0.48 : 0.79,
-          clamp(Math.abs(j.speed) * 0.022, 0, 0.42),
+          normalised.set(x, floor + 0.18, z),
+          this.v.set(u * 5, 1.34, v * 5),
+          spray ? 0xbcd1cc : 0xb89e78,
+          0.62,
+          3.4,
+          0.71,
+          (1 - j.altitude / 6) * 0.32,
         );
       }
-    if (j.health < 91) {
-      const p = normalised.set(j.x - 1.39 * s, 1.26, j.z - 1.39 * c);
+      return;
+    }
+    if (speed > 4 || (amphibious && j.rpm > 0.32)) {
+      const spray = wet || j.afloat;
+      for (let i = 0; i < (bike ? 1 : 2); i++) {
+        const d = bike ? 0 : i ? 1 : -1;
+        const across = d * halfWidth * 0.89,
+          along = halfLength * 0.73 * Math.sign(j.speed);
+        const x = j.x + across * c + along * s,
+          z = j.z - across * s + along * c;
+        const y = Math.max(WATER, surfaceHeight(x, z)) + 0.18;
+        const lateral = amphibious ? d * 2.95 : d * 0.49;
+        const rear = amphibious ? 3.8 : 1.3;
+        this.puff(
+          this.clouds,
+          normalised.set(x, y, z),
+          this.v.set(
+            s * rear + lateral * c,
+            j.afloat ? 1.97 : 1.36,
+            c * rear - lateral * s,
+          ),
+          spray ? 0xcde2e7 : 0xbbac93,
+          bike ? 0.24 : 0.41,
+          amphibious ? 2.73 : 1.89,
+          spray ? 0.53 : 0.73,
+          clamp(speed * 0.022, 0, 0.42),
+          j.afloat ? -2.6 : 0.14,
+        );
+      }
+    }
+    if (j.health < health * 0.36) {
+      const p = normalised.set(
+        j.x - halfLength * 0.66 * s,
+        j.y + 1.26,
+        j.z - halfLength * 0.66 * c,
+      );
       this.puff(
         this.clouds,
         p,
@@ -757,6 +818,10 @@ export class Effects {
         p.life = 0;
         p.mesh.visible = false;
       }
-    this.vehicleClock = this.lightTime = this.light.intensity = 0;
+    this.vehicleClock =
+      this.trafficClock =
+      this.lightTime =
+      this.light.intensity =
+        0;
   }
 }

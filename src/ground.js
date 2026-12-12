@@ -1,8 +1,9 @@
-import { maps, canvasMap, srgb } from "./art.js?rev=20261213-r4";
-import { rng, clamp, lerp, terrainHeight } from "./core.js?rev=20261213-r4";
+import { highway } from "./theatre.js?rev=20261213-r5";
+import { maps, canvasMap, srgb } from "./art.js?rev=20261213-r5";
+import { rng, clamp, lerp, terrainHeight } from "./core.js?rev=20261213-r5";
 const T = window.THREE;
-const W = 254,
-  D = 274;
+const W = 704,
+  D = 704;
 // One deterministic biome function for grass placement, bare routes and ground colour.
 const random = rng(1704),
   lattice = Float32Array.from({ length: 256 * 256 }, () => random());
@@ -29,6 +30,15 @@ export function grassCover(x, z) {
     noise(x * 0.22, z * 0.22) * 0.3 +
     noise(x * 0.63, z * 0.63) * 0.2;
   const edge = Math.hypot(x / 106, z / 114);
+  if (edge > 0.9) {
+    const coast = clamp(1 + terrainHeight(x, z) * 1.15, 0, 1);
+    const patch = clamp(
+      (patches - 0.33) * 3.51 + noise(x * 0.026, z * 0.033) * 0.62,
+      0,
+      1,
+    );
+    return patch * coast;
+  }
   const wild = clamp((edge - 0.46) * 1.95, 0, 1);
   return (
     clamp((patches - 0.421) * 3.9 + wild * 0.52, 0, 1) *
@@ -37,14 +47,13 @@ export function grassCover(x, z) {
 }
 export function paved(x, z) {
   return (
-    (Math.abs(x) < 5.95 && Math.abs(z - 4) < 74.7) ||
-    (Math.abs(x) < 51 && Math.abs(z + 12) < 5.0) ||
+    highway(x, z) ||
     (Math.abs(x + 65) < 8.5 && Math.abs(z - 13) < 37) ||
     Math.hypot(x - 38, z - 28) < 11.95
   );
 }
 function blendField() {
-  const n = 512,
+  const n = 1024,
     a = new Uint8Array(n * n * 4);
   for (let i = 0; i < n * n; i++) {
     const x = ((i % n) / n - 0.5) * W,
@@ -62,7 +71,7 @@ function blendField() {
 // Static contact occlusion, including the Performance preset where sun shadows
 // are disabled. Never bake destroyed props, moving vehicles or soldiers here.
 function contacts(boxes) {
-  return canvasMap(1536, 1536, (c, w, h) => {
+  return canvasMap(2048, 2048, (c, w, h) => {
     c.fillStyle = "white";
     c.fillRect(0, 0, w, h);
     c.translate(w / 2, h / 2);
@@ -232,7 +241,7 @@ float extent(vec2 local,vec2 span){
 }`;
 
 const colour = `
-  vec2 p=vec2(vUv.x-.5,.5-vUv.y)*vec2(254.,274.);
+  vec2 p=vec2(vUv.x-.5,.5-vUv.y)*vec2(704.);
   vec3 biomeData=texture2D(biome,vUv).rgb;
   vec2 roadUV=vec2(p.x,-p.y)/6.7;
   vec2 rockUV=vec2(p.x,-p.y)/3.5;
@@ -243,8 +252,12 @@ const colour = `
   float debris=aggregate.g-.47;
   float fade=biomeData.g-.5;
   float scrub=smoothstep(.17,.79,biomeData.r+debris*1.32+fade*.12);
-  float lineX=extent(p-vec2(0.,4.),vec2(5.5,74.));
-  float lineZ=extent(p-vec2(0.,-12.),vec2(50.5,4.5));
+  vec2 local=p;
+  if(abs(p.x)>110.)local.x-=sign(p.x)*220.;
+  local.y+=12.;
+  if(abs(p.y)>91.)local.y=p.y-sign(p.y)*184.;
+  float lineX=extent(vec2(local.x,p.y),vec2(5.5,abs(p.x)<110.?288.:274.));
+  float lineZ=extent(vec2(p.x,local.y),vec2(264.,4.5));
   float apron=min(lineX,lineZ);
   float paving=1.-smoothstep(-.86,.56,apron+debris*1.54+fade*.88);
   float shoulder=smoothstep(-.51,2.4,apron+debris*1.2);
@@ -262,17 +275,17 @@ const colour = `
   base=mix(base,base*.32+vec3(.034,.022,.014),ruts*.71);
   vec3 tar=pow(road,vec3(2.2))*vec3(.71,.80,.89);
   tar*=.71+dry*.53;
-  float north=step(0.,-lineX)*smoothstep(4.6,5.4,abs(p.y+12.));
-  float east=step(0.,-lineZ)*smoothstep(5.5,6.1,abs(p.x));
-  float s=mix(p.x,p.y+12.,east);
+  float north=step(0.,-lineX)*smoothstep(4.6,5.4,abs(local.y));
+  float east=step(0.,-lineZ)*smoothstep(5.5,6.1,abs(local.x));
+  float s=mix(local.x,local.y,east);
   float t=mix(p.y,p.x,east);
   float edge=5.04-east;
   float dashes=band(mod(t+1.5,7.5)-3.75,1.55);
   float paint=band(abs(s)-edge,.085)+dashes*band(s,.081);
   float warm=band(abs(s)-edge+.23,.043);
   float tread=band(abs(abs(s)-2.47)-.86,.23)*(.17+fade*.17);
-  float pick=step(5.5,abs(p.x))*step(lineZ,0.);
-  vec2 stripeUV=vec2(.25+pick*.5+mix(p.x,p.y+12.,pick)/24.,.5-mix(p.y,-p.x,pick)/160.);
+  float pick=step(5.5,abs(local.x))*step(lineZ,0.);
+  vec2 stripeUV=vec2(.25+pick*.5+clamp(mix(local.x,local.y,pick),-5.99,5.99)/24.,fract(.5-mix(p.y,-p.x,pick)/160.));
   vec3 history=texture2D(weathering,stripeUV).rgb;
   tar*=1.-tread-.42*history.b;
   tar=mix(tar,vec3(.62,.56,.43),history.g*clamp(.66+fade+debris*3.3,0.,1.));
@@ -281,6 +294,10 @@ const colour = `
   tar=mix(tar,vec3(.72,.63,.46),wear*clamp(paint,0.,1.)*.82);
   tar=mix(tar,vec3(.82,.42,.065),wear*warm*.98);
   tar*=1.-.71*history.r*clamp(.81+debris*2.7,.2,1.);
+  float trail=abs(p.x-55.*sign(p.x)-sin(p.y*.071)*8.);
+  float grit=(1.-smoothstep(1.84,3.4,trail+fade*.49))*smoothstep(78.,98.,abs(p.y));
+  base=mix(base,pow(aggregate,vec3(2.13))*vec3(.47,.409,.31),grit*.92);
+  base*=1.-grit*band(abs(trail)-1.23,.24)*.21;
   vec3 albedo=mix(base,tar,paving);
   vec3 nr=mix(mix(texture2D(stoneNR,rockUV).rgb,texture2D(fieldNR,grassUV).rgb,scrub),
               texture2D(normalMap,roadUV).rgb,paving);
@@ -297,7 +314,7 @@ const colour = `
 `;
 
 export function makeGround(scene, boxes, rain, clock) {
-  const g = new T.PlaneGeometry(W, D, 144, 154);
+  const g = new T.PlaneGeometry(W, D, 352, 352);
   g.rotateX(-Math.PI / 2);
   const pos = g.attributes.position;
   for (let i = 0; i < pos.count; i++)

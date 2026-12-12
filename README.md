@@ -1,48 +1,22 @@
 # 群岛前线 · Archipelago Frontline
 
-潮线行动：雨后港区 / Operation Breakwater: After the squall · `v0.3.0`
+**v0.4.0 · 全域行动 / All Islands** · [在线试玩 / Play now](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261213-r5) · [操作 / Controls](#操作--controls) · [实测记录 / Playtest](docs/PLAYTEST.md) · [更新记录 / Changelog](CHANGELOG.md)
 
-[在线试玩 / Play now](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261213-r4) · [实机演示 / Gameplay (MP4)](https://github.com/Garry-Tang-274/battlefield-web-fps-prototype/releases/download/v0.3.0/Archipelago-Frontline-v0.3.0.mp4) · [操作 / Controls](#操作--controls) · [实测记录 / Playtest](docs/PLAYTEST.md) · [更新记录 / Changelog](CHANGELOG.md)
+从南停机坪升空，能同时看到铁路货场、两条航道和对岸的风电场。可以飞过去，也可以换气垫船沿水道走，或开履带车过桥，把它停成机动部署点。
 
-一架双旋翼运输机从港区上空掠过。你可以跟着橙色降落伞去停机坪拿补给，也可以开上侦察车，抢在守军前面占住中继塔。你和五名 AI 队友对抗六名守军；单局最多 8 分钟，另有不限时的自由靶场。
+Lift off from the south apron to see the rail yard, shipping channels and wind farm. Fly across, skim the water in a hovercraft, or drive a crawler over a bridge and park it as a mobile spawn.
 
-A twin-rotor transport flies over the port. Follow the orange canopy to the helipad for supplies, or take the scout to the relay. Fight alongside five AI allies against six defenders in an eight-minute solo match, or explore the untimed firing range.
-
-![雨后从联军基地出发 / Leaving the allied base after the rain](assets/screenshots/breakwater.jpg)
-
-## 先看模型，再出发 / Inspect before deploying
-
-部署页的角色是实时三维模型。**拖动旋转，滚轮拉近，双击复位**。也可聚焦角色后用方向键、加减键和 Home。拉近看胸前的 TIDE-01 刺绣。切到骤雨，护目镜里的港区倒影也会随天色变暗。进入游戏后按住 **I** 检视，按 **H** 隐藏或恢复界面。
-
-The operator is rendered live. **Drag to turn, scroll to zoom and double-click to reset.** Keyboard alternatives are the arrow keys, +/− and Home. Zoom in on the TIDE-01 stitching. Switch to a squall and watch the harbour reflection in the visor darken. In play, hold **I** to inspect and press **H** to toggle the HUD.
-
-![实时部署模型与装备选择 / Live operator and loadout selection](assets/screenshots/deployment.jpg)
-
-低头能看见自己的背心、护膝和靴子。脚步声、手臂起伏和全身投影跟着步幅走，湿路上的脚印和轮胎印会逐渐淡去。
-
-Look down to see your vest, kneepads and boots. Footsteps, arm movement and your shadow follow each stride. On wet roads, boot prints and tyre tracks fade over time.
-
-### 东边是货轮，西边是灯塔 / Read the coastline
-
-雨后，路面积水会映出经过的队友。骤雨中，车轮卷起水雾，进了气象站或机库，雨声就被屋顶隔在外面。隔着海雾，东边搁浅的货轮和西边的岛礁灯塔能帮你辨认方向。
-
-Puddles reflect passing teammates. In a squall, wheels kick up spray and the rain sounds muffled inside the weather station and hangar. A stranded freighter to the east and a lighthouse to the west stand out through the sea mist.
-
-![骤雨和地表反射 / Squall and surface reflections](assets/screenshots/squall.jpg)
-
-### 一局里会发生什么 / In a match
-
-- **改变路线 / Open a route.** 木箱破碎后可以穿过，AI 也会重新寻路；油桶可以连锁爆炸。Broken crates open paths for both you and the AI. Drums can set off a chain reaction.
-- **争夺补给 / Follow the drop.** 每 65 秒，运输机在东侧停机坪与西侧潮汐站之间轮换空投。看小地图的橙色十字，靠近落地的箱子按 E。Every 65 seconds the aircraft alternates between the helipad and tidal station. Find the orange cross on the map and press E beside the landed crate.
-- **分辨方位 / Listen around you.** 运输机掠过时音调会变化。路面、混凝土和草地脚步声不同，室内回声更明显。Hear the transport change pitch as it passes, distinguish concrete, road and grass footsteps, and hear the stronger indoor reflections.
-
-![停机坪补给 / Supply drop at the helipad](assets/screenshots/airdrop.jpg)
+![鱼鹰在岬角货场上空，32 对 32 据点争夺 / Osprey over Railhead in 32v32 Conquest](assets/screenshots/all-islands.jpg)
 
 ## 开始游戏 / Start playing
 
-推荐使用带硬件加速的桌面 Chrome 或 Edge，配合键盘、鼠标和耳机。首次需加载约 20 MB 的美术资源并准备着色器。“部署出击”可用后点击，开启声音并请求锁定鼠标。
+推荐开启硬件加速的桌面 Chrome 或 Edge。首次加载需要一点时间。想看全景，选 **岬角货场 → 据点争夺 → 32 v 32 → 载具 → 倾转机（OSPREY）**，确认整备后部署。按住 **空格** 起飞，按 **M** 展开全图，按 **V** 换到座舱。
 
-Use desktop Chrome or Edge with hardware acceleration, a keyboard, mouse and headphones. Allow the browser to load about 20 MB of art and prepare shaders. Deploying unlocks audio and requests pointer capture.
+Use desktop Chrome or Edge with hardware acceleration. Allow time for first load. Choose **Railhead → Conquest → 32 v 32 → Vehicles → Osprey**, confirm and deploy. Hold **Space** to climb, **M** for the map and **V** to switch cameras.
+
+这是键鼠操作的单人游戏。32 对 32 是你、31 名友方 AI 和 32 名对方 AI。想安静试车，选**自由靶场 → 全域**，不计时、没有交战双方。
+
+This is single-player: 32v32 means you, 31 AI teammates and 32 AI opponents. For an unhurried test drive without combatants, choose **Free Range → Full**.
 
 ### 本地运行 / Run locally
 
@@ -58,38 +32,82 @@ python scripts/start_server.py
 
 The launcher opens the local URL automatically. Do not open `index.html` through `file://`, which restricts ES modules. After downloading the repository, local play needs no CDN connection.
 
+## 两张地图，三档规模 / Maps and scale
+
+| 规模 / Teams              | 场地边界 / Extent | 据点 / Flags | 据点争夺 / Conquest |
+| ------------------------- | ----------------- | ------------ | ------------------- |
+| 6 v 6                     | 166 × 166 m       | A–C          | 180 · 8 min         |
+| 16 v 16（默认 / default） | 640 × 640 m       | A–G          | 400 · 12 min        |
+| 32 v 32                   | 640 × 640 m       | A–G          | 620 · 12 min        |
+
+**潮线港**围绕中继塔与机库展开；**岬角货场**用三条铁轨、罐车、月台和转运棚分隔中心区。全域版共用三岛地形，外围据点左右互换。六座桥分成北、中、南三条横贯路线。表中是边界尺寸，包含水域；两档全域的范围相同，32 对 32 增加参战人数。
+
+**Breakwater** centres on the relay and hangar. **Railhead** divides the centre with tracks, rolling stock, platforms and a transfer shed. Both full layouts share three islands, with mirrored outer objectives. Six bridges span two channels along three roads. Dimensions include water. Both full sizes share a footprint; 32v32 doubles the roster.
+
+![全域战术地图 / Full tactical map](assets/screenshots/theatre-map.jpg)
+
+## 六种玩法 / Six modes
+
+| 玩法 / Mode             | 目标 / Objective                                                                                                                |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| 据点争夺 / Conquest     | 在圈内占点，双方在场时冻结进度。控制更多据点消耗对方增援 / Capture uncontested rings. Hold more flags to drain tickets.         |
+| 前线推进 / Breakthrough | 可选攻守。按顺序突破，每推进一区增加 90 秒 / Attack or defend in sequence. Each breakthrough adds 90 seconds.                   |
+| 信标夺运 / Signal Run   | 徒步拿取信标，在己方接收区停留 1.5 秒，先送达 3 次获胜 / Carry the beacon home on foot and stay for 1.5 s. First to three wins. |
+| 团队交锋 / Skirmish     | 团队目标随人数增至 36、88、144 / Reach 36, 88 or 144 eliminations depending on team size.                                       |
+| 限时挑战 / Time Trial   | 60 秒移动靶，连中加分 / Hit moving targets for 60 seconds. Chain hits for a bonus.                                              |
+| 自由靶场 / Free Range   | 自选近距或全域，不限时 / Explore either extent without a timer.                                                                 |
+
+## 八种可驾驶载具 / Eight playable vehicles
+
+全域地图上，侦察车、越野车和海燕在前沿，另外五种在南停机坪。也可以直接在整备间选车出发。近距场地只有三个车位，选择额外车型会替换一个车位。全域据点争夺和团队交锋另有 **4 辆 AI 运输车**，两队各两辆，往返两翼接送队员。乘客计入队伍人数。
+
+On the full map, three vehicles start up front and five on the south apron. Pick one in the locker to start aboard. The close map swaps a selected extra vehicle into one of its three bays. Full Conquest and Skirmish add **four AI shuttles**, two per side. Passengers come from the existing roster.
+
+| 载具 / Vehicle         | 特色 / Use                                                                                                                           |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| 侦察车 / Scout         | 独立观察方向，右键切回车内 / Independent view, hold RMB for seat camera                                                              |
+| 越野车 / Mako          | W + Shift 加速，滑行或制动回充 / Boost, coast or brake to recharge                                                                   |
+| 雨燕越野摩托 / Swift   | 轻巧，转弯压车，支持加速 / Lean into turns and boost                                                                                 |
+| 野牛履带车 / Bison     | 离开原车位 12 米，周围 18 米内无敌人，停稳下车后可用作部署点 / Park at least 12 m from its bay and exit, with no enemies within 18 m |
+| 阿特拉斯补给车 / Atlas | 徒步靠近停稳的友方车辆，9 米内恢复生命和补给 / Approach a parked friendly truck on foot for health and supplies within 9 m           |
+| 飞鳐气垫船 / Ray       | 从岸上直接驶入水道，A/D 可原地转向 / Cross the shoreline and pivot with A/D                                                          |
+| 海燕直升机 / Petrel    | 松开方向键悬停，R 自动降落 / Release controls to hover, R to land                                                                    |
+| 鱼鹰倾转机 / Osprey    | 升至 7 米以上，按 W + Shift 巡航 / Hold W + Shift above 7 m for cruise                                                               |
+
+![飞鳐跨越航道 / Ray crossing the channel](assets/screenshots/ray-crossing.jpg)
+
+**驾驶**：E 上下车，V 切换座舱与追尾，按住 F 跟随车头，B 鸣笛。W/S 前后，A/D 转向，地面按空格制动。飞行时空格升高、C 下降，9 米以上按 E 离机跳伞，用 WASD 滑翔。
+
+**Driving**: E enter/exit, V seat/chase, hold F to align, B horn. W/S forward/reverse, A/D steer, Space brake. In flight use Space to climb and C to descend. Press E above 9 m to jump and steer the parachute with WASD.
+
+## 步兵与小队 / Infantry and squad
+
 ### 操作 / Controls
 
-| 动作 / Action                  | 按键 / Key         |
-| ------------------------------ | ------------------ |
-| 移动 / Move                    | W A S D            |
-| 冲刺 / Sprint                  | Shift              |
-| 跳跃 / Jump                    | Space              |
-| 按住蹲伏 / Hold crouch         | C / Ctrl           |
-| 射击 / Fire                    | 鼠标左键 / LMB     |
-| 按住瞄准 / Hold ADS            | 鼠标右键 / RMB     |
-| 换弹 / Reload                  | R                  |
-| 切换武器 / Switch weapon       | 1–5 / 滚轮 / Wheel |
-| 按住检视 / Hold to inspect     | I                  |
-| 隐藏或恢复界面 / Toggle HUD    | H                  |
-| 投掷手雷 / Throw grenade       | G                  |
-| 近战 / Melee                   | V                  |
-| 载具、补给 / Vehicle, resupply | E                  |
-| 战术地图 / Tactical map        | M                  |
-| 按住查看战况 / Hold scoreboard | Tab                |
-| 暂停 / Pause                   | Esc / P            |
-
-### 驾驶侦察车 / Drive the scout
-
-出生点右前方就是侦察车，靠近按 **E** 上车。**V** 切换车外视角，按住右键临时回到车载视角。视角与车身独立，青色箭头指示车头朝向，按住 **F** 跟随车头。
-
-W/S 加速或倒车、A/D 转向、Space 制动、左键射击、E 下车。左下角显示车速和方向。车载机枪过热后需要冷却。
-
-Walk up to the scout on the right as you leave base and press **E**. Press **V** to toggle chase view. Hold RMB for the on-board view. Aim is independent of steering; the cyan arrow indicates the nose. Hold **F** to face forward.
-
-Use W/S for throttle and reverse, A/D to steer, Space to brake, LMB for the turret and E to exit. Check speed and direction at bottom left. Allow an overheated turret to cool.
-
-![骤雨中驾驶侦察车 / Driving the scout in a squall](assets/screenshots/scout.jpg)
+| 动作 / Action                                  | 按键 / Key         |
+| ---------------------------------------------- | ------------------ |
+| 移动、游泳 / Move, swim                        | W A S D            |
+| 冲刺 / Sprint                                  | Shift              |
+| 跳跃、前进翻越 / Jump, vault                   | Space              |
+| 按住蹲伏 / Hold crouch                         | C / Ctrl           |
+| 冲刺中滑铲 / Slide while sprinting             | Shift + C          |
+| 卧倒或起身 / Toggle prone                      | Z                  |
+| 探身 / Lean                                    | F + A / D          |
+| 静止专注 / Focus when stationary               | Shift + RMB        |
+| 按住救援 / Hold to revive                      | E                  |
+| 集结两名队友、取消 / Rally two allies, dismiss | T · X              |
+| 射击 / Fire                                    | 鼠标左键 / LMB     |
+| 按住瞄准 / Hold ADS                            | 鼠标右键 / RMB     |
+| 换弹 / Reload                                  | R                  |
+| 切换武器 / Switch weapon                       | 1–5 / 滚轮 / Wheel |
+| 按住检视 / Hold to inspect                     | I                  |
+| 隐藏或恢复界面 / Toggle HUD                    | H                  |
+| 投掷手雷 / Throw grenade                       | G                  |
+| 近战 / Melee                                   | V                  |
+| 载具、补给 / Vehicle, resupply                 | E                  |
+| 战术地图 / Tactical map                        | M                  |
+| 按住查看战况 / Hold scoreboard                 | Tab                |
+| 暂停 / Pause                                   | Esc / P            |
 
 ### 窗口操作 / Windowed controls
 
@@ -97,29 +115,19 @@ Use W/S for throttle and reverse, A/D to steer, Space to brake, LMB for the turr
 
 If an embedded browser cannot capture the pointer, the pause screen offers **windowed controls**: RMB-drag to look, Q to toggle ADS, or arrow keys to turn. Captured-pointer controls remain the desktop default.
 
-### 赢得据点战 / Win conquest
+## 整备与设置 / Locker and settings
 
-留在据点的地面标记圈内即可占领，双方同时在圈内时暂停进度。控制更多据点会消耗对方增援；击杀也消耗增援。阵亡后等待 5 秒，可选择基地或未受争夺的友方据点重新部署。危险或失守的据点会改用基地出生。
+整备间可旋转、缩放预览角色、装备与载具涂装。部署界面可试听原创配乐《北行》，对局中会随飞行、交火与倒计时切换声部，音乐音量可独立调节。
 
-Stay inside an objective ring to capture it; opposing presence freezes progress. Holding the majority drains enemy tickets, and casualties also cost tickets. After death, wait five seconds and redeploy at base or a secured friendly point. Unsafe/lost spawn choices return you to base.
-
-绿色补给箱恢复生命、备用弹药，手雷不足 2 枚时补至 2 枚。空投还补满体力，手雷补至 3 枚。两者都不自动换弹。步兵脱离受击 6 秒后，生命逐渐恢复。
-
-Green crates restore health, reserve ammo and at least two grenades. Airdrops also refill stamina and bring grenades up to three. Neither reloads the magazine. Infantry health regenerates after six seconds without damage.
-
-## 设置与本机成绩 / Settings and local records
+Rotate and zoom to preview character, equipment and vehicle finishes. Preview **Northbound** on the deployment screen. The music mix changes with flight, contact and the countdown, with its own volume control.
 
 默认“高”保留动态阴影、路面和海面反射。高分辨率屏幕上帧率不稳时先选“均衡”，保留光影并限制三维画面的像素数；“性能优先”关闭动态阴影和战场后处理。
 
 High enables dynamic shadows, road reflections and coastal reflections. Try Balanced on dense displays to keep lighting while limiting the 3D pixel count. Performance disables dynamic shadows and battlefield post-processing.
 
-画质、天气、视野、音量及最佳成绩保存在当前浏览器，不会随 GitHub 账号同步。发布更新不意味着重新开始一局或取得新的测试成绩。
+如需重置，只清除本游戏的 `frontline.settings.v2`、`frontline.region.v1`、`frontline.size.v1`、`frontline.garage.v1`、`frontline.skins.v1` 以及 `frontline.record.v2` 和其分档键。原版 6 对 6 据点战沿用旧成绩。
 
-Quality, weather, field of view, volume and personal records are stored in the current browser, not synced through a GitHub account. A published update is not a new play-test result.
-
-需要重置时，只清除本游戏的 `frontline.settings.v2` 与 `frontline.record.v2`。同一 `github.io` 域名下可能还有其他工具；不要为重置游戏清空整个域名的存储。
-
-To reset, remove only this game's `frontline.settings.v2` and `frontline.record.v2` entries. Other tools can share the same `github.io` origin; do not clear the entire origin just to reset this game.
+Settings, map, size, locker and finishes are browser-local. Records use `frontline.record.v2` and suffixed variants by mode, side and scale. The base key preserves 6v6 Conquest scores. Reset only these game keys, not the whole shared origin.
 
 ## 开发与检查 / Development and checks
 
@@ -137,14 +145,14 @@ npm run check
 python -m py_compile scripts/start_server.py
 ```
 
-测试覆盖碰撞防穿透、射线遮挡、弹药守恒、伤害衰减、据点规则、导航和快速鼠标输入。资源检查涵盖 28 个 GLB 模型的结构、贴图和动画节点。运行诊断可通过地址后加 `?debug=1` 或控制台 `window.frontline.snapshot()` 读取；诊断为只读，数据不上传。
+测试覆盖地形通行、AI 接驳、驾驶、角色移动、对局规则和快速转向。资源检查包括 37 个 GLB、地图卡片和[配乐](tools/music/)。在地址后加 `?debug=1` 或从控制台读取 `window.frontline.snapshot()` 可查看本地诊断。
 
-Tests cover movement tunnelling, ray occlusion, ammo conservation, damage falloff, capture rules, navigation and fast mouse input. Asset checks validate the 28 GLB files, textures and animation pivots. Read diagnostics using `?debug=1` or `window.frontline.snapshot()` in the console. Diagnostics are read-only and stay on the device.
+Tests cover terrain, shuttles, vehicles, movement, rules and fast turns. Checks include 37 GLBs, map previews and the [score](tools/music/). Use `?debug=1` or `window.frontline.snapshot()` in the console for local diagnostics.
 
 ## 实现边界 / Implementation scope
 
-这是 **桌面键鼠单人游戏**。角色、装备、车辆、运输机和货轮为项目原创模型，环境结合程序化几何与 CC0 扫描素材。射击用即时射线判定，投掷物模拟重力和碰撞，步兵与车辆使用专用移动模型。运输机自动飞行；建筑不可整体摧毁。没有联网多人或移动端触控操作。
+步兵与载具使用专用运动模型。可驾驶的两款飞行器与自动执行空投的运输机相互独立。部分掩体可破坏，建筑不能整体倒塌。暂不支持联网多人和触控。
 
-This is a **single-player desktop game**. Original characters, equipment, vehicles and ship share the world with procedural geometry and CC0 scans. Shots use hitscan; throwables use gravity and collision. Infantry and vehicles have purpose-built movement, not general rigid-body simulation. Aircraft are automated. There is no whole-building destruction, online multiplayer or mobile touch scheme.
+Infantry and vehicles use purpose-built motion models. The two piloted aircraft are separate from the automatic supply flight. Some cover breaks, but entire buildings do not collapse. No online multiplayer or touch controls.
 
-[路线图 / Roadmap](docs/ROADMAP.md) · [贡献 / Contributing](CONTRIBUTING.md) · [第三方许可 / Third-party notices](THIRD_PARTY_NOTICE.md) · [MIT License](LICENSE)
+[路线图 / Roadmap](docs/ROADMAP.md) · [贡献 / Contributing](CONTRIBUTING.md) · [第三方许可 / Third-party notices](THIRD_PARTY_NOTICE.md) · [MIT License](LICENSE) · [v0.3.0 历史演示 / Previous gameplay (MP4)](https://github.com/Garry-Tang-274/battlefield-web-fps-prototype/releases/download/v0.3.0/Archipelago-Frontline-v0.3.0.mp4)

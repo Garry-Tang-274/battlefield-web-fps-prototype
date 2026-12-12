@@ -1,4 +1,4 @@
-import { sunlight } from "./atmosphere.js?rev=20261213-r4";
+import { sunlight } from "./atmosphere.js?rev=20261213-r5";
 const T = window.THREE;
 const vertexShader = `
   varying vec2 tex;
@@ -176,6 +176,7 @@ const composeShader =
 `;
 const backdropShader = `
   uniform float rain;
+  uniform float studio;
   varying vec2 tex;
   uniform sampler2D colour;
   uniform vec2 pixel;
@@ -199,6 +200,12 @@ const backdropShader = `
     vec2 d=tex-vec2(.408,.71);
     c+=mix(vec3(.27,.136,.04),vec3(.094,.14,.18),rain)*exp(-dot(d,d)*14.);
     c*=.61+.45*smoothstep(.04,.67,tex.y);
+    if(studio>.5) {
+      vec2 rel=(tex-vec2(.35,.52))*vec2(1.94,1.48);
+      vec3 wall=mix(vec3(.042,.087,.104),vec3(.367,.471,.484),exp(-dot(rel,rel)*3.32));
+      float floorLight=.5+smoothstep(.05,.34,tex.y);
+      c=mix(wall,c,.17+.18*(tex.y))*min(1.,floorLight);
+    }
     gl_FragColor=vec4(c,1.);
   }
 `;
@@ -228,6 +235,7 @@ export function createCinema(renderer, rain) {
   const defocus = shader(
     {
       rain,
+      studio: { value: 0 },
       colour: { value: back.texture },
       pixel: { value: new T.Vector2() },
     },
@@ -295,6 +303,7 @@ export function createCinema(renderer, rain) {
       renderer.setRenderTarget(back);
       renderer.render(scene, camera);
     }
+    defocus.uniforms.studio.value = portrait.studio ? 1 : 0;
     draw(defocus);
     renderer.autoClear = false;
     renderer.clearDepth();
