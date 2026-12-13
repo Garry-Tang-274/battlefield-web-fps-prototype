@@ -1,4 +1,4 @@
-import { clamp } from "./core.js?rev=20261213-r5";
+import { clamp } from "./core.js?rev=20261213-r6";
 
 // Mouse deltas are displacement, not velocity: never clamp them per event or
 // multiply by frame time. One render consumes every sample exactly once.

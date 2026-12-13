@@ -1,19 +1,50 @@
 import {
-  AIRFIELD,
+  playerBase,
   mobilePost,
+  combatBay,
   embark,
   convoyStep,
+  canRespawn,
   supportStep,
-} from "./transport.js?rev=20261213-r5";
-import { createFinishes } from "./finishes.js?rev=20261213-r5";
-import { locker } from "./locker.js?rev=20261213-r5";
-import { MAPS } from "./maps.js?rev=20261213-r5";
+} from "./transport.js?rev=20261213-r6";
+import {
+  formSquads,
+  planColumns,
+  setAxis,
+  linePoint,
+  returnDelay,
+  directRelief,
+  canDirect,
+  crewFocus,
+} from "./squads.js?rev=20261213-r6";
+import { freshPower, actionsOf } from "./drive-powers.js?rev=20261213-r6";
+import { pulseField } from "./pulse-field.js?rev=20261213-r6";
+import { routeTo, walkRoute } from "./steering.js?rev=20261213-r6";
+import {
+  acquire,
+  visible,
+  sightPoint,
+  obstructed,
+  sidestep,
+  seekCover,
+  hazardEscape,
+} from "./awareness.js?rev=20261213-r6";
+import {
+  heavyHull,
+  hullLoss,
+  riftFocus,
+  hullCenter,
+  pendingArc,
+} from "./armor.js?rev=20261213-r6";
+import { createFinishes } from "./finishes.js?rev=20261213-r6";
+import { locker } from "./locker.js?rev=20261213-r6";
+import { MAPS } from "./maps.js?rev=20261213-r6";
 import {
   stepRoad,
   stepAir,
   availableRide,
   safeExit,
-} from "./vehicles.js?rev=20261213-r5";
+} from "./vehicles.js?rev=20261213-r6";
 import {
   aidState,
   AID_SECONDS,
@@ -26,8 +57,11 @@ import {
   tendPlayer,
   tendAlly,
   rescuingPlayer,
-} from "./rescue.js?rev=20261213-r5";
-import { motionState, stance, moveFoot } from "./movement.js?rev=20261213-r5";
+  releaseRescue,
+  findRescues,
+  tendSquad,
+} from "./rescue.js?rev=20261213-r6";
+import { motionState, stance, moveFoot } from "./movement.js?rev=20261213-r6";
 import {
   MODES,
   isRange,
@@ -38,24 +72,25 @@ import {
   tickRound,
   scorePlate,
   carries,
+  HOLD_SECONDS,
   FRONT_BONUS,
-} from "./modes.js?rev=20261213-r5";
+} from "./modes.js?rev=20261213-r6";
 import {
   assignGoal,
   chooseSpawn,
   deployHeading,
   rallyTarget,
   following,
-} from "./tactics.js?rev=20261213-r5";
-import { missionProps } from "./mission-props.js?rev=20261213-r5";
-import { createFlight } from "./flight.js?rev=20261213-r5";
+} from "./tactics.js?rev=20261213-r6";
+import { missionProps } from "./mission-props.js?rev=20261213-r6";
+import { createFlight } from "./flight.js?rev=20261213-r6";
 import {
   warmUp,
   paint,
   survey,
   primeGeometry,
-} from "./staging.js?rev=20261213-r5";
-import { createCinema } from "./cinema.js?rev=20261213-r5";
+} from "./staging.js?rev=20261213-r6";
+import { createCinema } from "./cinema.js?rev=20261213-r6";
 import {
   createSoldier,
   createPatrolBatch,
@@ -63,24 +98,24 @@ import {
   createTarget,
   createPortrait,
   stepLength,
-} from "./actors.js?rev=20261213-r5";
-import { loadArt } from "./art.js?rev=20261213-r5";
-import { sunlight } from "./atmosphere.js?rev=20261213-r5";
+} from "./actors.js?rev=20261213-r6";
+import { loadArt } from "./art.js?rev=20261213-r6";
+import { sunlight } from "./atmosphere.js?rev=20261213-r6";
 import {
   FIXED_DT,
   WEAPONS,
+  GEAR,
+  RIFT,
   DIFFICULTIES,
   VERSION,
   BUILD,
-} from "./config.js?rev=20261213-r5";
+} from "./config.js?rev=20261213-r6";
 import {
   clamp,
   damp,
   distance,
   surfaceHeight,
   circleFree,
-  local,
-  moveCircle,
   yieldToPlayer,
   castWorld,
   raySphere,
@@ -88,13 +123,13 @@ import {
   transferAmmo,
   damageAtRange,
   createNav,
-} from "./core.js?rev=20261213-r5";
-import { buildWorld } from "./world.js?rev=20261213-r5";
-import { BattlefieldAudio } from "./audio.js?rev=20261213-r5";
-import { Effects } from "./effects.js?rev=20261213-r5";
-import { WeaponView } from "./weapon-view.js?rev=20261213-r5";
-import { Interface, readSettings, $, show } from "./ui.js?rev=20261213-r5";
-import { LookInput, applyLook } from "./look-input.js?rev=20261213-r5";
+} from "./core.js?rev=20261213-r6";
+import { buildWorld } from "./world.js?rev=20261213-r6";
+import { BattlefieldAudio } from "./audio.js?rev=20261213-r6";
+import { Effects } from "./effects.js?rev=20261213-r6";
+import { WeaponView } from "./weapon-view.js?rev=20261213-r6";
+import { Interface, readSettings, $, show } from "./ui.js?rev=20261213-r6";
+import { LookInput, applyLook } from "./look-input.js?rev=20261213-r6";
 
 const T = window.THREE;
 const settings = readSettings();
@@ -126,8 +161,8 @@ const input = {
   toggleProne: false,
   slideRequest: false,
 };
-const inventory = () =>
-  WEAPONS.map((w) => ({ mag: w.mag, reserve: w.reserve }));
+const inventory = (list = GEAR) =>
+  list.map((w) => ({ mag: w.mag, reserve: w.reserve }));
 const p = {
   ...motionState(),
   ...aidState(),
@@ -187,6 +222,40 @@ const game = {
   world: null,
   camera: null,
 };
+const pulses = pulseField(game, {
+  unit: hitUnit,
+  hull: damageVehicle,
+  start(v, special, crew) {
+    audio.pulse(v, special, crew);
+    if (v.ai || crew) return;
+    if (special) ui.message(actionsOf(v).skill, 1.3);
+    p.land = Math.max(
+      p.land,
+      special ? 0.68 : v.id === "orca" ? 1.42 : v.chassis.tracked ? 0.39 : 0.12,
+    );
+  },
+  ready() {
+    audio.ui("select");
+  },
+  trail(cast, from, to, dt) {
+    fx.pulseTrail(cast, from, to, dt);
+  },
+  impact(cast, at, beat, wall) {
+    const pos = new T.Vector3(at.x, at.y, at.z);
+    fx.pulseImpact(cast, pos, beat);
+    audio.resonance(at, beat.radius);
+    const c = wall?.collider;
+    if (c?.crate) damageCrate(c.crate, beat.strength, cast.origin);
+    if (c?.barrel) damageBarrel(c.barrel, beat.strength, cast.actor);
+  },
+  confirm(unit, at) {
+    if (!unit.destroyed && unit.health > 0) {
+      ui.hit();
+      if (settings.hitSound) audio.confirm();
+    }
+    fx.hit(new T.Vector3(at.x, at.y, at.z));
+  },
+});
 const sectors = new Map();
 const boot = (...args) => world.tracks.boot(...args);
 // Keep one skeleton per roster slot, independent of region and operation.
@@ -206,6 +275,7 @@ function allocateBots(size) {
       game.bots.push({
         model,
         team,
+        specialist: role % 4 === 2,
         role,
         id,
         name,
@@ -332,7 +402,7 @@ async function init() {
     return;
   }
   world = buildWorld(scene, renderer, MAPS[ui.region]);
-  world.scale(ui.fieldSize, ui.mode, ui.startVehicle);
+  world.scale(ui.fieldSize, ui.mode, ui.startVehicle, ui.attack);
   game.teamSize = ui.fieldSize;
   portrait = createPortrait(scene.environment, $("inspectOperator"));
   cinema = createCinema(renderer, world.rain);
@@ -472,8 +542,22 @@ async function init() {
         time: Math.round(game.time * 10) / 10,
         remaining: Math.ceil(game.remaining),
         overtime: game.overtime,
-        sector:
-          game.mode === "breakthrough"
+        axis: game.axis,
+        front: game.front && { ...game.front, stage: game.stage },
+        command: game.columns && {
+          shifts: game.columns.shifts,
+          saves: game.columns.saves,
+          relief: game.columns.relief && {
+            ...game.columns.relief,
+            post: game.columns.relief.post.id,
+          },
+        },
+        sector: game.front
+          ? world.points
+              .filter((q) => q.band === game.stage)
+              .map((q) => q.id)
+              .join("") || "complete"
+          : game.mode === "breakthrough"
             ? (world.points[game.stage]?.id ?? "complete")
             : null,
         role:
@@ -483,6 +567,7 @@ async function init() {
               : "defend"
             : null,
         order: game.order && { ...game.order },
+        orbit: p.ride?.orbit ? { ...p.ride.orbit } : null,
         signal: game.signal && {
           ...game.signal,
           carrier:
@@ -510,7 +595,8 @@ async function init() {
           revived: p.revived,
           medic: p.medic?.id ?? null,
           helping: p.rescuing?.id ?? null,
-          weapon: WEAPONS[p.weapon].id,
+          weapon: GEAR[p.weapon].id,
+          contact: p.contact?.id ?? null,
           mag: p.inventory[p.weapon]?.mag,
           reserve: p.inventory[p.weapon]?.reserve,
           inventory: p.inventory.map((a) => ({ ...a })),
@@ -525,6 +611,10 @@ async function init() {
         tickets: { ...game.tickets },
         points: world.points.map((q) => ({
           id: q.id,
+          x: q.x,
+          z: q.z,
+          radius: q.radius ?? 8,
+          band: q.band,
           owner: q.owner,
           progress: q.progress,
           contested: q.contested,
@@ -535,6 +625,20 @@ async function init() {
         bots: game.bots.map((b) => ({
           id: b.id,
           team: b.team,
+          squad: b.squad,
+          lane: b.lane,
+          duty: b.duty,
+          post: b.post?.id,
+          specialist: !!b.specialist,
+          charging: b.arc > 0,
+          evading: !!b.evade,
+          focus: b.target === p ? "player" : b.target?.id,
+          aboard: b.passenger?.id,
+          helping: b.assisting?.id,
+          moving: b.moving,
+          lives: b.lives,
+          deaths: b.deaths,
+          kills: b.kills,
           alive: b.alive,
           x: b.x,
           z: b.z,
@@ -568,6 +672,7 @@ async function init() {
             ai: !!v.ai,
             team: v.team,
             passengers: v.passengers?.length,
+            power: v.power && { ...v.power },
             afloat: v.afloat,
             cruise: v.cruise,
             id: v.id,
@@ -578,6 +683,9 @@ async function init() {
             health: v.health,
             speed: v.speed,
             altitude: v.altitude,
+            flight: v.jetPhase,
+            turnAssist: v.jetTurn,
+            autoLand: v.autoLand,
             rpm: v.rpm,
             available: !v.destroyed,
             returning: v.returning,
@@ -586,6 +694,9 @@ async function init() {
             blocked: v.blocked,
             braking: v.braking,
             mounted: p.ride === v,
+            crewSeat: v.crewSeat,
+            dummy: !!v.dummy,
+            armor: heavyHull(v),
             exterior: p.ride === v && chase.reach !== null,
           })),
         scout: {
@@ -667,7 +778,7 @@ async function changeMap(id, size = ui.fieldSize) {
       } else scene.add(active.world.layer);
     }
     world = game.world = active.world;
-    world.scale(size, ui.mode, ui.startVehicle);
+    world.scale(size, ui.mode, ui.startVehicle, ui.attack);
     game.teamSize = size;
     allocateBots(size);
     if (!active.views.has(world.limit)) {
@@ -828,7 +939,10 @@ function startMatch() {
   });
   clearInput();
   hideScreens();
-  world.scale(ui.fieldSize, ui.mode, ui.startVehicle);
+  world.scale(ui.fieldSize, ui.mode, ui.startVehicle, ui.attack);
+  for (const v of world.fleet) v.power = freshPower();
+  pulses.reset();
+  ui.bindPoints(world.points);
   world.reset(nav.refresh);
   fx.reset();
   ui.reset();
@@ -847,6 +961,11 @@ function startMatch() {
   frameCount = fpsClock = frameP95 = frameMax = 0;
   Object.assign(game, newRound(ui.mode, ui.attack, ui.fieldSize), {
     outcome: null,
+    axis:
+      ui.fieldSize > 6 &&
+      ["breakthrough", "conquest", "skirmish"].includes(ui.mode)
+        ? (ui.axis ?? 0)
+        : 0,
   });
   game.difficulty = $("difficulty").value;
   game.time = 0;
@@ -856,6 +975,8 @@ function startMatch() {
   accumulator = 0;
   allocateBots(isRange(game.mode) ? 0 : game.teamSize);
   setupPoints(game, world.points);
+  audio.score.follow(game);
+  formSquads(game);
   p.dead = true;
   p.lastShot = -99;
   resetPlayer(ui.weapon, playerSpawn());
@@ -893,6 +1014,20 @@ function startMatch() {
   lockPointer();
 }
 function frontBriefing() {
+  if (game.front) {
+    const q = linePoint(game, game.axis);
+    return (
+      (game.attack === 1
+        ? "夺取两点并保持 " + HOLD_SECONDS + " 秒"
+        : "夺回据点 · 阻止敌军控二") +
+      "　·　" +
+      q.id +
+      " " +
+      q.name +
+      " / " +
+      (game.attack === 1 ? "TAKE TWO" : "DEFEND")
+    );
+  }
   const q = world.points[game.stage];
   return (
     (game.attack === 1 ? "突破 / TAKE " : "防守 / DEFEND ") +
@@ -909,18 +1044,19 @@ function playerSpawn(requested = null) {
   if (
     !requested &&
     (game.mode === "signal" ||
-      (game.mode === "conquest" && game.teamSize === 6) ||
-      (game.mode === "skirmish" && game.teamSize > 6 && !game.time)) &&
+      (game.mode === "conquest" && game.teamSize === 6)) &&
     circleFree(0, 68, 0.8, world.obstacles) &&
     !game.bots.some(
       (b) => b.alive && distance(b, start) < (b.team === 1 ? 2 : 14),
     )
   )
     return start;
-  const spot =
-    chooseSpawn(game, nav, 1, 0, game.time === 0, requested) ??
-    (requested ? playerSpawn() : start);
-  return { ...spot, yaw: deployHeading(game, spot, 1) };
+  let spot = chooseSpawn(game, nav, 1, game.axis, game.time === 0, requested);
+  if (!spot && requested) return playerSpawn();
+  if (!spot && game.teamSize > 6)
+    spot = chooseSpawn(game, nav, 1, 0, false, playerBase(game));
+  if (!spot) return game.teamSize > 6 ? null : start;
+  return { ...spot, yaw: deployHeading(game, spot, 1, game.axis) };
 }
 function resetPlayer(weapon, spawn) {
   Object.assign(p, {
@@ -958,6 +1094,8 @@ function resetPlayer(weapon, spawn) {
     vehicle: false,
     ride: null,
     chase: false,
+    contact: null,
+    armorAlert: 0,
     invulnerable: 2.5,
     lastDamage: -99,
     gait: 0,
@@ -967,7 +1105,7 @@ function resetPlayer(weapon, spawn) {
     grounded: true,
     coyote: 0.12,
   });
-  p.inventory = inventory();
+  p.inventory = inventory(game.mode === "challenge" ? WEAPONS : GEAR);
   playerBody.reset();
   camera.fov = settings.fov;
   weaponView.select(weapon);
@@ -984,14 +1122,42 @@ function respawnBot(b, initial = false, requested = null) {
       : initial
         ? (b.id % 3) - 1
         : Math.floor(Math.random() * 3) - 1;
-  const spawn = (requested &&
-    chooseSpawn(game, nav, b.team, lane, initial, requested)) ||
-    chooseSpawn(game, nav, b.team, lane, initial) || { x: 0, z: 68 * b.team };
+  if (!requested && !(b.team === 1 && b.squad === 0) && embark(game, b)) return;
+  const spawn = chooseSpawn(
+    game,
+    nav,
+    b.team,
+    lane,
+    initial,
+    requested,
+    Math.random,
+    b,
+  );
+  if (!spawn) {
+    // A blocked unloading bay cannot send a passenger across the map.
+    // Re-enter the reinforcement queue just like a lost transport.
+    b.alive = false;
+    b.respawn = requested ? 4 : 1.2;
+    b.fallTime = 0;
+    b.revived = true;
+    b.model.group.visible = false;
+    return;
+  }
   Object.assign(b, {
     x: spawn.x,
     z: spawn.z,
     y: surfaceHeight(spawn.x, spawn.z),
-    yaw: deployHeading(game, spawn, b.team),
+    yaw: deployHeading(game, spawn, b.team, lane),
+    lives: (b.lives ?? 0) + 1,
+    arcAt: game.time + 1.5,
+    arc: 0,
+    evade: null,
+    assisting: null,
+    assistTime: 0,
+    helper: null,
+    duck: 0,
+    recalled: null,
+    stalled: 0,
     dest: null,
     revived: false,
     health: 100,
@@ -1025,13 +1191,7 @@ function respawnBot(b, initial = false, requested = null) {
   b.motionZ = b.team === 1 ? -1 : 1;
   b.fallTime = 0;
   b.model.reset();
-  if (!initial) b.objective = (b.objective + 1) % 3;
-  else {
-    b.objective = b.id % 3;
-    b.kills = 0;
-    b.deaths = 0;
-  }
-  if (!requested) embark(game, b);
+  if (!b.column) b.objective = initial ? b.id % 3 : (b.objective + 1) % 3;
 }
 function pause() {
   if (game.phase !== "active" || game.paused) return;
@@ -1082,7 +1242,8 @@ function returnToMenu() {
   game.grenades.forEach((g) => scene.remove(g.mesh));
   game.grenades = [];
   fx.reset();
-  world.scale(ui.fieldSize, ui.mode, ui.startVehicle);
+  pulses.reset();
+  world.scale(ui.fieldSize, ui.mode, ui.startVehicle, ui.attack);
   world.reset(nav.refresh);
   updateProps(game);
 }
@@ -1108,14 +1269,15 @@ function bindMenus() {
   }
   document.addEventListener("pointerdown", enableAudio, { capture: true });
   document.addEventListener("keydown", enableAudio, { capture: true });
-  let previousMusic = settings.music || 0.6;
   player.onclick = () => {
-    if (audio.score.status === "failed") audio.score.status = "locked";
-    else if (audio.active && settings.music) {
-      previousMusic = settings.music;
-      settings.music = 0;
-    } else if (!settings.music) settings.music = previousMusic;
-    ui.saveSettings();
+    if (audio.score.status === "playing") {
+      audio.score.stop();
+      return;
+    }
+    if (!settings.music) {
+      settings.music = 0.6;
+      ui.saveSettings();
+    }
     audio.score.volume(settings.music);
     audio.unlock();
     audio.score.start();
@@ -1199,13 +1361,28 @@ function installControls() {
     input.keys.add(e.code);
     if (e.code === "Tab") show("scoreboard");
     if (e.repeat) return;
+    if (
+      /^Digit[1-3]$/.test(e.code) &&
+      canDirect(game) &&
+      document.querySelector(".minimap-frame").classList.contains("expanded")
+    ) {
+      const response = directRelief(game, Number(e.code.slice(5)) - 2);
+      if (response) audio.ui("capture");
+      else audio.empty();
+      return;
+    }
+    if (e.code === "KeyZ" && p.ride?.id === "kite") changeSeat();
     if (e.code === "KeyZ" && !p.vehicle) input.toggleProne = true;
     if (["KeyC", "ControlLeft", "ControlRight"].includes(e.code) && !p.vehicle)
       input.slideRequest = true;
     if (e.code === "Space" && !p.vehicle) input.jumpBuffer = 0.15;
     if (e.code === "KeyQ" && game.windowed) input.aim = !input.aim;
     if (e.code === "KeyR") {
-      if (p.ride?.chassis.air && p.ride.altitude > 0)
+      if (p.ride?.crewSeat) changeSeat();
+      if (
+        p.ride?.chassis.air &&
+        (p.ride.altitude > 0 || p.ride.jetPhase === "launch")
+      )
         p.ride.autoLand = !p.ride.autoLand;
       else reload();
     }
@@ -1215,9 +1392,18 @@ function installControls() {
     }
     if (e.code === "Space" && p.ride) p.ride.autoLand = false;
     if (e.code === "KeyE") interact();
-    if (e.code === "KeyT" && !isRange(game.mode)) rally();
-    if (e.code === "KeyX" && game.order) clearOrder();
-    if (e.code === "KeyG") throwGrenade();
+    if (e.code === "KeyT" && (!isRange(game.mode) || p.ride?.crewSeat)) rally();
+    if (e.code === "KeyX") {
+      if (p.ride?.crewSeat) {
+        p.ride.orbit = null;
+        p.ride.holdPosition = true;
+        ui.message("定点悬停 / HOLD POSITION", 1.6);
+      } else if (game.order) clearOrder();
+    }
+    if (e.code === "KeyG") {
+      if (p.ride) castPower(true);
+      else throwGrenade();
+    }
     if (e.code === "KeyV") {
       if (p.vehicle) p.chase = !p.chase;
       else melee();
@@ -1226,7 +1412,7 @@ function installControls() {
     if (e.code === "Tab" || e.code === "KeyM") show("hud");
     if (e.code === "KeyM")
       document.querySelector(".minimap-frame").classList.toggle("expanded");
-    if (/^Digit[1-5]$/.test(e.code)) switchWeapon(Number(e.code.slice(5)) - 1);
+    if (/^Digit[1-6]$/.test(e.code)) switchWeapon(Number(e.code.slice(5)) - 1);
   });
   document.addEventListener("keyup", (e) => {
     input.keys.delete(e.code);
@@ -1271,8 +1457,10 @@ function installControls() {
     (e) => {
       if ((!locked() && !game.windowed) || game.paused || p.dead) return;
       e.preventDefault();
-      if (p.switchTime <= 0)
-        switchWeapon((p.weapon + (e.deltaY > 0 ? 1 : 4)) % 5);
+      if (p.switchTime <= 0) {
+        const n = p.inventory.length;
+        switchWeapon((p.weapon + (e.deltaY > 0 ? 1 : n - 1)) % n);
+      }
     },
     { passive: false },
   );
@@ -1306,8 +1494,16 @@ function installControls() {
 }
 
 function switchWeapon(index) {
-  if (p.vehicle || p.dead || p.vault || p.rescuing || index === p.weapon)
+  if (
+    !p.inventory[index] ||
+    p.vehicle ||
+    p.dead ||
+    p.vault ||
+    p.rescuing ||
+    index === p.weapon
+  )
     return;
+  p.contact = null;
   p.weapon = index;
   p.reloadTime = 0;
   p.switchTime = 0.3;
@@ -1326,7 +1522,7 @@ function reload() {
     p.meleeTime > 0
   )
     return;
-  const w = WEAPONS[p.weapon],
+  const w = GEAR[p.weapon],
     a = p.inventory[p.weapon];
   if (a.mag >= w.mag || a.reserve === 0) return;
   p.reloadTime = w.reload;
@@ -1340,11 +1536,7 @@ function aimDirection() {
   );
 }
 function eyeOf(unit) {
-  return {
-    x: unit.x + (unit === p ? p.offsetX : 0),
-    y: (unit.y || 0) + (unit === p ? p.eye : 1.5),
-    z: unit.z + (unit === p ? p.offsetZ : 0),
-  };
+  return sightPoint(game, unit);
 }
 function resetPaths() {
   for (const b of game.bots) {
@@ -1355,7 +1547,7 @@ function resetPaths() {
 }
 function clearOrder() {
   game.order = null;
-  for (const b of game.bots) if (b.id < 2) b.navTime = 0;
+  for (const b of game.bots) if (b.id < (game.columns ? 3 : 2)) b.navTime = 0;
 }
 function rally() {
   const origin = eyeOf(p),
@@ -1368,14 +1560,18 @@ function rally() {
     0,
     surfaceHeight,
   );
-  game.order = {
-    ...rallyTarget(game, origin, dir, surface?.distance ?? 52),
-    until: game.time + 22,
-  };
-  for (const b of game.bots) if (b.id < 2) b.navTime = 0;
+  const dest = rallyTarget(game, origin, dir, surface?.distance ?? 52);
   audio.ui("capture");
+  if (p.ride?.crewSeat) {
+    p.ride.holdPosition = false;
+    p.ride.orbit = dest;
+    ui.message("盘旋点 / ORBIT　" + dest.label + " · X 悬停 / HOLD", 2);
+    return;
+  }
+  game.order = { ...dest, until: game.time + (game.columns ? 36 : 22) };
+  for (const b of game.bots) if (following(game, b)) b.navTime = 0;
   ui.message(
-    "小队集结 " + game.order.label + " / REGROUP · X 取消 / CANCEL",
+    "小队集结 / REGROUP　" + game.order.label + " · X 取消 / CANCEL",
     2,
   );
 }
@@ -1389,7 +1585,7 @@ function rayUnit(origin, dir, unit, range) {
   let best = null;
   const feet = unit.y || 0;
   const player = unit === p,
-    eye = player ? p.eye : 1.72;
+    eye = player ? p.eye : 1.72 - (unit.duck || 0);
   const low = player && eye < 0.8;
   for (const [height, r, head] of low
     ? [
@@ -1436,7 +1632,7 @@ function traceSight(origin, dir, range, source) {
   for (const unit of [...units(), p]) {
     if (
       unit === source ||
-      (unit === p && (p.dead || isRange(game.mode))) ||
+      (unit === p && (p.dead || p.ride || isRange(game.mode))) ||
       (unit !== p && !unit.alive)
     )
       continue;
@@ -1496,8 +1692,25 @@ function shootRay(
     if (env.collider.crate) damageCrate(env.collider.crate, baseDamage, origin);
     if (env.collider.barrel)
       damageBarrel(env.collider.barrel, baseDamage, source);
-    if (env.collider.vehicle)
-      damageVehicle(env.collider.vehicle, baseDamage, source);
+    if (env.collider.vehicle) {
+      const hull = env.collider.vehicle;
+      effectiveHit = damageVehicle(hull, baseDamage, source, "light");
+      if (
+        !effectiveHit &&
+        source === p &&
+        heavyHull(hull) &&
+        hull.team < 0 &&
+        p.armorAlert < game.time
+      ) {
+        p.armorAlert = game.time + 2.2;
+        ui.message(
+          p.ride
+            ? "装甲阻挡 · G 特技 / ARMORED · G SKILL"
+            : "装甲弹开 · 6 裂甲 / ARMORED · 6 RIFT",
+          1.75,
+        );
+      }
+    }
   }
   const muzzle =
     source === p
@@ -1524,8 +1737,53 @@ function shootRay(
   return {
     hit: effectiveHit,
     head,
-    killed: !!target && target !== p && !target.alive,
+    killed:
+      effectiveHit &&
+      (target
+        ? target !== p && !target.alive
+        : !!env?.collider.vehicle?.destroyed),
   };
+}
+// RIFT is carried separately from the five starting weapons. It only
+// consumes a cell on a visible hostile vehicle, never on a person.
+function arcStrike(unit, vehicle) {
+  const from = eyeOf(unit),
+    at = hullCenter(vehicle);
+  fx.arc(from, at, unit === p);
+  audio.rift(unit === p ? null : from);
+  const human = unit === p;
+  const loss = human
+    ? 246
+    : vehicle === p.ride
+      ? 74 * DIFFICULTIES[game.difficulty].damage
+      : 96;
+  if (damageVehicle(vehicle, loss, unit, "rift") && human) {
+    game.stats.hits++;
+    game.stats.armorHits++;
+    if (!vehicle.destroyed) {
+      ui.hit();
+      if (settings.hitSound) audio.confirm();
+    }
+  }
+}
+function fireRift(ammo) {
+  input.queued = 0;
+  const target = riftFocus(game, eyeOf(p), aimDirection());
+  if (!target) {
+    ui.message("仅对敌方载具生效 / ENEMY VEHICLES ONLY", 1.12);
+    audio.empty();
+    return false;
+  }
+  ammo.mag--;
+  game.stats.shots++;
+  p.lastShot = game.time;
+  p.invulnerable = 0;
+  p.cooldown = 0.42;
+  p.land = 0.64;
+  weaponView.fire(1.19);
+  arcStrike(p, target);
+  if (ammo.reserve) reload();
+  return true;
 }
 function playerFire() {
   if (p.vault || p.rescuing) return false;
@@ -1540,8 +1798,8 @@ function playerFire() {
   )
     return false;
   if (p.para) return false;
-  if (p.vehicle) return p.ride === world.jeep && turretFire();
-  const w = WEAPONS[p.weapon],
+  if (p.vehicle) return p.ride === world.jeep ? turretFire() : castPower(false);
+  const w = GEAR[p.weapon],
     a = p.inventory[p.weapon];
   if (a.mag <= 0) {
     if (dryCooldown <= 0) {
@@ -1557,6 +1815,7 @@ function playerFire() {
     input.queued = 0;
     return false;
   }
+  if (p.weapon === RIFT) return fireRift(a);
   a.mag--;
   p.cooldown = w.interval;
   p.invulnerable = 0;
@@ -1643,9 +1902,12 @@ function hitUnit(unit, amount, source, weapon, head = false) {
     ? game.mode === "challenge"
       ? 1.25
       : 2.2
-    : (game.mode === "skirmish" ? 3.8 : 6) + Math.random() * 2;
+    : returnDelay(game, unit);
   if (!unit.training) {
-    unit.model.marker.visible = false;
+    releaseRescue(unit);
+    unit.arc = 0;
+    unit.evade = null;
+    unit.target = null;
     unit.model.muzzle.visible = false;
     unit.deaths++;
     if (source && source !== p) source.kills = (source.kills || 0) + 1;
@@ -1673,7 +1935,9 @@ function hitUnit(unit, amount, source, weapon, head = false) {
   }
   casualty(game, unit.team);
   ui.kill(
-    source === p ? "你 / YOU" : source?.name || "爆炸 / BLAST",
+    source === p
+      ? "你 / YOU"
+      : source?.name || source?.chassis?.code || "爆炸 / BLAST",
     unit.name,
     source?.team ?? 1,
     weapon,
@@ -1688,6 +1952,10 @@ function hitUnit(unit, amount, source, weapon, head = false) {
     );
     ui.hit(true, head);
     if (settings.hitSound) audio.confirm(true, head);
+  } else if (source?.crew) {
+    game.stats.crewKills++;
+    game.stats.score += 60;
+    ui.score("副驾击倒 / CREW +60");
   } else if (game.time - unit.playerHit < 8 && unit.team === -1) {
     game.stats.assists++;
     game.stats.score += 40;
@@ -1701,6 +1969,7 @@ function die(source, weapon) {
   if (p.ride?.chassis.air && !p.ride.destroyed && p.ride.altitude > 0.25)
     p.ride.returning = true;
   p.ride = null;
+  p.contact = null;
   p.para = false;
   p.health = 0;
   p.vehicle = false;
@@ -1714,7 +1983,7 @@ function die(source, weapon) {
   if (source && source !== p) source.kills = (source.kills || 0) + 1;
   casualty(game, 1, true);
   $("deathCause").textContent =
-    `${source?.name || "环境 / ENVIRONMENT"} · ${weapon}`;
+    `${source?.name || source?.chassis?.code || "环境 / ENVIRONMENT"} · ${weapon}`;
   ui.deployment(game);
   show("deathScreen");
   if (locked()) document.exitPointerLock();
@@ -1752,21 +2021,40 @@ function returnToFight() {
   if (!game.windowed) lockPointer();
 }
 function redeploy() {
-  if (!p.dead || p.respawn > 0 || game.phase !== "active") return;
-  stopAid(p);
+  if (!p.dead || p.respawn > 0 || game.phase !== "active" || game.paused)
+    return;
+  const bay = $("combatBays").dataset.selected;
+  if (bay && bay !== "foot") {
+    const ride = combatBay(game, bay)?.vehicle;
+    if (!ride) return;
+    stopAid(p);
+    resetPlayer(p.weapon, ride);
+    board(ride);
+    audio.unlock();
+    if (!game.windowed) lockPointer();
+    return;
+  }
   const point =
     game.mode === "conquest" &&
     world.points.find(
       (q) => q.id === $("spawnSelect").value && q.owner === 1 && !q.contested,
     );
   const choice = $("spawnSelect").value;
+  if (game.columns && /^lane:(-1|0|1)$/.test(choice))
+    setAxis(game, Number(choice.slice(5)));
   const focus =
     choice === "base" && game.teamSize > 6
-      ? AIRFIELD
+      ? playerBase(game)
       : choice === "bison"
         ? mobilePost(game)
         : point || null;
-  resetPlayer(p.weapon, playerSpawn(focus));
+  const start = playerSpawn(focus);
+  if (!start) {
+    ui.message("部署区受阻 · 请选择其他路线 / POST BLOCKED", 2);
+    return;
+  }
+  stopAid(p);
+  resetPlayer(p.weapon, start);
   game.paused = false;
   audio.unlock();
   ui.message("增援已抵达 / REINFORCEMENTS DEPLOYED", 2);
@@ -1879,7 +2167,7 @@ function updatePlayer(dt) {
       ui.score("救援 / REVIVE +120");
     }
   }
-  const w = WEAPONS[p.weapon];
+  const w = GEAR[p.weapon];
   if (p.reloadTime > 0) {
     p.reloadTime = Math.max(0, p.reloadTime - dt);
     if (!p.reloadStage && p.reloadTime < w.reload * 0.28) {
@@ -1935,11 +2223,50 @@ function updatePlayer(dt) {
 }
 // A padded boom retracts immediately at walls and eases back out when
 // clear. Never smooth mouse angles or write the camera offset back to aim.
-function chaseScout(dt) {
+function driveAim() {
   const origin = eyeOf(p);
   const dir = aimDirection();
-  const { length } = traceSight(origin, dir, 180, p);
-  chase.target.copy(origin).addScaledVector(dir, length);
+  const v = p.ride;
+  if (v !== world.jeep) {
+    const eyeZ = v.crewSeat ? v.chassis.crewEyeZ : v.chassis.eyeZ;
+    origin.x += Math.sin(v.yaw) * eyeZ;
+    origin.z += Math.cos(v.yaw) * eyeZ;
+  }
+  const range = v === world.jeep ? 180 : v.chassis.air ? 425 : 245;
+  const { length, env, target } = traceSight(origin, dir, range, p);
+  const at = new T.Vector3().copy(origin).addScaledVector(dir, length);
+  return { origin, dir, at, contact: target ? null : env?.collider.vehicle };
+}
+function castPower(special) {
+  const v = p.ride;
+  if (!v || v.destroyed || p.dead || (v === world.jeep && !special))
+    return false;
+  if (special && v.power.charge < 1) {
+    const action = actionsOf(v);
+    ui.message(
+      action.skill +
+        " · " +
+        Math.ceil((1 - v.power.charge) * action.recharge) +
+        " s",
+      0.8,
+    );
+    return false;
+  }
+  if (!special && (v.power.locked || v.power.cooldown > 0)) return false;
+  const { origin, dir, at } = driveAim();
+  const used = pulses.launch(v, origin, at, dir, special);
+  if (!used && special && v.chassis.jet)
+    ui.message(
+      v.altitude < 9
+        ? "星阵 · 升至 9 m / CLIMB TO 9 m"
+        : "星阵 · 视野内暂无标记 / NO NOVA MARKS",
+      1.1,
+    );
+  if (used && !special) input.queued = 0;
+  return used;
+}
+function chaseScout(dt) {
+  const origin = eyeOf(p);
   const lift = (p.ride.chassis.air ? 0.397 : 0.355) - 0.47 * p.pitch;
   const arm = chase.arm.set(
     Math.sin(p.yaw) * Math.cos(lift),
@@ -1987,24 +2314,45 @@ function updateCamera(dt) {
   );
   if (p.ride) {
     const car = p.ride;
+    const { at, contact, origin, dir } = driveAim();
+    if (
+      car.chassis.jet &&
+      car.power.charge === 1 &&
+      game.time >= car.power.next
+    ) {
+      car.power.marks = pulses.paint(car, origin, dir);
+      car.power.next = game.time + 0.075;
+    }
+    p.contact = contact?.team < 0 ? contact : null;
+    if (exterior || car !== world.jeep) chase.target.copy(at);
     if (exterior) chaseScout(dt);
     else {
-      car.group.localToWorld(
-        camera.position.set(0, car.chassis.eye, car.chassis.eyeZ ?? 0),
-      );
+      const eyeZ = car.crewSeat ? car.chassis.crewEyeZ : car.chassis.eyeZ;
+      car.group.updateWorldMatrix(true, false);
+      car.group.localToWorld(camera.position.set(0, p.eye, eyeZ ?? 0));
       camera.position.y += car.bump * 0.5 * shake;
       camera.rotation.x += car.pitch * 0.67;
       camera.rotation.z += car.roll * 0.87;
     }
-  }
+  } else if (p.weapon === RIFT)
+    p.contact = riftFocus(game, eyeOf(p), aimDirection());
+  else p.contact = null;
   const adsFov =
     p.weapon === 3
       ? (Math.atan(Math.tan((settings.fov * Math.PI) / 360) / 4) * 360) /
         Math.PI
-      : WEAPONS[p.weapon].adsFov;
+      : GEAR[p.weapon].adsFov;
   const targetFov =
-    (settings.fov + (p.vehicle ? 3 : p.sprint * 7)) * (1 - p.ads) +
-    adsFov * p.ads * (1 - 0.105 * p.focus);
+    input.aim && p.vehicle && (p.ride.chassis.combat || p.ride.chassis.jet)
+      ? Math.min(49, settings.fov * 0.61)
+      : (settings.fov +
+          (p.ride?.chassis.jet && p.ride.sport
+            ? 9
+            : p.vehicle
+              ? 3
+              : p.sprint * 7)) *
+          (1 - p.ads) +
+        adsFov * p.ads * (1 - 0.105 * p.focus);
   camera.fov = damp(camera.fov, targetFov, 13, dt);
   camera.updateProjectionMatrix();
   audio.setListener(camera.position, p.yaw, world.indoors(p));
@@ -2021,6 +2369,8 @@ function turretFire() {
     ui.message("机枪过热 / TURRET OVERHEATED", 1.5);
   }
   game.stats.shots++;
+  j.power.casts++;
+  p.invulnerable = 0;
   const origin = eyeOf(p),
     dir = aimDirection();
   dir.x += (Math.random() - 0.5) * 0.012;
@@ -2029,8 +2379,12 @@ function turretFire() {
   const result = shootRay(origin, dir, 180, 36, 1, p, "HMG-50", 2);
   if (result.hit) {
     game.stats.hits++;
-    ui.hit();
-    if (settings.hitSound) audio.confirm();
+    game.stats.vehicleHits++;
+    j.power.lastHit = game.time;
+    if (!result.killed) {
+      ui.hit();
+      if (settings.hitSound) audio.confirm();
+    }
   }
   p.lastShot = game.time;
   audio.gun("turret");
@@ -2038,11 +2392,38 @@ function turretFire() {
   input.queued = 0;
   return true;
 }
+function changeSeat() {
+  const j = p.ride;
+  j.crewSeat = 1 - j.crewSeat;
+  j.autoLand = false;
+  j.orbit = null;
+  j.holdPosition = false;
+  input.fire = input.aim = false;
+  input.queued = 0;
+  p.eye = j.crewSeat ? j.chassis.crewEye : j.chassis.eye;
+  audio.motion("cloth");
+  audio.ui("select");
+  ui.message(
+    j.crewSeat
+      ? "火控席 · AI 操驾　T 盘旋 / ORBIT　X 悬停 / HOLD"
+      : "驾驶席 · AI 协同开火 / AI GUNNER",
+    2.5,
+  );
+}
 function updateVehicle(dt) {
   const j = p.ride,
     k = input.keys;
   if (j.chassis.air) {
-    p.yaw += stepAir(j, k, dt, world.rain.value, game.time, game.bots);
+    const turn = stepAir(
+      j,
+      k,
+      dt,
+      world.rain.value,
+      game.time,
+      game.bots,
+      crewFocus(game),
+    );
+    if (!j.crewSeat) p.yaw += turn;
     j.sync();
   } else {
     const { wall, impact, travel, turn } = stepRoad(
@@ -2053,7 +2434,7 @@ function updateVehicle(dt) {
       world.rain.value,
       game.time,
     );
-    if (j !== world.jeep) p.yaw += turn;
+    if (j !== world.jeep && !j.chassis.combat) p.yaw += turn;
     if (wall) {
       if (impact > 4.8 && wall.crate) damageCrate(wall.crate, Infinity, j);
       else if (impact > 5 && j.impactLock <= 0) {
@@ -2090,7 +2471,11 @@ function updateVehicle(dt) {
   p.x = j.x;
   p.z = j.z;
   p.y = j.y;
-  p.eye = j.chassis.eye;
+  p.eye = j.crewSeat ? j.chassis.crewEye : j.chassis.eye;
+  if (j.chassis.combat) {
+    j.aimYaw = p.yaw;
+    j.aimPitch = p.pitch;
+  }
   if (j === world.jeep) {
     j.turret.rotation.y = p.yaw - j.yaw;
     j.turret.rotation.x = p.pitch;
@@ -2100,25 +2485,72 @@ function clampView() {
   p.pitch =
     p.ride === world.jeep
       ? clamp(p.pitch, -0.44, 0.71)
-      : clamp(p.pitch, -1.08, 0.61);
+      : clamp(p.pitch, p.ride.chassis.air ? -1.42 : -1.08, 0.61);
 }
-function damageVehicle(j, amount, source) {
-  if (j.destroyed) return;
-  j.health = Math.max(0, j.health - amount);
-  if (j.health > 0) return;
+function damageVehicle(j, amount, source, kind = "collision") {
+  const loss = hullLoss(game, j, amount, source, kind);
+  if (!loss) return false;
+  j.health = Math.max(0, j.health - loss);
+  if (j === p.ride) {
+    if (source) ui.damage(Math.atan2(source.x - p.x, p.z - source.z) + p.yaw);
+    if (game.time - (j.lastDamage ?? -10) > 0.32) audio.impact("metal", j);
+    p.land = Math.max(p.land, clamp(loss * 0.011, 0.12, 1.45));
+  }
+  j.lastDamage = game.time;
+  if (j.health > 0) {
+    if (
+      source === p &&
+      j.ai &&
+      j.team < 0 &&
+      (kind === "rift" || kind === "siege")
+    )
+      ui.score(
+        j.chassis.code +
+          "　−" +
+          Math.round(loss) +
+          "　·　" +
+          Math.ceil((100 * j.health) / j.chassis.health) +
+          "%",
+        1.25,
+      );
+    return true;
+  }
   j.destroyed = true;
   j.group.visible = false;
   j.speed = 0;
-  j.respawn = 22;
+  j.respawn = j.dummy ? 5 : j.chassis.combat ? 25 : 22;
   j.collider.disabled = true;
   j.returning = false;
-  explode(new T.Vector3(j.x, j.y + 1, j.z), source, 10, 110);
+  if (j.ai && j.team < 0 && (source === p || source?.crew)) {
+    game.stats.vehicles++;
+    const bonus = j.dummy ? 0 : j.chassis.combat ? 320 : 180;
+    game.stats.score += bonus;
+    ui.score(
+      j.dummy
+        ? "装甲靶击破 / ARMOR TARGET"
+        : "摧毁载具 / VEHICLE DOWN +" + bonus,
+      2.2,
+    );
+    ui.hit(true);
+    if (settings.hitSound) audio.confirm(true);
+  }
+  if (j.dummy) {
+    const at = new T.Vector3(j.x, j.y + 1, j.z);
+    fx.explosion(at);
+    audio.explosion(at);
+    return true;
+  }
   if (p.ride === j) {
     p.invulnerable = 0;
-    hitUnit(p, 150, null, "载具爆炸 / VEHICLE BLAST");
+    hitUnit(p, 150, source, "载具爆炸 / VEHICLE BLAST");
   }
+  explode(new T.Vector3(j.x, j.y + 1, j.z), source, 10, 110);
+  return true;
 }
 function board(j) {
+  j.crewSeat = 0;
+  j.orbit = null;
+  j.holdPosition = false;
   Object.assign(p, motionState(), {
     ride: j,
     vehicle: true,
@@ -2130,11 +2562,19 @@ function board(j) {
     land: 0,
     grounded: true,
     ads: 0,
+    recoil: 0,
+    recoilV: 0,
     reloadTime: 0,
     sprint: 0,
     inspect: 0,
     yaw: j.yaw,
-    pitch: j.chassis.air ? -0.12 : 0,
+    pitch: j.chassis.jet
+      ? -0.24
+      : j.chassis.air
+        ? -0.12
+        : j === world.jeep
+          ? 0
+          : -0.025,
     eye: j.chassis.eye,
     x: j.x,
     y: j.y,
@@ -2144,19 +2584,25 @@ function board(j) {
   clearInput();
   audio.motion("cloth");
   ui.message(
-    j.chassis.tilt
-      ? "空格升空 · 高于 7 m 按 W + ⇧ 巡航 / SPACE LIFT · W + SHIFT CRUISE"
-      : j.chassis.air
-        ? "空格升空 · C 下降 · R 自动降落 / SPACE LIFT · C DOWN · R LAND"
-        : j.chassis.tracked
-          ? "停稳下车建立机动部署点 / PARK AND EXIT TO DEPLOY"
-          : j.id === "atlas"
-            ? "停车补给附近友军 / PARK TO RESUPPLY ALLIES"
-            : j.chassis.amphibious
-              ? "水陆通行 · A / D 原地转向 / AMPHIBIOUS · PIVOT"
-              : j.chassis.boost
-                ? "⇧ 加速 · 空格制动 · V 视角 / BOOST · BRAKE · CAMERA"
-                : "V 切换视角 · 按住 F 跟随车头 / V CAMERA · HOLD F TO ALIGN",
+    j.chassis.jet
+      ? "空格起飞 · W/S 变速 · A/D 转弯 · R 返航 / SPACE TO LAUNCH"
+      : j.id === "kite"
+        ? "空格升空 · Z 切换双座 / LIFT · Z SWAP SEATS"
+        : j.id === "orca"
+          ? "鼠标独立转向 · 左键崩雷 · G 熔核 / FREE AIM · G MELTDOWN"
+          : j.chassis.tilt
+            ? "空格升空 · 高于 7 m 按 W + ⇧ 巡航 / SPACE LIFT · W + SHIFT CRUISE"
+            : j.chassis.air
+              ? "空格升空 · C 下降 · R 自动降落 / SPACE LIFT · C DOWN · R LAND"
+              : j.chassis.tracked
+                ? "停稳下车建立机动部署点 / PARK AND EXIT TO DEPLOY"
+                : j.id === "atlas"
+                  ? "停车补给附近友军 / PARK TO RESUPPLY ALLIES"
+                  : j.chassis.amphibious
+                    ? "水陆通行 · A / D 原地转向 / AMPHIBIOUS · PIVOT"
+                    : j.chassis.boost
+                      ? "⇧ 加速 · 空格制动 · V 视角 / BOOST · BRAKE · CAMERA"
+                      : "V 切换视角 · 按住 F 跟随车头 / V CAMERA · HOLD F TO ALIGN",
     3.6,
   );
 }
@@ -2190,7 +2636,19 @@ function leave() {
     j.returning = true;
     j.autoLand = false;
     audio.motion("slide", "grass");
-  } else j.speed = j.steering = j.drift = 0;
+  } else {
+    j.speed = j.steering = j.drift = 0;
+    if (j.chassis.jet) {
+      j.jetPhase = "parked";
+      j.autoLand = j.jetTurn = false;
+      j.vertical = j.altitude = 0;
+      j.y = surfaceHeight(j.x, j.z);
+      j.sync();
+    }
+  }
+  j.crewSeat = 0;
+  j.orbit = null;
+  p.contact = null;
   clearInput();
   audio.engineSpeed(0, false);
   ui.message(
@@ -2239,8 +2697,8 @@ function interact() {
   }
   const drop = nearbyDrop();
   if (drop || world.supplies.some((s) => distance(p, s) < 3.8)) {
-    for (let i = 0; i < WEAPONS.length; i++)
-      p.inventory[i].reserve = WEAPONS[i].reserve;
+    for (let i = 0; i < p.inventory.length; i++)
+      p.inventory[i].reserve = GEAR[i].reserve;
     p.grenades = Math.max(p.grenades, drop ? 3 : 2);
     p.health = 100;
     if (drop) {
@@ -2259,75 +2717,21 @@ function interact() {
 }
 
 function perceive(bot) {
-  const candidates = game.bots.filter((b) => b.team !== bot.team && b.alive);
-  if (bot.team === -1 && !p.dead && p.invulnerable <= 0) candidates.push(p);
-  let best = null,
-    score = Infinity;
-  for (const enemy of candidates) {
-    const d = distance(bot, enemy);
-    if (d > 60 || d >= score || enemy.y - bot.y > 8) continue;
-    if (
-      lineOfSight(
-        eyeOf(bot),
-        eyeOf(enemy),
-        activeColliders(p.vehicle && enemy === p),
-      )
-    ) {
-      best = enemy;
-      score = d;
-    }
-  }
-  if (best !== bot.target) {
-    bot.reaction =
-      DIFFICULTIES[game.difficulty].reaction + (bot.team === 1 ? 0.1 : 0);
-    bot.burst = 0;
-  }
-  bot.target = best;
+  const best = acquire(game, bot);
   if (best && game.mode === "skirmish")
     game.intel[teamKey(bot.team)] = {
       x: best.x,
       z: best.z,
       until: game.time + 6,
     };
-  return best;
-}
-function seekCover(bot, enemy) {
-  let best = null,
-    bestScore = Infinity;
-  for (const b of [
-    ...local(world.colliders, bot.x - 14, bot.z - 14, bot.x + 14, bot.z + 14),
-  ]) {
-    if (
-      b.disabled ||
-      b.maxY < 1.45 ||
-      b.maxY > 6 ||
-      Math.hypot((b.minX + b.maxX) / 2 - bot.x, (b.minZ + b.maxZ) / 2 - bot.z) >
-        13
-    )
-      continue;
-    const candidates = [
-      { x: b.minX - 0.85, z: b.minZ - 0.85 },
-      { x: b.maxX + 0.85, z: b.minZ - 0.85 },
-      { x: b.minX - 0.85, z: b.maxZ + 0.85 },
-      { x: b.maxX + 0.85, z: b.maxZ + 0.85 },
-    ];
-    for (const c of candidates) {
-      const dist = distance(bot, c);
-      if (dist > 11 || dist < 1 || !circleFree(c.x, c.z, 0.55, world.colliders))
-        continue;
-      const score = dist + distance(c, enemy) * 0.03;
-      if (score >= bestScore) continue;
-      if (
-        !lineOfSight(eyeOf(enemy), { x: c.x, y: 1.2, z: c.z }, world.colliders)
-      ) {
-        best = c;
-        bestScore = score;
-      }
-    }
+  if (game.grenades.length && !bot.evade) {
+    bot.evade = hazardEscape(game, bot);
+    if (bot.evade) bot.navTime = 0;
   }
   return best;
 }
 function updateBots(dt) {
+  if (game.order && game.time >= game.order.until) clearOrder();
   if (isRange(game.mode)) {
     const trial = game.mode === "challenge";
     for (const target of game.targets) {
@@ -2356,20 +2760,23 @@ function updateBots(dt) {
     }
     return;
   }
-  if (game.order && game.time >= game.order.until) clearOrder();
+  planColumns(game);
+  findRescues(game);
   for (const bot of game.bots) {
     if (bot.passenger) continue;
     bot.flash = Math.max(0, bot.flash - dt);
     bot.model.muzzle.visible = bot.flash > 0;
-    bot.model.marker.visible = bot.alive && bot.team === 1;
     if (!bot.alive) {
       bot.respawn -= dt;
       bot.fallTime += dt;
       if (bot.model.group.visible)
         bot.model.fall(bot, Math.min(1.35, bot.fallTime), camera);
-      if (bot.fallTime > 2.4 && !(aidEnabled(game) && canRevive(bot)))
+      if (bot.fallTime > 2.4 && !(aidEnabled(game) && canRevive(bot, bot.team)))
         bot.model.group.visible = false;
-      if (bot.respawn <= 0) respawnBot(bot);
+      if (bot.respawn <= 0) {
+        if (bot.helper) releaseRescue(bot.helper);
+        respawnBot(bot);
+      }
       continue;
     }
     bot.thinkTime -= dt;
@@ -2380,6 +2787,10 @@ function updateBots(dt) {
     bot.coverTime -= dt;
     bot.tacticTime -= dt;
     bot.underFire = Math.max(0, bot.underFire - dt);
+    if (bot.evade && bot.evade.until <= game.time) {
+      bot.evade = null;
+      bot.navTime = 0;
+    }
     if (bot.reloadTime > 0) {
       bot.reloadTime -= dt;
       if (bot.reloadTime <= 0) bot.mag = 24;
@@ -2391,8 +2802,20 @@ function updateBots(dt) {
       bot.thinkTime = 0.24 + Math.random() * 0.14;
     }
     const enemy = bot.target;
-    if (enemy && bot.tacticTime <= 0 && bot.underFire > 0) {
-      bot.coverDest = seekCover(bot, enemy);
+    const helped = tendSquad(game, bot, activeColliders(), dt);
+    if (helped) {
+      helped.model.group.visible = true;
+      helped.model.reset();
+      if (helped.team === 1 && distance(helped, p) < 21) audio.ui("select");
+    }
+    if (
+      enemy &&
+      bot.tacticTime <= 0 &&
+      bot.underFire > 0 &&
+      !bot.assisting &&
+      !rescuingPlayer(p, bot)
+    ) {
+      bot.coverDest = seekCover(game, bot, enemy);
       bot.coverTime = bot.coverDest ? 2.5 + Math.random() : 0;
       bot.tacticTime = 5 + Math.random() * 3;
       if (bot.coverDest) bot.navTime = 0;
@@ -2400,14 +2823,18 @@ function updateBots(dt) {
     if ((bot.navTime <= 0 || !bot.dest) && botPathBudget > 0) {
       const takeCover =
         bot.coverTime > 0 && bot.coverDest && !carries(game, bot);
-      bot.dest = rescuingPlayer(p, bot)
-        ? { x: p.x, z: p.z, stop: 1.8 }
-        : takeCover
-          ? { ...bot.coverDest, stop: 1.15 }
-          : assignGoal(game, bot);
+      const goal = bot.evade
+        ? { x: bot.evade.x, z: bot.evade.z, stop: 1 }
+        : rescuingPlayer(p, bot)
+          ? { x: p.x, z: p.z, stop: 1.8 }
+          : bot.assisting
+            ? { x: bot.assisting.x, z: bot.assisting.z, stop: 1.65 }
+            : takeCover
+              ? { ...bot.coverDest, stop: 1.15 }
+              : assignGoal(game, bot);
       botPathBudget--;
       const started = performance.now();
-      bot.path = nav.route(bot, bot.dest, world.mobile);
+      routeTo(game, nav, bot, goal);
       navMilliseconds += performance.now() - started;
       bot.navTime = (game.signal ? 0.64 : 1.26) + Math.random() * 0.51;
     }
@@ -2416,51 +2843,10 @@ function updateBots(dt) {
       bot.path.shift();
       next = bot.path[0];
     }
-    const stop = !bot.dest || distance(bot, bot.dest) < bot.dest.stop;
     const oldX = bot.x,
       oldZ = bot.z;
-    const advancing = Boolean(next) && !stop;
-    if (advancing) {
-      const dx = next.x - bot.x,
-        dz = next.z - bot.z,
-        d = Math.hypot(dx, dz) || 1,
-        speed = carries(game, bot)
-          ? 4.8
-          : enemy
-            ? 2.95
-            : game.teamSize > 6 && distance(bot, bot.dest) > 38
-              ? 5.8
-              : game.mode === "conquest"
-                ? 3.6
-                : 4.15;
-      let sx = 0,
-        sz = 0;
-      for (const other of game.bots) {
-        if (
-          other === bot ||
-          !other.alive ||
-          Math.abs(bot.x - other.x) > 1.2 ||
-          Math.abs(bot.z - other.z) > 1.2
-        )
-          continue;
-        const dist = distance(bot, other);
-        if (dist > 0 && dist < 1.2) {
-          sx += ((bot.x - other.x) / dist) * (1.2 - dist);
-          sz += ((bot.z - other.z) / dist) * (1.2 - dist);
-        }
-      }
-      moveCircle(
-        bot,
-        ((dx / d) * speed + sx) * dt,
-        ((dz / d) * speed + sz) * dt,
-        0.43,
-        activeColliders(),
-        bot.y,
-        1.8,
-        world.limit - 3,
-      );
-    }
-    if (Math.abs(p.y - bot.y) < 2)
+    walkRoute(game, bot, next, activeColliders(), dt);
+    if (!p.dead && Math.abs(p.y - bot.y) < 2)
       yieldToPlayer(
         bot,
         p,
@@ -2470,7 +2856,12 @@ function updateBots(dt) {
       );
     const travelled = Math.hypot(bot.x - oldX, bot.z - oldZ);
     const moving = travelled > 0.000001;
-    if (advancing && !moving) bot.navTime = Math.min(bot.navTime, 0.26);
+    const helping = bot.assistTime > 0 || (rescuingPlayer(p, bot) && p.aid > 0);
+    const crouching =
+      helping ||
+      (bot.coverTime > 0 && !moving) ||
+      (!moving && enemy && (bot.underFire > 0 || bot.slot === 1));
+    bot.duck = damp(bot.duck, crouching ? (helping ? 0.49 : 0.31) : 0, 10, dt);
     if (moving) {
       bot.motionX = (bot.x - oldX) / travelled;
       bot.motionZ = (bot.z - oldZ) / travelled;
@@ -2479,10 +2870,21 @@ function updateBots(dt) {
       if (Math.floor(bot.walk / stepLength) !== step && distance(bot, p) < 19)
         audio.step(world.floorAt(bot), false, bot);
     }
-    const desiredYaw = enemy
-      ? Math.atan2(bot.x - enemy.x, bot.z - enemy.z)
-      : next
-        ? Math.atan2(bot.x - next.x, bot.z - next.z)
+    const recall =
+      bot.recalled?.until > game.time ? bot.recalled : bot.column?.contact;
+    const watch = helping
+      ? bot.assisting || p
+      : enemy ||
+        (moving && next) ||
+        (recall?.until > game.time && distance(bot, recall) < 54
+          ? recall
+          : null);
+    const scan =
+      (bot.slot - 1.5) * 0.44 + Math.sin(game.time * 0.91 + bot.id) * 0.52;
+    const desiredYaw = watch
+      ? Math.atan2(bot.x - watch.x, bot.z - watch.z)
+      : bot.column
+        ? ((game.front ? game.attack : 1) * bot.team === 1 ? 0 : Math.PI) + scan
         : bot.yaw;
     const turn = desiredYaw - bot.yaw;
     const delta = Math.atan2(Math.sin(turn), Math.cos(turn));
@@ -2491,20 +2893,34 @@ function updateBots(dt) {
     bot.model.group.position.set(bot.x, bot.y, bot.z);
     bot.model.group.rotation.set(0, bot.yaw, 0);
     bot.moving = moving;
+    if (enemy?.chassis && bot.specialist && game.time >= bot.arcAt) {
+      if (
+        helping ||
+        bot.evade ||
+        Math.abs(delta) > 0.5 ||
+        !visible(game, bot, enemy)
+      )
+        bot.arc = 0;
+      else if (pendingArc(game, bot, enemy, dt)) arcStrike(bot, enemy);
+      continue;
+    }
     if (
-      !(rescuingPlayer(p, bot) && p.aid > 0) &&
+      !helping &&
+      !bot.evade &&
+      Math.abs(delta) < 0.47 &&
       enemy &&
-      (enemy === p ? !p.dead && p.invulnerable <= 0 : enemy.alive) &&
+      !(enemy.chassis && heavyHull(enemy)) &&
       bot.reaction <= 0 &&
       bot.shotTime <= 0 &&
       bot.burstPause <= 0 &&
       bot.reloadTime <= 0 &&
-      lineOfSight(
-        eyeOf(bot),
-        eyeOf(enemy),
-        activeColliders(p.vehicle && enemy === p),
-      )
+      visible(game, bot, enemy)
     ) {
+      if (obstructed(game, bot, enemy)) {
+        bot.shotTime = 0.24;
+        sidestep(game, bot, enemy);
+        continue;
+      }
       if (bot.mag <= 0) {
         bot.reloadTime = 2.4;
         continue;
@@ -2517,7 +2933,9 @@ function updateBots(dt) {
           to.y - from.y - 0.24,
           to.z - from.z,
         ).normalize(),
-        spread = bot.team === -1 ? diff.spread : 0.056;
+        spread =
+          (bot.team === -1 ? diff.spread : 0.053) *
+          (moving ? 1.09 : bot.duck > 0.22 ? 0.9 : 1);
       dir.x += (Math.random() - 0.5) * spread * 2;
       dir.y += (Math.random() - 0.5) * spread * 1.35;
       dir.z += (Math.random() - 0.5) * spread * 2;
@@ -2565,33 +2983,64 @@ function updateObjectives(dt) {
       ui.message(point.id + " " + point.name + " 已控制 / OBJECTIVE SECURED");
       audio.ui("capture");
       if (present) ui.score("据点占领 / CAPTURE +250");
-    } else ui.message(point.id + " " + point.name + " 已失守 / OBJECTIVE LOST");
+    } else
+      ui.message(
+        point.id +
+          " " +
+          point.name +
+          (game.front && game.attack === 1
+            ? " 敌军夺回 / RETAKEN"
+            : " 已失守 / OBJECTIVE LOST"),
+      );
     return;
   }
   audio.ui("capture");
   if (type === "overtime") {
     ui.message(
-      game.mode === "breakthrough"
-        ? "最后推进 · 不要离开据点 / LAST PUSH"
-        : "加时 / OVERTIME",
+      game.front
+        ? game.attack === 1
+          ? "最后攻势 · 保持两点 / LAST PUSH"
+          : "加时 · 阻止夺点 / OVERTIME"
+        : game.mode === "breakthrough"
+          ? "最后推进 · 不要离开据点 / LAST PUSH"
+          : "加时 / OVERTIME",
       2.6,
     );
     return;
   }
-  resetPaths();
   if (type === "advance") {
-    clearOrder();
-    if (game.teamSize > 6) {
-      // The next sector may be on another island. Regroup squads together,
-      // leaving drivers in command and preserving existing casualty timers.
-      if (!p.dead && !p.vehicle && !p.para) {
-        stopAid(p);
-        resetPlayer(p.weapon, playerSpawn());
-      }
-      for (const b of game.bots) if (b.alive) respawnBot(b);
+    if (p.ride?.orbit?.label) p.ride.orbit = null;
+    if (game.front) {
+      audio.lineChange(game.attack === 1);
+      // Retask the field, never respawn it. Orders for the previous
+      // objective expire, while a manual rally in transit is preserved.
+      if (game.order?.label) clearOrder();
+      planColumns(game, true);
+      const q = linePoint(game, game.axis);
+      const dist = Math.round(distance(p, q));
+      ui.message(
+        (game.attack === 1 ? "防线突破 · 向前推进" : "防线失守 · 回防") +
+          "　" +
+          q.id +
+          " " +
+          q.name +
+          "　" +
+          dist +
+          " m　+" +
+          FRONT_BONUS +
+          " s",
+        4.6,
+      );
+      return;
     }
+    clearOrder();
+    resetPaths();
     ui.message(frontBriefing() + "　+" + FRONT_BONUS + " s", 4.2);
-  } else if (type === "pickup") {
+    return;
+  }
+  if (game.columns) planColumns(game, true);
+  else resetPaths();
+  if (type === "pickup") {
     ui.message(
       carries(game, p)
         ? "已携带 · 返回蓝色接收区 / RETURN TO BLUE"
@@ -2664,7 +3113,7 @@ function damageCrate(item, amount, origin) {
   if (item.collider.disabled) return;
   item.health -= amount;
   if (item.health > 0) return;
-  world.openCrate(item);
+  world.breakCover(item);
   nav.refresh(item.collider);
   fx.breakCrate(item, origin, world.colliders);
   audio.breakWood({ x: item.x, y: 0.72, z: item.z });
@@ -2674,8 +3123,7 @@ function damageBarrel(item, amount, source) {
   item.health -= amount;
   if (item.health <= 0) {
     item.exploded = true;
-    item.group.visible = false;
-    item.collider.disabled = true;
+    world.breakCover(item);
     nav.refresh(item.collider);
     explode(new T.Vector3(item.x, 0.8, item.z), source, 9, 105);
   }
@@ -2686,7 +3134,7 @@ function explode(pos, source, radius, damage) {
   for (const unit of [...units(), p]) {
     if (
       (unit !== p && !unit.alive) ||
-      (unit === p && (p.dead || isRange(game.mode)))
+      (unit === p && (p.dead || p.ride || isRange(game.mode)))
     )
       continue;
     if (
@@ -2722,13 +3170,13 @@ function explode(pos, source, radius, damage) {
       Math.hypot(barrel.x - pos.x, barrel.z - pos.z) < radius * 0.75
     )
       damageBarrel(barrel, damage, source);
-  for (const j of world.fleet)
-    if (
-      j.enabled &&
-      !j.destroyed &&
-      Math.hypot(j.x - pos.x, j.y + 1 - pos.y, j.z - pos.z) < radius
-    )
-      damageVehicle(j, damage * 0.6, source);
+  for (const j of world.fleet) {
+    if (!j.enabled || j.destroyed) continue;
+    const at = hullCenter(j),
+      d = Math.hypot(at.x - pos.x, at.y - pos.y, at.z - pos.z);
+    if (d < radius && lineOfSight(pos, at, world.colliders))
+      damageVehicle(j, damage * (1 - d / radius), source, "blast");
+  }
   const d = Math.hypot(p.x - pos.x, p.z - pos.z);
   if (d < 20) p.land = Math.min(3, (20 - d) / 6);
 }
@@ -2746,16 +3194,10 @@ function updateWorldState(dt) {
     vehicle.impactLock = Math.max(0, vehicle.impactLock - dt);
     if (vehicle.destroyed) {
       vehicle.respawn -= dt;
-      const spot = vehicle.base;
-      if (
-        vehicle.respawn <= 0 &&
-        distance(p, spot) > 4 &&
-        !game.bots.some((b) => b.alive && distance(b, spot) < 3.8) &&
-        !world.fleet.some(
-          (v) => v.enabled && !v.destroyed && distance(v, spot) < 5,
-        )
-      )
+      if (vehicle.respawn <= 0 && canRespawn(game, vehicle)) {
         vehicle.reset();
+        vehicle.power = freshPower();
+      }
     } else if (!vehicle.ai && p.ride !== vehicle) {
       if (vehicle.returning) {
         stepAir(vehicle, input.keys, dt, world.rain.value, game.time, [
@@ -2782,9 +3224,10 @@ function updateWorldState(dt) {
       }
     }
   }
+  pulses.step(dt);
   if (!isRange(game.mode)) world.airdrop.step(game, nav, audio);
   world.tracks.update(game.time, p.vehicle && !p.ride.chassis.air);
-  if (supportStep(game, dt, WEAPONS)) ui.message("补给完成 / RESUPPLIED", 1.8);
+  if (supportStep(game, dt, GEAR)) ui.message("补给完成 / RESUPPLIED", 1.8);
   fx.vehicle(p.ride || j, dt, world.rain.value > 0.25, world.fleet, p);
   audio.engineSpeed(p.ride?.speed || 0, p.vehicle, p.ride);
   audio.convoy(world.fleet);
@@ -2793,6 +3236,7 @@ function updateWorldState(dt) {
 function endMatch(event) {
   game.outcome = event;
   game.phase = "ended";
+  audio.score.follow(game);
   audio.flyover(null);
   game.paused = false;
   clearInput();
@@ -2904,9 +3348,9 @@ function frame(nowMs) {
       sprint: p.sprint,
       speed: Math.hypot(p.vx, p.vz),
       time: renderTime,
-      reload:
-        p.reloadTime > 0 ? 1 - p.reloadTime / WEAPONS[p.weapon].reload : 0,
+      reload: p.reloadTime > 0 ? 1 - p.reloadTime / GEAR[p.weapon].reload : 0,
       equipped: p.weapon,
+      charged: p.inventory[p.weapon].mag > 0,
       switching: p.switchTime / 0.3,
       clock: game.time,
       land: p.land,
@@ -2915,7 +3359,12 @@ function frame(nowMs) {
       scoped: p.weapon === 3 && p.ads > 0.85,
       alive: !p.dead && !p.vehicle && !p.para,
     });
-    ui.project(game, chase.reach === null ? null : chase.target);
+    ui.project(
+      game,
+      p.ride && (chase.reach !== null || p.ride !== world.jeep)
+        ? chase.target
+        : null,
+    );
     hudClock += elapsed;
     if (hudClock >= 1 / 30) {
       ui.update(hudClock, game);
@@ -2933,7 +3382,12 @@ function frame(nowMs) {
     for (const bot of game.bots) {
       if (bot.alive) bot.model.pose(bot, game.time, elapsed, camera);
     }
-  patrol.sync(game.bots, camera);
+  patrol.sync(
+    game.bots,
+    camera,
+    world.fleet,
+    running && !p.dead && !$("hud").classList.contains("hidden"),
+  );
   renderer.info.reset();
   if (game.phase === "menu")
     cinema.menu(scene, camera, portrait, environmentTime);
@@ -2958,6 +3412,7 @@ function frame(nowMs) {
       const state = settings.music ? status : "muted";
       if (button.dataset.state !== state) {
         button.dataset.state = state;
+        button.disabled = state === "loading";
         button.setAttribute("aria-pressed", String(playing));
         button.firstElementChild.textContent = playing ? "Ⅱ" : "▶";
         button.lastElementChild.textContent =
@@ -2966,8 +3421,8 @@ function frame(nowMs) {
             : state === "failed"
               ? "重试 / RETRY"
               : playing
-                ? "静音 / MUTE"
-                : "播放 / PLAY";
+                ? "停止 / STOP"
+                : "试听 / PLAY";
       }
     }
     $("game").dataset.telemetry = JSON.stringify(window.frontline.snapshot());

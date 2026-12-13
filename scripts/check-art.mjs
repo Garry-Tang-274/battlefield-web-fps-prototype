@@ -72,10 +72,46 @@ const joints = {
     "distant_osprey",
   ],
   coaster: ["kestrel"],
+  orca: [
+    "orcaHull",
+    "crown",
+    "prism",
+    "roller",
+    "trackLink",
+    "commandDeck",
+    "distant_orca",
+    "distant_crown",
+  ],
+  kite: [
+    "kiteHull",
+    "pilot",
+    "observer",
+    "iris",
+    "crystal",
+    "upperRotor",
+    "lowerRotor",
+    "upperSweep",
+    "lowerSweep",
+    "flightDeck",
+    "scopeDeck",
+    "distant_kite",
+    "distant_rotor",
+  ],
+  peregrine: [
+    "peregrineHull",
+    "pilot",
+    "bubble",
+    "jetDeck",
+    ...["L", "R"].flatMap((s) => ["foil", "rudder", "vent"].map((n) => n + s)),
+    ...["L", "R", "F"].flatMap((s) => ["gear" + s, "tyre" + s]),
+    "distant_peregrine",
+    "distant_gear",
+  ],
   skylark: ["hull", "port", "starboard"],
   ...Object.fromEntries(
     loadout.map((key) => [key, ["body", key === "m12" ? "slide" : "cassette"]]),
   ),
+  rift: ["body", "cassette", "orbit"],
 };
 const paired = new Set(["case", "cargo", "barrier", "basalt", "compressor"]);
 const foliage = new Set(["mangrove", "ferns", "brush", "weeds", "tufts"]);
@@ -155,7 +191,7 @@ export function checkArt(root) {
     ...artFiles(),
     "breakwater.webp",
     "railhead.webp",
-    ...["soundings", "beacon", "wake", "arrival", "adrift"].map(
+    ...["soundings", "beacon", "crosscurrent", "wake", "arrival", "adrift"].map(
       (name) => `music/${name}.ogg`,
     ),
   ];
@@ -164,8 +200,7 @@ export function checkArt(root) {
       const data = readFileSync(path.join(root, "assets", file));
       if (file.endsWith(".glb"))
         inspectModel(path.basename(file, ".glb"), data);
-      else if (file.endsWith(".webp"))
-        assert.ok(isWebP(data), "Damaged WebP");
+      else if (file.endsWith(".webp")) assert.ok(isWebP(data), "Damaged WebP");
       else if (file.endsWith(".ogg"))
         assert.ok(
           data.toString("ascii", 0, 4) === "OggS" && data.includes("OpusHead"),

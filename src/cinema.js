@@ -1,4 +1,4 @@
-import { sunlight } from "./atmosphere.js?rev=20261213-r5";
+import { sunlight } from "./atmosphere.js?rev=20261213-r6";
 const T = window.THREE;
 const vertexShader = `
   varying vec2 tex;

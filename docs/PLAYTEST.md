@@ -1,5 +1,58 @@
 # 验证记录 / Playtest record
 
+## v0.5.0 · 破浪攻势 / Breaking Tide
+
+`20261213-r6` · Windows · Chrome 160.0.8195.19（无头 / headless）· ANGLE / Direct3D 11 · RTX 5070 Ti Laptop
+
+### 浏览器实玩路径 / Browser input paths
+
+以下使用自动化键鼠和游戏自带的窗口操作，经过正常菜单与部署流程。没有重新测试实体鼠标锁定。原始输入算法未变，早期实机反馈见 v0.2。
+
+These runs used automated keyboard and mouse events, the normal menus and the game's windowed controls. Physical pointer capture was not retested. The raw-input algorithm is unchanged; see v0.2 for the player's earlier check.
+
+- 潮线港 32 对 32 推进：63 名 AI、19 辆载具。岩鲸行进、制动、独立转塔、切换座舱，主攻和特技分别消耗充能。赤鸢驾驶席观察到 AI 副驾独立开火，换到火控席后 AI 维持飞行。设置盘旋点、调动西路增援、悬停、换回驾驶席，原步兵集结点始终保留。
+- Breakwater 32v32: 63 bots and 19 vehicles. Drove and braked Orca, turned the turret independently, switched cameras and used both charge pools. Kite’s AI gunner fired independently and the AI took the controls on seat swap. Orbit, west-lane relief, hover and swapping back preserved the infantry rally.
+- 从全域切到近距时，游隼暂时不可选，切回全域后恢复选择。测试起飞、巡航、星阵、倾转、返航与落地离机。另在自由靶场取消返航，触发边界回转、跳伞，确认无人战机自行返航。
+- Peregrine became unavailable on the compact map and the selection returned on the full map. Checked launch, cruise, Nova, banking, return, landing and exit. In Free Range, cancelled a return, triggered a boundary turn and bailed out. The jet came back unoccupied.
+- 全域靶场的岩鲸装甲靶：普通射击后耐久仍为 680，裂甲三次命中后依次为 434、188、0，靶车随后自动复位。更换裂甲涂装不影响首发装备。限时挑战仍为原有五个装备位。
+- The full-range Orca target stayed at 680 after ordinary hits. Three Rift hits reduced it to 434, 188 and 0 before it reset. Changing the Rift finish left the selected starting gear intact. Time Trial kept five slots.
+- 在赤鸢驾驶席未开火时，副驾已独立命中，个人射击与命中均为零。Tab 与结算页分列副驾、玩家车载和裂甲命中。用预设战绩检查个人 46 次出手、28 次命中和副驾 11 次命中时，个人命中率仍为 61%。重开清空战绩。
+- With no pilot input, the Kite gunner registered a hit while personal shots and hits remained zero. Tab and the debrief separate crew, mounted and Rift hits. A staged report with 28 personal hits from 46 attempts and 11 crew hits still showed 61% personal accuracy. Replay cleared the round counters.
+
+### 换线与 AI / Line transitions and AI
+
+在本地加速运行固定步长模拟，不操纵玩家推进，也不强制占点。潮线港 32 对 32 的攻方在第 42.09、120.52、307.04 秒突破三道防线。逐次比较换线前后同一条生命的玩家和 AI，未出现单步超过 0.5 米的跳变。该局 AI 完成 69 次救援，双方 AI 坦克和武直均多次开火。岬角货场另测 16 对 16 防守，攻方于 196.18 秒获胜；32 对 32 据点争夺在 398.21 秒耗尽增援；近距 6 对 6 交锋以 34:36 结束。
+
+Accelerated local runs used fixed steps, no player-led advance and no forced captures. In 32v32 Breakwater, the attackers broke the three lines at 42.09, 120.52 and 307.04 seconds. No player or bot alive on both sides of a transition moved more than 0.5 m in that step. AI completed 69 revives; both teams’ tanks and gunships fired repeatedly. In 16v16 Railhead defence, the attackers won at 196.18 s. Full 32v32 Conquest ran out of tickets at 398.21 s, and close 6v6 Skirmish ended 34–36.
+
+单独预设阵亡、载具被毁状态，检查 1280 × 640 的重新部署界面。依次接管坦克、武直、战机，切回西路徒步。被毁载具禁用并显示倒计时，近距对局不出现大图快捷选车。
+
+Separate staged death and destruction cases exercised the 1280 × 640 redeployment panel. Switched from tank to gunship to jet and back to infantry on the west lane. Destroyed vehicles showed a countdown and could not be selected. The compact map omitted the full-map shortcuts.
+
+### 声音与帧时间 / Audio and frame times
+
+在 Chrome 里验证六段乐曲按次播放、结束释放，静默时音乐声道为零。另对六局加速模拟按乐句时长估算，结算前的音乐覆盖率约为 4.9%–12.3%，不是固定比例。
+
+Verified one-shot playback and release of all six cues in Chrome, with zero output from the idle music channel. Cue lengths in six separate accelerated rounds implied about 4.9%–12.3% music coverage before the results screen, depending on events.
+
+下表为本地高画质、1440 × 900、潮线港 32 对 32 推进。每行按对局时刻列出三次诊断读数，未同时录屏。第 95 百分位取最近最多 120 个显示帧。这些不是整局平均值或最低帧率。
+
+Local High, 1440 × 900, Breakwater 32v32 Breakthrough, without screen recording. Each row shows three snapshots in match-time order. The 95th percentile covers up to 120 recent display frames. These are neither whole-match averages nor minimum rates.
+
+| 场景 / View                    | 对局秒数 / Match seconds | 帧率 / FPS   | 第 95 百分位帧耗时 / p95 (ms) |
+| ------------------------------ | ------------------------ | ------------ | ----------------------------- |
+| 地面 / On foot                 | 3.0 / 5.1 / 7.3          | 80 / 69 / 71 | 16.8 / 24.9 / 25.0            |
+| 岩鲸 / Orca                    | 2.9 / 4.9 / 7.1          | 65 / 64 / 63 | 25.0 / 25.0 / 25.0            |
+| 赤鸢，约 53 米 / Kite at ~53 m | 6.5 / 9.0 / 11.1         | 77 / 60 / 67 | 16.9 / 25.0 / 25.0            |
+
+另在 1920 × 1080 下定位到赤鸢首次升空的一次停顿。旧版姿态仪用遮罩画线，首次移动时出现 225–275 毫秒的显示帧间隔。改用左右两段线条后，在一次 238 帧的起飞取样中最长约 25 毫秒；同一浏览器恢复旧样式对照后，停顿再次出现。
+
+A separate 1920 × 1080 run isolated a stall on Kite’s first lift-off. The original masked attitude indicator gave a 225–275 ms frame interval on first motion. With two line segments instead, the longest interval in a 238-frame launch sample was about 25 ms. Reinstating the old styling in the same browser brought back the stall.
+
+`npm test`：133 项通过。`npm run check`：模块引用、版本、页面标识与 71 项场景资源通过。Python 启动器通过编译检查。
+
+`npm test`: 133 passed. `npm run check`: module references, revisions, page identifiers and 71 scene assets passed. The Python launcher compiled successfully.
+
 ## v0.4.0 · 全域行动 / All Islands
 
 `20261213-r5` · Windows · Chrome 160（无头 / headless）· Direct3D 11 · RTX 5070 Ti Laptop · 1440 × 900 · 高画质 / High

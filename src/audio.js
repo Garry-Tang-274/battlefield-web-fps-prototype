@@ -2,9 +2,9 @@ import {
   hornHz,
   motorVoice,
   trafficMixer,
-} from "./motor-audio.js?rev=20261213-r5";
-import { Score } from "./music.js?rev=20261213-r5";
-import { clamp, rng } from "./core.js?rev=20261213-r5";
+} from "./motor-audio.js?rev=20261213-r6";
+import { Score } from "./music.js?rev=20261213-r6";
+import { clamp, rng } from "./core.js?rev=20261213-r6";
 
 // Each report has a brittle onset, overlapping noisy bands and the early
 // reflections from the quayside. Bake the short events in advance so a
@@ -577,6 +577,97 @@ export class BattlefieldAudio {
     this.finish(bus, event);
     event.onended = () => event.disconnect();
     event.start();
+  }
+  rift(pos) {
+    const bus = this.bus(pos, pos ? 0.46 : 0.71, true);
+    if (!bus) return;
+    const t = this.ctx.currentTime;
+    this.tone(bus, t, 0.112, 371, 1435, 0.172, "triangle");
+    this.tone(bus, t + 0.058, 0.41, 172, 37, 0.61);
+    this.tone(bus, t + 0.098, 0.31, 2678, 477, 0.091, "triangle");
+    this.noiseBurst(bus, t + 0.061, 0.098, 1.36, 3810, "highpass");
+    this.finish(bus, this.noiseBurst(bus, t + 0.086, 0.57, 1.12, 730));
+  }
+  pulse(v, special, crew) {
+    const heavy = v.chassis.tracked || v.chassis.tilt;
+    const pitch = {
+      orca: 138,
+      kite: crew ? 372 : v.crewSeat ? 203 : 423,
+      peregrine: 624,
+      atlas: 354,
+      swift: 684,
+      mako: 560,
+      petrel: 462,
+      bison: 176,
+      ray: 316,
+      osprey: 231,
+      scout: 405,
+    }[v.id];
+    const b = this.bus(
+      v.ai ? v : null,
+      v.ai ? 0.39 : crew ? 0.28 : special ? 0.72 : heavy ? 0.61 : 0.46,
+      true,
+    );
+    if (!b) return;
+    const t = this.ctx.currentTime;
+    const body = v.id === "orca" ? 0.63 : special ? 0.48 : heavy ? 0.34 : 0.16;
+    if (v.chassis.jet && special) {
+      for (let i = 0; i < 4; i++)
+        this.tone(
+          b,
+          t + i * 0.055,
+          0.32,
+          370 + i * 140,
+          1810 + i * 102,
+          0.1,
+          "triangle",
+        );
+    }
+    if (v.id === "orca") {
+      this.tone(b, t, 0.46, 141, 33, 0.73);
+      this.noiseBurst(b, t + 0.13, 0.56, 1.64, 435);
+      this.noiseBurst(b, t + 0.34, 0.36, 0.79, 1280, "bandpass");
+    }
+    this.tone(b, t, body, pitch * 0.49, 44, 0.56);
+    this.tone(b, t, body * 0.62, pitch * 2.21, pitch * 0.39, 0.155, "triangle");
+    this.noiseBurst(b, t, 0.095, 0.61, 5400, "highpass");
+    if (special) {
+      this.tone(b, t + 0.05, 0.21, 194, 798, 0.17, "triangle");
+      this.noiseBurst(b, t + 0.12, 0.36, 0.63, 2220, "bandpass");
+    }
+    this.finish(
+      b,
+      this.noiseBurst(
+        b,
+        t + 0.02,
+        body + 0.2,
+        1.42,
+        heavy ? 580 : 1160,
+        "lowpass",
+      ),
+    );
+  }
+  resonance(pos, radius) {
+    const b = this.bus(pos, Math.min(0.84, 0.23 + radius * 0.055));
+    if (!b) return;
+    const t = this.ctx.currentTime;
+    this.tone(b, t, 0.27, 137, 34, 0.66);
+    this.noiseBurst(b, t, 0.09, 0.95, 2960, "bandpass");
+    this.finish(b, this.noiseBurst(b, t + 0.014, 0.48, 1.74, 780));
+  }
+  lineChange(push) {
+    const b = this.bus(null, 0.24);
+    if (!b) return;
+    const t = this.ctx.currentTime;
+    const chord = push ? [220, 293.66, 440] : [349.23, 293.66, 220];
+    this.noiseBurst(b, t, 0.22, 0.38, 1300, "bandpass");
+    this.tone(b, t, 0.82, 107, 44, 0.53);
+    this.tone(b, t, 0.48, chord[0], chord[0], 0.31, "triangle");
+    this.tone(b, t + 0.16, 0.46, chord[1], chord[1], 0.29, "triangle");
+    this.finish(
+      b,
+      this.tone(b, t + 0.32, 0.86, chord[2], chord[2], 0.28, "triangle"),
+    );
   }
   step(surface = "sand", sprint = false, position = null) {
     const bus = this.bus(

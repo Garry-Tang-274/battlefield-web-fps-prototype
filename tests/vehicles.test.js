@@ -166,7 +166,7 @@ test("motorcycle leans into a bend and spends boost; tracked and fan vehicles pi
   assert.ok(bike.roll > 0.38 && bike.yaw > 0.55);
   drive(bike, 1.5, ["Space"]);
   assert.ok(bike.battery > 0.9 && Math.abs(bike.roll) < 0.04);
-  for (const id of ["bison", "ray", "atlas"]) {
+  for (const id of ["bison", "ray", "atlas", "orca"]) {
     const j = car(id),
       { x, z } = j;
     drive(j, 1, ["KeyD"]);
@@ -177,7 +177,7 @@ test("motorcycle leans into a bend and spends boost; tracked and fan vehicles pi
 });
 
 test("the inlet stops every road vehicle without trapping it; all causeways remain open", () => {
-  for (const id of ["scout", "mako", "swift", "bison", "atlas"]) {
+  for (const id of ["scout", "mako", "swift", "bison", "atlas", "orca"]) {
     const j = onTheatre(id, 68, 47, -Math.PI / 2);
     drive(j, 5.3, ["KeyW"]);
     assert.ok(!flooded(j.x, j.z) && j.x > 101 && j.x < 111, id);
@@ -208,7 +208,7 @@ test("the hovercraft rides the water rather than the seabed and can reach the op
 });
 
 test("road suspension follows the ridge and a held brake prevents downhill creep", () => {
-  for (const id of ["bison", "atlas", "swift", "ray"]) {
+  for (const id of ["bison", "atlas", "swift", "ray", "orca"]) {
     const j = onTheatre(id, 260, 108, Math.PI / 2);
     drive(j, 0.8, ["KeyW"]);
     drive(j, 2.1, ["Space"]);
@@ -262,8 +262,8 @@ test("tilt-rotor clearance includes both rotor tips and excludes low furniture b
   }
 });
 
-test("both aircraft refuse water, clear high terrain, and return to their assigned apron", () => {
-  for (const id of ["petrel", "osprey"]) {
+test("rotorcraft refuse water, clear high terrain, and return to their assigned apron", () => {
+  for (const id of ["petrel", "osprey", "kite"]) {
     const j = onTheatre(id, 134, 47, -1);
     Object.assign(j, { y: 14, altitude: 14 - WATER, rpm: 1, autoLand: true });
     air(j, 4);
@@ -309,8 +309,8 @@ test("every chassis has a distinct finite motor and horn voice", () => {
     pitch.add(Math.round(m.whine));
     horns.add(hornHz[id]);
   }
-  assert.equal(pitch.size, 8);
-  assert.equal(horns.size, 8);
+  assert.equal(pitch.size, Object.keys(FLEET).length);
+  assert.equal(horns.size, Object.keys(FLEET).length);
 });
 
 test("convoy sound is spatial, fades on removal, and reuses its live source", () => {
@@ -360,7 +360,7 @@ test("convoy sound is spatial, fades on removal, and reuses its live source", ()
 });
 
 test("an unmanned aircraft clears the central bridge crossbeam before climbing home", () => {
-  for (const id of ["petrel", "osprey"]) {
+  for (const id of ["petrel", "osprey", "kite"]) {
     const j = onTheatre(id, 116, -12);
     Object.assign(j, {
       y: 11,
@@ -380,7 +380,7 @@ test("an unmanned aircraft clears the central bridge crossbeam before climbing h
 });
 
 test("parachute exits clear each aircraft's own oblique collider and cannot cross a tower", () => {
-  for (const id of ["petrel", "osprey"]) {
+  for (const id of ["petrel", "osprey", "kite", "peregrine"]) {
     const j = onTheatre(id, 0, 0, Math.PI / 4);
     const { halfWidth, halfLength, roof } = j.chassis;
     const width = Math.SQRT2 * (halfWidth + halfLength);
@@ -432,4 +432,150 @@ test("a parked vehicle does not replay its last throttle when boarded again", ()
   drive(j, 1);
   assert.equal(j.z, z);
   assert.equal(j.throttle, 0);
+});
+
+test("Kite protects the full width of the wings, tail and both rotor discs", () => {
+  for (const [x, z, y] of [
+    [-3, 0.5, 1],
+    [3, 0.5, 1],
+    [0.95, 5.15, 2.6],
+    [-5, 0, 3.12],
+    [5, 0, 3.47],
+    [0, -3.7, 1],
+  ]) {
+    const j = onTheatre("kite", 0, 0);
+    j.obstacles = [box(x, z, 0.12, 0.12, 0.12, y)];
+    assert.equal(landable(j), false);
+    j.obstacles[0].disabled = true;
+    assert.ok(landable(j));
+  }
+});
+
+test("Kite front crew circles a marker, holds without drift and yields to the pilot without a snap", () => {
+  for (const limit of [83, 320]) {
+    const j = onTheatre("kite", 0, 64);
+    Object.assign(j, { limit, crewSeat: 1 });
+    const keys = new Set(["KeyW", "KeyC", "KeyD"]);
+    const focus = { x: 0, z: 0 };
+    const update = (seconds, goal) => {
+      for (let i = 0; i < seconds / dt; i++) {
+        const { x, z, yaw } = j;
+        stepAir(j, keys, dt, 0.9, i * dt, [], goal);
+        assert.ok(Math.hypot(j.x - x, j.z - z) < (j.chassis.top + 1) * dt);
+        assert.ok(Math.abs(j.yaw - yaw) < dt * 1.34);
+      }
+    };
+    update(14, focus);
+    const { x, z } = j;
+    update(6, focus);
+    assert.ok(Math.hypot(x - j.x, z - j.z) > 22);
+    assert.ok(Math.abs(Math.hypot(j.x, j.z) - (limit === 83 ? 23 : 48)) < 0.5);
+    update(5, null);
+    const hold = { x: j.x, z: j.z, y: j.y };
+    update(2, null);
+    assert.ok(Math.hypot(j.x - hold.x, j.y - hold.y, j.z - hold.z) < 0.01);
+    j.crewSeat = 0;
+    update(1, focus);
+    assert.ok(j.y < hold.y - 3 && j.speed > 5);
+    assert.equal(j.holdHeight, null);
+  }
+});
+
+test("a border marker tightens the Kite circuit instead of sticking to the map edge", () => {
+  const j = onTheatre("kite", 287, 285);
+  j.crewSeat = 1;
+  const goal = { x: 318, z: 318 };
+  const keys = new Set();
+  for (let i = 0; i < 30 / dt; i++) {
+    stepAir(j, keys, dt, 0, i * dt, [], goal);
+    assert.ok(Math.max(Math.abs(j.x), Math.abs(j.z)) < 313);
+  }
+  assert.ok(!j.blocked && Math.abs(j.airDrift) > 1.5);
+  assert.ok(Math.abs(Math.hypot(j.x - 300, j.z - 300) - 10) < 0.4);
+});
+
+function runway(side = 1) {
+  const j = onTheatre("peregrine", 0, side * 265, side > 0 ? 0 : Math.PI);
+  j.base = { x: j.x, z: j.z, yaw: j.yaw };
+  j.elapsed = 0;
+  return j;
+}
+function flyJet(j, seconds, buttons = [], crowd = [], observe = () => {}) {
+  const keys = new Set(buttons);
+  const tick = 1 / 60;
+  for (let n = 0; n < Math.round(seconds / tick); n++) {
+    const { x, z, y, yaw } = j;
+    j.elapsed += tick;
+    const turn = stepAir(j, keys, tick, 0.28, j.elapsed, crowd);
+    assert.equal(turn, j.yaw - yaw);
+    assert.ok(Math.abs(turn) < 1.5 * tick);
+    assert.ok(Math.hypot(x - j.x, z - j.z) <= j.chassis.top * tick + 0.001);
+    assert.ok(Math.abs(y - j.y) <= j.chassis.lift * tick + 0.015);
+    assert.ok(Math.max(Math.abs(j.x), Math.abs(j.z)) < 313);
+    if (j.jetPhase === "cruise") assert.ok(j.speed >= 30);
+    observe(j);
+  }
+}
+test("Peregrine launches on a tap, banks, brakes in flight and turns in bounds", () => {
+  for (const side of [1, -1]) {
+    const j = runway(side);
+    flyJet(j, 1, ["KeyW"]);
+    assert.ok(j.jetPhase === "parked" && j.speed === 0);
+    flyJet(j, 0.1, ["Space"]);
+    flyJet(j, 4);
+    assert.ok(j.jetPhase === "cruise" && j.altitude > 25 && j.speed > 42);
+    flyJet(j, 1.2, ["KeyS", "KeyA"]);
+    assert.ok(j.speed === 30 && j.roll > 0.85);
+    let turning = false,
+      released = false,
+      fast = false;
+    flyJet(j, 32, ["KeyW", "KeyC"], [], (v) => {
+      if (v.jetTurn) turning = true;
+      else if (turning) released = true;
+      if (v.sport && v.speed > 63) fast = true;
+      assert.ok(v.altitude >= 9, "ridge clearance preserves parachute access");
+    });
+    assert.ok(turning && released && fast);
+  }
+});
+test("Peregrine returns after pilot exit, waits above an occupied runway and only launches on fresh input", () => {
+  const j = runway();
+  flyJet(j, 7, ["Space", "KeyW"]);
+  assert.ok(safeExit(j, j.obstacles));
+  j.returning = true;
+  const walker = { x: 5, z: 267, y: 0, alive: true };
+  flyJet(j, 33, ["Space", "KeyA"], [walker]);
+  assert.ok(
+    j.returning && j.jetPhase === "landing" && j.blocked && j.altitude > 8,
+  );
+  flyJet(j, 13, ["Space"]);
+  assert.ok(!j.returning && j.jetPhase === "parked" && j.altitude === 0);
+  assert.ok(Math.hypot(j.x, j.z - 265) < 0.05 && Math.cos(j.yaw) > 0.999);
+  flyJet(j, 0.1);
+  flyJet(j, 5, ["Space"]);
+  j.autoLand = true;
+  flyJet(j, 32);
+  assert.ok(j.jetPhase === "parked" && !j.autoLand);
+});
+test("Peregrine can wave off near a boundary without leaving the map", () => {
+  const j = runway();
+  Object.assign(j, {
+    jetPhase: "approach",
+    yaw: Math.PI,
+    altitude: 62,
+    y: 62,
+    z: 264,
+    rpm: 1,
+    speed: 2,
+  });
+  flyJet(j, 8, ["KeyW"]);
+  assert.ok(j.jetPhase === "cruise" && j.speed > 60 && j.z < 180);
+});
+test("wingtip obstacles prevent jet landing even when the cabin would fit", () => {
+  const j = runway();
+  const lights = box(5.75, 267.3, 0.3, 1.8, 0.3);
+  j.obstacles.push(lights);
+  assert.equal(landable(j), false);
+  lights.maxY = 0.24;
+  assert.equal(landable(j), true);
 });

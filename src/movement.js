@@ -9,7 +9,7 @@ import {
   castWorld,
   local,
   surfaceHeight,
-} from "./core.js?rev=20261213-r5";
+} from "./core.js?rev=20261213-r6";
 
 export function motionState() {
   return {

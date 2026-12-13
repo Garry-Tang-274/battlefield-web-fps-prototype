@@ -1,6 +1,6 @@
-import { canvasMap, loadout } from "./art.js?rev=20261213-r5";
-import { rng } from "./core.js?rev=20261213-r5";
-import { FLEET } from "./vehicles.js?rev=20261213-r5";
+import { canvasMap, fieldGear } from "./art.js?rev=20261213-r6";
+import { rng } from "./core.js?rev=20261213-r6";
+import { FLEET } from "./vehicles.js?rev=20261213-r6";
 
 // Each stencil repeats in model UVs, so it stays put on moving limbs, doors
 // and small articulated parts. Swatches in the locker sample the same artwork.
@@ -16,7 +16,7 @@ export const COLLECTION = [
   ["深潜", "HADAL", ["#173442", "#244e5b", "#378089", "#14232c", "#95c4bf"]],
   ["玄武岩", "BASALT", ["#202429", "#15191d", "#39383a", "#626364", "#df993f"]],
 ];
-const slots = ["operator", ...loadout, ...Object.keys(FLEET)];
+const slots = ["operator", ...fieldGear, ...Object.keys(FLEET)];
 function print(index) {
   const source = COLLECTION[index][2],
     rand = rng(9012 + index);

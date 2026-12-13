@@ -1,5 +1,5 @@
 """Northbound / 北行. Original interactive score for Archipelago Frontline.
-Three sample-aligned stems; 24 bars in D minor, 4/4, 96 bpm. Render offline.
+Six one-shot cues at 128 bpm. Render offline from local CC0 instrument notes.
 """
 import math
 import subprocess
@@ -11,9 +11,8 @@ from samples import CACHE, HERE, LIB
 
 OUT = HERE.parents[1] / "assets" / "music"
 SR = 48000
-BEAT = 60 / 96
-BAR = 4 * BEAT
-N = int(24 * BAR * SR)
+BEAT = 60 / 128
+N = 16 * SR  # Headroom for the longest phrase and its late reflections.
 STEREO = np.array([-1., 1.], dtype=np.float32)
 # Centre of each section in the live room; negative is stage right.
 PAN = dict(violin=-.42, viola=-.18, cello=.33, bass=.11, harp=-.27,
@@ -73,19 +72,14 @@ class Section:
         self.r = np.random.default_rng(seed)
 
     def insert(self, wave, start, gain, pan, send):
-        """Circular placement also carries pickups and reverb across bar 24."""
-        pos = samples(start) % N
-        v = wave * gain
+        # Neither a pickup nor the release of a long note wraps to the far end.
+        pos = samples(start + .075)
+        v = wave[max(-pos, 0):N - pos] * gain
         if v.ndim == 1:
             v = v[:, None]
-        stereo = v * np.sqrt(1 + STEREO * pan)
-        mono = v.mean(axis=1) * send
-        split = min(N - pos, len(wave))
-        self.dry[pos:pos+split] += stereo[:split]
-        self.aux[pos:pos+split] += mono[:split]
-        if split < len(wave):
-            self.dry[:len(wave)-split] += stereo[split:]
-            self.aux[:len(wave)-split] += mono[split:]
+        n = max(0, pos)
+        self.dry[n:n+len(v)] += v * np.sqrt(1 + STEREO * pan)
+        self.aux[n:n+len(v)] += v.mean(axis=1) * send
 
     def note(self, name, beat, key, beats, gain, send=.39, *, pan=None, swell=.3, delay=0.):
         root = min(map(int, LIB[name]), key=lambda n: abs(n-key))
@@ -130,6 +124,16 @@ class Section:
         v = np.tanh(body * 1.46) * np.exp(-t * 5.4)
         self.insert(v * curve(t/.009) * curve((length-t)/.11), beat*BEAT, gain, 0., .09)
 
+    def sparks(self, beat, key, gain, pan):
+        """Short, muted electric pluck for the offbeat accents."""
+        t = time(.232)
+        phase = math.tau * hz(key) * t
+        tone = np.sin(phase + 2.6*np.sin(phase*2.01)*np.exp(-t*23))
+        tone += .47*np.sin(2*phase + .6*np.sin(phase*1.99))
+        v = np.tanh(tone*1.53) * np.exp(-t*14.7) * curve(t/.003) * curve((.232-t)/.038)
+        self.insert(v, beat*BEAT, gain, pan, .42)
+        self.insert(v, (beat+.75)*BEAT, gain*.29, -pan, .29)
+
     def impact(self, beat, strength):
         t = time(2.275)
         phase = math.tau * (36.72*t + 1.93*(1.-np.exp(-19.*t)))
@@ -138,207 +142,313 @@ class Section:
         self.hit("large", beat, .56*strength, -3., send=.52)
         self.hit("metal", beat, .057*strength, -17., .22, .97, 3)
 
-    def write(self, name, power, ending=False):
-        taps = np.fft.rfftfreq(N, 1/SR)
-        tone = 1 / (1 + (27 / np.maximum(.5, taps))**4)
-        tone *= 1 - .25 * np.exp(-((taps - 307) / 149) ** 2)
-        # Reserve some space for game UI, voices and foley.
-        tone *= 1 - .19 * np.exp(-((taps - 3400) / 1310) ** 2)
+    def write(self, name, seconds, power, fade=.88):
+        # Linear convolution: the first hit always comes out of silence.
+        length = N + samples(4)
+        taps = np.fft.rfftfreq(length, 1/SR)
+        tone = 1 / (1 + (28 / np.maximum(.5, taps))**5)
+        tone *= 1 - .31 * np.exp(-((taps - 303) / 151) ** 2)
+        # Leave room for foreground effects and UI confirmations.
+        tone *= 1 - .2 * np.exp(-((taps - 3310) / 1370) ** 2)
+        mono = np.fft.rfft(self.aux, length)
+        v = self.dry[:samples(seconds)]
         for side in (0, 1):
-            reverb = np.fft.rfft(self.aux) * np.fft.rfft(hall(213 + side), N)
-            spectrum = reverb + np.fft.rfft(self.dry[:, side])
-            self.dry[:, side] = np.fft.irfft(spectrum * tone)
-        if ending:
-            v = self.dry[samples(1):samples(8)]
-            v *= curve((7-time(7))/.97)[:, None]
-        else:
-            v = self.dry
+            reverb = mono * np.fft.rfft(hall(213 + side), length)
+            spectrum = reverb + np.fft.rfft(self.dry[:, side], length)
+            v[:, side] = np.fft.irfft(spectrum * tone)[:len(v)]
+        t = time(seconds)
+        v *= (curve(t/.009) * curve((seconds - t)/fade))[:, None]
         v *= power / np.sqrt((v*v).mean())
-        v = .931 * np.tanh(v/.931)
+        v = .896 * np.tanh(v/.896)
         OUT.mkdir(exist_ok=True, parents=True)
         subprocess.run(
             ["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ar", str(SR),
              "-ac", "2", "-i", "-", "-metadata", "title=Northbound / " + name,
-             "-c:a", "libopus", "-b:a", "112k", "-application", "audio",
+             "-c:a", "libopus", "-b:a", "144k", "-application", "audio",
              str(OUT / (name + ".ogg"))],
             input=v.astype("<f4").tobytes(), check=True
         )
-        print(f"{name}: {len(v)/SR:.1f}s  peak {abs(v).max():.3f}")
+        print(f"{name}: {len(v)/SR:.2f}s  peak {abs(v).max():.3f}")
+
+    def surge(self, end, beats, gain=1):
+        """Bowed cymbal, stereo ghost strokes and a rising harmonic."""
+        t = time(beats*BEAT)
+        k = t / (beats*BEAT)
+        envelope = curve(k**1.6) * curve((1-k)/.047)
+        for side in [-1., 1.]:
+            whistling = (np.sin(2*np.pi*hz(62)*(t+t*k*.5)*(1+side*.003))
+                         + .45*np.sin(2*np.pi*hz(69)*(t+t*k*.5)))
+            self.insert(envelope * whistling, (end-beats)*BEAT, gain*.054, side*.77, .62)
+        self.hit("brush", end-beats, gain*.147, 4, -.34, .51, beats)
+        for i in range(8):
+            at = end - min(2., beats) * (1-i/8.)
+            self.hit("snare" if i%2 else "snare2", at,
+                     gain*(.037+.017*i), -6+i*.54, .21*(-1)**i, .44, .69)
+
+    def floor(self, beat, length, chord, gain=1.):
+        bass, cello, viola, high = chord
+        self.note("bass", beat, bass, length, .221*gain, .21, swell=.08)
+        self.note("cello", beat, cello, length, .139*gain, .33)
+        self.note("viola", beat+.015, viola, length, .131*gain, .44, swell=.39)
+        self.note("violin", beat+.066, high, length*.97, .112*gain, .68, swell=.52)
+
+    def horn(self, beat, pitch, length, gain=1., *, high=False):
+        """Two horns and a warm, off-axis response; upper octave for the crest."""
+        self.note("forte", beat, pitch, length, gain*.268, .41, swell=.124)
+        self.note("horn", beat+.03, pitch-12, length, gain*.161, .45, pan=.07, swell=.207)
+        self.note("cello", beat+.035, pitch-12, length, gain*.115, .41, swell=.17)
+        if high:
+            self.note("violin", beat+.012, pitch+12, length, gain*.229, .51, swell=.312)
+            self.note("viola", beat, pitch, length, gain*.131, .41, swell=.23)
+        self.note("harp", beat, pitch+12, length+.55, gain*.108, .671, pan=.36)
+
+    def slam(self, beat, gain=1., pan=0, pitch=-2):
+        self.hit("large", beat, gain*.49, pitch-2, 0, .29, 2.1)
+        self.hit("taiko", beat+.012, gain*.407, pitch-4, -.318 + pan, .31, 2)
+        self.hit("tenor", beat-.015, gain*.305, pitch, .31 + pan, .36, 1.31)
+        self.hit("rim", beat, gain*.113, pitch-5, .5 + pan, .51, 2)
+
+    def accent(self, beat, gain=1., pitch=-2):
+        self.hit("snare", beat, gain*.23, pitch-1, -.33, .49, 1.72)
+        self.hit("snare2", beat+.046, gain*.197, pitch-3, .32, .49, 1.72)
+        self.hit("hand", beat+.018, gain*.243, pitch, .12, .45, 1.82)
+
+    def chase(self, start, chord, gain, *, double=False, steps=8):
+        """3+3+2 string accents, with the low end ducking on the backbeat."""
+        bass, cello, viola, high = chord
+        for j in range(steps):
+            t = start + j*.5
+            primary = j in (0, 3, 6)
+            accent = gain * (1.1 if primary else .6)
+            key = [bass, cello, viola, cello, bass, cello, viola, cello][j]
+            self.note("short", t, key, .49, .374*accent, .29, delay=-.031)
+            self.note("spicc", t+.24, high if j%2 else viola+12, .42,
+                      .22*accent, .28, delay=-.017)
+            self.sparks(t+.25, viola if j%2 else high, .211*accent, .52*(-1)**j)
+            if double and not primary:
+                self.note("short", t+.25, viola, .32, .143*accent, .34, pan=-.29)
+            if primary:
+                self.pulse(t, bass, .5*accent, .41)
+                self.slam(t, accent*(1-j*.05), -.12 if j<3 else .14, -4 if j<3 else -1)
+            if j == 4:
+                self.accent(t, gain*1.33)
+            elif j == 7:
+                self.hit("rim", t+.25, .098*gain, -3, -.31, .44)
 
 
-# Roots / lower strings / inner voice / upper strings / descant.
-Dm = (38, 45, 53, 57, 64)
-Bb = (34, 41, 50, 57, 62)
-F = (33, 41, 48, 57, 65)
-C = (36, 43, 52, 55, 62)
-Gm = (31, 38, 46, 53, 62)
-As = (33, 40, 50, 57, 64)
-Eb = (39, 46, 55, 58, 65)
-Am = (33, 40, 48, 57, 64)
-CHORDS = [
-    Dm, Bb, F, C, Gm, Bb, Dm, As,
-    Dm, C, Bb, F, Gm, Dm, Bb, C,
-    Eb, Bb, F, C, Gm, Bb, C, As,
-]
-
-
-def soundings():
-    """The continuous bed: submerged synthesizer, basses, bowed lines and harp."""
-    s = Section(711)
-    for bar, (root, low, mid, high, peak) in enumerate(CHORDS):
-        t = bar * 4
-        swell = .78 + .2 * math.sin(bar*.84)
-        s.pad(t, root, .176)
-        s.pad(t, low+12, .073)
-        s.note("bass", t, root, 4, .193, .23, swell=.28)
-        s.note("cello", t, low, 4, .19, .34)
-        s.note("viola", t, mid, 3.94, .169, .51, swell=.387)
-        s.note("violin", t+.11, high, 3.92, .116*swell, .61, swell=.53)
-        s.note("violin", t+1., peak+12, 3.12, .062*swell, .91, swell=.62)
-        figures = [
-            [(0, low+12), (.78, peak), (1.51, high+12), (3.50, peak)],
-            [(.46, peak), (1.98, mid+12), (2.71, high), (3.5, high+12)],
-            [(0, mid+12), (.74, high+12), (1.53, peak), (2.5, high)],
-            [(.04, high), (1.5, peak), (3, mid+12)],
-        ]
-        for j, (u, key) in enumerate(figures[bar % 4]):
-            s.note("harp", t+u, key, 2.93, (.171-j*.015) * (1.2 if bar>=16 else 1), .856)
-            s.note("harp", t+u+.75, key, 2.1, .041, .86, pan=.44)
-        if bar in (0, 8, 16):
-            s.impact(t, .46)
-        elif bar % 4 == 0:
-            s.hit("thud", t, .178, -4, send=.83)
-    s.write("soundings", .132)
-
-
-# Pickup, note number and length in beats. A descending fourth answered by a
-# rising sixth returns at the end of the bridge, now in the upper strings.
-THEME = [
-    [(0, 62, 1.32), (1.5, 57, .53), (2.25, 65, 1.44)],
-    [(0, 64, .81), (1, 62, 2.5)],
-    [(.49, 60, .89), (1.5, 57, 2.21)],
-    [(0, 55, 1.08), (1.5, 60, .45), (2, 64, 1.4)],
-    [(0, 62, 2.37), (2.5, 58, .41), (3, 57, .47), (3.5, 55, .45)],
-    [(0, 53, 1.32), (1.5, 57, .46), (2.25, 58, 1.35)],
-    [(0, 57, .82), (1, 53, .61), (2, 50, 2.11)],
-    [(.45, 52, 1.05), (2, 57, 1.13)],
-    [(0, 62, 1.3), (1.5, 57, .64), (2.25, 65, 1.56)],
-    [(0, 67, 2.36), (2.5, 64, .8), (3.5, 60, .48)],
-    [(0, 62, 1.2), (1.5, 58, .69), (2.5, 57, 1.1)],
-    [(0, 60, 1.56), (2, 65, 1.77)],
-    [(0, 67, .74), (1, 65, .73), (2, 62, 1.73)],
-    [(0, 64, .49), (.74, 65, .56), (1.5, 69, 2.27)],
-    [(0, 65, 1.85), (2, 62, 1.74)],
-    [(0, 60, .74), (1, 55, .85), (2.02, 52, 1.73)],
-    [(0, 55, 1.47), (2, 58, 1.78)],
-    [(.02, 57, 1.31), (1.5, 53, 2.03)],
-    [(.49, 60, 1.56), (2.5, 57, .98)],
-    [(0, 55, 1.12), (1.5, 52, 2)],
-    [(0, 55, 1.32), (1.5, 50, .45), (2.25, 58, 1.5)],
-    [(0, 57, 1.14), (1.5, 53, .62), (2.5, 62, 1.39)],
-    [(0, 64, .72), (1, 60, .82), (2, 67, 1.77)],
-    [(0, 64, 1.46), (1.5, 62, .68), (2.5, 61, .96)],
-]
+# Bass, cello, viola and violin. A descending fourth answered by a rising
+# sixth is the Northbound call. The victory cadence raises the third.
+Dm = (38, 45, 53, 64)
+D = (38, 45, 54, 66)
+Bb = (34, 41, 50, 62)
+C = (36, 43, 52, 64)
+Gm = (31, 38, 46, 62)
+As = (33, 40, 50, 64)
+Eb = (39, 46, 55, 65)
+A = (33, 40, 49, 64)
 
 
 def beacon():
-    """The title melody, its quieter foil, and an answering brass choir."""
+    """A double-time string engine under the original horn call."""
     s = Section(977)
-    for bar, notes in enumerate(THEME):
-        t = 4 * bar
-        open_water = 16 <= bar < 20
-        full = 8 <= bar < 16 or bar >= 20
-        root, low, mid, high, peak = CHORDS[bar]
-        for j, (u, key, length) in enumerate(notes):
-            at = t + u
-            strength = 1 - j*.094 + s.r.uniform(-.05, .05)
-            if not open_water:
-                s.note("forte" if full else "horn", at, key if key<=65 else key-12,
-                       length, .238*strength, .524, swell=.17)
-                s.note("cello", at+.038, key-12, length, .113, .59)
-            else:
-                s.note("cello", at, key, length, .27, .64)
-                s.note("harp", at, key+12, length+.73, .21, .97)
-            if full or bar in (2, 3, 4, 5):
-                s.note("violin", at+.021, key+12, length, .16*strength, .7)
-                s.note("viola", at, key, length, .09, .6)
-            if not full and not open_water:
-                s.note("harp", at+.01, key+12, length+.85, .15, .82)
-        if full:
-            s.note("bones", t, root+12, 2.57, .125, .565)
-            s.note("horn", t+.13, mid, 3.59, .117, .65)
-            s.note("violin", t+.12, high+12, 3.81, .128, .71)
-        elif not open_water:
-            s.note("viola", t+.36, peak, 3.59, .122, .63, swell=.51)
-        if bar % 8 == 0:
-            s.hit("gong", t, .092, -4, send=.77, span=7)
-        if bar in [7, 11, 19, 23]:
-            s.hit("brush", t-1, .082, 0, -.36, .62, span=6)
-    s.write("beacon", .121)
+    s.impact(0, .83)
+    s.hit("crash", 0, .108, -4, -.31, .53, 5)
+    for bar, chord in enumerate([Dm, Bb, C, As]):
+        t = bar * 4
+        gain = [.91, .75, 1., 1.23][bar]
+        s.floor(t, 3.93, chord, gain)
+        s.chase(t, chord, gain, double=bar>=2, steps=6 if bar==1 else 8)
+        s.note("bones", t, chord[0]+12, 1.73, .138*gain, .47, swell=.19)
+    s.surge(8, 2.82, .68)
+    s.hit("timp", 7.52, .284, -1, .37, .44, 2)
+    s.impact(8, .9)
+    s.hit("crash", 8, .17, -3, .38, .61, 6)
+    s.note("violin", 8, 79, 3.78, .143, .72, pan=-.58, swell=.69)
+    for t, key, length in [
+        (0, 62, 1.31), (1.5, 57, .56), (2.25, 65, 1.54),
+        (4, 64, .83), (5, 62, 1.3), (6.5, 58, .69), (7.5, 60, .44),
+        (8, 64, 1.27), (9.51, 60, .45), (10.03, 67, 1.76),
+        (12, 64, .81), (13, 62, 1.15), (14.5, 61, 1.12),
+    ]:
+        s.horn(t, key, length, 1.11 if t<8 else 1.29, high=t<4 or t>=7.5)
+    s.surge(16, 3.89, 1.23)
+    s.slam(15.5, .94, -.31)
+    s.impact(16, 1.16)
+    s.hit("crash", 16, .186, 0, .29, .61, 5)
+    s.horn(16, 62, 1.07, 1.41, high=True)
+    s.note("bones", 16, 50, 1.09, .31, .57, swell=.075)
+    s.write("beacon", 9.15, .201)
+
+
+def soundings():
+    """A tightening D pedal. The last bar withholds its resolution."""
+    s = Section(711)
+    for bar, bass in enumerate([38, 38, 39, 33]):
+        t = 4*bar
+        gain = .67 + .16*bar
+        s.pad(t, bass, .163)
+        s.note("bass", t, bass, 3.94, .207, .24)
+        s.note("bones", t, [45, 46, 43, 40][bar], 2.66,
+               .208*gain, .5, swell=.46)
+        s.note("violin", t, [64, 65, 67, 69][bar], 3.96, .147*gain, .68, swell=.69)
+        s.note("viola", t+.24, [57, 58, 58, 61][bar], 3.8, .119, .52, swell=.51)
+        for j in range(8):
+            at = t+j*.5
+            strength = gain * (1 if j%4==0 else .73 if j%2==0 else .59)
+            s.pulse(at, bass, .47*strength, .225)
+            s.note("short", at, bass + (7 if j%2 else 0), .43,
+                   strength*.278, .41, delay=-.031)
+            if bar or j%2:
+                s.note("spicc", at+.244, 62 if bar<3 else 61, .34,
+                       strength*.156, .42, delay=-.02)
+            if j%2 == 0 or bar >= 2:
+                s.hit("rim", at+.25, .073*strength, 2*(j%3), (-1)**j*.49, .62, .52)
+            if bar >= 2:
+                s.sparks(at+.25, 51 if bar==2 else 49, .212*strength, .39*(-1)**j)
+        for u in ([0, 1.5, 3] if bar<2 else [0, 1, 1.75, 2.5, 3.5]):
+            s.slam(t+u, gain*(1 if u==0 else .68), .11 if u>2 else -.11)
+        if bar:
+            s.accent(t+2, gain*.79, -7)
+    s.impact(0, .96)
+    s.hit("gong", 0, .087, -5, .15, .71, 5.72)
+    s.hit("timp", 3.5, .231, -2, -.46, .51, 3)
+    s.hit("thud", 7, .244, -5, .32, .55, 3)
+    s.surge(8, 2.63, .61)
+    s.impact(8, .89)
+    s.hit("crash", 8, .106, -4, -.32, .6, 4)
+    for t, key, beats in [(8, 58, 1.34), (9.5, 55, .74), (10.5, 63, 1.3),
+                          (12, 62, 1.84), (14, 61, 1.7)]:
+        s.horn(t, key, beats, .95)
+    s.surge(16, 5.34, 1.05)
+    s.slam(16, 1.07)
+    s.impact(16, .84)
+    s.write("soundings", 8.85, .175)
+
+
+def crosscurrent():
+    """A three-bar second-line variation: low calls and offbeat answers."""
+    s = Section(1181)
+    s.impact(0, 1.)
+    s.hit("metal", 0, .126, -6, -.26, .64, 1.84)
+    s.hit("gong", 0, .098, -8, .13, .75, 6.21)
+    for t, chord, key in [(0, Dm, 50), (4, Bb, 53), (8, As, 52)]:
+        s.floor(t, 3.73, chord, .87)
+        s.note("bones", t, key, 1.31, .241, .48, swell=.11)
+        s.note("bones", t+1.51, key-5, .68, .223, .45, swell=.16)
+        s.slam(t, 1.06, -.18, -6)
+        s.slam(t+1.5, .94, .18, -2)
+        s.accent(t+2.25, 1.09, -4)
+        s.hit("hand", t+2.754, .214, -2, .52, .41)
+        s.hit("rim", t+3.249, .135, -4, -.39, .51)
+        for j, note in enumerate([chord[0], key-5, key, chord[0], key-5, key, key-5, key]):
+            at = t+j*.5
+            gain = 1.14 if j in [0, 3, 5] else .77
+            s.note("short", at, note, .41, gain*.267, .33, delay=-.03)
+            s.sparks(at+.25, note+12, gain*.26, .55*(-1)**j)
+            if j in (0, 3, 5):
+                s.pulse(at, chord[0], gain*.452, .37)
+            if t>=4:
+                s.note("spicc", at+.253, key+12, .372, .157*gain, .43)
+    for t, key, length in [
+        (2.19, 57, .67), (3.06, 62, .78), (4, 65, 1.37),
+        (5.51, 62, .55), (6.22, 58, 1.11), (7.54, 57, .42),
+        (8, 64, 1.91), (10.08, 61, 1.07), (11.26, 57, .57),
+    ]:
+        s.horn(t, key, length, 1.14, high=t>=6)
+    s.surge(8, 2.54, .61)
+    s.hit("crash", 8, .119, -3, -.43, .56, 4.81)
+    s.surge(12, 3.56, 1.11)
+    s.impact(12, 1.17)
+    s.slam(12, 1.26)
+    s.note("bones", 12, 50, .94, .32, .59, swell=.07)
+    s.note("violin", 12, 69, .84, .176, .63, swell=.12)
+    s.write("crosscurrent", 7.15, .183)
 
 
 def wake():
-    """Drumline, electronic low end and the staccato string engine."""
+    """A hard cutoff, then the truncated call falling a semitone at a time."""
     s = Section(318)
-    for bar, (root, low, mid, high, peak) in enumerate(CHORDS):
-        t = bar*4
-        pull = .55 if 16 <= bar < 19 else 1
-        if bar % 4 == 0 or bar == 20:
-            s.impact(t, .98)
-            s.hit("crash", t, .122, -6, .42, .67, 6)
-        else:
-            s.hit("large", t, .617, -2, send=.39)
-        if bar % 4 == 2:
-            s.hit("timp", t+1.5, .28, .7, -.35, .46, 4)
-        for u, intensity in [(0, 1), (1.5, .79), (2.5, .91), (3.5, .54)]:
-            s.pulse(t+u, root, .39 * intensity)
-            s.hit("taiko", t+u, .43*intensity*pull, -7 if u<2 else -4, -.28)
-            s.hit("tenor", t+u+.025, .252*intensity, 1 if u<2 else -3, .22)
-        if bar in [7, 15, 19, 23]:
-            for j, u in enumerate([2, 2.25, 2.5, 2.75, 3., 3.125, 3.25, 3.5]):
-                s.hit("snare" if j % 2 else "snare2", t+u, .063+j*.016, -5+j*.24, -.08)
-            s.hit("large", t+3.5, .46, -3)
-        else:
-            s.hit("snare", t+2, .222*pull, -4, -.23, .52)
-            s.hit("snare2", t+2.04, .158*pull, -6, .19, .64)
-            s.hit("rim", t+.75, .072*pull, -10, -.42)
-            s.hit("hand", t+3.25, .178*pull, -4, .38)
-            if bar % 2:
-                s.hit("snare2", t+3.77, .094, 1, .28)
-        if pull < 1:
-            continue
-        for j, key in enumerate([root, low, mid, low, root, low, mid, low]):
-            u = t+j*.5
-            accent = 1.12 if j in (0, 3, 5) else .63
-            s.note("short", u, key, .57, .252*accent, .38, delay=-.027)
-            s.note("spicc", u+.24, high if j%3 else mid+12, .45, .147*accent, .37)
-            if bar % 4 == 3:
-                s.note("short", u+.25, mid, .394, .142*accent, .47)
-    s.write("wake", .144)
+    s.impact(0, 1.07)
+    s.slam(0, 1.16)
+    s.hit("gong", 0, .113, -6, .19, .69, 7)
+    s.hit("crash", 0, .138, -9, -.41, .58, 5.34)
+    s.floor(0, 2.03, Eb)
+    s.floor(2.12, 4.06, Dm)
+    s.pad(2.1, 38, .243)
+    s.note("bones", 0, 51, 1.77, .243, .49, swell=.28)
+    s.note("bones", 2.04, 50, 2.66, .274, .47, swell=.14)
+    s.horn(.02, 58, 1.37, 1.12)
+    s.horn(1.51, 55, .43, .84)
+    s.horn(2.06, 57, 1.68, 1.05)
+    s.slam(1.5, .51, .25)
+    s.slam(1.75, .72, -.3)
+    s.impact(2, 1.)
+    s.accent(2, .88, -6)
+    for i, key in enumerate([65, 64, 63, 62]):
+        s.note("cello", 2+i*.62, key-12, .71 if i<3 else 2.47, .211, .61)
+        s.note("harp", 2+i*.62, key+12, 2.83, .11, .82)
+    s.write("wake", 4.65, .159, 1.19)
 
 
-def coda(win):
+def arrival():
+    """The phrase resolves to D major, rising into a broad final octave."""
     s = Section(450)
-    t = 1.2/BEAT
-    s.impact(t, .71)
-    s.hit("gong", t, .084, -3, send=.75, span=6)
-    if win:
-        s.hit("crash", t+2.25, .086, -3, send=.8, span=6)
-    for part, key in [("bass", 38), ("cello", 45), ("viola", 54 if win else 53), ("violin", 64)]:
-        s.note(part, t, key, 6, .19, .64)
-    melody = [62, 57, 66, 69] if win else [57, 53, 52, 50]
-    for j, key in enumerate(melody):
-        at = t + [0, 1.5, 2.25, 3.5][j]
-        length = [1.31, .62, 1.12, 2.25][j]
-        s.note("forte" if win else "cello", at, key-12 if win else key, length, .29, .53)
-        s.note("harp", at, key+12, 3.72, .175, .81)
-        s.note("violin" if win else "viola", at+.02, key, length, .164, .61)
-    s.write("arrival" if win else "adrift", .104, ending=True)
+    s.impact(0, .927)
+    s.hit("gong", 0, .114, -2, .12, .72, 7)
+    s.hit("crash", 0, .128, -3, -.38, .64, 6)
+    for t, length, chord in [(0, 3.92, D), (4, 2, Gm), (6, 2, A), (8, 4, D)]:
+        s.floor(t, length, chord, 1.17)
+        s.note("bones", t, chord[0]+12, length*.91, .218, .43)
+    for t, key, duration in [
+        (0, 62, 1.35), (1.5, 57, .6), (2.23, 66, 1.58),
+        (4, 67, 1.41), (5.53, 62, .38), (6, 64, 1.15), (7.5, 61, .41), (8, 62, 3.24)
+    ]:
+        s.horn(t, key, duration, 1.42 if t>=8 else 1.16, high=True)
+    for t in [0, 1.5, 2.25, 4, 5.51, 6, 7.5, 8]:
+        s.slam(t, .56 if t%2 else .9, -.23 if t%2 else .21)
+    for t in [1.5, 2.25, 4, 6, 7.76]:
+        s.accent(t, .74 if t!=6 else 1.07, 0)
+    for j, key in enumerate([38, 45, 50, 54, 45, 50, 54, 57]):
+        s.note("short", j*.5, key, .51, .241, .37, delay=-.028)
+        s.sparks(j*.5+.25, key+12, .175, .48*(-1)**j)
+    s.surge(8, 3.71, .87)
+    s.impact(8, 1.21)
+    s.hit("crash", 8, .174, 1, .42, .66, 6)
+    s.note("violin", 8.023, 81, 2.85, .175, .77, pan=.38)
+    for j, key in enumerate([62, 66, 69, 74, 78, 81, 86]):
+        s.note("harp", 7.93+j*.13, key, 3.61, .163, .82)
+    s.write("arrival", 7., .196, 1.23)
+
+
+def adrift():
+    """A low brass answer recedes; the last word goes to the cello."""
+    s = Section(827)
+    s.impact(0, .93)
+    s.hit("metal", 0, .069, -16, -.31, .77, 5)
+    s.hit("gong", 0, .123, -4, .12, .7, 7)
+    s.floor(0, 3.96, Gm, .92)
+    s.floor(4, 4.08, Dm, 1.13)
+    s.note("bones", 0, 43, 3.3, .219, .62, swell=.18)
+    s.pad(0, 43, .208)
+    s.pad(4, 38, .214)
+    s.hit("thud", 3.5, .197, -6, -.15, .74)
+    s.hit("large", 4, .439, -4, 0, .65)
+    for j, (t, pitch, beats) in enumerate([
+        (0, 58, 1.33), (1.5, 55, .7), (2.25, 62, 1.61),
+        (4.02, 57, 1.98), (6, 53, .77), (7, 52, .74), (8, 50, 2.46)
+    ]):
+        s.note("cello", t, pitch, beats, .251, .58, swell=.32)
+        s.note("harp", t, pitch+12, 2.78, .124, .81)
+        if j<4:
+            s.note("horn", t, pitch, beats, .196, .47, swell=.22)
+            s.note("violin", t+.11, pitch+12, beats, .089, .78)
+    s.write("adrift", 6.15, .149, 1.04)
 
 
 if __name__ == "__main__":
-    soundings()
     beacon()
+    soundings()
+    crosscurrent()
     wake()
-    coda(True)
-    coda(False)
+    arrival()
+    adrift()

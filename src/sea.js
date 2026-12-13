@@ -1,4 +1,4 @@
-import { maps } from "./art.js?rev=20261213-r5";
+import { maps } from "./art.js?rev=20261213-r6";
 const T = window.THREE;
 const level = -1.8;
 
@@ -49,8 +49,9 @@ function tideMirror(scene, renderer, uniforms) {
   };
 }
 
-export function ocean(scene, renderer, state, sun, skyFunctions) {
+export function ocean(scene, renderer, state, sun, skyFunctions, coast) {
   const uniforms = {
+    ...T.UniformsUtils.clone(T.UniformsLib.fog),
     ...state,
     sunDir: { value: sun },
     time: { value: 0 },
@@ -59,20 +60,25 @@ export function ocean(scene, renderer, state, sun, skyFunctions) {
     distant: { value: null },
     reflection: { value: new T.Matrix4() },
   };
-  const reflect = tideMirror(scene, renderer, uniforms);
+  const reflect = tideMirror(coast, renderer, uniforms);
   const mat = new T.ShaderMaterial({
     uniforms,
+    fog: true,
     toneMapped: false,
     vertexShader: `
+      #include <fog_pars_vertex>
       varying vec3 point;
       varying vec4 projected;
       uniform mat4 reflection;
       void main(){
         point=(modelMatrix*vec4(position,1.)).xyz;
         projected=reflection*vec4(point,1.);
-        gl_Position=projectionMatrix*viewMatrix*vec4(point,1.);
+        vec4 mvPosition=viewMatrix*vec4(point,1.);
+        gl_Position=projectionMatrix*mvPosition;
+        #include <fog_vertex>
       }`,
     fragmentShader: `
+      #include <fog_pars_fragment>
       varying vec3 point;
       varying vec4 projected;
       uniform float time,mirror;
@@ -120,12 +126,12 @@ export function ocean(scene, renderer, state, sun, skyFunctions) {
         foam=foam*grains*(1.-smoothstep(1.02,1.088,bank));
         foam+=.37*smoothstep(.66,.83,a.x+b.x-.54)*(1.-smoothstep(48.,142.,range));
         colour=mix(colour,vec3(.86,.936,.935),clamp(foam,0.,.86));
-        colour=mix(colour,mix(vec3(.727,.813,.85),vec3(.47,.559,.63),rain),
-          smoothstep(89.,546.,range)*.91);
+        // Match the depth haze of the banks, especially above a rain squall.
+        gl_FragColor=vec4(colour,1.);
+        #include <fog_fragment>
         // Thin the sea into the actual sky colour, even from a high cockpit.
         vec3 horizon=pow(1.-exp(-radiance(-v)*1.57),vec3(.4545));
-        colour=mix(colour,horizon,smoothstep(332.,767.,range));
-        gl_FragColor=vec4(colour,1.);
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,horizon,smoothstep(332.,767.,range));
       }`,
   });
   const mesh = new T.Mesh(new T.PlaneGeometry(1760, 1760), mat);

@@ -1,9 +1,9 @@
-import { noise } from "./ground.js?rev=20261213-r5";
-import { maps, srgb, canvasMap, model } from "./art.js?rev=20261213-r5";
-import { sign } from "./scenery.js?rev=20261213-r5";
-import { islands, beacon } from "./horizon.js?rev=20261213-r5";
-import { ocean } from "./sea.js?rev=20261213-r5";
-import { rng } from "./core.js?rev=20261213-r5";
+import { noise } from "./ground.js?rev=20261213-r6";
+import { maps, srgb, canvasMap, model } from "./art.js?rev=20261213-r6";
+import { sign } from "./scenery.js?rev=20261213-r6";
+import { islands, beacon } from "./horizon.js?rev=20261213-r6";
+import { ocean } from "./sea.js?rev=20261213-r6";
+import { rng } from "./core.js?rev=20261213-r6";
 const T = window.THREE;
 
 // Sky, wet ground, ocean and both lighting rigs share the same solar direction.
@@ -317,7 +317,11 @@ export function atmosphere(scene, renderer, rain) {
   dome.material.dispose();
   scene.environment = clear.texture;
   scene.fog = new T.FogExp2(0xb3c2cb, 0.00358);
-  const coast = new T.Group();
+  // A self-contained reflection scene avoids a second traversal of every
+  // soldier, vehicle, building and particle in the active theatre.
+  const coast = new T.Scene();
+  coast.fog = scene.fog;
+  coast.environment = scene.environment;
   scene.add(coast);
   coast.add(skyDome(state));
   const mist = islands(coast, state, sunlight, skyFunctions);
@@ -342,7 +346,7 @@ export function atmosphere(scene, renderer, rain) {
   wreck.updateMatrixWorld(true);
   const cargo = wreck.localToWorld(new T.Vector3(-2.7, 7.62, -4));
   const smoke = distantFires(coast, cargo);
-  const sea = ocean(scene, renderer, state, sunlight, skyFunctions);
+  const sea = ocean(scene, renderer, state, sunlight, skyFunctions, coast);
   const hemi = new T.HemisphereLight(0xc3dbff, 0x8c7c6e, 0.26);
   const sun = new T.DirectionalLight(srgb(0xffdfb0), 2.58);
   sun.position.copy(sunlight).multiplyScalar(203);
@@ -360,10 +364,10 @@ export function atmosphere(scene, renderer, rain) {
   sun.shadow.camera.updateProjectionMatrix();
   sun.shadow.normalBias = 0.025;
   sun.shadow.bias = -0.000077;
-  scene.add(hemi, sun, sun.target);
-  coast.traverse((object) => object.layers.enable(1));
-  hemi.layers.enable(1);
-  sun.layers.enable(1);
+  coast.add(hemi, sun, sun.target);
+  coast.traverse((object) => {
+    if (!object.userData.ridge) object.layers.enable(1);
+  });
   // Keep a high-density shadow region around the active camera. Quantize
   // in light space, not world X/Z, so straight edges do not crawl when moving.
   const right = new T.Vector3()
@@ -390,7 +394,7 @@ export function atmosphere(scene, renderer, rain) {
   function forecast(wet) {
     rain.value = wet ? 1 : 0;
     state.panorama.value = maps.get(wet ? "squall" : "cloudbreak");
-    scene.environment = wet ? storm.texture : clear.texture;
+    coast.environment = scene.environment = wet ? storm.texture : clear.texture;
     scene.fog.density = wet ? 0.0079 : 0.00358;
     scene.fog.color.setHex(wet ? 0x8ca4b1 : 0xb3c2cb);
     sun.color.copy(srgb(wet ? 0xe6edf3 : 0xffdfb0));

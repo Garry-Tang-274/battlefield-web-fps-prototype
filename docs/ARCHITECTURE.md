@@ -19,9 +19,13 @@
 | `effects.js`, `audio.js`                                                       | 碎片、粒子、痕迹与空间声场 / Debris, particles, decals and spatial audio                                              |
 | `maps.js`, `theatre.js`, `districts.js`, `breakwater.js`, `railhead.js`        | 双图布局、边界、路桥与外围地标 / Layouts, boundaries, roads, bridges and outer districts                              |
 | `fleet.js`, `vehicles.js`, `aviation.js`, `running-gear.js`, `windscreen.js`   | 车辆与飞行、运动部件与驾驶视野 / Driving, flight, animated parts and cockpit views                                    |
+| `command-view.js`, `peregrine-view.js`, `jet-flight.js`                        | 双席视角、独立炮塔和战机飞行 / Tandem cockpits, independent turret and jet flight                                     |
+| `drive-powers.js`, `pulse-field.js`, `armor.js`                                | 充能、延时技能与装甲判定 / Charge, timed effects and armour rules                                                     |
+| `squads.js`, `awareness.js`, `steering.js`, `formation-drive.js`               | 分队调度、局部感知、步兵与载具路线 / Squad orders, local awareness, infantry and crew movement                        |
+| `headworks.js`, `objectives.js`                                                | 据点设施、边界与旗帜 / District landmarks, boundaries and flags                                                       |
 | `transport.js`, `tactics.js`, `modes.js`, `mission-props.js`                   | 接驳、部署、战术、任务规则及道具 / Shuttles, spawns, tactics, rules and mission props                                 |
 | `movement.js`, `rescue.js`                                                     | 步兵动作与救援 / Locomotion and revival                                                                               |
-| `music.js`, `motor-audio.js`                                                   | 分层配乐及引擎声场 / Layered score and vehicle sound                                                                  |
+| `music.js`, `motor-audio.js`                                                   | 事件配乐及引擎声场 / Event score and vehicle sound                                                                    |
 | `locker.js`, `finishes.js`, `ui.js`, `match-ui.js`, `tactical-map.js`          | 整备、外观、HUD、战术地图、设置和成绩 / Locker, paints, HUD, map, settings and records                                |
 
 ## 120 Hz 模拟，按显示帧读取鼠标 / 120 Hz simulation, render-frame mouse input
@@ -52,19 +56,33 @@ Gunfire finds the nearest environment hit, then compares head/body hit volumes. 
 
 Grenades sweep their radius along each step's complete segment, with gravity, normal-based bounce and ground friction. Explosions apply distance falloff and occlusion; barrels can chain. Visual tracers do not alter hitscan resolution.
 
+## 载具状态与计分 / Vehicles and scoring
+
+每辆车只有一份耐久、主攻能量、技能充能和冷却。换座或重新上车不会刷新这些数值。赤鸢的驾驶席与火控席各有动作表，切换时由 AI 接管另一席。火控席的盘旋点保存在载具上，不覆盖步兵集结点。游隼的起飞、巡航、进场、降落与离机后的自动返航共用同一套飞行更新。
+
+A vehicle owns one health, energy, charge and cooldown state. Seat changes and re-entry retain it. Kite has two action sets and hands the other seat to AI. Its orbit marker belongs to the vehicle, separate from the infantry rally. Peregrine uses the same flight step for launch, cruise, approach, landing and unoccupied return.
+
+玩家、队友和敌军的载具伤害统一经过 `hullLoss`。重甲忽略普通射击；裂甲需要有效的可见敌车。延时脉冲在生效时复核距离与遮挡。一次技能无论触发多少段，最多增加一次玩家命中；AI 副驾单独计数。载具被毁或重生时，已飞出的脉冲继续生效，该次技能余下未发出的脉冲取消。
+
+All hull damage passes through `hullLoss`. Heavy armour ignores ordinary shots. Rift requires a valid, visible opponent. Delayed pulses resolve distance and cover when they arrive. A multi-beat ability contributes at most one player hit; AI crew hits are separate. Destroying or replacing a vehicle cancels the remaining beats but leaves pulses already in flight intact.
+
 ## AI 与据点 / AI and objectives
 
-两张地图共用近距（边长 166 米）和全域（边长 640 米）边界。全域将原图中心设为 D，外围新增六个据点。地形高度供渲染、移动和遮挡共用，16 米网格索引缩小碰撞查询范围。AI 通过桥面跨岛。在全域据点争夺和团队交锋中，每队两辆接驳车从本队名单接人；乘车者离开步兵模拟，下车后才重新参与占领。
+两张地图共用近距（边长 166 米）和全域（边长 640 米）边界。地形高度供渲染、移动和遮挡共用，16 米网格索引缩小碰撞查询范围。全域争夺、推进和交锋中，每方两辆接驳车、一辆坦克和一架武直。乘客来自步兵名单，在车上不参与占领与救援，卸载后才重新进入步兵模拟。
 
-Both maps use a 166 m or 640 m square. Full play keeps the original centre as D and adds six outer objectives. Drawing, movement and occlusion share terrain heights. A 16 m spatial index narrows collision queries. Bots use bridges to cross channels. Full Conquest and Skirmish run two shuttles per team. Riders come from the existing roster and rejoin infantry simulation and capture checks on disembarkation.
+Both maps use a 166 m or 640 m square. Drawing, movement and occlusion share terrain heights. A 16 m spatial index narrows collision queries. Full Conquest, Breakthrough and Skirmish run two shuttles, one tank and one gunship per side. Passengers belong to the infantry roster and rejoin infantry, capture and rescue logic only after disembarking.
+
+全域步兵以四人小队分路。指挥逻辑分配路线与任务，近处的接敌信息只在队内短时共享。改路和增援只更新任务，不移动角色。前沿部署点跟随本路第二名抵达的地面成员逐步前移；落单的先行者或飞越据点的飞机不能把整队出生点直接带到前线。
+
+Full-map infantry split into squads of four. Each squad receives a route and task and briefly shares nearby sightings. Route changes and relief orders change goals, never positions. An attacking forward post follows the second grounded arrival on its lane at a bounded speed, so a lone scout or flyover cannot move a whole spawn wave.
 
 AI 分批更新感知，使用四邻接 A\* 网格绕障碍。优先队列采用二叉堆；近距每个显示帧最多计算一条新路径，全域最多三条。双方会进攻据点、交火、换弹和重生；受压时可寻找附近能遮蔽来袭方向的掩体。
 
 AI staggers perception and navigates a four-connected A\* grid. A binary-heap queue limits path-selection cost; each display frame computes at most one new path in close play or three in full play. Both teams attack objectives, engage, reload and respawn. Under fire they can seek nearby cover that occludes the attacker.
 
-据点进度为 `[-1, 1]`，分别对应守军与联军。双方同时在圈内时冻结。敌方据点需先中立化再完全占领。仅多数据点的一方使对方持续失去增援。
+据点进度为 `[-1, 1]`，分别对应红、蓝两方，翻转前先中立化。近距争夺中双方在场时暂停，全域争夺的七个据点则按人数差推进，平手暂停，控制更多据点会消耗对手增援。全域推进改用九区布局，每次只更新当前防线的三个据点。双控连续满 12 秒才进入下一线；失去双控清零。换线只更新任务和时间，不重置存活单位或在途载具。
 
-Capture progress spans `[-1, 1]`, from defenders to allies. Opposing presence freezes it. Enemy points must be neutralized before flipping; only a majority drains the other team's tickets.
+Capture progress spans `[-1, 1]`, red to blue, passing through neutral. In close Conquest a contested point freezes; on the seven-flag full map the local lead drives progress and ties stall. Holding more flags drains enemy tickets. Full Breakthrough uses nine districts and updates only three flags at a time. Holding two continuously for 12 s advances the line; losing the second resets the hold. Advancing updates tasks and time without resetting survivors or vehicles in transit.
 
 寻路检查整段通路，而不只看网格节点。移动侦察车参与当前查询。两次寻路之间，AI 根据车身朝向、前进或倒车速度提前侧移，贴身时沿较浅的接触面分离。木箱破碎、油桶消失、空投落地或领取时，只刷新附近的节点和连边。脚步声和两条腿的摆动根据实际位移同步。
 
@@ -92,17 +110,17 @@ Before deployment, the client warms materials in batches, uploads geometry, surv
 
 ## 资源、保存与发布 / Resources, persistence and publishing
 
-静态场景分档合批，远景士兵按阵营合并实例，近景保留骨骼动画与投影；旗帜、肢体、雷达、爆炸桶和瞬时特效保留独立更新。特效池有固定容量，避免持续交火无限分配 GPU 资源。
+标牌共用图集，固定灯光、可破坏道具和士兵按材质或阵营合批。近景和远景角色保留各自的关节变换，手持裂甲的特殊姿态单独渲染。木箱和油桶的碰撞状态同时决定模型与投影是否进入批次。海面倒影只遍历远岸子场景，海面和陆地共用天气雾。特效池有固定容量。
 
-Static batches use multiple detail levels. Distant soldiers share instanced draws by team; near soldiers retain articulated movement and shadows. Flags, limbs, radar, barrels and transient effects remain separately updated. Fixed-capacity effect pools prevent unbounded GPU allocation during sustained combat.
+Signs use a shared atlas. Fixed lamps, breakable props and troops batch by material or side. Near and distant soldiers retain individual joint transforms, with a separate pose for Rift. The same collider state removes a crate or drum and its shadow from active batches. Sea reflections traverse only the coastal subscene. Water and terrain share weather fog. Effect pools have fixed capacities.
 
 `frontline.settings.v2` 保存设置，`frontline.record.v2` 兼容原 6 对 6 据点战纪录，其余按玩法、攻守和规模追加后缀。地图、规模、车库和涂装分别使用 `frontline.region.v1`、`frontline.size.v1`、`frontline.garage.v1`、`frontline.skins.v1`。存储不可用时，设置或结算界面会提示。
 
 Settings use `frontline.settings.v2`. The unsuffixed `frontline.record.v2` retains old 6v6 Conquest records. Other records add mode, side or team size as applicable. Region, size, garage and skins use the four v1 keys above. Settings and results report unavailable storage.
 
-音效在浏览器合成，室内环境会滤去部分雨声和室外声音。配乐《北行》从本地 Ogg Opus 文件解码，三个同步声部按状态调整音量，结算播放尾声。用户操作后启用音频，暂停时挂起。运行时无需 CDN。
+音效在浏览器合成，室内环境会滤去部分雨声和室外声音。《北行》从六段本地 Ogg Opus 音轨解码。`CueDirector` 观察局势变化而非持续状态：普通乐句至少间隔 27 秒，反转可以打断前奏，结算优先。每次只创建一次性音源，播完即释放。用户操作后启用音频，暂停时挂起。运行时无需 CDN。
 
-Effects are synthesized in the browser. Indoor filtering changes rain and outdoor ambience. _Northbound_ decodes from bundled Ogg Opus files. Three synchronized layers change gain during play, followed by an ending cue. Audio starts on a user gesture and suspends on pause. The game needs no runtime CDN.
+Effects are synthesized in the browser. Indoor filtering changes rain and outdoor ambience. _Northbound_ decodes six bundled Ogg Opus tracks. `CueDirector` reacts to transitions, not sustained states. Routine cues have a 27 s spacing; a reversal can interrupt its own build-up and results take priority. Each source plays once and is released. Audio starts on a user gesture and suspends on pause. The game needs no runtime CDN.
 
 GitHub Pages 直接从 `main` 根目录发布，无构建步骤。入口与模块使用发行修订号防止旧缓存混入；修改发行版本时需同步 `BUILD`、入口和本地模块 URL 的 `rev`。Python 启动器要求本地文件重新验证缓存。
 

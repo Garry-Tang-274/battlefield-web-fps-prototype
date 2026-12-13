@@ -1,13 +1,13 @@
 import {
-  loadout,
+  fieldGear,
   model,
   glowMap,
   canvasMap,
   srgb,
   maps,
-} from "./art.js?rev=20261213-r5";
-import { skipHidden } from "./staging.js?rev=20261213-r5";
-import { contact } from "./ground.js?rev=20261213-r5";
+} from "./art.js?rev=20261213-r6";
+import { skipHidden } from "./staging.js?rev=20261213-r6";
+import { contact } from "./ground.js?rev=20261213-r6";
 import {
   group,
   cube,
@@ -15,8 +15,8 @@ import {
   material,
   sign,
   sides,
-} from "./scenery.js?rev=20261213-r5";
-import { clamp, damp } from "./core.js?rev=20261213-r5";
+} from "./scenery.js?rev=20261213-r6";
+import { clamp, damp } from "./core.js?rev=20261213-r6";
 
 const T = window.THREE;
 const variants = new Map();
@@ -146,11 +146,53 @@ function animateLegs(
   }
 }
 
-const markerGeo = new T.OctahedronGeometry(0.061);
-const markerMat = new T.MeshBasicMaterial({
-  color: 0x86f0e3,
-  toneMapped: false,
-});
+// The same depth-tested diamond identifies friendly crews on the ground
+// and in the air. A single batch keeps the HUD toggle separate from poses.
+function friendlyMarks(scene, capacity) {
+  const mesh = new T.InstancedMesh(
+    new T.OctahedronGeometry(1),
+    new T.MeshBasicMaterial({ toneMapped: false }),
+    capacity * 2,
+  );
+  const wing = srgb(0xb8ef8d),
+    ally = srgb(0x86f0e3);
+  const transform = new T.Matrix4();
+  mesh.setColorAt(0, ally);
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  mesh.instanceColor.setUsage(T.DynamicDrawUsage);
+  mesh.frustumCulled = mesh.matrixAutoUpdate = mesh.visible = false;
+  scene.add(mesh);
+  function mark(unit, height, size, color) {
+    transform
+      .makeScale(size, size, size)
+      .setPosition(unit.x, unit.y + height, unit.z);
+    mesh.setColorAt(mesh.count, color);
+    mesh.setMatrixAt(mesh.count++, transform);
+  }
+  return (bots, vehicles, eye, show) => {
+    mesh.visible = false;
+    if (!show) return;
+    mesh.count = 0;
+    for (const b of bots) {
+      if (!b.alive || b.team !== 1 || !b.model.group.visible) continue;
+      mark(b, 2.16 - (b.duck || 0), 0.061, b.squad === 0 ? wing : ally);
+    }
+    for (const v of vehicles) {
+      if (!v.ai || v.team !== 1 || !v.enabled || v.destroyed) continue;
+      const d = eye.distanceTo(v.group.position);
+      if (d < 190)
+        mark(
+          v,
+          v.chassis.roof + (v.chassis.air ? 1.6 : 0.8),
+          clamp(d * 0.007, 0.105, 0.68),
+          ally,
+        );
+    }
+    mesh.visible = mesh.count > 0;
+    if (mesh.visible)
+      mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true;
+  };
+}
 // Stamp the actual boot once at the start of its support phase. Distance
 // LOD changes do not restart a step or leave two prints at the same spot.
 function footfalls(stamp) {
@@ -162,11 +204,11 @@ function footfalls(stamp) {
     previous = grounded ? step : -1;
   };
 }
-// Keep articulated legs, heads and gestures in the distance. All patrol
-// models have the same hierarchy, so each team needs only one draw per
-// part, not one draw per part per soldier. Rigs stay available for tracks.
+// Batch each uniform and level of detail separately. Preserve the entire
+// pose and boot contact while drawing each articulated part only once.
 export function createPatrolBatch(scene, capacity) {
   const batches = new Map();
+  const identify = friendlyMarks(scene, capacity);
   const bounds = new T.Sphere(new T.Vector3(), 2.2);
   const frustum = new T.Frustum(),
     clip = new T.Matrix4();
@@ -210,9 +252,10 @@ export function createPatrolBatch(scene, capacity) {
     };
   }
   const eye = new T.Vector3();
-  function sync(bots, camera) {
+  function sync(bots, camera, vehicles, marks) {
     for (const column of batches.values()) for (const m of column) m.count = 0;
     eye.copy(camera.position);
+    identify(bots, vehicles, eye, marks);
     camera.updateMatrixWorld();
     frustum.setFromProjectionMatrix(
       clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
@@ -233,13 +276,12 @@ export function createSoldier(scene, team, stamp, patrol) {
     far = makeRig(body, team, false);
   for (const part of [body, close.rig, far.rig]) skipHidden(part);
   const batch = patrol.register(far.rig, team);
+  const detailed = patrol.register(close.rig, "close:" + team);
+  let rift,
+    near = false;
   function submit() {
-    if (body.visible && !close.rig.visible) batch(body);
+    if (body.visible && !close.rig.visible) (near ? detailed : batch)(body);
   }
-  const marker = new T.Mesh(markerGeo, markerMat);
-  marker.position.y = 2.16;
-  marker.visible = team === 1;
-  body.add(marker);
   const muzzle = new T.Sprite(
     new T.SpriteMaterial({
       color: 0xffba69,
@@ -260,10 +302,31 @@ export function createSoldier(scene, team, stamp, patrol) {
     engagement = 0;
   function pose(bot, time, dt, camera) {
     const d2 = body.position.distanceToSquared(camera.position);
-    const near = d2 < (close.rig.visible ? 27 : 23) ** 2;
-    close.rig.visible = near;
+    near = d2 < (near ? 27 : 23) ** 2;
     occlusion.visible = d2 < 60 ** 2;
     const active = near ? close : far;
+    const arc = bot.arc > 0;
+    const usingRift =
+      near &&
+      bot.specialist &&
+      !!bot.target?.chassis &&
+      (arc || bot.arcAt <= time);
+    // Only this short-lived pose differs from the shared close rig.
+    close.rig.visible = usingRift;
+    if (usingRift && !rift) {
+      rift = model("rift");
+      rift.scale.setScalar(0.92);
+      rift.position.set(0.095, 1.428, -0.47);
+      rift.rotation.y = 0.119;
+      close.arms.add(rift);
+    }
+    if (rift) rift.visible = !!usingRift;
+    close.carried.visible = !usingRift;
+    muzzle.visible = bot.flash > 0 || arc;
+    if (muzzle.visible) {
+      muzzle.material.color.setHex(arc ? 0x91efff : 0xffba69);
+      muzzle.scale.setScalar(arc ? 0.43 + bot.arc * 1.8 : 0.48);
+    }
     amount = damp(amount, bot.moving ? 1 : 0, 13, dt);
     const t = (bot.walk * Math.PI) / stepLength,
       look = time * 1.78 + bot.id;
@@ -272,10 +335,14 @@ export function createSoldier(scene, team, stamp, patrol) {
     forward = damp(forward, -bot.motionX * s - bot.motionZ * c, 15, dt);
     side = damp(side, bot.motionX * c - bot.motionZ * s, 15, dt);
     engagement = damp(engagement, bot.target ? 1 : 0, 8, dt);
-    animateLegs(active, t, amount, forward, side);
+    const dip = bot.duck || 0;
+    animateLegs(active, t, amount, forward, side, dip);
     contactStep(active, t);
     active.torso.rotation.set(
-      -0.113 * amount * forward - 0.049 * engagement + Math.sin(look) * 0.014,
+      -0.113 * amount * forward -
+        0.049 * engagement +
+        Math.sin(look) * 0.014 -
+        dip * 0.6,
       Math.sin(t) * 0.106 * amount + 0.136 * side * amount,
       0.044 * Math.cos(t) * amount - 0.127 * side * amount,
     );
@@ -296,7 +363,8 @@ export function createSoldier(scene, team, stamp, patrol) {
     active.carrier.rotation.set(
       rest +
         inclination -
-        reload * 0.58 +
+        reload * 0.58 -
+        (bot.assistTime ? 0.85 : 0) +
         bot.flash * 1.72 +
         0.033 * Math.cos(t * 2) * amount,
       -active.torso.rotation.y * 0.89,
@@ -310,9 +378,9 @@ export function createSoldier(scene, team, stamp, patrol) {
     }
   }
   function fall(bot, time, camera) {
-    const near = body.position.distanceToSquared(camera.position) < 26 ** 2;
-    close.rig.visible = near;
-    const rig = close.rig.visible ? close : far;
+    near = body.position.distanceToSquared(camera.position) < 26 ** 2;
+    close.rig.visible = false;
+    const rig = near ? close : far;
     const ease = T.MathUtils.smoothstep;
     const sink = ease(time, 0, 0.43),
       tilt = ease(time, 0.07, 0.57);
@@ -357,13 +425,13 @@ export function createSoldier(scene, team, stamp, patrol) {
     occlusion.scale.setScalar(1);
     muzzle.visible = false;
   }
-  return { group: body, muzzle, marker, pose, fall, reset, submit };
+  return { group: body, muzzle, pose, fall, reset, submit };
 }
 
 // The portrait and the player's cast shadow share the same selected silhouette.
 function equip(rig) {
   rig.carried.visible = false;
-  const gear = loadout.map((key, i) => {
+  const gear = fieldGear.map((key, i) => {
     const prop = model(key);
     prop.scale.setScalar(i === 4 ? 1.12 : 0.88);
     prop.position.set(0.096, 1.427, i === 4 ? -0.419 : -0.47);
@@ -599,6 +667,7 @@ export function createPortrait(environment, control) {
         const pivot = group(showcase);
         pivot.add(prop);
         pivot.userData.extent = size;
+        pivot.userData.swept = slot === "peregrine";
         poses.set(slot, pivot);
       }
       preview = poses.get(slot);
@@ -769,12 +838,13 @@ export function createPortrait(environment, control) {
       if (preview) {
         tilt = damp(tilt, tiltTarget, 16, dt);
         table.rotation.x = tilt;
-        showcase.rotation.y = (grounded ? 2.352 : 1.399) + turn;
+        const swept = preview.userData.swept;
+        showcase.rotation.y = (swept ? 2.62 : grounded ? 2.352 : 1.399) + turn;
         shadow.rotation.z = showcase.rotation.y;
         shadow.visible = base.visible = grounded && Math.abs(tilt) < 0.053;
         camera.position.set(
           0.012,
-          1.17 + (grounded ? 0.97 : 0.41),
+          1.17 + (swept ? 1.46 : grounded ? 0.97 : 0.41),
           3.16 - zoom * (grounded ? 1.14 : 1.57),
         );
         camera.lookAt(0, 1.17, 0);

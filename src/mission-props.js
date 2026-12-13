@@ -9,14 +9,10 @@ import {
   place,
   batchScenery,
   finish,
-} from "./scenery.js?rev=20261213-r5";
-import {
-  activePoint,
-  home,
-  HOME_RADIUS,
-  UPLINK_TIME,
-} from "./modes.js?rev=20261213-r5";
-import { surfaceHeight } from "./core.js?rev=20261213-r5";
+} from "./scenery.js?rev=20261213-r6";
+import { showObjective } from "./objectives.js?rev=20261213-r6";
+import { home, HOME_RADIUS, UPLINK_TIME } from "./modes.js?rev=20261213-r6";
+import { surfaceHeight } from "./core.js?rev=20261213-r6";
 const T = window.THREE;
 
 function receiver(parent, team) {
@@ -117,9 +113,7 @@ export function missionProps(scene) {
   relay.visible = rails.visible = false;
   return function update(g) {
     const active = g.phase === "active";
-    for (const q of g.world.points) {
-      q.ring.visible = q.flag.visible = active && activePoint(g, q);
-    }
+    for (const q of g.world.points) showObjective(g, q);
     rails.visible = active && g.mode === "challenge";
     const s = g.signal;
     relay.visible = active && !!s;

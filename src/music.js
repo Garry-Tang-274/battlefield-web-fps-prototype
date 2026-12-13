@@ -1,156 +1,267 @@
-import { BUILD } from "./config.js?rev=20261213-r5";
-import { clamp, distance } from "./core.js?rev=20261213-r5";
+import { BUILD } from "./config.js?rev=20261213-r6";
+import { clamp, distance } from "./core.js?rev=20261213-r6";
+import { home, teamKey, HOLD_SECONDS } from "./modes.js?rev=20261213-r6";
 
-// Northbound: harmonic bed, theme and rhythm on one 96 BPM transport.
-// Vary the arrangement rather than restarting a track every time a flag flips.
-const score = {
-  menu: [0.95, 0.983, 0.419],
-  opening: [0.61, 0.54, 0.75],
-  calm: [0.344, 0.043, 0.026],
-  range: [0.231, 0.159, 0],
-  flying: [0.46, 0.5, 0.365],
-  push: [0.395, 0.21, 0.568],
-  contact: [0.24, 0.052, 0.477],
-  down: [0.343, 0.33, 0.037],
-  final: [0.6, 0.618, 0.736],
-  arrival: [0, 0, 0],
-  adrift: [0, 0, 0],
+// Northbound is a set of one-shot phrases. Outside a cue there is no
+// running music source, not even a silent loop.
+const lastBars = (8 * 60) / 128;
+const cues = {
+  preview: { file: "beacon" },
+  rise: { file: "beacon" },
+  danger: { file: "soundings" },
+  surge: { file: "beacon", offset: lastBars },
+  alarm: { file: "soundings", offset: lastBars },
+  crosscurrent: { file: "crosscurrent" },
+  relief: { file: "beacon", offset: lastBars },
+  setback: { file: "wake" },
+  arrival: { file: "arrival" },
+  adrift: { file: "adrift" },
 };
-export function scoreCue(g) {
-  if (g.phase === "menu") return "menu";
-  if (g.phase === "ended") return g.outcome?.winner < 0 ? "adrift" : "arrival";
-  const p = g.player;
-  if (p.dead) return "down";
-  if (g.mode === "training") return p.ride?.altitude > 4 ? "flying" : "range";
-  const final =
-    g.mode === "challenge" ? 12 : g.mode === "breakthrough" ? 26 : 38;
+
+// Return the side making a consequential push. Hysteresis on the compact
+// map and the courier keeps a bobble at the threshold from sounding a loss.
+function push(g, previous) {
+  if (g.front) return g.front.hold >= 3 ? g.attack : 0;
+  if (g.mode === "breakthrough") {
+    const q = g.world.points[g.stage];
+    if (!q) return 0;
+    const gaining = (q.blue - q.red) * g.attack > 0;
+    const active = previous ? q.pressure > 0.43 : gaining && q.pressure >= 0.62;
+    return active ? g.attack : 0;
+  }
+  const s = g.signal;
   if (
-    g.overtime ||
-    g.remaining < final ||
-    (g.mode === "conquest" &&
-      Math.min(g.tickets.red, g.tickets.blue) < Math.max(30, g.bank * 0.15)) ||
-    ((g.signal || g.mode === "skirmish") &&
-      Math.max(g.tickets.red, g.tickets.blue) >=
-        g.goal - Math.ceil(g.goal * 0.1))
+    s?.side &&
+    g.tickets[teamKey(s.side)] === g.goal - 1 &&
+    distance(s, home(s.side)) <= (previous === s.side ? 36 : 27)
   )
-    return "final";
-  if (g.time < 7) return "opening";
-  if (g.time - p.lastDamage < 4.25 || g.time - p.lastShot < 3.67)
-    return "contact";
-  if (p.ride?.altitude > 4) return "flying";
-  if (
-    g.mode === "challenge" ||
-    g.signal?.carrier ||
-    g.world.points.some((q) => q.contested && distance(p, q) < 32)
-  )
-    return "push";
-  return "calm";
+    return s.side;
+  return 0;
 }
 
-const parts = ["soundings", "beacon", "wake", "arrival", "adrift"];
+// Leave the full theme for the last line. Time each shorter entrance so
+// that its downbeat resolves just before the 12-second hold finishes.
+function phrase(g, side) {
+  if (!side) return null;
+  if (g.front) {
+    const left = HOLD_SECONDS - g.front.hold;
+    if (g.stage === 0) {
+      if (left > 5.4) return null;
+      return side > 0 ? "surge" : "alarm";
+    }
+    if (g.stage === 1) return left <= 7.15 ? "crosscurrent" : null;
+  }
+  return side > 0 ? "rise" : "danger";
+}
+
+function closing(g) {
+  if (g.overtime || g.remaining <= 9) return true;
+  const { blue, red } = g.tickets;
+  if (g.mode === "conquest")
+    return Math.min(blue, red) <= clamp(g.bank * 0.03, 9, 18);
+  if (g.mode === "skirmish")
+    return Math.max(blue, red) >= g.goal - clamp(Math.ceil(g.goal / 20), 3, 8);
+  return false;
+}
+
+// Pick the mood, not the duration. The director below only plays an edge.
+export function scoreCue(g) {
+  if (g.phase === "ended")
+    return g.outcome?.winner > 0
+      ? "arrival"
+      : g.outcome?.winner < 0
+        ? "adrift"
+        : "silence";
+  if (g.phase !== "active" || g.mode === "training") return "silence";
+  const driving = push(g, 0);
+  const motif = phrase(g, driving);
+  if (motif) return motif;
+  if (!closing(g)) return "silence";
+  const lead =
+    driving ||
+    (g.mode === "breakthrough" ? -g.attack : g.tickets.blue - g.tickets.red);
+  return lead > 0 && !g.overtime ? "rise" : "danger";
+}
+
+// Follow the game clock, not wall time: pausing cannot age a hold or
+// re-arm its music. A reversal can interrupt its own build-up;
+// unrelated reversals must leave space for the soundscape.
+export class CueDirector {
+  phase = "menu";
+
+  next(g) {
+    const transition = this.phase !== g.phase;
+    this.phase = g.phase;
+    if (g.phase !== "active") return transition ? scoreCue(g) : null;
+
+    const fresh = transition || this.round !== g.stats || g.time < this.time;
+    this.time = g.time;
+    if (fresh) {
+      this.round = g.stats;
+      this.stage = g.stage;
+      this.nextCue = 0;
+      this.closingSeen = this.pushScored = false;
+      this.side = 0;
+      this.motif = null;
+    }
+    if (g.mode === "training") return fresh ? "silence" : null;
+    const available = g.time >= this.nextCue;
+    const before = this.side;
+    const advanced = this.stage !== g.stage;
+    this.stage = g.stage;
+    if (advanced) this.closingSeen = false;
+    this.side = push(g, advanced ? 0 : before);
+    const previous = this.motif;
+    this.motif = phrase(g, this.side);
+    const close = closing(g);
+    const firstClose = close && !this.closingSeen;
+    if (close) this.closingSeen = true;
+    let cue = null;
+    if (advanced || (before && this.side !== before)) {
+      // Sector lost by defenders, or the attacker's progress erased.
+      // A successful push already ends on a downbeat: don't double it.
+      if (available || this.pushScored) {
+        if (advanced ? g.attack < 0 : before > 0) cue = "setback";
+        else if (!advanced || !this.pushScored) cue = "relief";
+      }
+      this.pushScored = false;
+    } else if (available && ((this.motif && !previous) || firstClose)) {
+      cue = this.motif || scoreCue(g);
+      this.pushScored = !!this.side;
+    }
+    if (cue) this.nextCue = g.time + 27;
+    return cue || (fresh ? "silence" : null);
+  }
+}
+
 export class Score {
   constructor() {
+    this.director = new CueDirector();
     this.level = 0;
     this.status = "locked";
-    this.cue = "menu";
+    this.cue = "silence";
+    this.voice = null;
+    this.pending = null;
   }
+
   connect(ctx, master) {
     this.ctx = ctx;
     this.out = ctx.createGain();
     this.out.gain.value = this.level;
     this.out.connect(master);
-    this.start();
+    this.prepare();
   }
-  async start() {
+
+  async prepare() {
     if (!this.ctx || !this.level || this.status !== "locked") return;
     this.status = "loading";
     try {
-      const ctx = this.ctx;
-      const tracks = await Promise.all(
-        parts.map(async (name) => {
-          const res = await fetch(
-            new URL(
-              "../assets/music/" + name + ".ogg?rev=" + BUILD,
+      const files = [...new Set(Object.values(cues).map((c) => c.file))];
+      this.tracks = new Map(
+        await Promise.all(
+          files.map(async (file) => {
+            const url = new URL(
+              "../assets/music/" + file + ".ogg?rev=" + BUILD,
               import.meta.url,
-            ),
-          );
-          if (!res.ok)
-            throw new Error("Score unavailable: " + name + " " + res.status);
-          return ctx.decodeAudioData(await res.arrayBuffer());
-        }),
+            );
+            const response = await fetch(url);
+            if (!response.ok) throw new Error(file + " " + response.status);
+            return [
+              file,
+              await this.ctx.decodeAudioData(await response.arrayBuffer()),
+            ];
+          }),
+        ),
       );
-      const when = ctx.currentTime + 0.09;
-      this.startAt = when;
-      this.mixer = tracks.slice(0, 3).map((buffer, index) => {
-        const signal = ctx.createBufferSource(),
-          bus = ctx.createGain();
-        signal.buffer = buffer;
-        signal.loop = true;
-        signal.loopEnd = 60;
-        signal.connect(bus);
-        bus.connect(this.out);
-        bus.gain.value = score[this.cue][index];
-        signal.start(when);
-        return bus.gain;
-      });
-      this.codas = { arrival: tracks[3], adrift: tracks[4] };
-      this.status = "playing";
-      if (this.codas[this.cue]) this.coda(this.cue);
+      this.status = "ready";
+      const job = this.pending;
+      this.pending = null;
+      if (job && this.ctx.currentTime < job.expires) this.play(job.name);
     } catch (e) {
+      this.pending = null;
       this.status = "failed";
       console.warn("Northbound", e);
     }
   }
+
   volume(v) {
     this.level = clamp(v, 0, 1);
+    if (!this.level) this.stop();
     if (!this.out) return;
     this.out.gain.setTargetAtTime(this.level, this.ctx.currentTime, 0.045);
-    this.start();
+    this.prepare();
   }
-  coda(name) {
-    const sting = this.ctx.createBufferSource(),
-      bus = this.ctx.createGain();
-    sting.buffer = this.codas[name];
-    sting.connect(bus);
+
+  // Explicit title-screen audition. Merely unlocking audio must be silent.
+  start() {
+    if (this.director.phase !== "menu") return;
+    if (this.status === "failed") this.status = "locked";
+    this.play("preview");
+  }
+
+  stop() {
+    this.pending = null;
+    if (!this.voice) return;
+    const { source, bus } = this.voice;
+    const now = this.ctx.currentTime;
+    bus.gain.cancelScheduledValues(now);
+    bus.gain.setTargetAtTime(0, now, 0.037);
+    source.stop(now + 0.21);
+    this.voice = null;
+    this.status = "ready";
+    this.cue = "silence";
+  }
+
+  play(name) {
+    this.stop();
+    if (!this.level || !this.ctx || name === "silence") return;
+    const now = this.ctx.currentTime;
+    if (!this.tracks) {
+      // A late download must not replay a missed in-game event.
+      this.pending = { name, expires: name === "preview" ? Infinity : now + 1 };
+      this.prepare();
+      return;
+    }
+    const { file, offset = 0 } = cues[name];
+    const source = this.ctx.createBufferSource();
+    const bus = this.ctx.createGain();
+    source.buffer = this.tracks.get(file);
+    source.connect(bus);
     bus.connect(this.out);
-    sting.start(this.ctx.currentTime + 0.038);
-    this.ending = { sting, bus };
-  }
-  follow(g) {
-    const name = scoreCue(g);
-    if (name === this.cue) return;
+    source.onended = () => {
+      source.disconnect();
+      bus.disconnect();
+      // When a reversal cuts off a phrase the outgoing source ends later.
+      if (this.voice?.source !== source) return;
+      this.voice = null;
+      this.cue = "silence";
+      this.status = "ready";
+    };
+    const start = now + 0.018;
+    if (offset) {
+      bus.gain.setValueAtTime(0, start);
+      bus.gain.linearRampToValueAtTime(1, start + 0.043);
+    }
+    source.start(start, offset);
+    this.voice = { source, bus, start };
     this.cue = name;
-    if (!this.mixer) return;
-    const now = this.ctx.currentTime,
-      stop = !!this.codas[name];
-    if (this.ending) {
-      this.ending.bus.gain.setTargetAtTime(0, now, 0.082);
-      this.ending.sting.stop(now + 0.41);
-      this.ending = null;
-    }
-    if (stop) this.coda(name);
-    // A quiet stretch can breathe out slowly; pause, death and dense
-    // close action need space for the game sounds almost immediately.
-    const speed = stop
-      ? 0.062
-      : name === "contact"
-        ? 0.22
-        : name === "calm"
-          ? 1.67
-          : 0.581;
-    for (const [i, gain] of this.mixer.entries()) {
-      gain.cancelScheduledValues(now);
-      gain.setTargetAtTime(score[name][i], now, speed);
-    }
+    this.status = "playing";
   }
+
+  follow(g) {
+    if (g.paused) return;
+    const name = this.director.next(g);
+    if (name) this.play(name);
+  }
+
   get state() {
     return {
       cue: this.cue,
       level: this.level,
       status: this.status,
-      position: this.startAt
+      position: this.voice
         ? Math.round(
-            (Math.max(0, this.ctx.currentTime - this.startAt) % 60) * 10,
+            Math.max(0, this.ctx.currentTime - this.voice.start) * 10,
           ) / 10
         : 0,
     };

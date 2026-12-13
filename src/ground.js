@@ -1,6 +1,6 @@
-import { highway } from "./theatre.js?rev=20261213-r5";
-import { maps, canvasMap, srgb } from "./art.js?rev=20261213-r5";
-import { rng, clamp, lerp, terrainHeight } from "./core.js?rev=20261213-r5";
+import { highway } from "./theatre.js?rev=20261213-r6";
+import { maps, canvasMap, srgb } from "./art.js?rev=20261213-r6";
+import { rng, clamp, lerp, terrainHeight } from "./core.js?rev=20261213-r6";
 const T = window.THREE;
 const W = 704,
   D = 704;

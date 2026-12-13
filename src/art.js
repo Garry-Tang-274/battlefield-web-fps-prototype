@@ -1,12 +1,13 @@
-import { BUILD } from "./config.js?rev=20261213-r5";
-import { rng } from "./core.js?rev=20261213-r5";
-import { FLEET } from "./vehicles.js?rev=20261213-r5";
+import { BUILD } from "./config.js?rev=20261213-r6";
+import { rng } from "./core.js?rev=20261213-r6";
+import { FLEET } from "./vehicles.js?rev=20261213-r6";
 
 const T = globalThis.THREE;
 export const loadout = ["ar", "vx", "m12", "s82", "p17"];
+export const fieldGear = [...loadout, "rift"];
 const transports = Object.keys(FLEET);
 const gear = [
-  ...loadout,
+  ...fieldGear,
   "gloves",
   "lead",
   "operator",
@@ -126,7 +127,7 @@ export async function loadArt(progress) {
         if (["lead", "operator", "gloves", "swift"].includes(key) && textile)
           a.userData.livery = "operator";
         if (
-          loadout.includes(key) &&
+          fieldGear.includes(key) &&
           ["polymer", "paint", "alloy"].includes(kind)
         )
           a.userData.livery = key;

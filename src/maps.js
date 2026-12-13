@@ -1,4 +1,4 @@
-import { POINTS } from "./config.js?rev=20261213-r5";
+import { POINTS } from "./config.js?rev=20261213-r6";
 
 export const MAPS = {
   breakwater: {

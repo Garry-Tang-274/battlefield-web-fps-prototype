@@ -1,4 +1,4 @@
-import { maps, rainfall } from "./art.js?rev=20261213-r5";
+import { maps, rainfall } from "./art.js?rev=20261213-r6";
 
 const T = window.THREE;
 // [half width, bottom y, bottom z, top y, top z] in the cockpit's local
@@ -9,6 +9,10 @@ const panes = {
   ray: [0.857, -0.312, -1.105, 0.405, -0.81],
   osprey: [0.966, -0.318, -1.137, 0.591, -0.832],
   petrel: [0.803, 1.198, -2.115, 2.166, -1.648],
+  commandDeck: [1.116, -0.338, -1.066, 0.489, -0.764],
+  flightDeck: [0.904, -0.348, -1.066, 0.664, -0.764],
+  scopeDeck: [1.02, -0.407, -1.066, 0.536, -0.764],
+  jetDeck: [1.06, -0.384, -1.048, 0.731, -0.622],
 };
 
 // Droplets stay on the inclined glass, never the screen. Both blade passes
@@ -49,6 +53,25 @@ const glass = `
   }
 `;
 
+// The arch has no wiper. Forward speed carries fine beads up the bubble;
+// the centre stays clearer than the thick curved frame at the edges.
+const bubble = `
+  uniform sampler2D beads;
+  uniform float t,wet;
+  uniform vec2 span;
+  varying vec2 local;
+  void main(){
+    vec2 p=vec2(local.x*2.-1.,local.y)*span;
+    p.x*=1.1-.239*p.y;
+    vec3 drop=texture2D(beads,p*vec2(1.04,.635)-vec2(0.,t)).rgb;
+    float alpha=wet*drop.b*(.17+abs(p.x)*.37);
+    float edge=length(vec2(local.x*2.-1.,(local.y-.19)*1.26));
+    float glint=dot(drop.rg-.5,vec2(.68,1.));
+    vec3 colour=mix(vec3(.046,.13,.17),vec3(.79,.92,1.),smoothstep(-.16,.12,glint));
+    gl_FragColor=vec4(colour,alpha*(1.-smoothstep(.907,1.,edge)));
+  }
+`;
+
 const cabinMaterials = new WeakMap();
 function shelter(m) {
   if (!m.isMesh || !m.material.normalMap) return;
@@ -71,6 +94,7 @@ export function windscreen(parent, key) {
   const [w, low, front, high, back] = panes[key];
   const h = Math.hypot(high - low, back - front);
   const clock = { value: 0 };
+  const jet = key === "jetDeck";
   const pane = new T.Mesh(
     new T.PlaneGeometry(w * 2, h),
     new T.ShaderMaterial({
@@ -86,7 +110,7 @@ export function windscreen(parent, key) {
         local=uv;
         gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       }`,
-      fragmentShader: glass,
+      fragmentShader: jet ? bubble : glass,
       transparent: true,
       depthWrite: false,
       toneMapped: false,
@@ -97,8 +121,14 @@ export function windscreen(parent, key) {
   pane.renderOrder = 6;
   pane.visible = false;
   parent.add(pane);
-  return (t) => {
+  let last = 0;
+  return (t, speed = 0) => {
     pane.visible = rainfall.value > 0.002;
-    clock.value = t;
+    clock.value = jet
+      ? (clock.value +
+          Math.max(0, Math.min(0.1, t - last)) * (speed * 0.016 - 0.09)) %
+        1
+      : t;
+    last = t;
   };
 }

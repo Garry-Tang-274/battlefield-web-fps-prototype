@@ -1,5 +1,5 @@
-import { clamp } from "./core.js?rev=20261213-r5";
-import { sides } from "./scenery.js?rev=20261213-r5";
+import { clamp } from "./core.js?rev=20261213-r6";
+import { sides } from "./scenery.js?rev=20261213-r6";
 
 const T = window.THREE;
 // Keep glTF's quantized payload and dequantization transform. One instance
@@ -119,19 +119,24 @@ export function sixWheeler(g) {
   };
 }
 
-export function crawler(g) {
-  const count = 64;
+export function crawler(g, heavy = false) {
+  const count = heavy ? 76 : 64;
+  const span = heavy ? 1.381 : 1.166;
+  const rollers = heavy ? 8 : 7;
   const shoes = repeatPart(g, "trackLink", count * 2);
-  const hubs = repeatPart(g, "roller", 14);
-  const end = 2.223,
-    r = 0.422,
+  const hubs = repeatPart(g, "roller", rollers * 2);
+  const end = heavy ? 2.57 : 2.223,
+    r = heavy ? 0.478 : 0.422,
+    center = heavy ? 0.539 : 0.463,
+    hubHeight = heavy ? 0.463 : 0.458,
+    rollerRadius = heavy ? 0.351 : 0.362,
     arc = Math.PI * r;
   const circumference = 4 * end + 2 * arc,
     spacing = circumference / count;
   const phases = [0, 0];
   let yaw = 0;
   return {
-    contactPatch: sides.map((s) => ({ x: s * 1.166, z: end })),
+    contactPatch: sides.map((s) => ({ x: s * span, z: end })),
     animate(j, dt) {
       const angle = dt ? j.yaw - yaw : 0;
       const turn = Math.atan2(Math.sin(angle), Math.cos(angle));
@@ -140,7 +145,7 @@ export function crawler(g) {
       let i = 0,
         b = 0;
       for (let lane = 0; lane < 2; lane++) {
-        const x = 1.166 * sides[lane];
+        const x = span * sides[lane];
         // Inside and outside runs travel different distances. A stationary
         // pivot counter-rotates them without advancing the hull.
         const pass = dt ? phases[lane] + j.speed * dt + turn * x : 0;
@@ -166,15 +171,15 @@ export function crawler(g) {
             y = -r * Math.cos(a);
             z = -end - r * Math.sin(a);
           }
-          shoes.set(i++, x, 0.463 + y, z, a);
+          shoes.set(i++, x, center + y, z, a);
         }
-        for (let k = -3; k <= 3; k++)
+        for (let k = 0; k < rollers; k++)
           hubs.set(
             b++,
             x,
-            0.458,
-            k * (end / 3),
-            (sides[lane] * pass) / 0.362,
+            hubHeight,
+            end * ((2 * k) / (rollers - 1) - 1),
+            (sides[lane] * pass) / rollerRadius,
             x > 0 ? Math.PI : 0,
           );
       }

@@ -1,7 +1,7 @@
-import { model, canvasMap, srgb } from "./art.js?rev=20261213-r5";
-import { contact } from "./ground.js?rev=20261213-r5";
-import { box, clamp, surfaceHeight } from "./core.js?rev=20261213-r5";
-import { FLEET, drivetrain } from "./vehicles.js?rev=20261213-r5";
+import { model, canvasMap, srgb } from "./art.js?rev=20261213-r6";
+import { contact } from "./ground.js?rev=20261213-r6";
+import { box, clamp, surfaceHeight } from "./core.js?rev=20261213-r6";
+import { FLEET, drivetrain } from "./vehicles.js?rev=20261213-r6";
 import {
   group,
   lamp,
@@ -10,13 +10,15 @@ import {
   half,
   beam,
   material,
-} from "./scenery.js?rev=20261213-r5";
+} from "./scenery.js?rev=20261213-r6";
 import {
   trailBike,
   sixWheeler,
   crawler,
-} from "./running-gear.js?rev=20261213-r5";
-import { windscreen } from "./windscreen.js?rev=20261213-r5";
+} from "./running-gear.js?rev=20261213-r6";
+import { windscreen } from "./windscreen.js?rev=20261213-r6";
+import { commandView } from "./command-view.js?rev=20261213-r6";
+import { peregrineView } from "./peregrine-view.js?rev=20261213-r6";
 
 const T = window.THREE;
 const full = Math.PI * 2;
@@ -41,7 +43,7 @@ function landingMark(scene, chassis) {
     c.font = "bold 26px Arial";
     c.fillText(chassis.code, 0, 145);
   });
-  const width = chassis.tilt ? 15.9 : 10.2;
+  const width = chassis.tilt ? 15.9 : chassis.combat ? 12.6 : 10.2;
   const mesh = new T.Mesh(
     new T.PlaneGeometry(width, width),
     new T.MeshBasicMaterial({
@@ -618,9 +620,11 @@ function makeRide(scene, key, team = 0) {
     0.021,
     0.82,
   );
-  const pad = chassis.air ? landingMark(scene, chassis) : null;
+  const pad =
+    chassis.air && !chassis.jet && !team ? landingMark(scene, chassis) : null;
   const distant = g.getObjectByName("distant_" + key);
-  const cutoff = chassis.tilt ? 163 : 49 + chassis.halfLength * 11;
+  const cutoff =
+    chassis.tilt || chassis.jet ? 163 : 49 + chassis.halfLength * 11;
   if (distant) {
     // The lower-cost assembly lives beside the showcase, so inspecting
     // a previously distant or disabled vehicle always gets full geometry.
@@ -628,19 +632,40 @@ function makeRide(scene, key, team = 0) {
     scene.add(distant);
     distant.visible = false;
   }
-  const parts = views[key] ? views[key](g) : bridgeView(g, key, team);
+  const parts = chassis.jet
+    ? peregrineView(g, distant, chassis)
+    : chassis.combat
+      ? commandView(g, distant, chassis, team, rotorDisc)
+      : views[key]
+        ? views[key](g)
+        : bridgeView(g, key, team);
   if (team) {
     g.convoy = true;
     const bands = new Map();
-    const teamColor = srgb(team === 1 ? 0x50afbc : 0xe18666);
     function identify(m) {
       if (!m.isMesh || m.material.name !== "paint") return;
       const src = m.material;
       if (!bands.has(src)) {
         const mat = src.clone();
-        mat.onBeforeCompile = src.onBeforeCompile;
-        mat.customProgramCacheKey = src.customProgramCacheKey;
-        mat.color.lerp(teamColor, 0.621);
+        // Multiplying a baked red airframe by teal made both crews look
+        // almost black. Preserve the baked shading, then apply team paint.
+        mat.color.setRGB(
+          ...(team === 1 ? [0.36, 1.29, 1.49] : [2.07, 0.72, 0.41]),
+        );
+        mat.onBeforeCompile = (shader) => {
+          src.onBeforeCompile(shader);
+          shader.vertexShader = shader.vertexShader.replace(
+            "#include <color_vertex>",
+            `
+            #include <color_vertex>
+            #ifdef USE_COLOR
+              float shade = dot(vColor.rgb,vec3(.25,.58,.17));
+              vColor.rgb = mix(vColor.rgb,vec3(shade),.85);
+            #endif
+          `,
+          );
+        };
+        mat.customProgramCacheKey = () => src.customProgramCacheKey() + "-team";
         bands.set(src, mat);
       }
       m.material = bands.get(src);
@@ -667,6 +692,11 @@ function makeRide(scene, key, team = 0) {
         z,
         y: surfaceHeight(x, z),
         yaw,
+        crewSeat: 0,
+        orbit: null,
+        holdPosition: false,
+        aimYaw: yaw,
+        aimPitch: 0,
         speed: 0,
         health: chassis.health,
         braking: false,
@@ -706,6 +736,7 @@ function makeRide(scene, key, team = 0) {
         if (far) {
           distant.position.copy(g.position);
           distant.quaternion.copy(g.quaternion);
+          parts.far?.(this, time, dt);
           ground.visible = false;
           return;
         }
@@ -782,7 +813,8 @@ export function createFleet(scene, jeep, staticWalls) {
   for (const id of Object.keys(FLEET))
     if (id !== "scout") fleet.push(makeRide(scene, id));
   for (const team of [1, -1])
-    for (const id of ["bison", "atlas"]) fleet.push(makeRide(scene, id, team));
+    for (const id of ["bison", "atlas", "orca", "kite"])
+      fleet.push(makeRide(scene, id, team));
   const mobile = fleet.map((j) => j.collider);
   const obstacles = staticWalls.concat(mobile);
   for (const j of fleet)

@@ -1,6 +1,6 @@
-import { canvasMap } from "./art.js?rev=20261213-r5";
-import { WATER } from "./theatre.js?rev=20261213-r5";
-import { rng, surfaceHeight } from "./core.js?rev=20261213-r5";
+import { canvasMap } from "./art.js?rev=20261213-r6";
+import { WATER } from "./theatre.js?rev=20261213-r6";
+import { rng, surfaceHeight } from "./core.js?rev=20261213-r6";
 
 const T = window.THREE;
 

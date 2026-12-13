@@ -1,15 +1,22 @@
-import { chartSpan } from "./theatre.js?rev=20261213-r5";
-import { clamp, distance } from "./core.js?rev=20261213-r5";
-import { activePoint, home, isRange } from "./modes.js?rev=20261213-r5";
-import { aidEnabled, canRevive } from "./rescue.js?rev=20261213-r5";
-import { spawnFocus } from "./tactics.js?rev=20261213-r5";
-import { missionTarget } from "./match-ui.js?rev=20261213-r5";
-import { AIRFIELD, mobilePost } from "./transport.js?rev=20261213-r5";
+import { chartSpan } from "./theatre.js?rev=20261213-r6";
+import { clamp, distance } from "./core.js?rev=20261213-r6";
+import { activePoint, home, isRange, LINES } from "./modes.js?rev=20261213-r6";
+import { aidEnabled, canRevive } from "./rescue.js?rev=20261213-r6";
+import { laneOf, spawnFocus } from "./tactics.js?rev=20261213-r6";
+import {
+  canDirect,
+  supportPost,
+  laneObjective,
+  commandPoint,
+} from "./squads.js?rev=20261213-r6";
+import { hasLanes, missionTarget } from "./match-ui.js?rev=20261213-r6";
+import { playerBase, mobilePost } from "./transport.js?rev=20261213-r6";
 
 const side = 224,
   center = side / 2,
   turn = 2 * Math.PI;
 const ally = "#9be4ca",
+  squad = "#c2ff89",
   enemy = "#ff967c",
   gold = "#f4cf8c",
   ink = "#071a20";
@@ -58,9 +65,109 @@ function bearing(c, g, view) {
   c.restore();
 }
 
-function routes(c, g, { x, z, overview }) {
+function laneHeadings(c, g, { x }) {
+  // Count people where they are, not where their squad is heading.
+  const count = [0, 0, 0];
+  for (const b of g.bots) {
+    if (b.team === 1 && (b.alive || b.passenger)) count[laneOf(b) + 1]++;
+  }
+  if (!g.player.dead) count[laneOf(g.player) + 1]++;
+  for (let col = 0; col < 3; col++) {
+    const chosen = col === g.axis + 1;
+    const px = x((col - 1) * 220);
+    c.fillStyle = "#0c1f29dd";
+    c.fillRect(px - 19, 13, 38, 8);
+    if (chosen) {
+      c.fillStyle = gold;
+      c.fillRect(px - 19, 13, 26, 8);
+    }
+    c.fillStyle = chosen ? ink : "#e9ede4";
+    c.font = 'bold 5px Arial,"Microsoft YaHei",sans-serif';
+    c.fillText(["西 WEST", "中 MID", "东 EAST"][col], px - 6, 18.8);
+    c.fillStyle = ally;
+    c.fillText(String(count[col]), px + 13, 18.8);
+    if (canDirect(g)) {
+      const lane = col - 1;
+      const selected = g.columns.relief?.lane === lane;
+      const q = supportPost(g, lane);
+      c.fillStyle = selected ? "#ffad66" : "#193338ed";
+      c.fillRect(px - 19, 21, 38, 7.3);
+      c.fillStyle = selected ? ink : "#ffc784";
+      c.fillText(col + 1 + "　→　" + q.id, px, 26.6);
+    }
+  }
+}
+
+// All three islands contest the same line. Each column is a geographic lane,
+// not a letter sequence: the two theatres swap some east and west flags.
+function lines(c, g, { x, z }) {
+  const rows = Array.from({ length: LINES }, () => []);
+  for (const q of g.world.points) rows[q.band][laneOf(q) + 1] = q;
+  c.save();
+  for (const [i, row] of rows.entries()) {
+    const live = i === g.stage;
+    const color = live ? gold : i < g.stage ? tint(g.attack) : "#becdd1";
+    c.beginPath();
+    c.moveTo(11, z(row[0].z));
+    for (const q of row) c.lineTo(x(q.x), z(q.z));
+    c.lineTo(side - 11, z(row[2].z));
+    c.setLineDash(live ? [] : [3, 2]);
+    if (live) {
+      c.strokeStyle = color + "30";
+      c.lineWidth = 17;
+      c.stroke();
+    }
+    c.lineWidth = live ? 1 : 0.6;
+    c.strokeStyle = color + (live ? "dc" : "62");
+    c.stroke();
+    c.fillStyle = color;
+    c.font = "bold 5.5px Arial";
+    c.fillText("I".repeat(i + 1), 13, z(row[0].z) - 3);
+  }
+  for (let col = 0; col < 3; col++) {
+    const chosen = col === g.axis + 1;
+    for (const [i, row] of rows.entries()) {
+      const q = row[col];
+      const before = rows[i - 1]?.[col];
+      const sx = before ? x(before.x) : x(q.x);
+      const sz = before ? z(before.z) : z(q.z) + 39;
+      const dx = x(q.x) - sx,
+        dz = z(q.z) - sz;
+      const len = Math.hypot(dx, dz);
+      c.save();
+      c.translate(sx, sz);
+      c.rotate(Math.atan2(dx, -dz));
+      const live = i === g.stage;
+      c.strokeStyle = (chosen ? gold : tint(g.attack)) + (live ? "ec" : "68");
+      c.lineWidth = chosen ? 1.3 : 0.8;
+      c.setLineDash([3, 2]);
+      c.beginPath();
+      c.moveTo(0, -7);
+      c.lineTo(0, -len + 8);
+      c.stroke();
+      if (live && len > 32) {
+        c.setLineDash([]);
+        c.translate(0, -len * 0.4);
+        c.beginPath();
+        for (const y of [0, 4]) {
+          c.moveTo(-3, y + 2);
+          c.lineTo(0, y - 1);
+          c.lineTo(3, y + 2);
+        }
+        c.stroke();
+      }
+      c.restore();
+    }
+  }
+  c.restore();
+}
+
+function routes(c, g, view) {
+  const { x, z, overview } = view;
   const points = g.world.points,
-    front = g.mode === "breakthrough" && g.stage < points.length;
+    front = !g.front && g.mode === "breakthrough" && g.stage < points.length;
+  if (overview && hasLanes(g.mode, g.teamSize)) laneHeadings(c, g, view);
+  if (overview && g.front) lines(c, g, view);
   if (front) {
     c.save();
     c.setLineDash([3, 2]);
@@ -74,7 +181,7 @@ function routes(c, g, { x, z, overview }) {
   for (const team of [1, -1]) {
     c.fillStyle = c.strokeStyle = tint(team);
     if (g.teamSize > 6) {
-      const pos = z(AIRFIELD.z * team);
+      const pos = z(playerBase(g).z * team);
       c.fillRect(x(0) - 5, pos - 1, 10, 2);
       c.fillRect(x(0) - 1, pos - 3, 2, 6);
     }
@@ -95,16 +202,47 @@ function routes(c, g, { x, z, overview }) {
   }
 }
 
-function objectives(c, g, { x, z, overview }) {
+function objectives(c, g, { x, z, overview, local, scale }) {
   const compact = overview ? 6.2 : 9.3;
+  const focus = laneObjective(g);
   for (const point of g.world.points) {
     const px = x(point.x),
       pz = z(point.z);
-    if (px < -12 || px > side + 12 || pz < -12 || pz > side + 12) continue;
     const active = activePoint(g, point);
-    c.strokeStyle = tint(point.owner);
+    if (g.front && local && !active) continue;
+    const radius = (point.radius ?? 8) * scale;
+    if (
+      px < -radius ||
+      px > side + radius ||
+      pz < -radius ||
+      pz > side + radius
+    )
+      continue;
+    const passed = g.front && point.band < g.stage;
+    const chosen = point === focus;
+    const color =
+      g.front && !active
+        ? passed
+          ? tint(g.attack)
+          : "#c8d3cf"
+        : tint(point.owner);
+    if (local && active) {
+      disk(c, px, pz, radius);
+      c.fillStyle = color + "2b";
+      c.fill();
+      c.strokeStyle = color + "b0";
+      c.lineWidth = 1.2;
+      c.stroke();
+    }
+    if (chosen) {
+      disk(c, px, pz, compact + 2.4);
+      c.strokeStyle = gold;
+      c.lineWidth = 1;
+      c.stroke();
+    }
+    c.strokeStyle = color;
     c.lineWidth = g.mode === "breakthrough" && active ? 1.6 : 1;
-    c.globalAlpha = active ? 1 : 0.56;
+    c.globalAlpha = active ? 1 : 0.72;
     disk(c, px, pz, compact);
     c.fillStyle = "#071a20de";
     c.fill();
@@ -112,14 +250,26 @@ function objectives(c, g, { x, z, overview }) {
     c.fillStyle = c.strokeStyle;
     c.font = overview ? "bold 7px Arial" : "bold 9px Arial";
     c.fillText(point.id, px, pz + (overview ? 2.4 : 3));
-    if (overview) {
-      const label = point.name + " / " + point.en;
+    if (overview && (!g.front || active || laneOf(point) === 0)) {
+      const label =
+        g.front && !active
+          ? passed
+            ? "已突破 / TAKEN"
+            : "未开放 / LOCKED"
+          : point.name + " / " + point.en;
       c.font = '500 4.6px Arial,"Microsoft YaHei",sans-serif';
       const w = c.measureText(label).width + 4;
+      // Keep the approach clear for moving squads and the player's arrow.
+      const above = g.front
+        ? active &&
+          g.attack === 1 &&
+          (point.band < LINES - 1 || laneOf(point) !== 0)
+        : chosen && g.player.z > point.z;
+      const top = pz + (above ? -15.7 : 8.5);
       c.fillStyle = "#06171be0";
-      c.fillRect(px - w * 0.5, pz + 7.7, w, 7.2);
-      c.fillStyle = "#eef4e9";
-      c.fillText(label, px, pz + 13);
+      c.fillRect(px - w * 0.5, top, w, 7.2);
+      c.fillStyle = chosen ? gold : "#eef4e9";
+      c.fillText(label, px, top + 5.3);
     }
     c.globalAlpha = 1;
   }
@@ -137,8 +287,29 @@ function contacts(c, g, { x, z, overview }) {
       c.fillText("+", px, pz + (overview ? 2 : 3));
     }
     if (!b.alive || (b.team === -1 && g.time - b.lastFired > 2.2)) continue;
-    c.fillStyle = tint(b.team);
-    disk(c, px, pz, overview ? 1 : b.team === 1 ? 2 : 2.8);
+    const wing = b.team === 1 && g.teamSize > 6 && b.squad === 0;
+    const relief =
+      b.team === 1 && g.columns?.relief && b.squad === g.columns.relief.squad;
+    c.fillStyle = wing ? squad : relief ? "#ffad66" : tint(b.team);
+    disk(
+      c,
+      px,
+      pz,
+      wing || relief
+        ? overview
+          ? 1.8
+          : 3.4
+        : overview
+          ? 1.2
+          : b.team === 1
+            ? 2
+            : 2.8,
+    );
+    if (wing || relief) {
+      c.strokeStyle = ink;
+      c.lineWidth = 1;
+      c.stroke();
+    }
     c.fill();
   }
 }
@@ -150,7 +321,14 @@ function vehicles(c, g, { x, z, overview }) {
     const px = x(j.x),
       pz = z(j.z);
     if (px < -12 || px > side + 12 || pz < -12 || pz > side + 12) continue;
-    if (j.ai && j.team === -1 && distance(g.player, j) > 55) continue;
+    if (
+      j.ai &&
+      !j.dummy &&
+      j.team === -1 &&
+      distance(g.player, j) > 55 &&
+      g.time - (j.lastFired ?? -10) > 3
+    )
+      continue;
     c.save();
     c.translate(px, pz);
     c.rotate(-j.yaw);
@@ -169,7 +347,23 @@ function vehicles(c, g, { x, z, overview }) {
     } else {
       if (overview) c.scale(0.55, 0.55);
       c.fillStyle = j.ai ? tint(j.team) : j.returning ? "#a4aaa9" : gold;
-      if (j.chassis.air) {
+      if (j.chassis.jet) {
+        c.beginPath();
+        c.moveTo(0, -8);
+        c.lineTo(-7, 4);
+        c.lineTo(0, 2);
+        c.lineTo(7, 4);
+        c.closePath();
+        c.fill();
+        c.fillRect(-3, 4, 6, 1.5);
+      } else if (j.chassis.combat) {
+        c.fillRect(-4, -3.4, 8, 6.8);
+        if (j.chassis.air) {
+          c.fillRect(-7, -1.3, 14, 2.6);
+          c.fillRect(-1, 2, 2, 5.5);
+        } else c.fillRect(-1, -8, 2, 8);
+        c.fillStyle = ink;
+      } else if (j.chassis.air) {
         c.fillRect(-5, -0.6, 10, 1.2);
         c.fillRect(-0.6, -4, 1.2, 10);
         c.fillRect(-2, 4, 4, 1);
@@ -217,10 +411,11 @@ function signals(c, g, { x, z, local }) {
     c.strokeRect(-3.5, -3.5, 7, 7);
     c.restore();
   }
-  if (g.order) {
+  const mark = commandPoint(g);
+  if (mark) {
     c.lineWidth = 1.5;
     c.strokeStyle = "#bcffae";
-    disk(c, x(g.order.x), z(g.order.z), 4 + Math.sin(g.time * 4));
+    disk(c, x(mark.x), z(mark.z), 4 + Math.sin(g.time * 4));
     c.stroke();
   }
   // On a cropped map the current task can be hundreds of metres away.
@@ -241,7 +436,7 @@ function signals(c, g, { x, z, local }) {
       px + dx * t,
       pz + dz * t,
       Math.atan2(-dx, -dz),
-      q === g.order ? "#bcffae" : gold,
+      q === mark ? "#bcffae" : gold,
     );
 }
 
@@ -297,6 +492,7 @@ export function drawChart(c, chart, g, expanded) {
     z: (v) => (v - cz) * scale + center,
     overview,
     local,
+    scale,
   };
   const { x, z } = view,
     density = chart.width / (2 * mapSpan);

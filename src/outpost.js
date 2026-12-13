@@ -1,4 +1,4 @@
-import { noise } from "./ground.js?rev=20261213-r5";
+import { noise } from "./ground.js?rev=20261213-r6";
 import {
   group,
   material,
@@ -11,9 +11,9 @@ import {
   lamp,
   sides,
   half,
-} from "./scenery.js?rev=20261213-r5";
-import { tile, canvasMap } from "./art.js?rev=20261213-r5";
-import { rng } from "./core.js?rev=20261213-r5";
+} from "./scenery.js?rev=20261213-r6";
+import { tile, canvasMap } from "./art.js?rev=20261213-r6";
+import { rng } from "./core.js?rev=20261213-r6";
 
 const T = window.THREE;
 const steel = 0x555952,
@@ -230,6 +230,18 @@ export function freight(parent, x, z, w, d, color, id) {
   }
 }
 
+// The central port uses letters in close operations and building numbers
+// on the full chain. The relay remains an objective, but changes from B to D.
+function siteSign(parent, close, wide, ...shape) {
+  if (close === wide) return sign(parent, close, ...shape);
+  for (const large of [false, true]) {
+    const plate = sign(parent, large ? wide : close, ...shape);
+    plate.userData.dynamic = true;
+    plate.userData.largeField = large;
+    plate.visible = !large;
+  }
+}
+
 export function station(
   parent,
   x,
@@ -341,9 +353,10 @@ export function station(
       "#1e2222",
       "#e9ae48",
     ).rotation.z = Math.PI;
-    sign(
+    siteSign(
       front,
       s === -1 ? marker : "AF",
+      s === -1 ? (hangar ? "03" : "01") : "AF",
       offset,
       3.207,
       0.046,
@@ -479,7 +492,18 @@ export function relay(parent) {
       const q = group(p, 0, y, 0, a * half);
       fence(q, [-1.56, 1.56], [1.56, 1.56], 0, 0.97);
       if (y === 7.22)
-        sign(q, "B   /   RELAY", 0, -0.33, 1.68, 2.35, 0.66, 0, "#943f26");
+        siteSign(
+          q,
+          "B   /   RELAY",
+          "D   /   RELAY",
+          0,
+          -0.33,
+          1.68,
+          2.35,
+          0.66,
+          0,
+          "#943f26",
+        );
     }
   }
   for (const s of sides) {

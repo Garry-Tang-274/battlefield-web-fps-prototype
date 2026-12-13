@@ -1,5 +1,5 @@
-import { circleFree, distance, lineOfSight } from "./core.js?rev=20261213-r5";
-import { carries } from "./modes.js?rev=20261213-r5";
+import { circleFree, distance, lineOfSight } from "./core.js?rev=20261213-r6";
+import { carries } from "./modes.js?rev=20261213-r6";
 
 export const AID_SECONDS = 1.65;
 export const aidEnabled = (g) =>
@@ -7,9 +7,14 @@ export const aidEnabled = (g) =>
 export function aidState() {
   return { rescuing: null, aid: 0, revived: false, medic: null, aidUntil: 0 };
 }
-export function canRevive(b) {
+export function canRevive(b, team = 1) {
   return (
-    b.team === 1 && !b.alive && !b.revived && b.respawn > 0 && b.fallTime > 0.48
+    b.team === team &&
+    !b.alive &&
+    !b.passenger &&
+    !b.revived &&
+    b.respawn > 0 &&
+    b.fallTime > 0.48
   );
 }
 function inReach(from, to, walls) {
@@ -72,6 +77,14 @@ export function tendAlly(g, walls, holding, dt) {
   b.respawn = Math.max(0.2, b.respawn);
   if (p.aid < AID_SECONDS) return null;
   stopAid(p);
+  g.stats.revives++;
+  g.stats.score += 120;
+  return recover(g, b);
+}
+
+function recover(g, b) {
+  releaseRescue(b);
+  if (b.helper) releaseRescue(b.helper);
   Object.assign(b, {
     alive: true,
     revived: true,
@@ -88,10 +101,101 @@ export function tendAlly(g, walls, holding, dt) {
     underFire: 0,
     reaction: 0.22,
     burstPause: 0.3,
+    coverDest: null,
+    recalled: null,
+    duck: 0,
+    stalled: 0,
+    assisting: null,
+    assistTime: 0,
   });
-  g.stats.revives++;
-  g.stats.score += 120;
   return b;
+}
+
+export function releaseRescue(b) {
+  if (!b.assisting) return;
+  if (b.assisting.helper === b) b.assisting.helper = null;
+  b.assisting = null;
+  b.assistTime = 0;
+  b.navTime = 0;
+}
+
+// Each casualty can have one helper. Look locally, favour the same
+// squad and never take a player-assisted revival away from the player.
+export function findRescues(g) {
+  const staff = g.columns;
+  if (!staff || !aidEnabled(g) || g.time < staff.aidAt) return;
+  staff.aidAt = g.time + 0.62;
+  const p = g.player;
+  for (const fallen of g.bots) {
+    if (
+      fallen.helper ||
+      fallen === p.rescuing ||
+      !canRevive(fallen, fallen.team) ||
+      fallen.respawn < 2 ||
+      (fallen.team === 1 && !p.dead && distance(fallen, p) < 4.2)
+    )
+      continue;
+    let best = null,
+      cost = Infinity;
+    for (const b of g.bots) {
+      if (
+        b.team !== fallen.team ||
+        !b.alive ||
+        b.evade ||
+        b.assisting ||
+        b === p.medic ||
+        b.underFire > 0 ||
+        (b.team === 1 && b.squad === 0 && g.order) ||
+        carries(g, b)
+      )
+        continue;
+      const d = distance(fallen, b);
+      if (
+        d > 13 ||
+        d / 3.8 + AID_SECONDS > fallen.respawn ||
+        (b.target && d > 4.5)
+      )
+        continue;
+      const score = d + (b.squad === fallen.squad ? 0 : 5) + (b.target ? 8 : 0);
+      if (score < cost) {
+        best = b;
+        cost = score;
+      }
+    }
+    if (!best) continue;
+    best.assisting = fallen;
+    fallen.helper = best;
+    best.assistTime = best.navTime = best.coverTime = 0;
+    best.assistUntil = g.time + 5.5;
+  }
+}
+
+export function tendSquad(g, b, walls, dt) {
+  const down = b.assisting;
+  if (!down) return null;
+  const p = g.player;
+  if (
+    !b.alive ||
+    b.evade ||
+    !canRevive(down, b.team) ||
+    g.time > b.assistUntil ||
+    carries(g, b) ||
+    down === p.rescuing ||
+    b === p.medic ||
+    b.underFire > 0 ||
+    (b.team === 1 && b.squad === 0 && g.order)
+  ) {
+    releaseRescue(b);
+    return null;
+  }
+  if (!inReach(b, down, walls)) {
+    b.assistTime = 0;
+    return null;
+  }
+  b.assistTime += dt;
+  if (b.assistTime < AID_SECONDS) return null;
+  g.columns.saves++;
+  return recover(g, down);
 }
 
 // The player retains control of redeployment. An ally physically reaching the
@@ -108,6 +212,7 @@ export function callForAid(g, grounded) {
     d = distance(p, b);
   }
   if (!p.medic) return;
+  releaseRescue(p.medic);
   p.aidUntil = g.time + 8;
   p.medic.navTime = 0;
   p.medic.coverTime = 0;

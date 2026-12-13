@@ -8,10 +8,21 @@ import {
   isRange,
   newRound,
   FRONT_BONUS,
-} from "./modes.js?rev=20261213-r5";
-import { clamp, distance } from "./core.js?rev=20261213-r5";
-import { fieldLimit } from "./theatre.js?rev=20261213-r5";
-import { mobilePost } from "./transport.js?rev=20261213-r5";
+  HOLD_SECONDS,
+  LINES,
+} from "./modes.js?rev=20261213-r6";
+import { clamp, distance } from "./core.js?rev=20261213-r6";
+import { fieldLimit } from "./theatre.js?rev=20261213-r6";
+import {
+  playerBase,
+  mobilePost,
+  combatBay,
+} from "./transport.js?rev=20261213-r6";
+import {
+  linePoint,
+  laneObjective,
+  commandPoint,
+} from "./squads.js?rev=20261213-r6";
 
 const $ = (id) => document.getElementById(id);
 const visible = (id, v) => $(id).classList.toggle("hidden", !v);
@@ -32,16 +43,49 @@ const symbols = {
     '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/><path d="M12 0v6m0 12v6M0 12h6m12 0h6"/>',
 };
 
+const lanes = ["西路 / WEST", "中路 / MID", "东路 / EAST"];
+export const hasLanes = (mode, size) =>
+  size > 6 && ["breakthrough", "skirmish", "conquest"].includes(mode);
+const airfield = (g) =>
+  playerBase(g).z < 0 ? "北停机坪 / NORTH APRON" : "南停机坪 / SOUTH APRON";
+
 export function modePicker(ui) {
   const root = document.querySelector(".mode-switch");
   const sizes = document.querySelector(".size-options");
   ui.attack = 1;
+  ui.axis = 0;
   root.innerHTML = Object.entries(MODES)
     .map(([key, m]) => {
       const [zh, en] = m.title.split(" / ");
       return `<button type="button" class="mode" data-mode="${key}"><svg viewBox="0 0 24 24" aria-hidden="true">${symbols[key]}</svg><b>${zh}</b><small>${en}</small></button>`;
     })
     .join("");
+  function syncAxis() {
+    const enabled = hasLanes(ui.mode, ui.fieldSize);
+    visible("deploymentAxis", enabled);
+    if (!enabled) return;
+    const ride = ui.startVehicle;
+    const foot = !ride || ride === "foot";
+    const front = ui.mode === "breakthrough";
+    $("deploymentAxis").inert = $("startButton").disabled;
+    visible("lanes", foot);
+    write("axisLabel", foot ? "徒步部署 / ON FOOT" : "载具部署 / VEHICLE");
+    write(
+      "axisHint",
+      foot
+        ? "前线 / FRONT"
+        : (["orca", "kite"].includes(ride) && (!front || ui.attack === -1)) ||
+            (!front && ["scout", "mako", "petrel"].includes(ride))
+          ? "前线车位 / FORWARD BAY"
+          : airfield(ui),
+    );
+    for (const b of $("lanes").querySelectorAll("[data-axis]"))
+      b.setAttribute(
+        "aria-pressed",
+        String(Number(b.dataset.axis) === ui.axis),
+      );
+  }
+  $("kitVehicles").addEventListener("click", syncAxis);
   function refresh() {
     const id = ui.mode,
       m = MODES[id];
@@ -86,6 +130,7 @@ export function modePicker(ui) {
     );
     $("difficulty").disabled = solo;
     ui.refreshRide?.();
+    syncAxis();
     let [zh, en] = ui.attack === -1 && m.defend ? m.defend : m.copy;
     if (id === "conquest") {
       const count = large ? 7 : 3;
@@ -102,22 +147,31 @@ export function modePicker(ui) {
         round.goal +
         " · " +
         formatTime(round.remaining);
-    } else if (id === "breakthrough" && ui.attack === 1) {
-      const route = large ? "A → G" : "A → B → C";
-      zh = "按 " + route + " 推进，每突破一区增加 " + FRONT_BONUS + " 秒。";
-      en = "Take " + route + " · +" + FRONT_BONUS + " s per sector.";
+    } else if (id === "breakthrough" && large) {
+      const attack = ui.attack === 1;
+      zh = attack
+        ? "突破三道防线，每线同时守住任意两点 " + HOLD_SECONDS + " 秒。"
+        : "守住三道防线，别让敌军同时控制两点 " + HOLD_SECONDS + " 秒。";
+      en = attack
+        ? "Hold 2 of 3 for " +
+          HOLD_SECONDS +
+          " s · +" +
+          FRONT_BONUS +
+          " s per line."
+        : "Retake a point to break the " + HOLD_SECONDS + " s hold.";
     }
     const span = document.createElement("span");
     span.textContent = en;
     $("modeDescription").replaceChildren(zh, span);
   }
   for (const b of document.querySelectorAll(
-    "[data-mode],[data-role],[data-size]",
+    "[data-mode],[data-role],[data-size],[data-axis]",
   ))
     b.onclick = () => {
       if ($("startButton").disabled) return;
       const previous = ui.fieldSize;
       if (b.dataset.mode) ui.mode = b.dataset.mode;
+      else if (b.dataset.axis) ui.axis = Number(b.dataset.axis);
       else if (b.dataset.size) {
         if (b.getAttribute("aria-pressed") === "true") return;
         ui.teamSize = Number(b.dataset.size);
@@ -145,13 +199,15 @@ export function formatTime(t) {
 
 const base = home(1);
 export function missionTarget(g) {
+  const mark = commandPoint(g);
+  if (g.player.ride?.crewSeat && mark) return mark;
   if (g.signal) {
     if (carries(g, g.player)) return base;
     if (g.signal.delay <= 0 || g.signal.resetIn > 0) return g.signal;
   }
-  return (
-    g.order ?? (g.mode === "breakthrough" ? g.world.points[g.stage] : null)
-  );
+  if (mark) return mark;
+  if (g.mode === "breakthrough" && !g.front) return g.world.points[g.stage];
+  return laneObjective(g);
 }
 
 export function updateArrow(g) {
@@ -164,7 +220,7 @@ export function updateArrow(g) {
     !p.dead &&
     p.ads < 0.4 &&
     p.inspect < 0.1 &&
-    d > 5 &&
+    d > (q.radius ?? 5) &&
     Math.cos(angle) < 0.8;
   visible("bearingHint", on);
   if (on) {
@@ -175,32 +231,93 @@ export function updateArrow(g) {
         ? "接收区 / HOME"
         : q === g.signal
           ? "信标 / LINK"
-          : q === g.order
-            ? "集结 / RALLY"
-            : q.id) +
+          : q === p.ride?.orbit
+            ? "盘旋 / ORBIT"
+            : q === g.order
+              ? "集结 / RALLY"
+              : hasLanes(g.mode, g.teamSize)
+                ? lanes[g.axis + 1] + " · " + q.id
+                : q.id) +
       " · " +
       Math.round(d) +
       " m";
   }
 }
 
-export function missionHeader(g) {
+const lineCount = (g) => (g.front ? LINES : g.world.points.length);
+
+// A hold belongs to one defensive line. Do not report a reset when the
+// line advances, the match ends, or a new round starts.
+function holdLabel(g, state) {
+  const { hold, held } = g.front;
+  const attack = g.attack === 1;
+  if (state.stage !== g.stage) {
+    state.stage = g.stage;
+    state.resetUntil = 0;
+  } else if (state.holding && held < 2) state.resetUntil = g.time + 2.5;
+  state.holding = held >= 2;
+  const label = $("modeLabel");
+  label.style.setProperty(
+    "--held",
+    clamp(hold / HOLD_SECONDS, 0, 1) * 100 + "%",
+  );
+  label.classList.toggle("holding", state.holding);
+  if (g.stage === lineCount(g)) return "全线突破 / LINE BROKEN";
+  if (state.holding)
+    return (
+      (attack ? "守住 / HOLD　" : "夺回 / RETAKE　") +
+      Math.ceil(HOLD_SECONDS - hold) +
+      " s"
+    );
+  if (state.resetUntil > g.time)
+    return attack ? "计时中断 / HOLD LOST" : "已中断 / HOLD BROKEN";
+  return (
+    (attack ? "控两点 / HOLD 2 · " : "阻止双控 / DENY 2 · ") +
+    HOLD_SECONDS +
+    " s"
+  );
+}
+
+function captureText(g, q) {
+  if (q.contested) return "争夺中 / CONTESTED";
+  if (g.mode === "conquest")
+    return q.owner === 1 && q.progress >= 0.99
+      ? "已控制 / SECURED"
+      : "占领中 / CAPTURE";
+  if (g.front && q.owner === 1) return "坚守 / HOLD";
+  if (g.attack === 1) return "推进 / ADVANCE";
+  return g.front ? "夺回 / RETAKE" : "防守 / HOLD";
+}
+
+export function missionHeader(g, state = {}) {
   const { player: p, mode, stats, signal: s } = g;
   const m = MODES[mode],
     front = mode === "breakthrough",
     trial = mode === "challenge";
   const points = front || mode === "conquest";
-  const seconds = front && g.overtime ? g.grace : g.remaining;
+  const seconds =
+    front && g.overtime
+      ? g.front && g.grace >= 4
+        ? g.front.extra
+        : g.grace
+      : g.remaining;
   const header = document.querySelector(".match-header");
   header.classList.toggle("range", mode === "training");
   header.classList.toggle("extra-time", g.overtime);
+  header.classList.toggle("lines", !!g.front);
   write(
     "matchTime",
     mode === "training" ? "∞" : (g.overtime ? "OT " : "") + formatTime(seconds),
   );
   write(
     "modeLabel",
-    front ? (g.attack === 1 ? "进攻 / ATTACK" : "防守 / DEFEND") : m.title,
+    g.front
+      ? holdLabel(g, state)
+      : front
+        ? g.attack === 1
+          ? "进攻 / ATTACK"
+          : "防守 / DEFEND"
+        : m.title,
   );
   visible("pointBadges", points);
   visible("goalText", !points && mode !== "training");
@@ -230,11 +347,21 @@ export function missionHeader(g) {
     right = "敌军 / HOSTILE";
   if (front) {
     const attack = g.attack === 1;
-    limit = g.world.points.length;
+    limit = lineCount(g);
     blue = attack ? g.stage : limit - g.stage;
     red = limit - blue;
     left = attack ? "突破 / TAKEN" : "守住 / LEFT";
     right = attack ? "防线 / LEFT" : "突破 / TAKEN";
+    if (g.front) {
+      const held = g.front.held;
+      const offense = "进攻 / ATK　" + held + "/3";
+      const guarded = g.world.points.filter(
+        (q) => activePoint(g, q) && q.owner === -g.attack,
+      ).length;
+      const defense = "防守 / DEF　" + guarded + "/3";
+      write("blueHeld", attack ? offense : defense);
+      write("redHeld", attack ? defense : offense);
+    }
   } else if (trial) {
     left = "得分 / SCORE";
     right = "倒靶 / HITS";
@@ -253,32 +380,33 @@ export function missionHeader(g) {
     "%";
   let label = "",
     progress = 0;
+  const focus = laneObjective(g);
   if (points)
     for (const [i, q] of g.world.points.entries()) {
       const active = activePoint(g, q);
       const badge = $("badge" + q.id);
-      const classes =
+      let classes =
         "point-badge" +
         (q.owner === 1 ? " owned" : q.owner === -1 ? " enemy" : "") +
-        (q.contested ? " contested" : "") +
-        (front ? (active ? " current" : i > g.stage ? " locked" : "") : "");
+        (q.contested ? " contested" : "");
+      if (g.front && !active) classes += " hidden";
+      else if (front && active && (!g.front || q === focus))
+        classes += " current";
+      else if (front && !g.front && i > g.stage) classes += " locked";
       if (badge.className !== classes) badge.className = classes;
       const marker = $("marker" + q.id);
       marker.classList.toggle("owned", q.owner === 1);
       marker.classList.toggle("enemy", q.owner === -1);
-      const inZone = distance(p, q) < 8 && p.y < 3 && !p.para;
-      if (!active || (!inZone && !(front && q.pressure > 0))) continue;
-      const state = q.contested
-        ? "争夺中 / CONTESTED"
-        : front
-          ? g.attack === 1
-            ? "推进 / ADVANCE"
-            : "防守 / HOLD"
-          : q.owner === 1 && q.progress >= 0.99
-            ? "已控制 / SECURED"
-            : "占领中 / CAPTURE";
-      label = q.id + " · " + state + "　" + q.blue + " : " + q.red;
-      progress = front ? q.pressure : (q.progress + 1) * 0.5;
+      marker.classList.toggle("current", q === focus);
+      const inZone = distance(p, q) < (q.radius ?? 8) && p.y < 3 && !p.para;
+      const singlePush = front && !g.front && q.pressure > 0;
+      if (!active || (!inZone && !singlePush)) continue;
+      label = q.id + " · " + captureText(g, q) + "　" + q.blue + " : " + q.red;
+      progress = front
+        ? g.front && g.attack === -1
+          ? 1 - q.pressure
+          : q.pressure
+        : (q.progress + 1) * 0.5;
     }
   if (s && carries(g, p) && distance(p, base) < HOME_RADIUS) {
     label = "信标传输 / UPLOADING";
@@ -289,8 +417,9 @@ export function missionHeader(g) {
     write("captureLabel", label);
     $("captureBar").style.width = clamp(progress, 0, 1) * 100 + "%";
   }
-  visible("orderHint", !!g.order && !p.dead);
-  if (g.order)
+  const rally = !!g.order && !p.dead && !p.ride?.crewSeat;
+  visible("orderHint", rally);
+  if (rally)
     write(
       "orderHint",
       "T　集结 / RALLY　" +
@@ -299,32 +428,74 @@ export function missionHeader(g) {
     );
 }
 
-export function deployment(g) {
+export function deployment(g, opening = false) {
+  const bays = $("combatBays");
+  const showBays = g.teamSize > 6 && !isRange(g.mode);
+  if (opening || !showBays) bays.dataset.selected = "foot";
+  const pick = bays.dataset.selected || "foot";
+  visible("combatBays", showBays);
+  visible("footSpawn", pick === "foot");
+  visible("bayStatus", pick !== "foot");
+  let ready = pick === "foot";
+  if (showBays)
+    for (const b of bays.children) {
+      const id = b.dataset.bay;
+      const bay = combatBay(g, id);
+      const active = id === pick;
+      const label = id === "foot" ? "INFANTRY" : (bay?.status ?? "—");
+      if (b.lastElementChild.textContent !== label)
+        b.lastElementChild.textContent = label;
+      b.disabled = id !== "foot" && !bay?.vehicle;
+      b.setAttribute("aria-pressed", String(active));
+      if (active && !ready) {
+        ready = !!bay?.vehicle;
+        const v = bay?.vehicle;
+        write(
+          "bayStatus",
+          ready
+            ? v.chassis.name +
+                "　·　G " +
+                Math.floor(v.power.charge * 100) +
+                "%"
+            : "暂不可用 / UNAVAILABLE　·　" + label,
+        );
+      }
+    }
   const available =
     g.mode === "conquest"
       ? g.world.points.filter((q) => q.owner === 1 && !q.contested)
       : [];
   const select = $("spawnSelect");
   const post = !isRange(g.mode) && mobilePost(g),
-    front = g.teamSize > 6 && !isRange(g.mode);
+    front = g.teamSize > 6 && !isRange(g.mode),
+    routes = hasLanes(g.mode, g.teamSize);
   const signature =
     g.mode +
     g.teamSize +
+    (g.front ? ":" + g.stage : "") +
     (post ? "bison" : "") +
     available.map((q) => q.id).join("");
+  if (opening && routes) select.dataset.points = "";
   if (select.dataset.points !== signature) {
     const previous = select.dataset.points ? select.value : null;
     const label = isRange(g.mode)
       ? "靶场 / RANGE"
       : front
-        ? "南停机坪 / AIRFIELD"
+        ? airfield(g)
         : g.mode === "breakthrough"
           ? "前线 / FORWARD POST"
           : g.mode === "skirmish"
             ? "自动选点 / AUTO"
             : "联军基地 / ALLIED BASE";
     const choices = [];
-    if (front) choices.push(new Option("前线 / FORWARD POST", "front"));
+    if (routes) {
+      for (const [i, name] of lanes.entries()) {
+        const lane = i - 1;
+        const q = g.front && linePoint(g, lane);
+        const dest = q ? q.id + " · " + q.name : "前线 / FRONT";
+        choices.push(new Option(name + "　" + dest, "lane:" + lane));
+      }
+    } else if (front) choices.push(new Option("前线 / FORWARD POST", "front"));
     if (post) choices.push(new Option("野牛 · 机动部署 / BISON", "bison"));
     choices.push(
       new Option(label, "base"),
@@ -335,12 +506,15 @@ export function deployment(g) {
     select.replaceChildren(...choices);
     select.value = choices.some((option) => option.value === previous)
       ? previous
-      : front
-        ? "front"
-        : "base";
+      : routes
+        ? "lane:" + g.axis
+        : front
+          ? "front"
+          : "base";
     select.dataset.points = signature;
     select.disabled = choices.length === 1;
   }
+  return ready;
 }
 
 export function scoreDetail(g) {
@@ -352,6 +526,16 @@ export function scoreDetail(g) {
   if (g.mode === "breakthrough")
     return [Math.floor(s.objectiveTime) + " s", "据点内 / IN ZONE"];
   return [s.captures, "占领 / CAPTURES"];
+}
+// One line on Tab and in the debrief, only for the actions this player used.
+// Crew hits are credited separately from the player's personal accuracy.
+export function vehicleReport(s) {
+  return [
+    [s.vehicles, "摧毁载具 / VEHICLES DOWN"],
+    [s.vehicleHits, "车载命中 / MOUNTED HITS"],
+    [s.armorHits, "裂甲命中 / RIFT HITS"],
+    [s.crewHits, "副驾命中 / CREW HITS"],
+  ].filter(([value]) => value);
 }
 export function results(g) {
   const {
@@ -377,7 +561,7 @@ export function results(g) {
         : "整备，再战<span>DEFEAT</span>";
   const score =
     mode === "breakthrough"
-      ? g.stage + " / " + g.world.points.length
+      ? g.stage + " / " + lineCount(g)
       : trial
         ? ""
         : Math.ceil(g.tickets.blue) + " : " + Math.ceil(g.tickets.red);
@@ -394,6 +578,11 @@ export function results(g) {
     scoreDetail(g),
   ]
     .map(([v, k]) => `<div><b>${v}</b><span>${k}</span></div>`)
+    .join("");
+  const combat = vehicleReport(stats);
+  visible("combatStats", combat.length > 0);
+  $("combatStats").innerHTML = combat
+    .map(([value, label]) => `<span>${label} <b>${value}</b></span>`)
     .join("");
   // Keep all pre-0.4 conquest scores on their original key.
   const key =

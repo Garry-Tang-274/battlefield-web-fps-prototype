@@ -72,8 +72,27 @@ export function largePoints(map) {
     z,
     name,
     en,
+    radius: [18, 16, 18, 19, 17, 16, 18][i],
     id: "ABCDEFG"[i],
   }));
+}
+
+// Three simultaneous objectives per belt, one on each island. Conquest
+// retains its seven independent points and its original ownership layout.
+export function assaultPoints(map) {
+  const flags = largePoints(map);
+  flags.push(
+    {
+      id: "H",
+      x: -201,
+      z: -222,
+      name: "海缆站",
+      en: "CABLE STATION",
+      radius: 16,
+    },
+    { id: "I", x: 201, z: -222, name: "净水厂", en: "WATERWORKS", radius: 16 },
+  );
+  return flags.map((q, i) => ({ ...q, band: Math.floor(i / 3) }));
 }
 // Water is traversable by players, but infantry formations use the three
 // marked causeways. Reserve the banks before building the connectivity graph.

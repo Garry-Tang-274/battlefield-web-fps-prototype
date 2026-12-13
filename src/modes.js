@@ -1,11 +1,11 @@
 // Pure match rules. game.js owns the live round and dispatches returned events.
-import { MATCH_SECONDS, START_TICKETS } from "./config.js?rev=20261213-r5";
+import { MATCH_SECONDS, START_TICKETS } from "./config.js?rev=20261213-r6";
 import {
   clamp,
   distance,
   ticketDrain,
   updateCapture,
-} from "./core.js?rev=20261213-r5";
+} from "./core.js?rev=20261213-r6";
 
 export const MODES = {
   conquest: {
@@ -67,13 +67,15 @@ export const MODES = {
       "不限时间，靶标自动复位。可自由探索或驾驶。",
       "Resetting targets, free roaming and driving.",
     ],
-    briefing: "右键瞄准 · 1–5 切换装备 / RMB TO AIM · 1–5 TO SWITCH",
+    briefing: "右键瞄准 · 1–5 装备 · 6 反装甲 / RMB TO AIM · 6 ANTI-ARMOR",
   },
 };
 export const isRange = (mode) => !!MODES[mode].range;
 export const teamKey = (team) => (team === 1 ? "blue" : "red");
 export const home = (team) => ({ x: 0, z: 46 * team });
 export const FRONT_BONUS = 90;
+export const HOLD_SECONDS = 12;
+export const LINES = 3;
 export const UPLINK_TIME = 1.5;
 export const HOME_RADIUS = 5;
 export const PICKUP_RADIUS = 2.3;
@@ -90,7 +92,7 @@ export function newRound(mode, attack = 1, teamSize = 6) {
           : 400
         : START_TICKETS
       : 0;
-  const extended = { conquest: 720, skirmish: 420, breakthrough: 160 };
+  const extended = { conquest: 720, skirmish: 420, breakthrough: 180 };
   return {
     mode,
     attack,
@@ -98,6 +100,11 @@ export function newRound(mode, attack = 1, teamSize = 6) {
     bank,
     goal: scoreLimit(mode, teamSize),
     stage: 0,
+    axis: 0,
+    front:
+      large && mode === "breakthrough"
+        ? { held: 0, hold: 0, lastAdvance: -99, extra: 0 }
+        : null,
     remaining: (large && extended[mode]) || MODES[mode].seconds,
     overtime: false,
     grace: 0,
@@ -119,6 +126,11 @@ export function newRound(mode, attack = 1, teamSize = 6) {
       bestStreak: 0,
       assists: 0,
       revives: 0,
+      vehicles: 0,
+      vehicleHits: 0,
+      armorHits: 0,
+      crewKills: 0,
+      crewHits: 0,
       objectiveTime: 0,
     },
   };
@@ -152,7 +164,8 @@ export function setupPoints(g, points) {
 export function activePoint(g, q) {
   return (
     g.mode === "conquest" ||
-    (g.mode === "breakthrough" && q === g.world.points[g.stage])
+    (g.mode === "breakthrough" &&
+      (g.front ? q.band === g.stage : q === g.world.points[g.stage]))
   );
 }
 
@@ -174,10 +187,11 @@ export function scorePlate(stats, head) {
 }
 
 export function countZone(g, q) {
+  const radius = q.radius ?? 8;
   let blue = 0,
     red = 0;
   for (const b of g.bots)
-    if (b.alive && distance(b, q) < 8) {
+    if (b.alive && distance(b, q) < radius) {
       if (b.team === 1) blue++;
       else red++;
     }
@@ -185,14 +199,14 @@ export function countZone(g, q) {
     !g.player.dead &&
     g.player.y < 3 &&
     !g.player.para &&
-    distance(g.player, q) < 8;
+    distance(g.player, q) < radius;
   if (present) blue++;
   q.blue = blue;
   q.red = red;
   return present;
 }
 
-// One-way sectors: attackers need local superiority. A tie stalls progress;
+// Close operations: attackers need local superiority. A tie stalls progress;
 // defenders can push it back, but never undo a completed sector.
 function frontStep(g, dt) {
   const q = g.world.points[g.stage],
@@ -240,6 +254,89 @@ function frontStep(g, dt) {
       reason: q.id + " 区守住了 / SECTOR " + q.id + " HELD",
     };
   return null;
+}
+
+// On a full map a single straggler should not freeze an entire district.
+// Control moves by the *difference* in presence; stacking a crowd has a cap.
+function pushZone(q, dt, attacker = 0) {
+  const lead = q.blue - q.red;
+  q.contested = !!(q.blue && q.red);
+  if (!lead) return null;
+  const side = Math.sign(lead);
+  const rate = Math.min(1.65, 1 + (Math.abs(lead) - 1) * 0.22);
+  const seconds = !attacker ? 9 : side === attacker ? 7.5 : 9.5;
+  const old = q.owner;
+  q.progress = clamp(
+    q.progress + (side * dt * rate * (q.contested ? 0.72 : 1)) / seconds,
+    -1,
+    1,
+  );
+  if (side * q.progress >= 1 - 1e-7) q.progress = q.owner = side;
+  else if (old === -side && q.progress * side >= 0) q.owner = 0;
+  return old !== q.owner ? q.owner : null;
+}
+
+// A line is a band across all three islands. Taking one flag leaves it
+// reversible until the attacking side has owned two for an unbroken hold.
+// Only objective state changes here. Not even a completed line moves a unit.
+function lineStep(g, dt) {
+  const f = g.front,
+    attack = g.attack;
+  const previous = f.held;
+  let held = 0,
+    pushing = false,
+    report = null;
+  for (const q of g.world.points) {
+    if (q.band !== g.stage) continue;
+    const present = countZone(g, q);
+    if (present) g.stats.objectiveTime += dt;
+    const changed = pushZone(q, dt, attack);
+    q.pressure = (1 + q.progress * attack) / 2;
+    if (q.owner === attack) held++;
+    else if (attack === 1 ? q.blue : q.red) pushing = true;
+    if (changed) {
+      if (changed === 1 && present) {
+        g.stats.captures++;
+        g.stats.score += 250;
+      }
+      if (present || !report)
+        report = { type: "capture", point: q, team: changed, present };
+    }
+  }
+  f.held = held;
+  f.hold = held >= 2 && previous >= 2 ? f.hold + dt : 0;
+  if (f.hold >= HOLD_SECONDS - 1e-7) {
+    for (const q of g.world.points) {
+      if (q.band !== g.stage) continue;
+      q.contested = false;
+      q.blue = q.red = 0;
+    }
+    g.stage++;
+    f.lastAdvance = g.time;
+    f.hold = f.held = f.extra = 0;
+    g.grace = 0;
+    g.overtime = false;
+    if (g.stage === LINES)
+      return { winner: attack, reason: "三线突破 / ALL LINES TAKEN" };
+    g.remaining += FRONT_BONUS;
+    return { type: "advance" };
+  }
+  if (g.remaining > 0) return report;
+  // Owning just one quiet flag is not a push. Overtime needs a second
+  // point in play or a running hold. Bound it even on a permanent tie.
+  if (!g.overtime && (pushing || held >= 2)) {
+    g.overtime = true;
+    g.grace = 4;
+    f.extra = 60;
+    return { type: "overtime" };
+  }
+  f.extra = Math.max(0, f.extra - dt);
+  g.grace = Math.min(
+    f.extra,
+    pushing || held >= 2 ? 4 : Math.max(0, g.grace - dt),
+  );
+  if (!g.grace) return { winner: -attack, reason: "防线守住了 / LINE HELD" };
+  return report;
 }
 
 function newSignal(delay) {
@@ -356,7 +453,8 @@ export function tickRound(g, dt, reachable) {
     return g.remaining <= 0
       ? { winner: 0, reason: "60 秒移动靶 / 60-SECOND TRIAL" }
       : null;
-  if (g.mode === "breakthrough") return frontStep(g, dt);
+  if (g.mode === "breakthrough")
+    return g.front ? lineStep(g, dt) : frontStep(g, dt);
   if (g.mode !== "conquest") return race(g, dt, reachable);
   let blue = 0,
     red = 0,
@@ -364,7 +462,8 @@ export function tickRound(g, dt, reachable) {
   for (const q of g.world.points) {
     const present = countZone(g, q);
     if (present) g.stats.objectiveTime += dt;
-    const changed = updateCapture(q, q.blue, q.red, dt);
+    const changed =
+      g.teamSize > 6 ? pushZone(q, dt) : updateCapture(q, q.blue, q.red, dt);
     if (changed) {
       if (changed === 1 && present) {
         g.stats.captures++;

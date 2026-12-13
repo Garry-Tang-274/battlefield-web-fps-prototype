@@ -1,6 +1,6 @@
 // Reusable architectural kit. Model and collision extents are chosen by world.js.
-import { srgb, scan, tile, canvasMap, glowMap } from "./art.js?rev=20261213-r5";
-import { rng } from "./core.js?rev=20261213-r5";
+import { srgb, scan, tile, canvasMap, glowMap } from "./art.js?rev=20261213-r6";
+import { rng } from "./core.js?rev=20261213-r6";
 const T = window.THREE;
 const unit = new T.BoxGeometry(1, 1, 1);
 const pipe = new T.CylinderGeometry(1, 1, 1, 14);
@@ -132,6 +132,42 @@ export function place(parent, key, x, y, z, w, h, d, angle = 0) {
   return item;
 }
 
+// Pack the individual stencils on buildings and container doors together.
+// Their UVs then survive the same static mesh merge as the walls, rather
+// than making every distinct serial number a separate draw call.
+const signPages = [];
+function stencil(key, bg, paint) {
+  const slot = signs.size % 64;
+  if (!slot) {
+    const map = canvasMap(2048, 2048, () => {});
+    map.encoding = T.sRGBEncoding;
+    signPages.push(
+      new T.MeshStandardMaterial({
+        map,
+        roughness: 0.67,
+        envMapIntensity: 0.53,
+      }),
+    );
+  }
+  const surface = signPages[signPages.length - 1];
+  const x = (slot % 4) * 512,
+    y = Math.floor(slot / 4) * 128;
+  const c = surface.map.image.getContext("2d");
+  c.save();
+  // Leave a coloured gutter to avoid sampling the next label at oblique angles.
+  c.fillStyle = bg;
+  c.fillRect(x, y, 512, 128);
+  c.translate(x + 8, y + 4);
+  c.scale(496 / 512, 120 / 128);
+  c.beginPath();
+  c.rect(0, 0, 512, 128);
+  c.clip();
+  paint(c);
+  c.restore();
+  surface.map.needsUpdate = true;
+  signs.set(key, { surface, x: x + 8, y: 2048 - y - 124 });
+}
+
 export function sign(
   parent,
   text,
@@ -146,10 +182,8 @@ export function sign(
 ) {
   const key = text + bg + ink;
   if (!signs.has(key)) {
-    const map = canvasMap(512, 128, (c, width, height) => {
+    stencil(key, bg, (c) => {
       const r = rng(62);
-      c.fillStyle = bg;
-      c.fillRect(0, 0, width, height);
       c.fillStyle = ink;
       c.strokeStyle = ink;
       c.lineWidth = 3;
@@ -184,17 +218,16 @@ export function sign(
         c.fillRect(r() * 512, r() * 128, 2 + r() * 5, r() * 3.5);
       }
     });
-    map.encoding = T.sRGBEncoding;
-    signs.set(
-      key,
-      new T.MeshStandardMaterial({
-        map,
-        roughness: 0.67,
-        envMapIntensity: 0.53,
-      }),
-    );
   }
-  const m = new T.Mesh(new T.PlaneGeometry(w, h), signs.get(key));
+  const tile = signs.get(key);
+  const m = new T.Mesh(new T.PlaneGeometry(w, h), tile.surface);
+  const uv = m.geometry.attributes.uv;
+  for (let i = 0; i < uv.count; i++)
+    uv.setXY(
+      i,
+      (tile.x + uv.getX(i) * 496) / 2048,
+      (tile.y + uv.getY(i) * 120) / 2048,
+    );
   m.position.set(x, y, z);
   m.rotation.y = angle;
   m.receiveShadow = true;
@@ -222,6 +255,7 @@ export function lamp(parent, x, y, z, color = 0xffae59, size = 0.5) {
     );
   }
   const light = new T.Sprite(palette.get(key));
+  light.userData.stationLamp = true;
   light.scale.setScalar(size);
   light.position.set(x, y, z);
   parent.add(light);
@@ -238,6 +272,42 @@ export function lamp(parent, x, y, z, color = 0xffae59, size = 0.5) {
   return light;
 }
 
+// The apron lights all use one additive glow. Preserve their individual
+// colours and billboard sizes without one draw call per light.
+function batchLamps(root, lamps, inverse) {
+  if (lamps.length < 5) return;
+  const material = new T.MeshBasicMaterial({
+    map: glowMap(),
+    transparent: true,
+    opacity: 0.7,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+  });
+  material.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <project_vertex>",
+      `
+      vec4 mvPosition = modelViewMatrix * instanceMatrix[3];
+      mvPosition.xy += position.xy * vec2(length(instanceMatrix[0].xyz),length(instanceMatrix[1].xyz));
+      gl_Position = projectionMatrix * mvPosition;
+    `,
+    );
+  };
+  const batch = new T.InstancedMesh(
+    new T.PlaneGeometry(1, 1),
+    material,
+    lamps.length,
+  );
+  const matrix = new T.Matrix4();
+  lamps.forEach((sprite, i) => {
+    batch.setMatrixAt(i, matrix.multiplyMatrices(inverse, sprite.matrixWorld));
+    batch.setColorAt(i, sprite.material.color);
+    sprite.parent.remove(sprite);
+  });
+  batch.matrixAutoUpdate = batch.frustumCulled = false;
+  root.add(batch);
+}
+
 // Repeated geometry is instanced (including quantized GLB data, without a CPU
 // decode). Merge the remaining unique opaque, indexed meshes with tiled UVs.
 export function batchScenery(root, owners) {
@@ -246,7 +316,9 @@ export function batchScenery(root, owners) {
     unique = new Map();
   const inverse = root.matrixWorld.clone().invert();
   const levels = [];
+  const lamps = [];
   function visit(m, anchor = null) {
+    if (m.userData.stationLamp) lamps.push(m);
     if (m.userData.dynamic || m.isInstancedMesh || m.isSprite) return;
     if (m.userData.proxy) {
       const [sx, sy, sz] = m.userData.size;
@@ -266,7 +338,11 @@ export function batchScenery(root, owners) {
         .setFromMatrixPosition(proxy.matrixWorld)
         .applyMatrix4(inverse);
     }
-    if (m.isMesh && !Array.isArray(m.material) && !m.material.transparent) {
+    if (
+      m.isMesh &&
+      !Array.isArray(m.material) &&
+      (!m.material.transparent || m.userData.detail === "fixed")
+    ) {
       if (anchor) m.userData.anchor = anchor;
       const key = [
         m.material.id,
@@ -280,6 +356,7 @@ export function batchScenery(root, owners) {
     for (const child of m.children) visit(child, anchor);
   }
   visit(root);
+  batchLamps(root, lamps, inverse);
   for (const list of groups.values()) {
     const first = list[0];
     if (list.length === 1 && !first.userData.detail) {
@@ -429,7 +506,7 @@ export function batchScenery(root, owners) {
               ? near || distant
               : detail === "far"
                 ? near
-                : !near
+                : detail !== "fixed" && !near
         )
           continue;
         for (let j = 0; j < 16; j++)

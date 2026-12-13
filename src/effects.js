@@ -1,13 +1,13 @@
-import { WATER } from "./theatre.js?rev=20261213-r5";
-import { maps, canvasMap, glowMap, srgb } from "./art.js?rev=20261213-r5";
-import { smokeTexture } from "./atmosphere.js?rev=20261213-r5";
-import { noise } from "./ground.js?rev=20261213-r5";
+import { WATER } from "./theatre.js?rev=20261213-r6";
+import { maps, canvasMap, glowMap, srgb } from "./art.js?rev=20261213-r6";
+import { smokeTexture } from "./atmosphere.js?rev=20261213-r6";
+import { noise } from "./ground.js?rev=20261213-r6";
 import {
   clamp,
   rng,
   moveCircle,
   surfaceHeight,
-} from "./core.js?rev=20261213-r5";
+} from "./core.js?rev=20261213-r6";
 
 const T = window.THREE;
 const rand = Math.random;
@@ -350,6 +350,23 @@ export class Effects {
     this.clouds = billboards(96, smokeTexture());
     this.flames = billboards(28, smokeTexture(), true);
     this.flares = billboards(16, glowMap(), true);
+    this.orbs = billboards(24, glowMap(), true);
+    const ring = new T.RingGeometry(0.947, 1, 72);
+    this.ripples = ringPool(20, () => {
+      const mesh = new T.Mesh(
+        ring,
+        new T.MeshBasicMaterial({
+          transparent: true,
+          side: T.DoubleSide,
+          blending: T.AdditiveBlending,
+          depthWrite: false,
+          toneMapped: false,
+        }),
+      );
+      mesh.rotation.x = -Math.PI / 2;
+      scene.add(mesh);
+      return { mesh };
+    });
     const plate = new T.PlaneGeometry(1, 1),
       mark = scorch();
     this.decals = ringPool(60, () => {
@@ -420,6 +437,8 @@ export class Effects {
       this.clouds,
       this.flames,
       this.flares,
+      this.orbs,
+      this.ripples,
       this.decals,
       this.shells,
     ];
@@ -443,6 +462,174 @@ export class Effects {
   }
   tracer(from, to, hostile = false) {
     this.lines.fire(from, to, hostile);
+  }
+  arc(from, at, human) {
+    const start = new T.Vector3().copy(from),
+      end = new T.Vector3().copy(at);
+    start.y -= 0.21;
+    const color = human ? 0x65eaff : 0xff9d64;
+    const offset = this.v.set(0, 0.3, 0);
+    this.puff(this.flares, end, offset, color, 3.6, 5.4, 0.38, 1.15);
+    for (let i = 0; i < 3; i++) {
+      const p = this.orbs.take();
+      p.mesh.position.copy(start);
+      p.initial = p.life = 0.09 + 0.035 * i;
+      p.v.subVectors(end, start).divideScalar(p.life);
+      p.mesh.scale.setScalar((p.size = 2.8 - i * 0.68));
+      p.mesh.material.color.copy(srgb(color));
+      p.mesh.material.opacity = 1;
+      p.mesh.visible = true;
+    }
+    this.tracer(start, end, !human);
+    for (let i = 0; i < 12; i++) {
+      const a = i * 2.4;
+      this.lines.spark(
+        end,
+        offset.set(Math.sin(a) * 7, 2 + rand() * 8, Math.cos(a) * 7),
+      );
+    }
+  }
+  pulseTrail(cast, from, to, duration) {
+    const { v, special, side } = cast;
+    const pt = this.orbs.take(),
+      m = pt.mesh;
+    const tint =
+      side < 0
+        ? 0xff955f
+        : v.id === "atlas"
+          ? 0x79ffe6
+          : special
+            ? 0xffcd71
+            : 0xa6ecff;
+    const eye = v.chassis;
+    const pos = m.position.copy(from);
+    if (from === cast.origin) {
+      // The two visual conduits alternate. Both resolve to the indicated
+      // point regardless of camera mode or driving direction.
+      const wing =
+        (eye.air ? 1.65 : 0.94) * eye.halfWidth * (cast.serial % 2 ? 1 : -1);
+      pos.x += Math.cos(v.yaw) * wing;
+      pos.z -= Math.sin(v.yaw) * wing;
+      pos.y -= 0.27;
+      if (v.id === "orca" && !special) {
+        const a = v.aimYaw,
+          h = v.aimPitch;
+        pos.set(
+          from.x - 4.9 * Math.sin(a) * Math.cos(h),
+          v.y + 1.99 + 4.9 * Math.sin(h),
+          from.z - 4.9 * Math.cos(a) * Math.cos(h),
+        );
+      }
+      if (cast.forwardSeat) {
+        // The observer's arc starts under the canopy, not on the pilot's
+        // alternating wing lights. Use the seat at cast time for both beats.
+        pos.set(
+          v.x - Math.sin(v.yaw) * 3.195,
+          v.y + 0.752,
+          v.z - Math.cos(v.yaw) * 3.195,
+        );
+      } else if (v.id === "kite") {
+        pos.y = v.y + 1.02;
+        pos.x = v.x + Math.cos(v.yaw) * wing - Math.sin(v.yaw) * 0.8;
+        pos.z = v.z - Math.sin(v.yaw) * wing - Math.cos(v.yaw) * 0.8;
+      }
+    }
+    pt.initial = pt.life = duration;
+    pt.v.subVectors(to, pos).divideScalar(duration);
+    pt.size =
+      v.id === "orca"
+        ? 4.2
+        : special || eye.tracked
+          ? 2.85
+          : eye.air
+            ? 2.28
+            : 1.3;
+    m.material.color.copy(srgb(tint));
+    m.material.opacity = 1;
+    m.scale.setScalar(pt.size);
+    m.visible = true;
+    this.puff(
+      this.flares,
+      pos,
+      this.v.set(0, 0, 0),
+      tint,
+      pt.size * 0.56,
+      0.65,
+      0.097,
+      1.14,
+    );
+    this.tracer(pos, to, side < 0);
+  }
+  pulseImpact(cast, pos, beat) {
+    const scale = clamp(beat.radius / 6, 0.49, 2.08);
+    const water =
+      surfaceHeight(pos.x, pos.z) < WATER + 0.15 && pos.y < WATER + 2;
+    const service = cast.v.id === "atlas";
+    const tint = service
+      ? 0x78ffcb
+      : water
+        ? 0xbfedff
+        : cast.side < 0
+          ? 0xff7352
+          : 0xffc77b;
+    const core = this.v.set(0, 0.78, 0);
+    this.puff(
+      this.flares,
+      pos,
+      core,
+      tint,
+      2.85 * scale,
+      2.38 * scale,
+      0.22,
+      1.18,
+    );
+    const floor = Math.max(WATER, surfaceHeight(pos.x, pos.z));
+    if (pos.y - floor < 4) {
+      const wave = this.ripples.take();
+      wave.mesh.position.set(pos.x, floor + 0.15, pos.z);
+      wave.mesh.material.color.copy(srgb(tint));
+      wave.mesh.material.opacity = wave.alpha = cast.special ? 0.83 : 0.46;
+      wave.initial = wave.life = beat.ride ? 0.83 : 0.55;
+      wave.size = beat.radius;
+      wave.mesh.scale.setScalar(0.14);
+      wave.mesh.visible = true;
+    }
+    const v = this.v;
+    for (let i = 0; i < 5 * scale; i++) {
+      const a = i * 2.4 + rand() * 0.4;
+      v.set(Math.cos(a), 0.34 + rand() * 0.78, Math.sin(a)).multiplyScalar(
+        4.6 * scale,
+      );
+      this.lines.spark(pos, v);
+      if (i % 2 === 0)
+        this.puff(
+          this.clouds,
+          pos,
+          v,
+          water ? 0xe0f8fc : 0xa59887,
+          0.48,
+          2.7 * scale,
+          water ? 0.57 : 0.98,
+          beat.ride ? 0.22 : 0.49,
+        );
+    }
+    if (!beat.ride && (cast.special || beat.strength >= 100)) {
+      this.puff(
+        this.flames,
+        pos,
+        v.set(0, 2.86, 0),
+        tint,
+        1.25 * scale,
+        1.4,
+        0.39,
+        0.82,
+      );
+      if (this.lightTime < 0.32) {
+        this.light.position.copy(pos);
+        this.light.position.y += 0.85;
+        this.lightTime = 0.32;
+      }
+    }
   }
   mark(pos, normal, size, duration) {
     const p = this.decals.take();
@@ -770,6 +957,18 @@ export class Effects {
         const m = p.mesh;
         if (p.life <= 0) {
           m.visible = false;
+          continue;
+        }
+        if (pool === this.orbs) {
+          m.position.addScaledVector(p.v, dt);
+          const phase = 1 - p.life / p.initial;
+          m.scale.setScalar(p.size * (0.74 + phase * 0.68));
+          continue;
+        }
+        if (pool === this.ripples) {
+          const phase = 1 - p.life / p.initial;
+          m.scale.setScalar(p.size * (1 - (1 - phase) ** 2));
+          m.material.opacity = p.alpha * (1 - phase) ** 1.25;
           continue;
         }
         if (pool === this.decals) {

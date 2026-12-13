@@ -1,12 +1,15 @@
-import { COLLECTION } from "./finishes.js?rev=20261213-r5";
-import { loadout } from "./art.js?rev=20261213-r5";
-import { FLEET } from "./vehicles.js?rev=20261213-r5";
-import { WEAPONS } from "./config.js?rev=20261213-r5";
+import { COLLECTION } from "./finishes.js?rev=20261213-r6";
+import { fieldGear, loadout } from "./art.js?rev=20261213-r6";
+import { FLEET } from "./vehicles.js?rev=20261213-r6";
+import { GEAR, RIFT } from "./config.js?rev=20261213-r6";
 
 const $ = (id) => document.getElementById(id);
 const caption = {
   operator: ["潮汐小队 · 01", "TIDE-01"],
   foot: ["徒步", "ON FOOT"],
+  orca: ["主战坦克", "ORCA"],
+  kite: ["双座武直", "KITE"],
+  peregrine: ["游隼战机", "PEREGRINE"],
   swift: ["雨燕摩托", "SWIFT"],
   mako: ["越野车", "MAKO"],
   scout: ["侦察车", "SCOUT"],
@@ -18,6 +21,10 @@ const caption = {
 };
 // Side views keep similar names and colourways easy to tell apart.
 const icons = {
+  peregrine:
+    '<path d="m16 1 2 4 1 4 11 6v2l-11-2v3l4 3v1l-7-1-7 1v-1l4-3v-3L2 17v-2l11-6 1-4Zm0 8v7"/>',
+  orca: '<path d="M3 14h23l4 2-4 5H6l-4-4Zm1-2 6-7h9l4 4v3M19 6h12v2H21M8 17.5h.2m5.8 0h.2m5.8 0h.2m4.8 0h.2M11 5V3h4v2"/>',
+  kite: '<path d="M2 5l4 7 8-2 4-3h4l4 4 4 2v3H16L4 14M10 4h20M20 4v3M16 9l5 3h5m-10 0H9m14 4v4m-6-4-2 4m-2 0h13M1 8h6"/>',
   foot: '<circle cx="18" cy="4" r="2.1"/><path d="m16 8-3 6 5 3 2 5m-7-8-2 5-4 2m2-9 3-4h4l3 5 4-1"/>',
   swift:
     '<circle cx="6" cy="17" r="3.7"/><circle cx="25" cy="17" r="3.7"/><path d="m3 9 8 1 4-2 5 1-6 8H6l5-7m5-6h4l5 13m-3-8 4-1"/>',
@@ -35,6 +42,18 @@ const icons = {
     '<path d="M3 8v6l10 4h11l6-3-4-4H9ZM6 4h10M11 4v3M9 11V7h4v4M17 4h10M22 4v3M20 11V7h4v4m-11 7v2m11-2v2"/>',
 };
 const hints = {
+  peregrine: [
+    "空格起飞，W 加速回能。G 星阵同时打击最多四个金色标记。",
+    "Space to launch · W recharges faster · G hits up to 4 marks.",
+  ],
+  orca: [
+    "重甲免疫枪击。鼠标转动炮塔，左键范围重击，G 持续震荡。",
+    "Heavy armor · Free turret · LMB Thunder · G Meltdown.",
+  ],
+  kite: [
+    "空格升空。Z 换座：你开飞机时 AI 参战，接管火控后由 AI 驾驶。",
+    "Space to lift · Z swaps pilot and gunner with AI.",
+  ],
   operator: [
     "更换作战服、背心和第一人称袖口。",
     "Applies to your uniform, vest and sleeves.",
@@ -43,41 +62,45 @@ const hints = {
     "选择首发装备，分别保存每一件的涂装。",
     "Start with the selected item. Each has its own finish.",
   ],
+  rift: [
+    "反装甲专用。部署后按 6 切换，不占首发装备位。",
+    "Press 6 in the field. Your starting weapon stays equipped.",
+  ],
   foot: [
     "徒步出发，靠近载具按 E 上车。",
     "Press E near a vehicle to board after deployment.",
   ],
   scout: [
-    "侦察车出发 · V 切换视角，F 回正。",
-    "Armoured scout · V for chase camera, F to centre.",
+    "左键连发，G 让同一落点连续震荡两次。",
+    "LMB burst · G repeats a pulse at the same spot.",
   ],
   swift: [
-    "轻量摩托 · 过弯侧倾，W + Shift 快速穿插。",
-    "Lean into turns · W + Shift to boost.",
+    "车速越快左键越强。G 在身后留下一串电痕。",
+    "Speed powers LMB · G leaves a trail of pulses.",
   ],
   mako: [
-    "轻型越野车出发 · Shift 加速，空格制动。",
-    "Electric quad · Shift to boost, Space to brake.",
+    "左键双闪，G 让电弧在附近敌人间跳跃。",
+    "LMB double pulse · G arcs between nearby rivals.",
   ],
   bison: [
-    "驶离基地，在安全处停稳并下车，开放部署。",
-    "Park in a safe spot and exit to enable respawns.",
+    "左键范围重击，G 让地面连续震荡。停车可部署。",
+    "LMB heavy pulse · G ground wave · Park to deploy.",
   ],
   atlas: [
-    "停稳后，靠近卡车的步兵自动获得补给。",
-    "Park to resupply nearby infantry automatically.",
+    "左键命中修复车体，G 冲击敌人并恢复周围友军。",
+    "Hits restore hull · G pulses and heals allies.",
   ],
   ray: [
-    "跨越海峡 · A/D 原地转向，空格制动。",
-    "Cross land and water · A/D pivot · Space brake.",
+    "左键涟漪在水面更强，G 横向掀起五道冲击。",
+    "LMB grows on water · G spreads a five-part wave.",
   ],
   petrel: [
-    "运输直升机出发 · 空格升空，C 下降，R 降落。",
-    "Transport helicopter · Space up, C down, R land.",
+    "空格升空。左键双侧交替，G 集中释放四次脉冲。",
+    "Space to lift · LMB twin pulses · G cluster.",
   ],
   osprey: [
-    "空格升空，7 米以上按住 W + Shift 巡航。",
-    "Space to lift · W + Shift above 7 m for cruise.",
+    "空格升空。左键重击，G 沿视线连续释放五次冲击。",
+    "Space to lift · LMB comet · G cascading pulses.",
   ],
 };
 export function locker(ui, portrait, view, finishes, getWorld) {
@@ -85,15 +108,15 @@ export function locker(ui, portrait, view, finishes, getWorld) {
     slot,
     invoker;
   const samples = view.models.map((model) => model.group.clone());
+  let preferred = "foot";
   try {
     const stored = JSON.parse(localStorage.getItem("frontline.garage.v1"));
     if (stored) {
-      if (Object.hasOwn(FLEET, stored.ride)) ui.startVehicle = stored.ride;
+      if (Object.hasOwn(FLEET, stored.ride)) preferred = stored.ride;
       if (loadout.includes(stored.gear))
         ui.selectWeapon(loadout.indexOf(stored.gear));
     }
   } catch {}
-  ui.startVehicle ??= "foot";
   const slots = Object.keys(caption).slice(1);
   const buttons = (list, fn) => list.map(fn).join("");
   const active = (b, v) => b.setAttribute("aria-pressed", String(v));
@@ -102,7 +125,7 @@ export function locker(ui, portrait, view, finishes, getWorld) {
     try {
       localStorage.setItem(
         "frontline.garage.v1",
-        JSON.stringify({ ride: ui.startVehicle, gear: loadout[ui.weapon] }),
+        JSON.stringify({ ride: preferred, gear: loadout[ui.weapon] }),
       );
       return true;
     } catch {
@@ -112,6 +135,19 @@ export function locker(ui, portrait, view, finishes, getWorld) {
   ui.onWeaponChanged = save;
   ui.refreshRide = () => {
     const trial = ui.mode === "challenge";
+    const compact = ui.fieldSize === 6;
+    const ride = ui.assaultRide ?? preferred;
+    ui.startVehicle =
+      trial || (compact && FLEET[ride]?.largeOnly) ? "foot" : ride;
+    for (const choice of $("kitVehicles").querySelectorAll("[data-ride]")) {
+      const id = choice.dataset.ride;
+      if (!FLEET[id]?.largeOnly) continue;
+      choice.disabled = compact;
+      choice.title = compact ? "仅大图可用 / FULL MAP ONLY" : "";
+      choice.querySelector("small").textContent = compact
+        ? "仅大图 / FULL"
+        : caption[id][1];
+    }
     $("rideName").textContent = trial
       ? "仅徒步 / ON FOOT"
       : ui.startVehicle === "foot"
@@ -128,16 +164,27 @@ export function locker(ui, portrait, view, finishes, getWorld) {
       : "选择载具 / DEPLOYMENT VEHICLE";
     document.querySelector('[data-category="vehicle"]').disabled = trial;
   };
-  ui.refreshRide();
   $("kitVehicles").innerHTML = buttons(
     slots,
     (k) =>
       `<button data-ride="${k}"><svg viewBox="0 0 32 24" aria-hidden="true">${icons[k]}</svg><span>${caption[k][0]}<small>${caption[k][1]}</small></span></button>`,
   );
-  $("kitWeapons").innerHTML = buttons(
-    WEAPONS,
-    (w, i) =>
-      `<button class="loadout" data-gear="${i}" aria-label="${w.name}"><small>0${i + 1}</small><i aria-hidden="true" style="--pose:${i * 25}%"></i></button>`,
+  const bays = $("combatBays");
+  bays.innerHTML = buttons(
+    ["foot", "orca", "kite", "peregrine"],
+    (k) =>
+      `<button type="button" data-bay="${k}" aria-label="${caption[k].join(" / ")}"><svg viewBox="0 0 32 24" aria-hidden="true">${icons[k]}</svg>${caption[k][0]}<small></small></button>`,
+  );
+  for (const b of bays.children)
+    b.onclick = () => {
+      bays.dataset.selected = b.dataset.bay;
+      sound();
+    };
+  ui.refreshMode();
+  $("kitWeapons").innerHTML = buttons(GEAR, (w, i) =>
+    i === RIFT
+      ? `<button class="loadout" data-gear="${i}" aria-label="裂甲涂装 / Rift finish"><small>06</small><svg aria-hidden="true" viewBox="0 0 48 24" fill="currentColor"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="12" cy="12" r="4"/><path d="M19 7h8V4h8v3h9v9H32v4h-8v-4h-5z"/></svg></button>`
+      : `<button class="loadout" data-gear="${i}" aria-label="${w.name}"><small>0${i + 1}</small><i aria-hidden="true" style="--pose:${i * 25}%"></i></button>`,
   );
   $("patterns").innerHTML = buttons(
     COLLECTION,
@@ -167,7 +214,7 @@ export function locker(ui, portrait, view, finishes, getWorld) {
         ? "全套已应用 / MATCHED"
         : "已保存 / SAVED";
   }
-  function choose(tab) {
+  function choose(tab, item = ui.weapon) {
     category = tab;
     const gear = category === "equipment",
       ride = category === "vehicle",
@@ -175,7 +222,9 @@ export function locker(ui, portrait, view, finishes, getWorld) {
     for (const b of document.querySelectorAll("[data-category]"))
       active(b, b.dataset.category === tab);
     for (const b of document.querySelectorAll("[data-gear]")) {
-      const on = Number(b.dataset.gear) === ui.weapon;
+      const index = Number(b.dataset.gear);
+      b.classList.toggle("hidden", index === RIFT && ui.mode === "challenge");
+      const on = index === item;
       b.classList.toggle("active", on);
       active(b, on);
     }
@@ -185,7 +234,7 @@ export function locker(ui, portrait, view, finishes, getWorld) {
     $("kitVehicles").classList.toggle("hidden", !ride);
     $("lockerPanel").classList.toggle("garage", ride);
     $("kitStatus").textContent = "";
-    const w = WEAPONS[ui.weapon];
+    const w = GEAR[item];
     const [name, code] = gear
       ? [w.name, w.zh + " / " + w.en]
       : ride
@@ -198,16 +247,16 @@ export function locker(ui, portrait, view, finishes, getWorld) {
         : caption.operator;
     $("kitName").textContent = name;
     $("kitCall").textContent = code;
-    const [zh, en] = hints[ride ? car : tab];
+    const [zh, en] = hints[ride ? car : gear && item === RIFT ? "rift" : tab];
     const sub = document.createElement("span");
     sub.textContent = en;
     $("kitHelp").replaceChildren(zh, sub);
     const drive = ride && car !== "foot";
-    slot = drive ? car : gear ? loadout[ui.weapon] : "operator";
+    slot = drive ? car : gear ? fieldGear[item] : "operator";
     const source = drive
       ? getWorld().fleet.find((v) => !v.ai && v.id === car).group
       : gear
-        ? samples[ui.weapon]
+        ? samples[item]
         : null;
     portrait.display(slot, source, drive);
     equipped();
@@ -236,12 +285,14 @@ export function locker(ui, portrait, view, finishes, getWorld) {
     b.onclick = () => choose(b.dataset.category);
   for (const b of document.querySelectorAll("[data-gear]"))
     b.onclick = () => {
-      ui.selectWeapon(Number(b.dataset.gear));
-      choose("equipment");
+      const item = Number(b.dataset.gear);
+      if (item !== RIFT) ui.selectWeapon(item);
+      choose("equipment", item);
     };
   for (const b of document.querySelectorAll("[data-ride]"))
     b.onclick = () => {
-      ui.startVehicle = b.dataset.ride;
+      ui.assaultRide = null;
+      preferred = b.dataset.ride;
       ui.refreshRide();
       const ok = save();
       choose("vehicle");

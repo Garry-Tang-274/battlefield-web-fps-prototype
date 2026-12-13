@@ -1,6 +1,6 @@
 // Distances are metres, time seconds, and angles radians.
-export const VERSION = "0.4.0";
-export const BUILD = "20261213-r5";
+export const VERSION = "0.5.0";
+export const BUILD = "20261213-r6";
 export const FIXED_DT = 1 / 120;
 export const MATCH_SECONDS = 480;
 export const START_TICKETS = 180;
@@ -149,6 +149,25 @@ export const DEFAULT_SETTINGS = {
   showFps: false,
   hudScale: 1,
 };
+// RIFT is a dedicated vehicle-only action. Keep the five original starting
+// weapons and the time trial's inventory unchanged.
+export const RIFT = WEAPONS.length;
+export const GEAR = [
+  ...WEAPONS,
+  {
+    id: "rift",
+    name: "RIFT",
+    zh: "裂甲",
+    en: "ANTI-ARMOR",
+    mag: 1,
+    reserve: 3,
+    reload: 2.6,
+    adsFov: 40,
+    mobility: 0.88,
+    auto: false,
+    range: 190,
+  },
+];
 export const DIFFICULTIES = {
   recruit: {
     zh: "新兵",

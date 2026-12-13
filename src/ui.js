@@ -1,21 +1,27 @@
-import { MAPS } from "./maps.js?rev=20261213-r5";
-import { stance } from "./movement.js?rev=20261213-r5";
-import { SIZES } from "./theatre.js?rev=20261213-r5";
-import { mobilePost } from "./transport.js?rev=20261213-r5";
-import { drawChart } from "./tactical-map.js?rev=20261213-r5";
+import { MAPS } from "./maps.js?rev=20261213-r6";
+import { stance } from "./movement.js?rev=20261213-r6";
+import { SIZES } from "./theatre.js?rev=20261213-r6";
+import { mobilePost } from "./transport.js?rev=20261213-r6";
+import { actionsOf } from "./drive-powers.js?rev=20261213-r6";
+import {
+  canDirect,
+  commandPoint,
+  crewFocus,
+} from "./squads.js?rev=20261213-r6";
+import { drawChart } from "./tactical-map.js?rev=20261213-r6";
 import {
   AID_SECONDS,
   aidEnabled,
   canRevive,
   aided,
-} from "./rescue.js?rev=20261213-r5";
+} from "./rescue.js?rev=20261213-r6";
 import {
   isRange,
   MODES,
   activePoint,
   home,
   carries,
-} from "./modes.js?rev=20261213-r5";
+} from "./modes.js?rev=20261213-r6";
 import {
   modePicker,
   missionHeader,
@@ -23,9 +29,15 @@ import {
   deployment,
   results,
   scoreDetail,
-} from "./match-ui.js?rev=20261213-r5";
-import { WEAPONS, DEFAULT_SETTINGS } from "./config.js?rev=20261213-r5";
-import { clamp, distance, surfaceHeight } from "./core.js?rev=20261213-r5";
+  vehicleReport,
+} from "./match-ui.js?rev=20261213-r6";
+import {
+  WEAPONS,
+  GEAR,
+  RIFT,
+  DEFAULT_SETTINGS,
+} from "./config.js?rev=20261213-r6";
+import { clamp, distance, surfaceHeight } from "./core.js?rev=20261213-r6";
 
 export const $ = (id) => document.getElementById(id);
 export const show = (id, on = true) => $(id).classList.toggle("hidden", !on);
@@ -68,6 +80,22 @@ const stanceName = {
   sprint: "冲刺 / SPRINT",
   standing: "步兵 / INFANTRY",
 };
+
+function driveMeter(id, name, fraction, locked, hint = "") {
+  const row = $(id);
+  const label = row.children[1];
+  if (label.textContent !== name) label.textContent = name;
+  const charge = fraction >= 1 ? 100 : Math.min(99, Math.round(fraction * 100));
+  const value =
+    hint ||
+    (locked ? "冷却 / CD" : charge === 100 ? "就绪 / RDY" : charge + "%");
+  if (row.lastElementChild.textContent !== value)
+    row.lastElementChild.textContent = value;
+  row.style.setProperty("--charge", charge + "%");
+  row.classList.toggle("ready", charge === 100 && !locked && !hint);
+  row.classList.toggle("cooling", locked);
+}
+
 function vehicleGauges(g, j) {
   const type = j.chassis;
   const readout = {
@@ -78,6 +106,37 @@ function vehicleGauges(g, j) {
   };
   if (type.air) {
     const climb = (j.vertical > 0 ? "+" : "") + j.vertical.toFixed(1) + " m/s";
+    if (type.jet) {
+      const phase = j.jetPhase;
+      return {
+        ...readout,
+        value: Math.round(j.altitude),
+        unit: "m",
+        label: "高度 / ALTITUDE",
+        status: j.blocked
+          ? "空间受阻 / BLOCKED"
+          : phase === "parked"
+            ? "准备起飞 / READY"
+            : phase === "launch"
+              ? "垂直起飞 / LAUNCH"
+              : phase === "approach"
+                ? "返航中 / RETURN"
+                : phase === "landing"
+                  ? "正在降落 / LANDING"
+                  : j.jetTurn
+                    ? "边界回转 / TURN ASSIST"
+                    : j.sport
+                      ? "加速 / BOOST"
+                      : "巡航 / CRUISE　" + climb,
+        bar: j.speed / type.top,
+        controls:
+          phase === "parked"
+            ? "空格起飞 / SPACE TO LAUNCH"
+            : j.autoLand
+              ? "R 取消返航 / CANCEL RETURN"
+              : "W/S 变速　A/D 转弯　空格 ↑　C ↓　R 返航",
+      };
+    }
     const cruise = type.tilt && j.cruise > 0.06;
     return {
       ...readout,
@@ -94,9 +153,27 @@ function vehicleGauges(g, j) {
               ? "巡航 / CRUISE　" + climb
               : "升降 / VERTICAL　" + climb,
       bar: cruise ? j.cruise : j.rpm,
-      controls:
-        "空格 ↑　C ↓　R 降落 / LAND　" +
-        (type.tilt ? "⇧ + W 巡航 / CRUISE > 7 m" : "WASD 飞行 / FLY"),
+      controls: j.crewSeat
+        ? "T 指定盘旋 / ORBIT　X 悬停 / HOLD　Z 驾驶 / PILOT"
+        : "空格 ↑　C ↓　R 降落 / LAND　" +
+          (type.tilt ? "⇧ + W 巡航 / CRUISE > 7 m" : "WASD 飞行 / FLY"),
+    };
+  }
+  if (j.id === "orca") {
+    const wait = j.power.cooldown;
+    return {
+      ...readout,
+      value: wait > 0 ? wait.toFixed(1) : "就绪",
+      unit: wait > 0 ? "s" : "RDY",
+      text: wait <= 0,
+      label: "独立炮塔 / TURRET",
+      status: j.power.locked
+        ? "回充 / RECHARGING"
+        : wait > 0
+          ? "重击冷却 / CYCLING"
+          : "重甲 / HEAVY ARMOR",
+      bar: 1 - wait / actionsOf(j).interval,
+      controls: "W/S 前后 · A/D 转向 · 鼠标独立瞄准 / AIM",
     };
   }
   if (type.boost)
@@ -177,21 +254,31 @@ export class Interface {
     this.settings = settings;
     this.callbacks = callbacks;
     this.weapon = 0;
-    this.mode = "conquest";
+    // A shared assault link preselects a sortie. Never start a match or
+    // overwrite the player's saved scale and garage just by opening it.
+    const ride = new URLSearchParams(location.search).get("assault");
+    this.assaultRide = ["orca", "kite", "peregrine"].includes(ride)
+      ? ride
+      : null;
+    this.mode = this.assaultRide ? "breakthrough" : "conquest";
     this.messageTime = 0;
     this.scoreTime = 0;
     this.hitTime = 0;
     this.damageTime = 0;
     this.feed = [];
     this.map = $("minimap").getContext("2d");
+    this.nova = [...$("novaMarks").children].map((el) => ({
+      el,
+      v: new window.THREE.Vector3(),
+    }));
     this.map.scale(3, 3);
     $("loadoutOptions").innerHTML = WEAPONS.map(
       (w, i) =>
         `<button class="loadout ${i === 0 ? "active" : ""}" data-weapon="${i}" aria-label="${w.name} ${w.zh} / ${w.en}" aria-pressed="${i === 0}"><small>0${i + 1}</small><i style="--pose:${i * 25}%" aria-hidden="true"></i></button>`,
     ).join("");
-    $("weaponSlots").innerHTML = WEAPONS.map(
+    $("weaponSlots").innerHTML = GEAR.map(
       (w, i) =>
-        `<div class="weapon-slot" data-slot="${i}"><small>${i + 1}</small>${w.name}</div>`,
+        `<div class="weapon-slot" data-slot="${i}"><small>${i + 1}</small>${i === RIFT ? "反甲" : w.name}</div>`,
     ).join("");
     for (const button of document.querySelectorAll("[data-weapon]"))
       button.onclick = () => {
@@ -211,7 +298,7 @@ export class Interface {
       region = localStorage.getItem("frontline.region.v1");
       size = Number(localStorage.getItem("frontline.size.v1"));
     } catch {}
-    this.teamSize = SIZES.includes(size) ? size : 16;
+    this.teamSize = this.assaultRide ? 32 : SIZES.includes(size) ? size : 16;
     this.bindMap(Object.hasOwn(MAPS, region) ? region : "breakwater");
     for (const b of document.querySelectorAll("[data-map]"))
       b.onclick = () => {
@@ -344,7 +431,9 @@ export class Interface {
   }
   bindPoints(points) {
     $("hud").classList.toggle("wide-field", points.length > 3);
-    $("pointBadges").innerHTML = points
+    const badges =
+      points[0]?.band == null ? points : [...points].sort((a, b) => a.x - b.x);
+    $("pointBadges").innerHTML = badges
       .map(
         (p) =>
           `<div class="point-badge" id="badge${p.id}"><span>${p.id}</span></div>`,
@@ -390,12 +479,13 @@ export class Interface {
     $("scoreboard").classList.toggle("large", !solo && g.teamSize > 6);
     $("scoreboard").classList.toggle("battalion", !solo && g.teamSize === 32);
     this.reportAfter = 0;
+    this.frontDisplay = {};
     $("spawnSelect").dataset.points = "";
     $("hud").classList.toggle("trial", g.mode === "challenge");
     this.update(0, g);
   }
   deployment(g) {
-    deployment(g);
+    deployment(g, true);
   }
   results(g) {
     results(g);
@@ -415,6 +505,21 @@ export class Interface {
     const h = innerHeight,
       w = innerWidth;
     if (sight || !isRange(g.mode)) g.camera.updateMatrixWorld();
+    const marks = p.ride?.chassis.jet && p.ride.power.marks;
+    show("novaMarks", !!marks?.length);
+    if (marks?.length)
+      this.nova.forEach(({ el, v }, i) => {
+        const at = marks[i];
+        if (at) v.copy(at).project(g.camera);
+        el.hidden =
+          !at ||
+          v.z < -1 ||
+          v.z > 1 ||
+          Math.abs(v.x) > 0.99 ||
+          Math.abs(v.y) > 0.98;
+        if (!el.hidden)
+          el.style.translate = `${((v.x * w) / 2).toFixed(1)}px ${((-v.y * h) / 2).toFixed(1)}px`;
+      });
     let aimX = 0,
       aimY = 0;
     if (sight) {
@@ -432,14 +537,31 @@ export class Interface {
       `${4 + (1 - p.ads) * 5 + p.bloom * 450 + Math.hypot(p.vx, p.vz) * 0.6}px`,
     );
     reticle.classList.toggle("ads", p.ads > 0.6);
-    reticle.classList.toggle("reflex", p.weapon < 2 && p.ads > 0.6);
+    reticle.classList.toggle(
+      "reflex",
+      !p.vehicle && p.weapon < 2 && p.ads > 0.6,
+    );
     reticle.classList.toggle("turret", p.vehicle);
+    const rift = !p.vehicle && p.weapon === RIFT;
+    reticle.classList.toggle("rift", rift);
+    const hull = p.contact;
+    const mark = !!(hull && !hull.destroyed && (p.vehicle || rift));
+    reticle.classList.toggle("on-hull", mark);
+    show("hullTarget", mark);
+    if (mark) {
+      const percent = Math.ceil((100 * hull.health) / hull.chassis.health);
+      const tag = $("hullTarget");
+      const label = hull.chassis.code + "　" + percent + "%";
+      if (tag.firstElementChild.textContent !== label) {
+        tag.firstElementChild.textContent = label;
+        tag.lastElementChild.style.width = percent + "%";
+      }
+    }
     const scoped = p.weapon === 3 && p.ads > 0.85 && !p.vehicle;
     show("scope", !p.dead && scoped);
     show(
       "crosshair",
       !p.para &&
-        (!p.vehicle || p.ride === g.world.jeep) &&
         !p.dead &&
         !p.vault &&
         !p.rescuing &&
@@ -473,8 +595,13 @@ export class Interface {
           g.signal && (p.z < 40 || g.signal.side === 1) ? this.home : null;
         height = 4.25;
       } else if (point.id === "Order") {
-        target = g.order;
-        if (target) height = surfaceHeight(target.x, target.z) + 2.48;
+        target = commandPoint(g);
+        if (target) {
+          height = surfaceHeight(target.x, target.z) + 2.48;
+          const label = p.ride?.crewSeat ? "盘旋 / ORBIT" : "集结 / RALLY";
+          const caption = el.querySelector("small");
+          if (caption.textContent !== label) caption.textContent = label;
+        }
       } else if (!activePoint(g, point)) target = null;
       if (!target) {
         item.visible = false;
@@ -488,13 +615,19 @@ export class Interface {
         v.z < 1 &&
         Math.abs(v.x) < 1 &&
         Math.abs(v.y) < 0.97 &&
-        d > (point.symbol ? 1.7 : 7.85);
+        d > (point.symbol ? 1.7 : (point.radius ?? 8) - 0.15);
       if (el.hidden === item.visible) el.hidden = !item.visible;
       if (!item.visible) continue;
       item.x = clamp(w * 0.5 * (1 + v.x), 24, w - 24);
       item.y = h * 0.5 * (1 - v.y);
+      // A nearer but unrelated flag should not hide the squad's next stop.
+      item.priority = point.symbol
+        ? 2
+        : el.classList.contains("current")
+          ? 1
+          : 0;
       if (
-        point.symbol &&
+        item.priority &&
         Math.abs(w * 0.5 - item.x) < 35 &&
         item.y > h * 0.5 - 56 &&
         item.y < h * 0.5 + 35
@@ -512,7 +645,12 @@ export class Interface {
           continue;
         const dx = Math.abs(x - other.x);
         if (dx < 152) crowded = true;
-        if (dx < 40 && dist > other.dist) occluded = true;
+        if (
+          dx < 40 &&
+          (other.priority > item.priority ||
+            (other.priority === item.priority && dist > other.dist))
+        )
+          occluded = true;
       }
       const center = Math.hypot(x - w * 0.5 - aimX, y - h * 0.5 - aimY);
       const short =
@@ -627,7 +765,7 @@ export class Interface {
       }
     }
     const p = g.player,
-      w = WEAPONS[p.weapon],
+      w = GEAR[p.weapon],
       ammo = p.inventory[p.weapon],
       jeep = p.ride,
       air = !!jeep?.chassis.air,
@@ -656,11 +794,13 @@ export class Interface {
     $("weaponName").textContent = dial ? dial.name : w.name;
     $("fireMode").textContent = dial
       ? dial.label
-      : w.auto
-        ? "全自动 / AUTO"
-        : w.id === "sg"
-          ? "泵动 / PUMP"
-          : "半自动 / SEMI";
+      : p.weapon === RIFT
+        ? "反装甲 / ANTI-ARMOR"
+        : w.auto
+          ? "全自动 / AUTO"
+          : w.id === "sg"
+            ? "泵动 / PUMP"
+            : "半自动 / SEMI";
     $("grenadeCount").textContent = p.grenades;
     const ammoDisplay = document.querySelector(".ammunition");
     ammoDisplay.classList.toggle(
@@ -679,7 +819,9 @@ export class Interface {
     status.querySelector("span").textContent = dial
       ? dial.status
       : p.reloadTime > 0
-        ? "换弹中 / RELOADING"
+        ? p.weapon === RIFT
+          ? "能量重置 / RECHARGING"
+          : "换弹中 / RELOADING"
         : ammo.mag === 0
           ? ammo.reserve > 0
             ? "R 换弹 / RELOAD"
@@ -688,8 +830,33 @@ export class Interface {
     status.querySelector("i").style.width =
       clamp(dial ? dial.bar : reload, 0, 1) * 100 + "%";
     $("hud").classList.toggle("mounted", p.vehicle);
+    $("hud").classList.toggle("down", p.dead);
     show("bottomHint", !p.vehicle && (g.time < 16 || g.windowed));
     show("vehicleControls", p.vehicle);
+    show("crewStation", jeep?.id === "kite");
+    if (jeep?.id === "kite") {
+      const crew = jeep.power.crewAim;
+      const active =
+        !jeep.crewSeat && crew && g.time - crew.time < (crew.hit ? 1.3 : 0.8);
+      const station = jeep.crewSeat
+        ? crewFocus(g)
+          ? "火控 · AI 盘旋 / ORBIT"
+          : "火控 · AI 悬停 / HOVER"
+        : active
+          ? crew.hit
+            ? "副驾命中 / CREW HIT"
+            : "副驾开火 / FIRING"
+          : "驾驶 · AI 火控 / GUNNER";
+      const panel = $("crewStation");
+      panel.classList.toggle("confirmed", !!active && crew.hit);
+      if (panel.textContent !== "Z ⇄　" + station)
+        panel.textContent = "Z ⇄　" + station;
+    }
+    show(
+      "arcAlarm",
+      p.vehicle &&
+        g.bots.some((b) => b.alive && b.arc > 0 && b.target === jeep),
+    );
     show("flightTape", air && !p.dead);
     if (air) {
       $("flightTape").firstElementChild.style.transform =
@@ -720,19 +887,33 @@ export class Interface {
             ? "离机 / EXIT"
             : "下车 / EXIT";
       $("driveInput").textContent = dial.controls;
-      $("scoutView").textContent =
-        jeep !== g.world.jeep
-          ? p.chase
-            ? "V 第一视角 / SEAT"
-            : "V 第三视角 / CHASE CAM"
-          : p.chase
-            ? g.windowed
-              ? "V 车内 / SEAT　Q 瞄准 / AIM"
-              : "V 车内 / SEAT　右键瞄准 / RMB AIM"
-            : "V 车外视角 / CHASE CAM";
+      $("scoutView").textContent = p.chase
+        ? g.windowed
+          ? "V 车内 / SEAT　Q 瞄准 / AIM"
+          : "V 车内 / SEAT　右键瞄准 / RMB AIM"
+        : "V 车外视角 / CHASE CAM";
+      const actions = actionsOf(jeep),
+        scout = jeep === g.world.jeep;
+      driveMeter(
+        "drivePrimary",
+        actions.primary,
+        scout ? 1 - jeep.heat : jeep.power.energy,
+        scout ? jeep.overheated : jeep.power.locked,
+      );
+      const nova = jeep.chassis.jet && jeep.power.charge === 1;
+      const count = jeep.power.marks?.length ?? 0;
+      const note =
+        nova && !count ? (jeep.altitude < 9 ? "↑ 9 m" : "搜索 / SCAN") : "";
+      driveMeter(
+        "driveSkill",
+        actions.skill + (nova && count ? " ×" + count : ""),
+        jeep.power.charge,
+        false,
+        note,
+      );
     }
     show("weaponSlots", !p.vehicle);
-    missionHeader(g);
+    missionHeader(g, this.frontDisplay);
     show("interaction", !!g.interaction && !p.dead);
     if (g.interaction)
       $("interaction").querySelector("span").textContent = g.interaction;
@@ -743,7 +924,7 @@ export class Interface {
     }
     this.drawMap(g);
     if (p.dead) {
-      deployment(g);
+      const bayReady = deployment(g);
       show("medicState", !!p.medic);
       show("aidReturn", aided(p));
       if (p.medic)
@@ -759,12 +940,15 @@ export class Interface {
               : "赶来支援 / EN ROUTE " +
                 Math.ceil(distance(p.medic, p)) +
                 " m");
-      $("respawnTimer").textContent = Math.ceil(p.respawn);
-      $("redeployButton").disabled = p.respawn > 0;
+      $("respawnTimer").textContent =
+        p.respawn > 0 ? Math.ceil(p.respawn) + " s" : "就绪 / READY";
+      $("redeployButton").disabled = p.respawn > 0 || !bayReady;
       $("redeployButton").textContent =
         p.respawn > 0
           ? "等待增援 / AWAITING REINFORCEMENT"
-          : "重新部署 / REDEPLOY ↗";
+          : !bayReady
+            ? "请选择其他载具 / CHOOSE ANOTHER"
+            : "重新部署 / REDEPLOY ↗";
     }
   }
   roster(g) {
@@ -781,12 +965,15 @@ export class Interface {
           [you, ...g.bots.filter((b) => b.team === 1)],
           g.bots.filter((b) => b.team === -1),
         ];
+    const wing = (b) => g.teamSize > 6 && b.team === 1 && b.squad === 0;
     for (const [i, units] of teams.entries()) {
       const root = $(i === 0 ? "blueRoster" : "redRoster");
       units.sort((a, b) => b.kills - a.kills);
       const signature = units
         .map((b) =>
-          [b.name, b.kills, b.deaths, b.alive, !!b.passenger].join(":"),
+          [b.name, b.kills, b.deaths, b.alive, !!b.passenger, wing(b)].join(
+            ":",
+          ),
         )
         .join("/");
       if (root.dataset.signature === signature) continue;
@@ -798,11 +985,12 @@ export class Interface {
       root.innerHTML = units
         .map(
           (b) =>
-            `<div class="roster-row${b === you ? " you" : b.passenger ? " boarded" : ""}"><span>${b.name}</span><b>${b.kills || 0}</b><b>${b.deaths || 0}</b><i>${b.passenger ? "⇄" : b.alive ? "●" : "−"}</i></div>`,
+            `<div class="roster-row${b === you ? " you" : b.passenger ? " boarded" : ""}${wing(b) ? " squad" : ""}"><span>${b.name}</span><b>${b.kills || 0}</b><b>${b.deaths || 0}</b><i>${b.passenger ? "⇄" : b.alive ? "●" : "−"}</i></div>`,
         )
         .join("");
     }
     const [value, label] = scoreDetail(g);
+    const actions = vehicleReport(g.stats);
     $("scoreboardScore").textContent =
       "得分 / SCORE " +
       g.stats.score +
@@ -811,10 +999,31 @@ export class Interface {
       " " +
       value +
       (aidEnabled(g) ? " · 救援 / REVIVES " + g.stats.revives : "") +
-      (g.bots.some((b) => b.passenger) ? " · ⇄ 乘车 / IN TRANSIT" : "");
+      (g.bots.some((b) => b.passenger) ? " · ⇄ 乘车 / IN TRANSIT" : "") +
+      (actions.length
+        ? "\n" + actions.map(([v, k]) => k + " " + v).join(" · ")
+        : "");
   }
   drawMap(g) {
     const expanded = $("minimap").parentElement.classList.contains("expanded");
+    const direct = expanded && canDirect(g) && !g.player.dead;
+    show("mapCaption", !direct);
+    show("dispatch", direct);
+    if (direct) {
+      const r = g.columns.relief;
+      const field = $("dispatch");
+      const text = r
+        ? "0" +
+          (r.squad + 1) +
+          " 队 / SQ　→　" +
+          r.post.id +
+          "　·　" +
+          (g.time < r.readyAt
+            ? Math.ceil(r.readyAt - g.time) + " s"
+            : "1 / 2 / 3 改令 / REDIRECT")
+        : "1 / 2 / 3　派遣增援 / SEND SQUAD";
+      if (field.textContent !== text) field.textContent = text;
+    }
     if (expanded !== this.mapExpanded) {
       this.mapExpanded = expanded;
       $("mapHint").textContent = expanded ? "收起 / CLOSE" : "全图 / MAP";

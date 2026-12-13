@@ -1,0 +1,334 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { box } from "../src/core.js";
+import { newRound } from "../src/modes.js";
+import { combatBay } from "../src/transport.js";
+import { FLEET } from "../src/vehicles.js";
+import { acquire } from "../src/awareness.js";
+import { GEAR, RIFT, WEAPONS } from "../src/config.js";
+import { hullLoss, riftFocus, pendingArc, canEngage } from "../src/armor.js";
+import {
+  POWERS,
+  actionsOf,
+  pattern,
+  freshPower,
+  spendPower,
+  refillPower,
+} from "../src/drive-powers.js";
+import { pulseField } from "../src/pulse-field.js";
+
+function vehicle(id, team = 1) {
+  return {
+    id,
+    team,
+    ai: team === -1,
+    x: 0,
+    y: 0,
+    z: 0,
+    speed: 0,
+    powered: false,
+    enabled: true,
+    chassis: FLEET[id],
+    health: FLEET[id].health,
+    altitude: 0,
+    power: freshPower(),
+    obstacles: [],
+    crewSeat: 0,
+  };
+}
+
+const start = { x: 0, y: 1.6, z: 0 },
+  north = { x: 0, y: 0, z: -1 };
+function arena(ride = null, walls = []) {
+  const player = {
+    ...start,
+    y: 0,
+    eye: 1.6,
+    offsetX: 0,
+    offsetZ: 0,
+    dead: false,
+    invulnerable: 0,
+    ride,
+    vehicle: !!ride,
+  };
+  if (ride) ride.obstacles = walls;
+  const g = {
+    ...newRound("breakthrough", 1, 32),
+    time: 1,
+    player,
+    difficulty: "regular",
+    bots: [],
+    world: { fleet: ride ? [ride] : [], obstacles: walls, colliders: walls },
+  };
+  const log = {
+    units: [],
+    hulls: [],
+    trails: [],
+    start: [],
+    hits: 0,
+    ready: 0,
+  };
+  const field = pulseField(g, {
+    start(...e) {
+      log.start.push(e);
+    },
+    impact() {},
+    unit(...e) {
+      log.units.push(e);
+    },
+    hull(...e) {
+      log.hulls.push(e);
+    },
+    ready() {
+      log.ready++;
+    },
+    confirm() {
+      log.hits++;
+    },
+    trail(...e) {
+      log.trails.push(e);
+    },
+  });
+  function advance(t) {
+    while (t > 0.00001) {
+      const step = Math.min(t, 1 / 120);
+      g.time += step;
+      field.step(step);
+      t -= step;
+    }
+  }
+  return { g, player, log, field, advance };
+}
+const soldier = (x, z, team = -1) => ({
+  id: 7,
+  x,
+  y: 0,
+  z,
+  team,
+  health: 100,
+  alive: true,
+  arc: 0,
+  arcAt: 0,
+  reaction: 0,
+  yaw: 0,
+});
+
+test("light hits cannot reduce protected hulls or chip a friendly vehicle", () => {
+  const { g, player } = arena();
+  for (const id of ["orca", "bison", "kite", "peregrine"]) {
+    const enemy = vehicle(id, -1);
+    for (const from of [player, { team: 1 }]) {
+      assert.equal(hullLoss(g, enemy, 900, from, "light"), 0, id);
+      assert.equal(hullLoss(g, enemy, 246, from, "rift"), 246);
+      assert.equal(hullLoss(g, enemy, 100, from, "siege"), 100);
+    }
+  }
+  const light = vehicle("mako", -1);
+  assert.ok(hullLoss(g, light, 20, player, "light") > 0);
+  assert.equal(hullLoss(g, light, 20, { team: -1 }, "rift"), 0);
+  const mount = vehicle("orca");
+  player.ride = mount;
+  player.invulnerable = 1;
+  assert.equal(hullLoss(g, mount, 80, { team: -1 }, "rift"), 0);
+  player.invulnerable = 0;
+  assert.equal(hullLoss(g, mount, 80, { team: -1 }, "rift"), 80);
+});
+
+test("Rift is a sixth slot, not a starting gun. It rejects friendly, occluded, destroyed and distant vehicles", () => {
+  assert.equal(GEAR[RIFT].id, "rift");
+  assert.equal(WEAPONS.length, 5);
+  const { g } = arena();
+  const rival = Object.assign(vehicle("orca", -1), { z: -24 });
+  g.world.fleet.push(rival);
+  g.bots.push(soldier(0, -15));
+  const shape = box(0, -24, 3, 3, 6, 0, { vehicle: rival });
+  g.world.obstacles.push(shape);
+  assert.equal(riftFocus(g, start, north), rival);
+  g.world.obstacles.push(box(0, -9, 4, 3, 2));
+  rival.obstacles = [g.world.obstacles[1]];
+  assert.equal(riftFocus(g, start, north), null);
+  g.world.obstacles.pop();
+  g.world.obstacles.length = 0;
+  rival.obstacles = [];
+  rival.team = 1;
+  assert.equal(riftFocus(g, start, north), null);
+  Object.assign(rival, { team: -1, destroyed: true });
+  assert.equal(riftFocus(g, start, north), null);
+  Object.assign(rival, { destroyed: false, z: -GEAR[RIFT].range - 3 });
+  assert.equal(riftFocus(g, start, north), null);
+});
+
+test("only specialists reserve heavy hulls, at most two at once, and a charge cannot survive exit", () => {
+  const ride = vehicle("orca");
+  const { g, player } = arena(ride);
+  const b = soldier(0, 26);
+  g.bots.push(b);
+  assert.equal(acquire(g, b), null);
+  b.specialist = true;
+  assert.equal(acquire(g, b), ride);
+  b.reaction = 0;
+  assert.equal(pendingArc(g, b, ride, 1), false);
+  assert.equal(pendingArc(g, b, ride, 0.19), true);
+  assert.equal(pendingArc(g, b, ride, 2), false);
+  g.time += 9;
+  g.bots.push(
+    ...[-2, 2].map((x) => ({ ...soldier(x, 26), target: ride, arc: 0.7 })),
+  );
+  assert.equal(pendingArc(g, b, ride, 2), false);
+  g.bots.pop();
+  assert.equal(pendingArc(g, b, ride, 1), false);
+  player.ride = null;
+  assert.equal(canEngage(g, ride, -1), false);
+  assert.equal(pendingArc(g, b, ride, 1), false);
+  assert.equal(b.arc, 0);
+});
+
+test("deployment never creates a new hull, repairs it, bypasses the return or displaces a crew", () => {
+  const { g } = arena();
+  const ai = { ...vehicle("orca"), ai: true };
+  const own = { ...vehicle("orca"), health: 381 };
+  g.world.fleet.push(ai, own);
+  assert.equal(combatBay(g, "orca").vehicle, own);
+  assert.equal(own.health, 381);
+  own.destroyed = true;
+  own.respawn = 12.35;
+  assert.deepEqual(combatBay(g, "orca"), { status: "13 s" });
+  own.destroyed = false;
+  g.bots.push(soldier(0, -8));
+  assert.ok(!combatBay(g, "orca").vehicle);
+  g.bots[0].alive = false;
+  assert.equal(combatBay(g, "orca").vehicle, own);
+  own.enabled = false;
+  assert.equal(combatBay(g, "orca"), null);
+  const air = vehicle("kite");
+  air.returning = true;
+  g.world.fleet.push(air);
+  assert.ok(!combatBay(g, "kite").vehicle);
+});
+
+test("every chassis has its own ability and full recharge; seat swaps share both costs and cooldowns", () => {
+  assert.deepEqual(Object.keys(POWERS).sort(), Object.keys(FLEET).sort());
+  assert.equal(
+    new Set(Object.values(POWERS).map((spec) => spec.skill)).size,
+    11,
+  );
+  for (const id of Object.keys(FLEET)) {
+    const v = vehicle(id);
+    assert.ok(pattern(v, true, false, [start]).length > 0, id);
+    if (id !== "scout") {
+      assert.ok(pattern(v, false).length > 0, id);
+      assert.equal(spendPower(v, false), true);
+      assert.equal(spendPower(v, false), false);
+    }
+    assert.ok(spendPower(v, true));
+    const spec = actionsOf(v);
+    if (id === "kite") {
+      v.crewSeat = 1;
+      assert.notEqual(actionsOf(v), spec);
+      assert.equal(spendPower(v, false), false);
+    }
+    assert.equal(spendPower(v, true), false);
+    assert.ok(!refillPower(v, spec.recharge - 0.01));
+    assert.equal(spendPower(v, true), false);
+    assert.ok(refillPower(v, 0.01));
+    assert.ok(spendPower(v, true));
+  }
+});
+
+test("a sustained multi-beat hit earns one accuracy event and respects cover, movement and round reset", () => {
+  const v = vehicle("orca");
+  const { g, log, field, advance } = arena(v, [box(3, -24, 1, 5, 4)]);
+  const enemy = soldier(0, -24);
+  g.bots.push(enemy, soldier(5, -24), soldier(0, -23, 1));
+  assert.ok(field.launch(v, start, { x: 0, y: 1, z: -24 }, north, true));
+  advance(0.19);
+  assert.equal(log.units.length, 1);
+  assert.equal(log.units[0][0], enemy);
+  advance(0.7);
+  assert.equal(log.units.length, 2);
+  enemy.x = -25;
+  advance(0.7);
+  assert.equal(log.units.length, 2);
+  field.reset();
+  enemy.x = 0;
+  advance(2);
+  assert.equal(log.units.length, 2);
+  assert.deepEqual(
+    [g.stats.shots, g.stats.vehicleHits, g.stats.hits, log.hits],
+    [1, 1, 1, 1],
+  );
+});
+
+test("losing a hull stops the remaining beats without erasing a pulse already in flight", () => {
+  for (const lost of ["destroyed", "replaced"]) {
+    const v = vehicle("orca");
+    const { g, log, field, advance } = arena(v);
+    g.bots.push(soldier(0, -65));
+    assert.ok(field.launch(v, start, { x: 0, y: 1, z: -65 }, north, true));
+    advance(0.025);
+    assert.equal(log.trails.length, 1);
+    assert.equal(log.units.length, 0);
+    if (lost === "destroyed") v.destroyed = true;
+    else v.power = freshPower();
+    advance(3);
+    assert.equal(log.trails.length, 1);
+    assert.equal(log.units.length, 1);
+    assert.equal(g.stats.vehicleHits, 1);
+  }
+});
+
+test("Kite's second seat contributes independently until the player takes over; no phantom player accuracy", () => {
+  const v = Object.assign(vehicle("kite"), {
+    altitude: 28,
+    y: 28,
+    aimYaw: 0.7,
+    aimPitch: -0.15,
+  });
+  const { g, log, advance } = arena(v);
+  g.bots.push(soldier(0, -22));
+  advance(0.03);
+  assert.deepEqual([v.aimYaw, v.aimPitch], [0.7, -0.15]);
+  assert.equal(v.power.crewAim.yaw, 0);
+  assert.equal(v.power.crewAim.hit, false);
+  assert.equal(log.trails[0][0].forwardSeat, true);
+  advance(0.11);
+  assert.equal(v.power.crewCasts, 1);
+  assert.equal(log.start[0][2], true);
+  assert.equal(g.stats.crewHits, 1);
+  assert.equal(v.power.crewAim.hit, true);
+  assert.equal(v.power.flash, 0);
+  v.crewSeat = 1;
+  advance(4);
+  assert.equal(log.units.length, 1);
+  assert.equal(v.power.crewCasts, 1);
+  assert.deepEqual([g.stats.shots, g.stats.hits], [0, 0]);
+  v.crewSeat = 0;
+  advance(0.5);
+  assert.equal(v.power.crewCasts, 2);
+});
+
+test("Nova checks the foreground, does not spend on an empty view and caps one cast at four marks", () => {
+  const v = vehicle("peregrine"),
+    { g, log, field, advance } = arena(v);
+  const origin = { ...start, y: 24 };
+  const dir = { x: 0, y: -0.32, z: -Math.sqrt(1 - 0.32 ** 2) };
+  assert.equal(field.launch(v, origin, start, dir, true), false);
+  v.altitude = 24;
+  assert.equal(field.launch(v, origin, start, dir, true), false);
+  assert.equal(v.power.charge, 1);
+  g.bots.push(
+    ...[-20, -10, 0, 10, 20].map((x) => soldier(x, -68)),
+    soldier(0, 10),
+    soldier(1, -55, 1),
+  );
+  assert.equal(field.paint(v, origin, dir).length, 4);
+  v.obstacles.push(box(0, -25, 100, 32, 3));
+  assert.equal(field.paint(v, origin, dir).length, 0);
+  v.obstacles.pop();
+  assert.equal(field.launch(v, origin, start, dir, true), true);
+  advance(1);
+  assert.equal(log.trails.length, 4);
+  assert.equal(log.units.length, 4);
+  assert.equal(g.stats.vehicleHits, 1);
+  assert.equal(g.stats.shots, 1);
+});

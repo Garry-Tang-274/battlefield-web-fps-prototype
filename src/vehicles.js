@@ -5,9 +5,9 @@ import {
   moveScout,
   circleFree,
   distance,
-} from "./core.js?rev=20261213-r5";
-import { WATER, flooded } from "./theatre.js?rev=20261213-r5";
-export { stepAir, landable } from "./aviation.js?rev=20261213-r5";
+} from "./core.js?rev=20261213-r6";
+import { WATER, flooded } from "./theatre.js?rev=20261213-r6";
+export { stepAir, landable } from "./aviation.js?rev=20261213-r6";
 
 // Positions are the compact-operation bays. The all-island operation stores
 // its own home position and heading on each instance, never on this catalogue.
@@ -139,6 +139,7 @@ export const FLEET = {
     turn: 1.04,
     brake: 6.3,
     tracked: true,
+    armored: true,
   },
   atlas: {
     ...frame,
@@ -210,6 +211,80 @@ export const FLEET = {
     tilt: true,
     sprint: 43,
   },
+  orca: {
+    ...frame,
+    id: "orca",
+    name: "岩鲸主战坦克 / ORCA",
+    code: "OR · 33",
+    x: 0,
+    z: 61,
+    health: 680,
+    halfWidth: 1.75,
+    halfLength: 3.35,
+    roof: 2.69,
+    eye: 2.52,
+    radius: 0.42,
+    reach: 5.4,
+    boom: 10.7,
+    top: 13.7,
+    reverse: 6.6,
+    accel: 7.2,
+    turn: 0.91,
+    brake: 5.6,
+    tracked: true,
+    combat: true,
+    armored: true,
+  },
+  kite: {
+    ...frame,
+    id: "kite",
+    name: "赤鸢武装直升机 / KITE",
+    code: "KT · 28",
+    x: 21,
+    z: 62,
+    health: 360,
+    halfWidth: 1.4,
+    halfLength: 3.75,
+    roof: 3.55,
+    eye: 2.33,
+    eyeZ: -1.03,
+    crewEye: 1.88,
+    crewEyeZ: -2.36,
+    reach: 5.3,
+    boom: 13.5,
+    top: 28,
+    reverse: 10,
+    turn: 1.33,
+    lift: 11.8,
+    rotor: 5.52,
+    air: true,
+    combat: true,
+  },
+  peregrine: {
+    ...frame,
+    id: "peregrine",
+    name: "游隼喷气战机 / PEREGRINE",
+    code: "PG · 12",
+    x: 0,
+    z: 265,
+    health: 325,
+    halfWidth: 1.48,
+    halfLength: 5.7,
+    wing: 5.9,
+    roof: 3.28,
+    eye: 2.32,
+    eyeZ: -2.69,
+    reach: 6.85,
+    boom: 17,
+    top: 66,
+    turn: 1.18,
+    lift: 19.5,
+    air: true,
+    jet: true,
+    combat: false,
+    armored: true,
+    largeOnly: true,
+  },
 };
 export function drivetrain() {
   return {
@@ -222,6 +297,14 @@ export function drivetrain() {
     cruise: 0,
     autoLand: false,
     returning: false,
+    jetPhase: "parked",
+    jetTurn: false,
+    jetLatch: false,
+    jetSign: 0,
+    jetProbe: 0,
+    jetFloor: 0,
+    airDrift: 0,
+    holdHeight: null,
     blocked: false,
     warning: 0,
     afloat: false,
@@ -301,7 +384,10 @@ export function safeExit(j, walls, crowd = []) {
     if (j.altitude < 9) return null;
     // Clear the rotated hull bounds before opening the canopy. The tilt
     // rotor favours its aft ramp rather than either engine nacelle.
-    const span = halfLength + halfWidth + 0.82;
+    const span = Math.max(
+      halfLength + halfWidth + 0.82,
+      j.chassis.combat ? j.chassis.rotor + 0.8 : 0,
+    );
     const ports = j.chassis.tilt
       ? [
           [s, c],
@@ -332,9 +418,10 @@ export function safeExit(j, walls, crowd = []) {
     long = halfLength + 1.95;
   const wide = Math.abs(c) * halfWidth + Math.abs(s) * halfLength + 0.66;
   const deep = Math.abs(s) * halfWidth + Math.abs(c) * halfLength + 0.66;
+  const door = j.chassis.jet ? j.chassis.eyeZ : 0;
   for (const [dx, dz] of [
-    [c * side, -s * side],
-    [-c * side, s * side],
+    [c * side + s * door, -s * side + c * door],
+    [-c * side + s * door, s * side + c * door],
     [s * long, c * long],
     [-s * long, -c * long],
     [wide, 0],
@@ -386,7 +473,7 @@ function marineHeight(x, z) {
 
 // Pitch and bank follow the contact plane. Keep inertia and steering roll
 // separate so wheel suspension can compensate without cancelling the slope.
-function suspension(j, x, z, previous, ground, dt, time) {
+export function suspension(j, x, z, previous, ground, dt, time) {
   const { halfLength, halfWidth, bike, amphibious, tracked } = j.chassis;
   const s = Math.sin(j.yaw),
     c = Math.cos(j.yaw);

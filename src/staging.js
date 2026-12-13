@@ -1,5 +1,5 @@
-import { chartSpan, CROSSINGS } from "./theatre.js?rev=20261213-r5";
-import { TRACKS } from "./maps.js?rev=20261213-r5";
+import { chartSpan, CROSSINGS } from "./theatre.js?rev=20261213-r6";
+import { TRACKS } from "./maps.js?rev=20261213-r6";
 // Finish initial shader compilation and static uploads while the progress
 // screen is still visible. Cold WebGL drivers may take several seconds here.
 const T = window.THREE;
@@ -90,7 +90,6 @@ export function survey(renderer, scene, world) {
   const transient = [
     world.pallets,
     ...world.fleet.flatMap((v) => [v.group, v.group.distant].filter(Boolean)),
-    ...world.destructibles.map((o) => o.group),
   ].filter((o) => o.visible);
   scene.fog.density = 0;
   for (const o of transient) o.visible = false;

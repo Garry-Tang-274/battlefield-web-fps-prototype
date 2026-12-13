@@ -1,7 +1,8 @@
 // The outer theatre is made of three islands joined by six causeways.
 // Its industrial yards are authored at infantry scale, not enlarged port art.
-import { CROSSINGS } from "./theatre.js?rev=20261213-r5";
-import { rng, box, terrainHeight, circleFree } from "./core.js?rev=20261213-r5";
+import { CROSSINGS } from "./theatre.js?rev=20261213-r6";
+import { headworks } from "./headworks.js?rev=20261213-r6";
+import { rng, box, terrainHeight, circleFree } from "./core.js?rev=20261213-r6";
 import {
   group,
   cube,
@@ -15,7 +16,7 @@ import {
   sides,
   half,
   batchScenery,
-} from "./scenery.js?rev=20261213-r5";
+} from "./scenery.js?rev=20261213-r6";
 const steel = 0x414d4c,
   chrome = 0x959e9a,
   blue = 0x335969,
@@ -347,7 +348,7 @@ function airfield(kit, point, s) {
   for (let i = -4; i <= 4; i++)
     cube(runway, i * 1.22, 0.025, 24 * s, 0.64, 0.022, 5.343, 0xd1d1b5, false);
   for (const d of sides) {
-    container(63 * d, s * 181, 10, d > 0 ? 0x947151 : 0x496b71);
+    container(63 * d, s * 171, 10, d > 0 ? 0x947151 : 0x496b71);
     container(49 * d, s * 159, 9, 0x8a4832);
     crate(point.x + 7 * d, point.z + 3 * s, 1.52, 3);
     crate(point.x + 7 * d + 1.55 * d, point.z + 3 * s, 1.5, 2);
@@ -404,7 +405,6 @@ function turbine(kit, x, z, phase) {
   tube(unit, 0, 32, -2.85, 0.985, 1.87, chrome, 16).rotation.x = half;
   lamp(unit, 0.771, 33.16, 1.688, red, 1.262);
   const head = group(unit, 0, 32, -3.69);
-  head.userData.dynamic = true;
   tube(head, 0, 0, 0, 1.277, 1.83, white, 18).rotation.x = half;
   for (let i = 0; i < 3; i++) {
     const arm = group(head);
@@ -423,6 +423,8 @@ function turbine(kit, x, z, phase) {
     cube(arm, 0.34, 16.931, 0, 0.352, 1.39, 0.186, white);
   }
   batchScenery(head);
+  head.userData.dynamic = true;
+  head.matrixAutoUpdate = true;
   return (t) => {
     head.rotation.z = phase + t * 0.778;
   };
@@ -522,10 +524,10 @@ function power(kit, point) {
     }
   cargoHall(
     kit,
-    x + side * 30,
+    side * 233,
     z - 10,
     "NORTH GRID     /     60 Hz",
-    13,
+    11.5,
     17,
     0x779286,
   );
@@ -540,28 +542,25 @@ function windFarm(kit, point, turns) {
     [32, 17],
     [35, -37],
     [-16, -28],
-    [22, 75],
+    [31, 75],
   ]) {
     turns.push(turbine(kit, x + u * s, z + v, 0.267 * v));
   }
   for (const d of sides)
     for (let j = 0; j < 4; j++) {
-      const u = x - 7 * s + j * 6.46,
+      // Service gates in opposite rows are offset by a panel. The two
+      // entries lead to different parts of the capture area.
+      const gap = j >= (d === 1 ? 1 : 2) ? 4.4 : 0;
+      const u = x + (6 - j * 6.46 - gap) * s,
         v = z + d * 9;
       const panel = group(root, u, 0, v);
-      cube(panel, 0, 1.57, 0, 6.152, 0.21, 3.43, 0x294654).rotation.x = 0.329;
+      const array = group(panel, 0, 1.57, 0);
+      array.rotation.x = 0.329;
+      cube(array, 0, 0, 0, 6.152, 0.21, 3.43, 0x294654);
+      for (let i = -2; i <= 2; i++)
+        cube(array, 0, 0.111, i * 0.824, 6.15, 0.017, 0.036, chrome, false);
       for (let i = -3; i <= 3; i++)
-        cube(
-          panel,
-          i * 0.978,
-          1.603,
-          0,
-          0.069,
-          0.274,
-          3.47,
-          chrome,
-          false,
-        ).rotation.x = 0.329;
+        cube(array, i * 0.978, 0.031, 0, 0.069, 0.274, 3.47, chrome, false);
       for (const q of sides) tube(panel, 1.93 * q, 0.713, 0, 0.094, 1.6, steel);
       solid(u, v, 6.14, 2.3, 3.36, "metal");
     }
@@ -576,7 +575,7 @@ function quarry(kit, point) {
   const quarry = group(root, x, 0, z);
   const paint = finish("oxide", 0xc1853c);
   for (const [u, v] of [
-    [8, 15],
+    [5.8, 15],
     [-11, 9],
     [4, -8],
     [-23, 28],
@@ -636,13 +635,14 @@ function quarry(kit, point) {
     solid(x + u, z + 12, 3.08, 0.65, 3.8, "metal", h - 0.38);
     for (const j of sides) {
       cube(belt, 0, 0.644, j * 1.71, 0.137, 1.148, 0.14, ochre);
-      if (i % 5 === 0) {
+      // The belt spans the full ring road. Keep both trestles on the verge.
+      if (i === 0 || i === 7 || i === 13) {
         cube(belt, 0, -h * 0.5, j * 1.71, 0.394, h, 0.51, steel);
         solid(x + u, z + 12 + j * 1.71, 0.396, h, 0.51, "metal");
       }
     }
   }
-  cargoHall(kit, x + 30 * s, z - 33, "S T O N E    /    05", 13, 14, 0xb18846);
+  cargoHall(kit, 233 * s, z - 33, "S T O N E    /    05", 11.5, 14, 0xb18846);
 }
 
 function shipyard(kit, point) {
@@ -654,12 +654,13 @@ function shipyard(kit, point) {
   for (const d of sides) {
     const gantry = group(dock, 0, 0, d * 14);
     for (const i of sides) {
-      cube(gantry, i * 12, 7.54, 0, 1.26, 15, 1.44, oxide);
-      cube(gantry, i * 12, 0.71, 0, 2.234, 1.45, 6.91, steel);
-      solid(x + i * 12, z + d * 14, 1.4, 15.12, 1.63, "metal");
-      solid(x + i * 12, z + d * 14, 2.24, 1.48, 6.932, "metal");
-      beam(gantry, [i * 12, 9.21, 0], [i * 6, 15.62, 0], 0.575, ochre, true);
-      lamp(gantry, i * 12, 16.66, 0, red, 1.23);
+      const u = i * 10.25;
+      cube(gantry, u, 7.54, 0, 1.26, 15, 1.44, oxide);
+      cube(gantry, u, 0.71, 0, 2.234, 1.45, 6.91, steel);
+      solid(x + u, z + d * 14, 1.4, 15.12, 1.63, "metal");
+      solid(x + u, z + d * 14, 2.24, 1.48, 6.932, "metal");
+      beam(gantry, [u, 9.21, 0], [i * 6, 15.62, 0], 0.575, ochre, true);
+      lamp(gantry, u, 16.66, 0, red, 1.23);
     }
     cube(gantry, 0, 15.58, 0, 34.41, 2.174, 2.262, oxide);
     solid(x, z + d * 14, 34.39, 2.17, 2.26, "metal", 14.42);
@@ -674,28 +675,72 @@ function shipyard(kit, point) {
       d > 0 ? 0 : Math.PI,
       slate,
     );
-    // Unfinished curved hull ribs either side of a pedestrian aisle.
+    // Two unfinished bays in the hull give the dock a route in from each
+    // side. The gaps in the ribs and collision volumes must agree.
+    const opening = 6.175 * d;
     for (let j = -6; j <= 6; j++) {
       const u = 5.08 * d,
         v = j * 2.47;
+      if (Math.abs(v - opening) < 2.72) continue;
       beam(dock, [u, 0, v], [u * 1.35, 1.23, v], 0.26, steel, true);
       beam(dock, [u * 1.35, 1.23, v], [u * 1.68, 5.44, v], 0.26, rust, true);
     }
-    for (let j = 0; j < 3; j++) {
+    for (const [a, b] of [
+      [-15.11, opening - 2.72],
+      [opening + 2.72, 15.11],
+    ]) {
+      const v = (a + b) * 0.5;
+      for (let j = 0; j < 3; j++)
+        cube(
+          dock,
+          (5.77 + j * 0.742) * d,
+          1.18 + j * 1.427,
+          v,
+          0.29,
+          1.11,
+          b - a,
+          oxide,
+        );
+      solid(x + d * 6.994, z + v, 2.997, 4.69, b - a, "metal");
+    }
+    cube(
+      dock,
+      7 * d,
+      0.003,
+      opening,
+      5.9,
+      0.024,
+      5.41,
+      finish("patina", 0x696854),
+      false,
+    );
+    const deck = box(x + 7 * d, z + opening, 5.9, 0.1, 5.41, 0, {
+      surface: "metal",
+    });
+    kit.pads.push(deck);
+    kit.exclusions.push(deck);
+    for (const edge of sides) {
+      const v = opening + edge * 2.79;
+      beam(dock, [5.53 * d, 0.4, v], [7.67 * d, 4.71, v], 0.222, ochre, true);
       cube(
         dock,
-        (5.77 + j * 0.742) * d,
-        1.18 + j * 1.427,
-        0,
-        0.29,
-        1.11,
-        30.21,
-        oxide,
+        7 * d,
+        0.021,
+        opening + edge * 2.34,
+        5.88,
+        0.01,
+        0.127,
+        ochre,
+        false,
       );
     }
-    solid(x + d * 6.994, z, 2.997, 4.69, 30.22, "metal");
   }
-  cargoHall(kit, x + s * 33, z + 5, "R E F I T     /     03", 15, 21, 0x6c7676);
+  kit.supply(x + s * 10.25, z);
+  kit.barrier(x - s * 4.4, z + s * 6.2, 4.5, true);
+  kit.crate(x + s * 3.93, z - s * 6.2, 1.61, 3);
+  kit.crate(x + s * 3.93, z - s * 7.91, 1.64, 2);
+  kit.container(x - s * 22, z - 1.72, 8.36, 0x846336);
+  cargoHall(kit, x + s * 34, z + 5, "R E F I T     /     03", 15, 21, 0x6c7676);
 }
 function hamlets(kit) {
   const { root, solid, barrier, crate, barrel, supply } = kit;
@@ -812,6 +857,7 @@ function verge(kit) {
         if (
           terrainHeight(u, z) !== 0 ||
           Math.abs(Math.abs(z) - 184) < 14 ||
+          !circleFree(u, z, 3, kit.exclusions) ||
           !circleFree(u, z, 6, colliders)
         )
           continue;
@@ -850,10 +896,11 @@ export function districts(kit, points) {
   windFarm(kit, points[2], turns);
   quarry(kit, points[4]);
   shipyard(kit, points[5]);
-  for (const i of [1, 2, 4, 5]) {
+  headworks(kit, points[7], points[8], turns);
+  for (const i of [1, 2, 4]) {
     const { x, z } = points[i];
     const s = Math.sign(x);
-    supply(x + s * 10, z + 4);
+    supply(x + s * 8, z + 4);
     barrier(x - s * 5, z - 4, 5.1);
     crate(x + s * 5, z - 3, 1.61, 3);
     crate(x + s * 6.69, z - 3, 1.64, 2);

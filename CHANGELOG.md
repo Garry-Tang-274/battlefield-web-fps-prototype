@@ -1,5 +1,20 @@
 # 更新记录 / Changelog
 
+## v0.5.0 · 破浪攻势 / Breaking Tide
+
+- 新增岩鲸主战坦克、赤鸢双座武直与游隼战机。十一款载具各有主攻和专属技能。赤鸢可与 AI 换座，游隼能巡航、倾转和自动返航。大图阵亡后可换乘空闲主力载具，沿用原车耐久与充能。
+- Orca, tandem Kite and Peregrine join the fleet. All eleven vehicles have primary and special actions. Swap seats with an AI crewmate in Kite or cruise, bank and return to base in Peregrine. On full maps, redeploy aboard an available combat vehicle with its existing health and charge.
+- 新增三种主力载具的快捷试玩链接。驾驶赤鸢时可以看到副驾的独立开火与命中反馈。战况与结算页区分玩家和副驾命中。调整姿态仪绘制，消除测试中首次起飞时的停顿。
+- Added quick deployment links for the three new vehicles. The Kite gunner has independent action and hit feedback. The scoreboard and debrief separate player and crew hits. Changing how the attitude indicator is drawn removed a first-lift stall in testing.
+- 全域推进改为九个据点、三道防线。任取两点并保持 12 秒，下一线开放；步兵和车队继续沿原路线前进。全域争夺保留七点，6 对 6 保留近距玩法。
+- Full Breakthrough now spans nine districts on three lines. Hold any two for 12 seconds to open the next line. Soldiers and vehicles advance from their current positions. Seven-flag Conquest and close 6v6 remain available.
+- AI 分路部署、共享短时情报、互救和调动增援。全域推进、争夺和交锋中，每方各有 AI 坦克、武直和两辆接驳车。展开地图后可在推进和争夺中调动一支小队。
+- Squads deploy across the islands, share recent sightings, revive teammates and reinforce other lanes. Each side fields an AI tank, gunship and two shuttles in full Breakthrough, Conquest and Skirmish. Send a relief squad from the full map in the first two modes.
+- 重甲不再受普通射击伤害。新增独立的 6 号位「裂甲」、耐久提示、反装甲专员与全域靶场的复位装甲靶。三款新载具与裂甲均支持独立涂装。
+- Heavy hulls ignore small arms. Added Rift in slot 6, hull feedback, AI specialists and a resetting armour target in Full Free Range. The three new vehicles and Rift have individual finishes.
+- 《北行》改为六段非循环配乐，仅在推进、逆转和临近胜负等时刻触发。合并士兵、灯光和标牌绘制，优化海面倒影与雨雾。
+- *Northbound* now uses six one-shot tracks for decisive pushes, reversals and results. Batched soldiers, lights and signs reduce rendering work. Water reflections and rain haze now match the coast.
+
 ## v0.4.0 · 全域行动 / All Islands
 
 - 潮线港与新地图岬角货场均可选近距 6 对 6、全域 16 对 16 或 32 对 32。全域边界 640 × 640 米，三座岛、两条航道、六座桥、七个据点。32 对 32 是一名玩家与 63 名 AI。

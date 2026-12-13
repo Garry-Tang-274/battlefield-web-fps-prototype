@@ -23,7 +23,7 @@ body,
 #game[aria-busy="true"] {
   background:
     linear-gradient(90deg, #06182678, #16344210 48%, #08141f50),
-    url("../assets/breakwater.jpg?rev=20261213-r5") center / cover no-repeat,
+    url("../assets/breakwater.jpg?rev=20261213-r6") center / cover no-repeat,
     #14292e;
 }
 #game[aria-busy="true"] canvas,
@@ -485,8 +485,12 @@ h1 {
   aspect-ratio: 2;
   margin: auto;
   background: currentColor;
-  mask: url("../assets/loadout.webp?rev=20261213-r5") center var(--pose) / 100%
+  mask: url("../assets/loadout.webp?rev=20261213-r6") center var(--pose) / 100%
     500% no-repeat;
+}
+.loadout svg {
+  width: min(90%, 42px);
+  vertical-align: middle;
 }
 .loadout:hover {
   border-color: #dcc39f88;
@@ -785,6 +789,55 @@ a:hover {
 .point-badge.locked {
   opacity: 0.36;
 }
+.ticket small {
+  display: none;
+}
+.lines .ticket small {
+  display: block;
+  margin-top: 4px;
+  color: #fff;
+  font:
+    600 11px/1.45 Arial,
+    "Microsoft YaHei",
+    sans-serif;
+  letter-spacing: 0.04em;
+  border-inline-start: 2px solid var(--blue);
+  padding: 2px 8px;
+  background: #071f29ac;
+}
+.lines .red small {
+  margin-left: auto;
+  border-right: 2px solid var(--red);
+  border-left: none;
+}
+.lines .point-badges {
+  gap: 23px;
+  margin-block: 12px;
+}
+.lines .point-badge {
+  width: 22px;
+  height: 22px;
+  font-size: 13px;
+  font-weight: 700;
+  background: #091820da;
+}
+.lines #modeLabel {
+  display: inline-block;
+  margin-top: 0;
+  padding: 4px 10px;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  color: #f3f7ee;
+  background: #071b22b3;
+}
+.lines #modeLabel.holding {
+  color: #ffe7be;
+  font-weight: 700;
+  background:
+    linear-gradient(to right, var(--sand) var(--held), #ffffff38 var(--held))
+      bottom/100% 2px no-repeat,
+    #061920e6;
+}
 .match-header.extra-time #matchTime {
   color: #ffd493;
   background: #712a1e99;
@@ -916,6 +969,11 @@ a:hover {
 .objective-marker.enemy {
   color: var(--red);
 }
+.objective-marker.current b {
+  box-shadow:
+    0 0 0 2px #0d2026,
+    0 0 0 3px var(--sand);
+}
 .crosshair {
   position: absolute;
   top: 50%;
@@ -998,6 +1056,108 @@ a:hover {
   height: 49px;
   border: 1px solid #feedbaab;
   box-shadow: 0 0 2px #242324;
+}
+.crosshair.rift::before,
+.crosshair.rift::after {
+  content: "";
+  position: absolute;
+  top: -18px;
+  height: 36px;
+  width: 8px;
+  border: solid #c1fff1;
+  filter: drop-shadow(0 0 2px #071719);
+}
+.crosshair.rift::before {
+  right: 25px;
+  border-width: 1px 0 1px 2px;
+}
+.crosshair.rift::after {
+  left: 25px;
+  border-width: 1px 2px 1px 0;
+}
+.crosshair.on-hull::before,
+.crosshair.on-hull::after {
+  border-color: #ff9254;
+}
+#novaMarks i {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 15px;
+  height: 15px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  border: 2px solid #ffd487;
+  mask: radial-gradient(circle farthest-corner, transparent 72%, black 76%);
+}
+#novaMarks {
+  filter: drop-shadow(0 1px 1px #151a1c);
+  position: absolute;
+  inset: 0;
+}
+#hullTarget {
+  position: absolute;
+  top: -62px;
+  left: -64px;
+  width: 128px;
+  text-align: center;
+  background: #131c20d4;
+  color: #ffbc89;
+  white-space: nowrap;
+  letter-spacing: 0.055em;
+  font-size: 12px;
+  padding: 3px 0;
+}
+#hullTarget i {
+  display: block;
+  left: 0;
+  bottom: -1px;
+  height: 2px;
+  background: #ff985c;
+  box-shadow: none;
+}
+#crewStation,
+#arcAlarm,
+#dispatch {
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.45;
+  white-space: nowrap;
+  padding: 4px 7px;
+  background: #081e24dd;
+  text-shadow: none;
+}
+#crewStation {
+  width: 186px;
+  margin-bottom: 5px;
+  color: #a7f4e7;
+  border-left: 2px solid var(--blue);
+}
+#crewStation.confirmed {
+  color: #ffe3aa;
+  border-color: var(--sand);
+}
+#arcAlarm {
+  color: #ffe0ce;
+  background: #872e1be8;
+  border-left: 2px solid #ff8e62;
+  text-align: center;
+  margin: 4px 0;
+}
+#dispatch {
+  position: absolute;
+  left: 7px;
+  bottom: 5px;
+  color: #ffca86;
+}
+.minimap-frame:not(.expanded) #dispatch,
+.lower-left:has(.expanded) #crewStation {
+  display: none;
+}
+@media (max-height: 640px) {
+  #dispatch {
+    font-size: 10px;
+    letter-spacing: 0;
+  }
 }
 .hitmarker {
   position: absolute;
@@ -1129,11 +1289,41 @@ a:hover {
 .message:empty {
   display: none;
 }
+#bearingHint:not(.hidden) ~ .message {
+  top: max(176px, 19%);
+}
+/* When the full chart is open it occupies the left half of short screens. */
+#hud:has(.minimap-frame.expanded) .interaction {
+  display: none;
+}
+@media (min-width: 951px) {
+  #hud:has(.minimap-frame.expanded) .message {
+    top: 92px;
+    right: 24px;
+    left: auto;
+    transform: none;
+    max-width: 32vw;
+    padding-inline: 14px;
+  }
+}
 #hud.mounted .equipment {
   display: none;
 }
 #hud.mounted .stamina-track {
   visibility: hidden;
+}
+#hud.mounted .lower-right {
+  width: 290px;
+}
+@media (max-height: 660px) {
+  #hud.mounted .kill-feed > div:not(:nth-last-child(-n + 3)) {
+    display: none;
+  }
+}
+@media (max-height: 540px) {
+  #hud.mounted .kill-feed {
+    display: none;
+  }
 }
 #vehicleControls {
   color: #f3dfb4;
@@ -1144,6 +1334,47 @@ a:hover {
 #vehicleControls b {
   font-size: 11px;
   color: #f3f4ec;
+}
+.drive-powers {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 10px;
+}
+.drive-powers div {
+  --tone: var(--sand);
+  display: flex;
+  align-items: center;
+  padding: 4px 8px 6px;
+  color: #f2f8ef;
+  gap: 9px;
+  background:
+    linear-gradient(
+        to right,
+        var(--tone) var(--charge),
+        #ffffff2b var(--charge)
+      )
+      bottom/100% 2px no-repeat,
+    #091d26cf;
+}
+.drive-powers .ready {
+  --tone: var(--blue);
+}
+.drive-powers .cooling {
+  --tone: var(--red);
+}
+.drive-powers kbd {
+  width: 55px;
+  text-align: center;
+  font:
+    600 10px/1.45 Arial,
+    "Microsoft YaHei",
+    sans-serif;
+  border: 1px solid #f6edd4a6;
+}
+.drive-powers strong {
+  margin-left: auto;
+  color: var(--tone);
+  font-variant-numeric: tabular-nums;
 }
 #driveBearing {
   display: inline-block;
@@ -1425,6 +1656,13 @@ a:hover {
   display: flex;
   gap: 5px;
   justify-content: flex-end;
+}
+#hud.trial [data-slot="5"] {
+  display: none;
+}
+[data-slot="5"]:not(.active) {
+  color: #d9d5ac;
+  border-color: #ae9359;
 }
 .weapon-slot {
   position: relative;
@@ -1727,9 +1965,8 @@ a:hover {
   background: #182c2de0;
   min-width: 360px;
 }
-.death-content .overline {
-  color: #df9d84;
-  font-size: 9px;
+#hud.down :is(.bottom-hint, .message, .lower-right, .vitals, .score-pop) {
+  display: none;
 }
 .death-content h2 {
   font-size: 26px;
@@ -1744,25 +1981,27 @@ a:hover {
   color: #b9c1b0;
 }
 .death-content p {
-  font-size: 11px;
+  font-size: 12px;
   color: #d2bdac;
 }
 .death-content strong {
   display: block;
   color: var(--sand);
-  font-size: 50px;
+  font-size: 26px;
+  height: 1.3em;
   font-weight: 300;
   margin: 20px;
 }
 .death-content label {
   display: block;
-  font-size: 9px;
+  font-size: 12px;
   color: #a7bbac;
 }
 .death-content select {
   display: block;
-  margin: 10px auto 0;
-  font-size: 11px;
+  margin: 10px auto 12px;
+  font-size: 12px;
+  width: 100%;
   max-width: 280px;
 }
 .result-dialog {
@@ -1788,9 +2027,38 @@ a:hover {
 }
 .result-stats span {
   display: block;
-  font-size: 8px;
+  font-size: 11px;
   color: #a9c1ae;
   line-height: 1.8;
+}
+#combatStats {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 9px 20px;
+  padding: 14px 0;
+  margin: -12px 0 16px;
+  border-block: 1px solid #bfcaaf2e;
+  font-size: 11px;
+  color: #bdd1cd;
+}
+#combatStats b {
+  margin-left: 4px;
+  color: var(--blue);
+  font-size: 14px;
+}
+@media (min-width: 540px) {
+  #combatStats:has(> :nth-child(4)) {
+    display: grid;
+    grid-template-columns: repeat(2, auto);
+    column-gap: 36px;
+  }
+  #combatStats:has(> :nth-child(4)) span {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
 }
 .record {
   font-size: 10px !important;
@@ -2154,6 +2422,29 @@ noscript {
     height: 14px;
     font-size: 9px;
   }
+  .wide-field .match-header.lines .match-center {
+    width: 136px;
+  }
+  .lines #modeLabel {
+    padding-inline: 5px;
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+  .lines .ticket small {
+    padding-inline: 3px;
+    margin-top: 2px;
+    text-align: center;
+    font-size: 9px;
+    letter-spacing: 0;
+  }
+  .lines .point-badges {
+    gap: 18px;
+  }
+  .lines .point-badge {
+    width: 18px;
+    height: 18px;
+    font-size: 11px;
+  }
   .compass {
     top: 103px;
     font-size: 6px;
@@ -2247,6 +2538,13 @@ noscript {
   }
   .death-content h2 {
     font-size: 22px;
+  }
+}
+@media (max-width: 420px) {
+  #hud.mounted .lower-left,
+  #hud.mounted .lower-right {
+    bottom: 58px;
+    transform: scale(0.64);
   }
 }
 @media (max-width: 720px) {
@@ -2479,6 +2777,10 @@ noscript {
   background: #cfbb8b16;
   color: var(--sand);
 }
+.roster-row.squad {
+  color: #c2ff89;
+  box-shadow: inset 2px 0 #c2ff89b0;
+}
 .roster-row > span {
   margin-right: auto;
   white-space: nowrap;
@@ -2496,7 +2798,9 @@ noscript {
 }
 .scoreboard > p:last-child {
   font-size: 11px;
-  margin: 22px 0 0;
+  margin: 14px 0 0;
+  white-space: pre-line;
+  line-height: 1.5;
   color: #c0ccb5;
 }
 .rosters p {
@@ -2653,33 +2957,44 @@ noscript {
 }
 #flightTape b {
   position: absolute;
-  top: 36px;
+  top: 69px;
   left: calc(50% - 7px);
-  font: 600 22px/1 Arial;
+  font: 600 20px/1 Arial;
 }
-#flightTape i,
-#flightTape span {
+/* Draw two arms instead of masking a full line. The first fractional pitch
+   change otherwise stalls the compositor on takeoff in desktop Chrome. */
+#flightTape :is(i, span) {
   position: absolute;
   top: 50%;
   left: 0;
   width: 100%;
   height: 12px;
+  display: flex;
+  justify-content: space-between;
+}
+#flightTape :is(i, span)::before,
+#flightTape :is(i, span)::after {
+  content: "";
+  box-sizing: border-box;
+  width: 32%;
   border-top: 1px solid currentColor;
-  border-inline: 1px solid currentColor;
-  mask-image: linear-gradient(
-    to right,
-    black 0% 32%,
-    transparent 32% 68%,
-    black 68% 100%
-  );
+}
+#flightTape :is(i, span)::before {
+  border-left: 1px solid currentColor;
+}
+#flightTape :is(i, span)::after {
+  border-right: 1px solid currentColor;
 }
 #flightTape span {
   width: 64%;
   left: 18%;
-  border-bottom: 2px solid var(--sand);
-  border-top: none;
   top: calc(50% - 10px);
   color: var(--sand);
+}
+#flightTape span::before,
+#flightTape span::after {
+  border-bottom: 2px solid currentColor;
+  border-top: 0;
 }
 
 /* Theatre selector. Each background is a photograph from the playable map. */
@@ -2692,10 +3007,10 @@ noscript {
   gap: 8px;
 }
 .map-tabs [data-map="breakwater"] {
-  --view: url("../assets/breakwater.webp?rev=20261213-r5");
+  --view: url("../assets/breakwater.webp?rev=20261213-r6");
 }
 .map-tabs [data-map="railhead"] {
-  --view: url("../assets/railhead.webp?rev=20261213-r5");
+  --view: url("../assets/railhead.webp?rev=20261213-r6");
 }
 .map-tabs button {
   text-align: left;
@@ -2749,6 +3064,40 @@ noscript {
 #fieldExtent {
   color: var(--sand);
   font-variant-numeric: tabular-nums;
+}
+#axisHint {
+  color: var(--sand);
+  letter-spacing: 0.04em;
+}
+#lanes button {
+  font-size: 12px;
+  letter-spacing: 0;
+}
+#lanes button span {
+  font-size: 10px;
+  font-weight: 500;
+}
+@media (max-height: 916px) and (min-width: 721px) {
+  .menu-intro:has(#deploymentAxis:not(.hidden)) .intro-copy {
+    display: none;
+  }
+}
+@media (min-height: 917px) and (max-height: 1000px) {
+  .menu-intro:has(#deploymentAxis:not(.hidden)) {
+    padding-bottom: 0;
+  }
+}
+@media (max-width: 950px) {
+  #lanes button {
+    font-size: 11px;
+    padding-inline: 0;
+  }
+  #lanes button span {
+    font-size: 9px;
+  }
+  #axisHint {
+    letter-spacing: 0;
+  }
 }
 .size-switch {
   display: grid;
@@ -2986,6 +3335,47 @@ noscript {
 .ride-choices button span {
   text-align: left;
   min-width: 53px;
+}
+.ride-choices button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+#combatBays {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: min(352px, 80vw);
+  margin: 0 auto 14px;
+}
+#combatBays button {
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 0;
+  line-height: 1.25;
+}
+#combatBays small {
+  font-size: 11px;
+}
+#bayStatus {
+  color: var(--sand);
+  margin: 24px auto;
+}
+.death-content {
+  max-height: 96vh;
+  overflow: auto;
+}
+@media (max-height: 660px) {
+  .death-content {
+    padding: 14px 24px;
+  }
+  .death-content strong {
+    margin: 4px;
+    font-size: 32px;
+  }
+  #combatBays button {
+    padding: 3px;
+  }
+  #combatBays svg {
+    display: none;
+  }
 }
 .kit-nav small,
 .ride-choices small,

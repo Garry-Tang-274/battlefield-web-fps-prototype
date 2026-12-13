@@ -1,6 +1,6 @@
-import { noise } from "./ground.js?rev=20261213-r5";
-import { maps } from "./art.js?rev=20261213-r5";
-import { clamp, rng } from "./core.js?rev=20261213-r5";
+import { noise } from "./ground.js?rev=20261213-r6";
+import { maps } from "./art.js?rev=20261213-r6";
+import { clamp, rng } from "./core.js?rev=20261213-r6";
 import {
   group,
   place,
@@ -10,7 +10,7 @@ import {
   finish,
   lamp,
   batchScenery,
-} from "./scenery.js?rev=20261213-r5";
+} from "./scenery.js?rev=20261213-r6";
 
 const T = window.THREE;
 
@@ -54,6 +54,26 @@ function relief(width, length, height, seed) {
   }
   g.setAttribute("relief", new T.BufferAttribute(shade, 1));
   g.computeVertexNormals();
+  return g;
+}
+
+// The 640 × 352 water reflection samples the same vertices and normals
+// through a coarser index. The horizon itself keeps the full ridge detail.
+function reflectedRelief(source) {
+  const { widthSegments: w, heightSegments: h } = source.parameters;
+  const g = new T.BufferGeometry(),
+    indices = [];
+  for (const a of ["position", "normal", "relief"])
+    g.setAttribute(a, source.getAttribute(a));
+  const step = 3;
+  for (let y = 0; y < h; y += step)
+    for (let x = 0; x < w; x += step) {
+      const a = y * (w + 1) + x,
+        b = Math.min(y + step, h) * (w + 1) + x;
+      const edge = Math.min(step, w - x);
+      indices.push(a, b, a + edge, b, b + edge, a + edge);
+    }
+  g.setIndex(indices);
   return g;
 }
 
@@ -156,7 +176,11 @@ export function islands(root, state, sun, skyFunctions) {
         Math.max(Math.abs(x), Math.abs(z)),
     );
     hill.position.set(x * factor, 0, z * factor);
-    root.add(hill);
+    hill.userData.ridge = true;
+    const reflected = new T.Mesh(reflectedRelief(hill.geometry), rock);
+    reflected.position.copy(hill.position);
+    reflected.layers.set(1);
+    root.add(hill, reflected);
   }
   return (time) => {
     clock.value = time;

@@ -1,12 +1,12 @@
-import { damp, lerp } from "./core.js?rev=20261213-r5";
+import { damp, lerp } from "./core.js?rev=20261213-r6";
 import {
   model,
-  loadout,
+  fieldGear,
   srgb,
   glowMap,
   canvasMap,
-} from "./art.js?rev=20261213-r5";
-import { sunlight, smokeTexture } from "./atmosphere.js?rev=20261213-r5";
+} from "./art.js?rev=20261213-r6";
+import { sunlight, smokeTexture } from "./atmosphere.js?rev=20261213-r6";
 
 const T = window.THREE;
 // All offsets are local to the authored model, independent of the world FOV.
@@ -16,6 +16,7 @@ const poses = [
   { sight: 0.058, hand: -0.282, end: -0.619, depth: 0.462 },
   { sight: 0.119, hand: -0.317, end: -0.795, depth: 0.5 },
   { sight: 0.063, hand: -0.008, end: -0.168, depth: 0.49 },
+  { sight: 0.138, hand: -0.288, end: -0.47, depth: 0.48 },
 ];
 
 function lens(body, i) {
@@ -150,17 +151,35 @@ function watchFace(wrist, pivot, normal) {
 }
 
 function equipment(i) {
-  const group = model(loadout[i]),
+  const group = model(fieldGear[i]),
     body = group.getObjectByName("body");
   const mag = group.getObjectByName("cassette");
   const slide = group.getObjectByName("slide");
   if (i < 2) lens(body, i);
-  inscription(body, i);
+  const orbit = group.getObjectByName("orbit");
+  let indicator;
+  if (!orbit) inscription(body, i);
+  else {
+    const tex = canvasMap(384, 128, (c) => {
+      c.fillStyle = "#0e2527";
+      c.fillRect(0, 0, 384, 128);
+      c.fillStyle = "#bfeecf";
+      c.font = "bold 66px Arial";
+      c.fillText("RIFT", 18, 82);
+      for (let j = 0; j < 5; j++) c.fillRect(212 + 29 * j, 32, 20, 56);
+    });
+    indicator = new T.Mesh(
+      new T.PlaneGeometry(0.09, 0.03),
+      new T.MeshBasicMaterial({ map: tex, toneMapped: false }),
+    );
+    indicator.position.set(0, 0.08, 0.053);
+    body.add(indicator);
+  }
   const flash = new T.Sprite(
     new T.SpriteMaterial({
       map: glowMap(),
       blending: T.AdditiveBlending,
-      color: 0xffbb71,
+      color: orbit ? 0x78edff : 0xffbb71,
       transparent: true,
       depthWrite: false,
     }),
@@ -178,7 +197,16 @@ function equipment(i) {
   group.add(puff);
   flash.visible = puff.visible = false;
   group.visible = i === 0;
-  return { group, mag, magY: mag?.position.y, slide, flash, puff };
+  return {
+    group,
+    mag,
+    magY: mag?.position.y,
+    slide,
+    flash,
+    puff,
+    orbit,
+    indicator,
+  };
 }
 
 export class WeaponView {
@@ -215,7 +243,7 @@ export class WeaponView {
     this.carrier.add(this.root);
     this.light = new T.PointLight(0xffaa59, 0, 1.1);
     this.root.add(this.light);
-    this.models = loadout.map((_, i) => equipment(i));
+    this.models = fieldGear.map((_, i) => equipment(i));
     for (const m of this.models) this.root.add(m.group);
     const hands = model("gloves");
     this.left = hands.getObjectByName("support");
@@ -279,6 +307,7 @@ export class WeaponView {
       shade = false,
       equipped = this.index,
       clock = 0,
+      charged = true,
     },
   ) {
     if (equipped !== this.index && switching <= 0.56) this.select(equipped);
@@ -427,6 +456,12 @@ export class WeaponView {
       m.mag.rotation.z = pull * 0.076;
     }
     if (m.slide) m.slide.position.z = -0.279 + pump * 0.086;
+    if (m.orbit) {
+      m.orbit.rotation.z +=
+        dt * (2.7 + 18 * tilt + 27 * Math.exp(-this.age * 7));
+      m.indicator.material.color.setHex(charged ? 0xffffff : 0xff7023);
+    }
+    this.light.color.setHex(m.orbit ? 0x62cce2 : 0xffaa59);
     m.flash.visible = this.age < 0.047;
     const intensity = Math.max(0, 1 - this.age / 0.047);
     m.flash.scale.set(0.26, 0.32, 1);

@@ -4,17 +4,43 @@ import {
   distance,
   circleFree,
   surfaceHeight,
-} from "./core.js?rev=20261213-r5";
-import { WATER, flooded } from "./theatre.js?rev=20261213-r5";
+} from "./core.js?rev=20261213-r6";
+import { clearJet, stepJet } from "./jet-flight.js?rev=20261213-r6";
+import { WATER, flooded } from "./theatre.js?rev=20261213-r6";
 
 // Reject overhangs separately at skid, cabin and blade heights. A low wall
 // may sit under the tip of a rotor but must never cut through the cabin.
 function clearAir(j, x, y, z, yaw, below = y) {
+  if (j.chassis.jet) return clearJet(j, x, y, z, yaw, below);
   const c = Math.cos(yaw),
     s = Math.sin(yaw),
     walls = j.obstacles;
   if (!circleFree(x, z, 1.65, walls, below - 0.09, y - below + 3.1))
     return false;
+  if (j.chassis.combat) {
+    // The tandem cockpit extends ahead of the mast. Narrow tail booms
+    // carry two fins; only the outer wing panels reach beyond the skids.
+    const part = (u, v, radius, low, h) =>
+      circleFree(
+        x + c * u + s * v,
+        z - s * u + c * v,
+        radius,
+        walls,
+        below + low,
+        y - below + h,
+      );
+    if (
+      !part(0, 0, j.chassis.rotor, 2.88, 0.83) ||
+      !part(0, -2.48, 1.5, 0.04, 2.6) ||
+      !part(0, 2.63, 1.23, 0.9, 1.72) ||
+      !part(0, 4.68, 1.41, 1.39, 1.73)
+    )
+      return false;
+    for (const side of [-1, 1]) {
+      if (!part(side * 2.22, 0.18, 1.35, 0.68, 1.1)) return false;
+    }
+    return true;
+  }
   if (!j.chassis.tilt) {
     return (
       circleFree(x, z, 2.48, walls, below + 0.96, y - below + 1.94) &&
@@ -101,7 +127,7 @@ export function landable(j, crowd = []) {
     const dx = unit.x - x,
       dz = unit.z - z;
     return (
-      Math.abs(dx * c - dz * s) < chassis.halfWidth + 0.98 &&
+      Math.abs(dx * c - dz * s) < (chassis.wing ?? chassis.halfWidth) + 0.98 &&
       Math.abs(dx * s + dz * c) < chassis.halfLength + 0.65
     );
   });
@@ -163,18 +189,73 @@ function returnOrders(j, large) {
   };
 }
 
-export function stepAir(j, keys, dt, wet, time, crowd = []) {
+// The front seat delegates only flight. The pilot stays level without
+// a marker; with a marker, approach it and circle while facing inward.
+// Independent altitude bands separate the two squadrons and the player.
+function crewOrders(j, focus, large) {
+  const { chassis } = j;
+  const cruise = large ? (j.ai ? (j.team > 0 ? 46 : 60) : 53) : 31;
+  if (!focus) {
+    j.holdHeight ??= j.y + Math.max(0, 6 - j.altitude);
+    return {
+      turn: 0,
+      throttle: 0,
+      climb: clamp((j.holdHeight - j.y) * 2, -6, chassis.lift),
+    };
+  }
+  j.holdHeight = null;
+  // A marker on a map border gets a tighter circuit instead of repeated
+  // contact with the invisible edge of the theatre.
+  const edge = (j.limit ?? 83) - 10;
+  const radius = clamp(
+    edge - Math.max(Math.abs(focus.x), Math.abs(focus.z)),
+    10,
+    large ? 48 : 23,
+  );
+  const bound = edge - radius;
+  const dx = j.x - clamp(focus.x, -bound, bound),
+    dz = j.z - clamp(focus.z, -bound, bound);
+  const range = Math.hypot(dx, dz);
+  const error = range - radius;
+  const angle = range > 1 ? Math.atan2(dx, dz) - j.yaw : 0;
+  const delta = Math.atan2(Math.sin(angle), Math.cos(angle));
+  const clear = clamp((j.y - cruise + 7) / 5, 0, 1);
+  const ready = clear * clamp(1.6 - Math.abs(delta) * 1.45, 0, 1);
+  const drift =
+    (j.ai && j.team < 0 ? -1 : 1) *
+    Math.min(large ? 8.4 : 5.3, radius * 0.23) *
+    clamp(1.5 - error / 34, 0, 1) *
+    ready;
+  const rate = delta * 2.6 + drift / Math.max(10, range);
+  const speed = clamp(error * 0.73, -chassis.reverse * 0.74, chassis.top);
+  return {
+    turn: clamp(rate / chassis.turn, -1, 1),
+    throttle: (ready * speed) / (speed < 0 ? chassis.reverse : chassis.top),
+    drift,
+    climb: clamp((cruise - j.y) * 1.85, -6, chassis.lift),
+  };
+}
+
+export function stepAir(j, keys, dt, wet, time, crowd = [], focus = null) {
+  if (j.chassis.jet) return stepJet(j, keys, dt, time, crowd, landable);
   const { chassis } = j;
   const limit = j.limit ?? 83,
     large = limit > 83;
   const edge = limit - Math.max(7, chassis.rotor + 0.15),
     ceiling = large ? 86 : 46;
+  const crew = chassis.combat && (j.ai || j.crewSeat === 1) && !j.returning;
+  if (!crew) {
+    j.holdHeight = null;
+    if (!j.returning) j.escape = null;
+  } else j.autoLand = false;
   if (j.escape && distance(j, j.escape) < 0.01) j.escape = null;
   const auto = j.escape
     ? { turn: 0, throttle: 0, climb: 0, landing: false, cruise: false }
     : j.returning
       ? returnOrders(j, large)
-      : null;
+      : crew
+        ? crewOrders(j, focus, large)
+        : null;
   const landing = auto ? auto.landing : j.autoLand;
   const climb = keys.has("Space"),
     descend =
@@ -219,14 +300,27 @@ export function stepAir(j, keys, dt, wet, time, crowd = []) {
   const crosswind = auto
     ? 0
     : wet * 0.54 * Math.sin(time * 0.71) * clamp(j.altitude * 0.15, 0, 1);
+  j.airDrift = damp(j.airDrift ?? 0, auto?.drift ?? 0, 3.2, dt);
+  if (crew)
+    j.speed = Math.min(j.speed, Math.sqrt(chassis.top ** 2 - j.airDrift ** 2));
   const old = j.yaw,
     yaw = old + j.steering * chassis.turn * (1 - 0.42 * j.cruise) * dt;
   const x = j.escape
     ? j.x + clamp(j.escape.x - j.x, -4 * dt, 4 * dt)
-    : clamp(j.x + (crosswind - j.speed * Math.sin(yaw)) * dt, -edge, edge);
+    : clamp(
+        j.x +
+          (crosswind + j.airDrift * Math.cos(yaw) - j.speed * Math.sin(yaw)) *
+            dt,
+        -edge,
+        edge,
+      );
   const z = j.escape
     ? j.z + clamp(j.escape.z - j.z, -4 * dt, 4 * dt)
-    : clamp(j.z - j.speed * Math.cos(yaw) * dt, -edge, edge);
+    : clamp(
+        j.z - (j.speed * Math.cos(yaw) + j.airDrift * Math.sin(yaw)) * dt,
+        -edge,
+        edge,
+      );
   j.blocked =
     Math.abs(j.speed) > 0 &&
     Math.max(Math.abs(x), Math.abs(z)) === edge &&
@@ -241,6 +335,7 @@ export function stepAir(j, keys, dt, wet, time, crowd = []) {
   } else {
     if (clearAir(j, j.x, j.y, j.z, yaw)) j.yaw = yaw;
     j.speed *= 0.19;
+    j.airDrift *= 0.19;
     j.escape = null;
     j.blocked = true;
   }
@@ -263,7 +358,7 @@ export function stepAir(j, keys, dt, wet, time, crowd = []) {
   j.y = next;
   j.altitude = next - floor;
   if (j.altitude <= 0.001) {
-    if (auto) {
+    if (auto && j.returning) {
       j.yaw = j.base?.yaw ?? 0;
       j.steering = 0;
       j.speed = 0;
@@ -276,7 +371,8 @@ export function stepAir(j, keys, dt, wet, time, crowd = []) {
   j.roll = damp(
     j.roll,
     j.steering * (0.19 + 0.23 * j.cruise) * clamp(j.altitude, 0, 1) +
-      crosswind * 0.041,
+      crosswind * 0.041 -
+      j.airDrift * 0.009,
     4,
     dt,
   );

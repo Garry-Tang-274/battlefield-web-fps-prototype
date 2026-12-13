@@ -1,0 +1,501 @@
+// Match-scale decisions. A four-member squad has a route, an assignment
+// and a short-lived shared sighting; no world-wide target is broadcast.
+import { clamp, distance } from "./core.js?rev=20261213-r6";
+import { carries, home } from "./modes.js?rev=20261213-r6";
+import { STRIP } from "./theatre.js?rev=20261213-r6";
+
+const axes = [-1, 0, 1];
+export const laneOf = (q) => (Math.abs(q.x) < 100 ? 0 : Math.sign(q.x));
+export const linePoint = (g, lane, band = g.stage) =>
+  g.world.points.find((q) => q.band === band && laneOf(q) === lane);
+export function laneObjective(g) {
+  if (g.front) return linePoint(g, g.axis);
+  return g.mode === "conquest" ? g.columns?.groups[0].post : null;
+}
+
+// The pilot's waypoint is independent of the squad's ground rally. Switching
+// seats must not divert three infantry across the map or cancel their orders.
+export function crewFocus(g) {
+  const v = g.player.ride;
+  if (!v?.crewSeat || v.holdPosition) return null;
+  return v.orbit || laneObjective(g) || g.signal || null;
+}
+export function commandPoint(g) {
+  const v = g.player.ride;
+  return v?.crewSeat ? v.orbit : g.order;
+}
+const section = (g, lane, team) => {
+  const strip = g.world.points.filter((q) => laneOf(q) === lane);
+  if (team < 0) strip.reverse();
+  return strip;
+};
+function split(g, team, flank) {
+  const order = [0, -1, 1, flank, 0, -flank, 0, -flank];
+  if (team === 1 && g.axis) {
+    const i = order.indexOf(g.axis);
+    [order[0], order[i]] = [order[i], order[0]];
+  }
+  const count = [0, 0, 0];
+  return order.slice(0, g.teamSize / 4).map((lane, id) => ({
+    id,
+    team,
+    lane,
+    rank: count[lane + 1]++,
+    contact: null,
+    task: "advance",
+    post: null,
+    changed: 0,
+  }));
+}
+
+export function formSquads(g, rng = Math.random) {
+  g.columns = null;
+  if (g.teamSize <= 6 || !g.bots.length) return;
+  const flank = rng() < 0.5 ? -1 : 1;
+  const blue = split(g, 1, flank),
+    red = split(g, -1, -flank);
+  g.columns = {
+    groups: [...blue, ...red],
+    next: 0,
+    stage: g.stage,
+    shifts: 0,
+    aidAt: 1,
+    saves: 0,
+    turn: 0,
+    relief: null,
+    forward: [],
+  };
+  for (const b of g.bots) {
+    const n = b.role + (b.team === 1 ? 1 : 0);
+    b.squad = Math.floor(n / 4);
+    b.slot = n % 4;
+    b.specialist = b.slot === 2;
+    b.column = (b.team === 1 ? blue : red)[b.squad];
+    b.lane = b.column.lane;
+  }
+  planColumns(g, true);
+}
+
+// A player changing lanes on redeployment changes the orders of the
+// accompanying trio. Everybody already in the field must still walk there.
+export function setAxis(g, lane) {
+  g.axis = lane;
+  if (!g.columns) return;
+  const allies = g.columns.groups.filter((s) => s.team === 1);
+  const leader = allies[0];
+  if (leader.lane === lane) return;
+  const swap = allies.find((s) => s.lane === lane);
+  if (swap) {
+    if (g.columns.relief?.squad === swap.id) g.columns.relief = null;
+    swap.lane = leader.lane;
+    swap.changed = g.time;
+    swap.contact = null;
+  }
+  leader.lane = lane;
+  leader.contact = null;
+  leader.changed = g.time;
+  planColumns(g, true);
+}
+
+export function mainPost(g, team, lane) {
+  const strip = section(g, lane, team);
+  return (
+    strip.find((q) => q.owner !== team || q.contested) ||
+    strip[strip.length - 1]
+  );
+}
+export function frontPost(g, team, lane) {
+  // First raises take place on the deployment side of the objective. On
+  // later lines the attacking post moves out from the previous district,
+  // never beyond the column's actual progress.
+  const stage = Math.min(2, g.stage),
+    q = linePoint(g, lane, stage);
+  const taking = team === g.attack;
+  if (!taking || !stage)
+    return {
+      x: q.x,
+      z: q.z + (taking ? 53 : -54),
+    };
+  const prior = linePoint(g, lane, stage - 1);
+  const z = g.columns?.forward[lane + 1] ?? prior.z;
+  const f = clamp((prior.z - z) / (prior.z - q.z), 0, 1);
+  return { x: prior.x + (q.x - prior.x) * f, z };
+}
+
+export function openingPost(g, team, lane) {
+  if (g.front) return frontPost(g, team, lane);
+  if (g.mode === "signal") return { x: lane * 40, z: team * 72 };
+  if (g.mode === "skirmish") return { x: lane * STRIP, z: team * 56 };
+  const q = mainPost(g, team, lane);
+  const anchor = section(g, lane, team)
+    .filter((p) => p.owner === team && !p.contested && (p.z - q.z) * team > 0)
+    .pop();
+  if (anchor) {
+    // The halfway outpost is always on our side of the gap.
+    const back = clamp(Math.abs(anchor.z - q.z) * 0.48, 49, 91);
+    return { x: q.x * 0.62 + anchor.x * 0.38, z: q.z + team * back };
+  }
+  return { x: q.x, z: q.z + team * (q.owner === team ? 28 : 58) };
+}
+
+const spread = [0, -23, 24];
+export function billet(g, b, initial) {
+  const base = openingPost(g, b.team, b.lane),
+    rank = b.column.rank;
+  const step = b.slot - 1.5;
+  const facing = g.front ? b.team * g.attack : b.team;
+  const paused = initial && g.front && facing < 0;
+  const shift = spread[rank] ?? (rank % 2 ? -32 : 32);
+  let x = base.x + shift + step * 4.7;
+  if (b.lane && !g.signal) x = b.lane * clamp(Math.abs(x), 176, 243);
+  if (g.signal) x = base.x + shift * 0.55 + step * 5;
+  const depth = paused ? -26 + rank * 9 : rank * 9 + (initial ? -5 : 1);
+  const z = base.z + facing * (depth + (b.slot % 2 === 0 ? -4 : 3));
+  return { x, z: clamp(z, -284, 284) };
+}
+
+// Reassign only the spare column, not the whole team. The change has a
+// travel cost: a unit that switches islands has to use a real bridge.
+function reinforce(g, groups) {
+  const team = groups[0].team;
+  const target = (lane) =>
+    g.front ? linePoint(g, lane) : mainPost(g, team, lane);
+  const load = axes.map((lane) => groups.filter((s) => s.lane === lane).length);
+  const weight = axes.map((lane) => {
+    const q = target(lane);
+    const deficit = (q.red - q.blue) * team;
+    return (
+      (q.owner === team ? (q.contested ? 3 : 0) : 2.5) +
+      clamp(deficit * 0.47, -1.6, 2.5) -
+      load[lane + 1] * 1.05
+    );
+  });
+  const dest = weight.indexOf(Math.max(...weight)) - 1;
+  if (load[dest + 1] >= (g.teamSize === 16 ? 2 : 3)) return;
+  let spare = null;
+  for (const s of groups) {
+    if (
+      !s.rank ||
+      s.id === 0 ||
+      s.lane === dest ||
+      load[s.lane + 1] < 2 ||
+      g.time - s.changed < 48 ||
+      (team === 1 && g.columns.relief?.squad === s.id)
+    )
+      continue;
+    if (weight[dest + 1] - weight[s.lane + 1] < 2.35) continue;
+    if (!spare || weight[s.lane + 1] < weight[spare.lane + 1]) spare = s;
+  }
+  if (spare) {
+    spare.lane = dest;
+    spare.changed = g.time;
+    spare.contact = null;
+    g.columns.shifts++;
+  }
+}
+
+function chooseAssignment(g, s) {
+  const { team, lane, rank } = s;
+  if (team === 1 && g.columns.relief?.squad === s.id) {
+    s.task = "relief";
+    return g.columns.relief.post;
+  }
+  if (g.signal) {
+    s.task = g.signal.side === team ? "escort" : "recover";
+    return null;
+  }
+  if (g.mode === "skirmish") {
+    s.task = s.contact ? "respond" : "patrol";
+    return null;
+  }
+  if (g.front) {
+    const q = linePoint(g, lane);
+    const owns = q.owner === team;
+    s.task = owns
+      ? q.contested
+        ? "hold"
+        : rank === 1
+          ? "screen"
+          : "hold"
+      : q.contested || rank !== 1
+        ? "advance"
+        : "sweep";
+    return q;
+  }
+  const strip = section(g, lane, team);
+  const post = mainPost(g, team, lane);
+  let goal = post;
+  if (rank && post.owner === team && !post.contested) {
+    // One group protects the last flag. Additional groups cross to
+    // another island instead of all camping the same flag pole.
+    const pool = g.world.points.filter((q) => q.owner !== team || q.contested);
+    let cost = Infinity;
+    for (const q of pool) {
+      const d = distance(q, post) - (q.contested ? 56 : 0);
+      if (d < cost) {
+        cost = d;
+        goal = q;
+      }
+    }
+  } else if (rank > 0) {
+    const home = strip.find(
+      (q) => q.owner === team && (q.contested || Math.abs(q.progress) < 0.9),
+    );
+    if (home) goal = home;
+  }
+  s.task = goal.owner === team ? "hold" : rank === 1 ? "sweep" : "advance";
+  return goal;
+}
+
+export function planColumns(g, force = false) {
+  const staff = g.columns;
+  if (!staff || g.stage >= 3) return;
+  if (g.stage !== staff.stage) {
+    staff.stage = g.stage;
+    staff.relief = null;
+    staff.forward = [];
+    staff.turn = g.time + 32;
+    for (const s of staff.groups) s.contact = null;
+    force = true;
+  }
+  if (staff.relief && g.time >= staff.relief.until) {
+    staff.relief = null;
+    force = true;
+  }
+  if (!force && g.time < staff.next) return;
+  if (g.front && g.stage > 0) updateFront(g);
+  staff.next = g.time + 1.38;
+  for (const team of [1, -1]) {
+    const groups = staff.groups.filter((s) => s.team === team);
+    if ((g.mode === "conquest" || g.front) && g.time >= staff.turn && !force)
+      reinforce(g, groups);
+    for (const lane of axes) {
+      let rank = 0;
+      for (const s of groups) {
+        if (s.lane !== lane) continue;
+        s.rank = rank++;
+        if (s.contact && s.contact.until < g.time) s.contact = null;
+        s.post = chooseAssignment(g, s);
+      }
+    }
+  }
+  if (g.time >= staff.turn) staff.turn = g.time + 13;
+  for (const b of g.bots) {
+    const c = b.column;
+    if (force || c.lane !== b.lane || c.post !== b.post || c.task !== b.duty)
+      b.navTime = 0;
+    b.lane = c.lane;
+    b.duty = c.task;
+    b.post = c.post;
+    b.objective = c.post ? g.world.points.indexOf(c.post) : -1;
+  }
+  if (g.signal?.carrier) for (const b of g.bots) b.runner = false;
+  if (g.signal && !g.signal.carrier) {
+    // Only the best-placed runner converges exactly on the case.
+    for (const team of [1, -1]) {
+      let closest = null,
+        cost = Infinity;
+      for (const b of g.bots) {
+        if (
+          b.team !== team ||
+          !b.alive ||
+          (team === 1 && b.squad === 0 && g.order)
+        )
+          continue;
+        const d = distance(b, g.signal);
+        if (d < cost) {
+          cost = d;
+          closest = b;
+        }
+      }
+      for (const b of g.bots) if (b.team === team) b.runner = b === closest;
+    }
+  }
+}
+
+function caseGoal(g, b) {
+  const s = g.signal,
+    team = b.team,
+    rank = b.column.rank;
+  if (carries(g, b)) return { ...home(team), stop: 2 };
+  if (!s.side && b.runner) return { x: s.x, z: s.z, stop: 0.8 };
+  const span = 15 + rank * 11;
+  const cross = (b.slot - 1.5) * 5.5;
+  const zStep = b.slot % 2 ? 6 : -5;
+  const same = team === s.side;
+  const offset = s.side
+    ? (same ? -11 : 14) * team
+    : team * (rank === 0 ? 6 : 24);
+  const x = clamp(s.x + b.lane * span + cross, -292, 292);
+  return {
+    x,
+    z: clamp(s.z + offset + zStep + team * rank * 6, -292, 292),
+    stop: 2.3,
+  };
+}
+
+function patrolGoal(g, b) {
+  const { lane, rank, contact } = b.column;
+  const leg = Math.floor((g.time + b.squad * 3) / 15);
+  const x = lane * STRIP + [-3, -22, 21][rank] + (b.slot - 1.5) * 5;
+  if (contact && contact.until > g.time && distance(b, contact) < 65) {
+    return {
+      x: contact.x * 0.68 + x * 0.32,
+      z: contact.z + b.team * (13 + (b.slot % 2) * 9),
+      stop: 2.8,
+    };
+  }
+  return {
+    x,
+    z: b.team * ([-25, 3, 21][leg % 3] + (b.slot % 2 ? 5 : -5)),
+    stop: 2.3,
+  };
+}
+
+// A group is allocated a sector of the district, not the same x/z for
+// everyone. Only part of each group needs to be inside the boundary.
+function districtGoal(g, b) {
+  const q = b.post,
+    col = b.column;
+  const n = col.rank % 3;
+  const r = q.radius ?? 8;
+  const heading = g.front ? b.team * g.attack : b.team;
+  const side = n === 0 ? 0 : n === 1 ? -1 : 1;
+  const phase = Math.floor((g.time + b.slot * 1.8 + b.squad * 0.9) / 11);
+  const stride = Math.sin(phase * 1.84 + b.id * 3.7);
+  const depth = (b.z - q.z) * heading;
+  // Keep separate routes on the longer walks. Stop using the approach
+  // point before arrival so that a dynamic blocker cannot cause a loop.
+  if (depth > 58 && laneOf(b) === laneOf(q)) {
+    const x = q.x + side * 23 + (b.slot - 1.5) * 5;
+    return {
+      x: b.lane ? Math.sign(q.x) * clamp(Math.abs(x), 176, 241) : x,
+      z: q.z + heading * (26 + (b.slot % 2) * 10),
+      stop: 3.3,
+    };
+  }
+  const opposing = b.team === 1 ? q.red : q.blue;
+  const outer =
+    col.task !== "relief" &&
+    (b.slot === 3 ||
+      (col.task === "screen" && b.slot !== 1) ||
+      (b.slot === 0 && n > 0 && !opposing && q.owner === b.team));
+  const angle =
+    side * 1.97 +
+    b.slot * 0.47 -
+    0.72 +
+    stride * 0.32 +
+    (heading < 0 ? Math.PI : 0);
+  const radius = outer
+    ? r + 6 + stride * 3.6
+    : r * ([0.7, 0.36, 0.77][b.slot % 3] + 0.08 * stride);
+  let x = q.x + Math.sin(angle) * radius,
+    z = q.z + Math.cos(angle) * radius;
+  const report = col.contact;
+  if (outer && report && report.until > g.time && distance(report, q) < 42) {
+    x += clamp((report.x - x) * 0.36, -8, 8);
+    z += clamp((report.z - z) * 0.36, -8, 8);
+  }
+  return { x, z, stop: outer ? 2 : 1.2 };
+}
+
+export function columnGoal(g, b) {
+  if (g.signal) return caseGoal(g, b);
+  if (g.mode === "skirmish") return patrolGoal(g, b);
+  return districtGoal(g, b);
+}
+
+// Stagger reinforcement windows per group; losses return from different
+// posts, never by moving a living squad to its new assignment.
+export function returnDelay(g, b, rng = Math.random) {
+  const rapid = g.mode === "skirmish";
+  if (!b.column) return (rapid ? 3.8 : 6) + rng() * 2;
+  const attacking = g.front && b.team === g.attack;
+  const period = rapid ? 3.8 : attacking ? 5 : 6.8;
+  const wait = rapid ? 3.2 : attacking ? 5.3 : 6.3;
+  const when = g.time + wait,
+    offset = (b.squad * 2.3 + (b.team < 0 ? 0.85 : 0)) % period;
+  return (
+    Math.ceil((when - offset) / period) * period +
+    offset -
+    g.time +
+    b.slot * 0.16
+  );
+}
+
+// A forward post follows the advance of at least two people on that island.
+// Losing the lead pair cannot instantly send the next wave back 200 metres.
+function updateFront(g) {
+  const staff = g.columns;
+  const dt = clamp(g.time - (staff.checked ?? g.time), 0, 2);
+  staff.checked = g.time;
+  for (const lane of axes) {
+    const previous = linePoint(g, lane, g.stage - 1),
+      q = linePoint(g, lane);
+    let first = previous.z,
+      second = first;
+    const count = (u) => {
+      if (laneOf(u) !== lane || u.y > 6) return;
+      second = Math.min(second, Math.max(u.z, first));
+      first = Math.min(first, u.z);
+    };
+    for (const b of g.bots) if (b.alive && b.team === g.attack) count(b);
+    if (g.attack === 1 && !g.player.dead) count(g.player);
+    const next = clamp(second + 24, q.z + 49, previous.z);
+    const old = staff.forward[lane + 1] ?? previous.z;
+    staff.forward[lane + 1] = old + clamp(next - old, -dt * 4.8, dt * 0.95);
+  }
+}
+
+export const canDirect = (g) =>
+  !!(g.columns && (g.front || g.mode === "conquest") && g.stage < 3);
+export function supportPost(g, lane) {
+  return g.front ? linePoint(g, lane) : mainPost(g, 1, lane);
+}
+
+// A map order moves one mobile squad, never the last squad on an island.
+// It changes destinations, not positions, eligibility or respawn timers.
+export function directRelief(g, lane) {
+  if (!canDirect(g) || !axes.includes(lane) || g.player.dead) return null;
+  const staff = g.columns;
+  if (staff.relief && g.time < staff.relief.readyAt) return null;
+  const post = supportPost(g, lane);
+  const groups = staff.groups.filter((s) => s.team === 1);
+  const spare = groups.filter((s) => s.id !== 0 && s.rank > 0);
+  const nearest = spare.find((s) => s.lane === lane);
+  const full =
+    groups.filter((s) => s.lane === lane).length >= (g.teamSize === 16 ? 2 : 4);
+  let choice = nearest;
+  let best = Infinity;
+  for (const s of spare) {
+    if (full || s.lane === lane) continue;
+    const people = g.bots.filter((b) => b.column === s && b.alive);
+    const dist = people.length
+      ? Math.min(...people.map((b) => distance(b, post)))
+      : 65;
+    const cost =
+      dist + Math.abs(s.lane - lane) * 24 + (s.post.contested ? 90 : 0);
+    if (cost < best) {
+      choice = s;
+      best = cost;
+    }
+  }
+  if (!choice) return null;
+  choice.lane = lane;
+  choice.changed = g.time;
+  choice.contact = null;
+  const duration = clamp(
+    34 + (Number.isFinite(best) ? best : 0) / 5.5,
+    42,
+    106,
+  );
+  staff.relief = {
+    lane,
+    post,
+    squad: choice.id,
+    readyAt: g.time + 32,
+    until: g.time + duration,
+  };
+  planColumns(g, true);
+  return staff.relief;
+}
