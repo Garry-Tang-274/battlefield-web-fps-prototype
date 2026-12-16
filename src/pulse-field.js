@@ -3,14 +3,15 @@ import {
   clamp,
   lineOfSight,
   surfaceHeight,
-} from "./core.js?rev=20261213-r6";
-import { isRange } from "./modes.js?rev=20261213-r6";
+} from "./core.js?rev=20261216-r7";
+import { isRange } from "./modes.js?rev=20261216-r7";
+import { WATER } from "./theatre.js?rev=20261216-r7";
 import {
   actionsOf,
   pattern,
   spendPower,
   refillPower,
-} from "./drive-powers.js?rev=20261213-r6";
+} from "./drive-powers.js?rev=20261216-r7";
 
 const length = (a, b) => Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
 const pointOf = (u) => ({
@@ -136,7 +137,14 @@ export function pulseField(g, io) {
     }
     v.lastFired = g.time;
     for (const beat of pattern(v, special, crew, marks)) {
-      const at = beat.target || offset(origin, aim, dir, beat);
+      if (beat.ring) cast.caught ??= new Set();
+      let at = beat.ring
+        ? { x: v.x, y: v.y + 0.63, z: v.z }
+        : beat.target || offset(origin, aim, dir, beat);
+      // The two arms of the pincer skim the surface instead of vanishing
+      // below the channel. Never mutate the shared centre reticle point.
+      if (v.chassis.foil && at.y < WATER + 0.32)
+        at = { ...at, y: WATER + 0.32 };
       const duration = beat.ride
         ? 0
         : clamp(length(origin, at) / 515, 0.05, 0.34);
@@ -206,6 +214,7 @@ export function pulseField(g, io) {
     const rivals = targets(v, -side),
       linked = beat.links ? new Set() : null;
     for (const unit of rivals) {
+      if (cast.caught?.has(unit)) continue;
       const pt = pointOf(unit);
       const direct =
         wall?.collider?.vehicle === unit &&
@@ -221,9 +230,11 @@ export function pulseField(g, io) {
         (!direct && !lineOfSight(sample, pt, g.world.colliders))
       )
         continue;
-      const strength =
-        beat.strength * (1 - 0.87 * Math.pow(d / beat.radius, 1.65));
+      const strength = beat.ring
+        ? beat.strength
+        : beat.strength * (1 - 0.87 * Math.pow(d / beat.radius, 1.65));
       hurt(cast, unit, strength, pt);
+      cast.caught?.add(unit);
       linked?.add(unit);
     }
     if (!linked) return;
@@ -333,8 +344,9 @@ export function pulseField(g, io) {
           pending.splice(i, 1);
           continue;
         }
-        if (beat.ride) event.at = pointOf(v);
-        else {
+        if (beat.ride) {
+          if (!beat.ring) event.at = pointOf(v);
+        } else {
           Object.assign(event, endpoint(origin, event.at, v.obstacles));
           io.trail(cast, origin, event.at, event.duration);
           event.flying = true;

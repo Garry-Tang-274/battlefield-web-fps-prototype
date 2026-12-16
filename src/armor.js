@@ -2,8 +2,8 @@ import {
   castWorld,
   lineOfSight,
   surfaceHeight,
-} from "./core.js?rev=20261213-r6";
-import { GEAR, RIFT } from "./config.js?rev=20261213-r6";
+} from "./core.js?rev=20261216-r7";
+import { GEAR, RIFT } from "./config.js?rev=20261216-r7";
 
 // Arcade damage classes. Every route, including AI, goes through this rule.
 // Light hits can make sparks, but they cannot chip away a heavy health bar.
@@ -13,6 +13,7 @@ export function hullLoss(g, v, amount, source, kind) {
   const p = g.player;
   if (source && (source === p ? 1 : source.team) === v.team) return 0;
   if (p.ride === v && p.invulnerable > 0 && source) return 0;
+  if (v.chassis.walker && v.brace === 1 && kind !== "collision") amount *= 0.67;
   if (kind === "light") {
     if (heavyHull(v)) return 0;
     // A few stray hits shouldn't make a buggy useless.

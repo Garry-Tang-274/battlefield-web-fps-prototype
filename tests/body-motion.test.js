@@ -1,0 +1,248 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { box, indexWalls } from "../src/core.js";
+import "../vendor/three.min.js";
+import {
+  collapse,
+  insertionPose,
+  reaction,
+  suspendedArms,
+  turnRate,
+} from "../src/body-motion.js";
+
+const pose = Object.freeze({
+  x: 0,
+  y: 0,
+  z: 0,
+  yaw: 0,
+  health: 0,
+  lastDamage: 6,
+});
+
+test("impact directions use the actor's local frame, not the viewer", () => {
+  for (const [x, z] of [
+    [0, 1],
+    [0, -1],
+    [1, 0],
+    [-1, 0],
+  ]) {
+    const hit = reaction(pose, { x, z }, 73, false, []);
+    assert.deepEqual([hit.roll, hit.pitch], [x ? -x : 0, z ? -z : 0]);
+    const rotated = reaction(
+      { ...pose, yaw: Math.PI / 2 },
+      { x, z },
+      73,
+      true,
+      [],
+    );
+    assert.deepEqual([rotated.roll, rotated.pitch], [z, x ? -x : 0]);
+  }
+});
+
+test("a wall redirects the fall, not the initial flinch", () => {
+  const wall = box(0, 0.92, 1, 2, 0.14);
+  const walls = indexWalls([wall]);
+  const hit = reaction(pose, { x: -0.15, z: -3 }, 73, false, walls);
+  assert.ok(hit.back > 0.95);
+  assert.equal(hit.roll, 1);
+  assert.equal(hit.pitch, 0);
+  wall.disabled = true;
+  assert.equal(reaction(pose, { x: 0, z: -3 }, 73, false, walls).pitch, 1);
+  const brief = reaction({ ...pose, health: 72 }, null, 28, false, walls);
+  assert.equal(brief.pitch, undefined);
+  assert.equal(brief.at, 6);
+  assert.ok(Number.isFinite(brief.back + brief.side + brief.force));
+});
+
+test("hip lag stays bounded and crosses the yaw seam without a kick", () => {
+  const a = Math.PI - 0.001;
+  assert.ok(turnRate(-a, a, 1 / 60) > 0);
+  assert.ok(turnRate(-a, a, 1 / 60) < 0.03);
+  assert.equal(turnRate(a, null, 1 / 60), 0);
+  assert.equal(turnRate(a, 0, 0), 0);
+  assert.equal(turnRate(-1.91, 0, 1 / 60), -1);
+});
+
+test("squad mates extend their legs, absorb contact and release the harness on the game clock", () => {
+  const high = Object.freeze({
+    id: 1,
+    insertion: {},
+    canopyHeight: 12,
+    canopyAge: 1,
+  });
+  const low = { ...high, canopyHeight: 0 };
+  const grounded = { ...low, insertion: null, touchdownAt: 4 };
+  assert.equal(insertionPose({}, 1), null);
+  assert.equal(insertionPose(high, 1).float, 1);
+  assert.equal(insertionPose(low, 4).float, 0);
+  assert.deepEqual(insertionPose(low, 4), insertionPose(grounded, 4));
+  const impact = insertionPose(grounded, 4.11);
+  assert.ok(impact.sink > 0.3 && impact.hold < 1 && impact.hold > 0.5);
+  assert.equal(insertionPose(grounded, 4.3).hold, 0);
+  assert.equal(insertionPose(grounded, 4.43), null);
+});
+
+function operator() {
+  const T = globalThis.THREE;
+  function node(parent, x = 0, y = 0, z = 0) {
+    const obj = new T.Group();
+    if (parent) parent.add(obj);
+    obj.position.set(x, y, z);
+    return obj;
+  }
+  const rig = node(null, 35, 12, -71),
+    torso = node(rig, 0, 0.824),
+    jack = node(torso, 0, -0.91),
+    head = node(jack),
+    carrier = node(jack, 0, 1.44, -0.078),
+    arms = node(carrier, 0, -1.44, 0.078),
+    elbow = node(arms, -0.218, 1.442, -0.078),
+    left = node(elbow, 0.218, -1.442, 0.078),
+    right = node(arms),
+    carried = node(arms, 0.096, 1.426, -0.459);
+  rig.rotation.y = 2.46;
+  rig.updateMatrixWorld();
+  return { rig, torso, head, carrier, elbow, left, right, carried };
+}
+
+test("the ramp exit counter-swings, spreads out and transfers the load after gripping both lines", () => {
+  for (const side of [-1, 1]) {
+    const bot = Object.freeze({ id: 2, insertion: { side }, canopyHeight: 15 });
+    const sample = (canopyAge) => insertionPose({ ...bot, canopyAge }, 23);
+    const start = sample(-0.62),
+      step = sample(-0.47),
+      spread = sample(-0.29),
+      opening = sample(0);
+    assert.equal(start.exit.side, side);
+    assert.ok(start.sink > step.sink + 0.1);
+    assert.equal(step.exit.push, 1);
+    assert.ok(spread.pitch < -0.8 && spread.exit.spread === 1);
+    assert.equal(opening.exit.grab, 1);
+    assert.ok(opening.exit.swing < opening.exit.load && opening.exit.load < 1);
+    assert.deepEqual(
+      sample(0.38),
+      insertionPose({ ...bot, insertion: {}, canopyAge: 0.38 }, 0),
+    );
+    const body = operator(),
+      straps = suspendedArms(body);
+    const { rig, left, right, torso } = body;
+    const point = (arm, ...coords) =>
+      rig.worldToLocal(
+        arm.localToWorld(new globalThis.THREE.Vector3(...coords)),
+      );
+    let previous;
+    for (let ms = -620; ms <= 240; ms += 5) {
+      const stage = sample(ms / 1000);
+      torso.position.y = 0.906 - stage.sink;
+      straps.apply(stage);
+      rig.updateMatrixWorld(true);
+      const points = [
+        point(left, 0.077, 1.417, -0.676),
+        point(right, 0.109, 1.357, -0.403),
+        point(left, -0.242, 1.192, -0.301),
+        point(right, 0.328, 1.183, -0.178),
+      ];
+      if (ms === -470) assert.ok(side * (points[1].z - points[0].z) > 0.4);
+      if (ms === -290) assert.ok(points[1].x - points[0].x > 1.3);
+      if (ms >= 0) {
+        for (const p of points.slice(0, 2)) {
+          const u = (p.y - 1.47) / 0.87;
+          assert.ok(Math.abs(Math.abs(p.x) - 0.47 - 0.21 * u) < 1e-8);
+          assert.ok(Math.abs(p.z + 0.07 + 0.4 * u) < 1e-8);
+        }
+      }
+      if (previous)
+        for (const [i, p] of points.entries())
+          assert.ok(p.distanceTo(previous[i]) < 0.064, `jump at ${ms} ms`);
+      previous = points;
+    }
+    straps.reset();
+  }
+});
+
+test("both palms meet the forward lines after torso roll, and resetting restores the ordinary arm pivots", () => {
+  const T = globalThis.THREE;
+  const body = operator();
+  const { rig, left, right, carried } = body;
+  const arms = right.parent;
+  const parts = [left, right, carried];
+  const before = parts.map((m) => m.matrix.clone());
+  const straps = suspendedArms(body);
+  for (const canopyBank of [-1, 0, 1]) {
+    for (const canopyDive of [-1, 0, 1]) {
+      const state = Object.freeze({
+        id: 2,
+        insertion: {},
+        canopyAge: 1.45,
+        canopyHeight: 13,
+        canopyBank,
+        canopyDive,
+      });
+      straps.apply(insertionPose(state, 1));
+      rig.updateMatrixWorld(true);
+      for (const [arm, side, palm] of [
+        [left, -1, [0.077, 1.417, -0.676]],
+        [right, 1, [0.109, 1.357, -0.403]],
+      ]) {
+        const target = rig.worldToLocal(
+          arm.localToWorld(new T.Vector3(...palm)),
+        );
+        const u = (target.y - 1.47) / 0.87;
+        const line = new T.Vector3(
+          side * (0.47 + 0.21 * u),
+          1.47 + 0.87 * u,
+          -0.07 - 0.4 * u,
+        );
+        assert.ok(u > 0 && u < 1 && target.distanceTo(line) < 1e-8);
+        const shoulder = new T.Vector3(side * 0.218, 1.442, -0.078);
+        assert.ok(
+          arm
+            .localToWorld(shoulder.clone())
+            .distanceTo(arms.localToWorld(shoulder)) < 1e-8,
+        );
+      }
+    }
+  }
+  straps.reset();
+  rig.updateMatrixWorld(true);
+  for (const [i, part] of parts.entries()) {
+    assert.equal(part.matrixAutoUpdate, true);
+    assert.ok(part.matrix.equals(before[i]));
+  }
+});
+
+test("a fall starts at the last live pose and keeps its trajectory when detail changes", () => {
+  const part = () => new globalThis.THREE.Object3D();
+  const rig = () => ({
+    torso: part(),
+    head: part(),
+    carrier: part(),
+    legs: [0, 1].map(() => ({ upper: part(), lower: part(), foot: part() })),
+  });
+  const near = rig(),
+    far = rig(),
+    shadow = part();
+  near.elbow = part();
+  near.torso.position.y = 0.73;
+  near.torso.rotation.set(-0.27, 0.18, -0.14);
+  near.legs[1].upper.rotation.x = 0.51;
+  const down = collapse(near, { roll: 1, pitch: 0 }, 3);
+  down(near, 0, shadow);
+  assert.equal(near.torso.position.y, 0.73);
+  assert.equal(near.legs[1].upper.rotation.x, 0.51);
+  down(near, 0.32, shadow);
+  down(far, 0.32, shadow);
+  assert.ok(near.torso.rotation.equals(far.torso.rotation));
+  assert.ok(near.legs[0].foot.position.equals(far.legs[0].foot.position));
+  down(far, 1.35, shadow);
+  assert.ok(far.torso.position.y < 0.32 && shadow.scale.x > 1.7);
+  const resting = far.torso.rotation.clone();
+  // A helper arrives, then lets go. Sampling aid must not destroy the
+  // captured trajectory or leave an upright torso after cancellation.
+  near.torso.position.y = 0.416;
+  down(near, 1.35, shadow, 1);
+  assert.equal(near.torso.position.y, 0.416);
+  assert.equal(shadow.scale.x, 1);
+  down(near, 1.35, shadow);
+  assert.ok(near.torso.rotation.equals(resting));
+});

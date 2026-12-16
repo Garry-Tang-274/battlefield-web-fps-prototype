@@ -5,9 +5,9 @@ import {
   canvasMap,
   srgb,
   maps,
-} from "./art.js?rev=20261213-r6";
-import { skipHidden } from "./staging.js?rev=20261213-r6";
-import { contact } from "./ground.js?rev=20261213-r6";
+} from "./art.js?rev=20261216-r7";
+import { skipHidden } from "./staging.js?rev=20261216-r7";
+import { contact } from "./ground.js?rev=20261216-r7";
 import {
   group,
   cube,
@@ -15,8 +15,15 @@ import {
   material,
   sign,
   sides,
-} from "./scenery.js?rev=20261213-r6";
-import { clamp, damp } from "./core.js?rev=20261213-r6";
+} from "./scenery.js?rev=20261216-r7";
+import { clamp, damp, lerp } from "./core.js?rev=20261216-r7";
+import {
+  collapse,
+  reaction,
+  turnRate,
+  insertionPose,
+  suspendedArms,
+} from "./body-motion.js?rev=20261216-r7";
 
 const T = window.THREE;
 const variants = new Map();
@@ -55,15 +62,36 @@ function makeRig(parent, team, close, lead = false) {
   jack.add(at("chest"), head);
   arms.add(carried);
   const left = at("sleeveL"),
+    right = at("sleeveR"),
     compact = at("sleeveShort");
   if (lead) arms.add(compact);
-  if (close) arms.add(left, at("sleeveR"));
+  if (close) arms.add(left, right);
+  // Only the close patrol mesh has a separately posed support arm. Its
+  // authored pivot is at the floor; move it to the shoulder without a jump.
+  let elbow;
+  if (close && !lead) {
+    elbow = group(arms, -0.218, 1.442, -0.078);
+    elbow.add(left);
+    left.position.sub(elbow.position);
+  }
   const legs = ["L", "R"].map((side) => ({
     upper: at("hip" + side),
     lower: at("knee" + side),
     foot: at("boot" + side),
   }));
-  return { rig, torso, carrier, carried, arms, head, left, compact, legs };
+  return {
+    rig,
+    torso,
+    carrier,
+    carried,
+    arms,
+    head,
+    left,
+    right,
+    compact,
+    legs,
+    elbow,
+  };
 }
 
 // The sound cue and the two legs use distance, not a timer. During stance
@@ -78,6 +106,15 @@ function animateLegs(
   lateral = 0,
   sink = 0,
   strideLength = stepLength,
+  {
+    pivot = 0,
+    pivotPhase = 0,
+    brace = 0,
+    slide = 0,
+    air = 0,
+    vault = 0,
+    harness,
+  } = {},
 ) {
   const bob = sink + amount * (0.077 + 0.024 * Math.cos(phase * 2 - 1.76));
   rig.torso.position.y = 0.906 - bob;
@@ -94,11 +131,101 @@ function animateLegs(
       strideLength *
       (contact * 0.5 - cycle + flight * flight * (3 - 2 * flight));
     const rest = rig.firstPerson ? 0.089 - sign * 0.157 : sign * 0.078;
-    const stride = rest * (1 - amount) + swing * amount * forward;
-    const out = swing * 0.82 * amount * lateral + 0.031 * sign * (1 - amount);
-    const height =
+    const pivotLift =
+      Math.max(0, sign * Math.sin(pivotPhase)) * Math.abs(pivot);
+    let stride = lerp(
+      rest * (1 - amount) +
+        swing * amount * forward -
+        0.105 * sign * pivot * Math.cos(pivotPhase),
+      i ? -0.51 : 0.42,
+      brace,
+    );
+    let out = swing * 0.82 * amount * lateral + 0.031 * sign * (1 - amount);
+    let height =
       hip -
-      lift * (0.241 + 0.132 * Math.cos(Math.PI * flight)) * amount * (1 - sink);
+      lift *
+        (0.241 + 0.132 * Math.cos(Math.PI * flight)) *
+        amount *
+        (1 - sink) -
+      0.093 * pivotLift -
+      (i ? 0.132 : 0) * brace;
+    let toe =
+      lift * amount * (-0.38 + 1.29 * swing) * forward - (i ? 0.54 : 0) * brace;
+    // An airborne pose must not depend on which part of the walk cycle
+    // was sampled at takeoff. Fold one knee first and lead with the other.
+    if (air > 0) {
+      stride = lerp(
+        stride,
+        i ? -0.25 + vault * 0.57 : 0.32 + vault * 0.19,
+        air,
+      );
+      out = lerp(out, sign * (0.055 + vault * 0.08), air);
+      height = lerp(height, hip * (i ? 0.86 - 0.32 * vault : 0.65), air);
+      toe = lerp(toe, i ? -0.6 + 0.8 * vault : 0.14 + 0.3 * vault, air);
+    }
+    // Suspend the boots under the hips instead of holding the jump pose.
+    // The legs trail a turn, then extend as the ground comes within reach.
+    if (harness?.weight > 0.001) {
+      const { weight, float, bank, dive, age } = harness,
+        pendulum = Math.sin(age * 2.64 + sign * 1.12),
+        reach = 0.37 - sign * 0.088 + 0.065 * pendulum - 0.118 * dive;
+      stride = lerp(stride, 0.14 + float * reach, weight);
+      out = lerp(
+        out,
+        0.068 * sign - float * (0.132 * bank + 0.022 * pendulum),
+        weight,
+      );
+      height = lerp(
+        height,
+        Math.min(hip, 0.816) - float * (0.29 - sign * 0.04 - 0.031 * pendulum),
+        weight,
+      );
+      toe = lerp(
+        toe,
+        -0.06 - float * (0.311 + sign * 0.058 + 0.099 * pendulum),
+        weight,
+      );
+      if (harness.exit) {
+        const { side, push, spread, swing } = harness.exit,
+          lead = sign === side;
+        // Swing through a low arc rather than folding both knees into
+        // the chest as the feet pass under the hips at line extension.
+        const arc = 0.226 * Math.sin(Math.PI * swing);
+        stride = lerp(
+          lerp(
+            lead ? 0.257 + 0.171 * push : -0.118 - 0.324 * push,
+            lead ? -0.47 : -0.644,
+            spread,
+          ),
+          stride,
+          swing,
+        );
+        out = lerp(sign * (0.052 + 0.181 * spread), out, swing);
+        height =
+          lerp(
+            lerp(
+              lead ? 0.598 - 0.146 * push : hip - 0.134 * push,
+              lead ? 0.383 : 0.497,
+              spread,
+            ),
+            height,
+            swing,
+          ) + arc;
+        toe = lerp(
+          lerp(lead ? 0.086 - 0.36 * push : -0.75 * push, -1.08, spread),
+          toe,
+          swing,
+        );
+      }
+    }
+    // Heels skim the ground, with the left leg extended. Holding a
+    // frozen sprint pose during a slide makes one boot hang in midair.
+    if (slide > 0) {
+      stride = lerp(stride, i ? 0.51 : 0.848, slide);
+      out = lerp(out, sign * 0.082, slide);
+      height = lerp(height, hip - (i ? 0.036 : 0.077), slide);
+      toe = lerp(toe, i ? 0.33 : 0.93, slide);
+    }
     const lean = Math.atan2(out, height),
       drop = Math.hypot(height, out);
     const length = Math.min(0.905, Math.hypot(stride, drop)),
@@ -138,9 +265,20 @@ function animateLegs(
       hip - sole * Math.cos(lean),
       -0.415 * Math.sin(a) - 0.492 * Math.sin(b),
     );
+    if (harness?.float && harness.weight > 0.001) {
+      // In the air a pitched boot pivots at the ankle, not the planted
+      // sole. Keep its cuff connected when the shin leads a hanging foot.
+      const cuff = 0.161 * harness.float * harness.weight;
+      leg.foot.position.x -= cuff * Math.sin(lean) * Math.cos(b);
+      leg.foot.position.y +=
+        cuff * (Math.cos(lean) * Math.cos(b) - Math.cos(toe));
+      leg.foot.position.z += cuff * (Math.sin(b) - Math.sin(toe));
+    }
     leg.foot.rotation.set(
-      lift * amount * (-0.38 + 1.29 * swing) * forward,
-      -sign * 0.146 - 0.31 * lateral * amount,
+      toe,
+      -sign * 0.146 -
+        0.31 * lateral * amount +
+        pivot * (0.49 * pivotLift - 0.22),
       0,
     );
   }
@@ -174,7 +312,8 @@ function friendlyMarks(scene, capacity) {
     if (!show) return;
     mesh.count = 0;
     for (const b of bots) {
-      if (!b.alive || b.team !== 1 || !b.model.group.visible) continue;
+      if ((!b.alive && !b.insertion) || b.team !== 1 || !b.model.group.visible)
+        continue;
       mark(b, 2.16 - (b.duck || 0), 0.061, b.squad === 0 ? wing : ally);
     }
     for (const v of vehicles) {
@@ -278,7 +417,12 @@ export function createSoldier(scene, team, stamp, patrol) {
   const batch = patrol.register(far.rig, team);
   const detailed = patrol.register(close.rig, "close:" + team);
   let rift,
+    suspension,
     near = false;
+  function stowHarness() {
+    suspension?.reset();
+    suspension = null;
+  }
   function submit() {
     if (body.visible && !close.rig.visible) (near ? detailed : batch)(body);
   }
@@ -299,15 +443,32 @@ export function createSoldier(scene, team, stamp, patrol) {
   let amount = 0,
     forward = 1,
     side = 0,
-    engagement = 0;
-  function pose(bot, time, dt, camera) {
+    engagement = 0,
+    previousYaw = null,
+    turn = 0,
+    footTurn = 0,
+    assisting = 0,
+    rise = 0,
+    lastFall = 0,
+    hit = null,
+    down = null;
+  function impact(bot, source, damage, head, walls) {
+    hit = reaction(bot, source, damage, head, walls);
+  }
+  function pose(bot, time, dt, camera, helpingPlayer = false) {
     const d2 = body.position.distanceToSquared(camera.position);
-    near = d2 < (near ? 27 : 23) ** 2;
-    occlusion.visible = d2 < 60 ** 2;
+    const flight = insertionPose(bot, time);
+    // The distant torso has its sleeves baked in. Keep the two arriving
+    // squad members in the shared close batch through the landing frame.
+    near = !!flight || d2 < (near ? 27 : 23) ** 2;
+    if (flight) suspension ??= suspendedArms(close);
+    else if (suspension) stowHarness();
+    occlusion.visible = !bot.insertion && !bot.passenger && d2 < 60 ** 2;
     const active = near ? close : far;
     const arc = bot.arc > 0;
     const usingRift =
       near &&
+      !flight &&
       bot.specialist &&
       !!bot.target?.chassis &&
       (arc || bot.arcAt <= time);
@@ -322,54 +483,111 @@ export function createSoldier(scene, team, stamp, patrol) {
     }
     if (rift) rift.visible = !!usingRift;
     close.carried.visible = !usingRift;
-    muzzle.visible = bot.flash > 0 || arc;
+    muzzle.visible = !bot.insertion && (bot.flash > 0 || arc);
     if (muzzle.visible) {
       muzzle.material.color.setHex(arc ? 0x91efff : 0xffba69);
       muzzle.scale.setScalar(arc ? 0.43 + bot.arc * 1.8 : 0.48);
     }
-    amount = damp(amount, bot.moving ? 1 : 0, 13, dt);
+    assisting = damp(
+      assisting,
+      bot.assistTime > 0 || helpingPlayer ? 1 : 0,
+      12,
+      dt,
+    );
+    rise = bot.revived ? damp(rise, 0, 13, dt) : 0;
+    const help = Math.max(assisting, rise);
+    amount = damp(amount, bot.moving ? 1 - help : 0, 13, dt);
+    turn = damp(turn, turnRate(bot.yaw, previousYaw, dt), 16, dt);
+    previousYaw = bot.yaw;
+    const pivot = turn * (1 - amount) * (1 - help);
+    footTurn += 24 * Math.abs(pivot) * dt;
+    const elapsed = hit ? time - hit.at : Infinity;
+    const flinch =
+      elapsed < 0.39
+        ? Math.sin(Math.min(1, elapsed * 17) * Math.PI * 0.5) *
+          Math.exp(-8 * elapsed) *
+          hit.force
+        : 0;
+    const back = flinch * (hit?.back || 0),
+      across = flinch * (hit?.side || 0);
     const t = (bot.walk * Math.PI) / stepLength,
       look = time * 1.78 + bot.id;
     const c = Math.cos(bot.yaw),
       s = Math.sin(bot.yaw);
     forward = damp(forward, -bot.motionX * s - bot.motionZ * c, 15, dt);
     side = damp(side, bot.motionX * c - bot.motionZ * s, 15, dt);
-    engagement = damp(engagement, bot.target ? 1 : 0, 8, dt);
-    const dip = bot.duck || 0;
-    animateLegs(active, t, amount, forward, side, dip);
-    contactStep(active, t);
+    engagement = damp(engagement, bot.target ? 1 - help : 0, 8, dt);
+    const crouch = Math.max(bot.duck || 0, 0.49 * rise);
+    const dip =
+      (flight ? lerp(crouch, flight.sink, flight.weight) : crouch) +
+      0.067 * flinch;
+    const rush = amount * (1 - engagement);
+    animateLegs(active, t, amount, forward, side, dip, stepLength, {
+      pivot,
+      pivotPhase: footTurn,
+      brace: help,
+      harness: flight,
+    });
+    contactStep(active, t, !bot.insertion && !bot.passenger);
     active.torso.rotation.set(
       -0.113 * amount * forward -
         0.049 * engagement +
         Math.sin(look) * 0.014 -
-        dip * 0.6,
-      Math.sin(t) * 0.106 * amount + 0.136 * side * amount,
-      0.044 * Math.cos(t) * amount - 0.127 * side * amount,
+        dip * 0.53 -
+        0.101 * rush -
+        0.25 * help +
+        back * 0.28,
+      Math.sin(t) * 0.106 * amount +
+        0.136 * side * amount -
+        0.122 * turn +
+        0.15 * across,
+      0.044 * Math.cos(t) * amount -
+        0.127 * side * amount -
+        0.28 * across +
+        0.064 * turn -
+        0.09 * help,
     );
     active.head.rotation.y =
       Math.sin(look * 0.63) * 0.21 * (bot.target ? 0.17 : 1) -
-      active.torso.rotation.y * 0.7;
+      active.torso.rotation.y * 0.7 +
+      0.17 * turn +
+      0.11 * across;
     const inclination = bot.target
       ? Math.atan2(
           bot.target.y - bot.y,
           Math.max(1, Math.hypot(bot.target.x - bot.x, bot.target.z - bot.z)),
         )
       : 0;
-    active.head.rotation.x = 0.035 * Math.sin(look) - 0.02 + inclination;
-    active.head.rotation.z = -active.torso.rotation.z * 0.69;
-    const rest = -0.178 * (1 - engagement) - active.torso.rotation.x;
+    active.head.rotation.x =
+      0.035 * Math.sin(look) -
+      0.02 +
+      inclination * (1 - help) -
+      0.27 * help +
+      back * (hit?.head ? 0.51 : 0.19);
+    active.head.rotation.z =
+      -active.torso.rotation.z * 0.69 - across * (hit?.head ? 0.53 : 0.27);
+    const rest = -0.218 * (1 - engagement) - active.torso.rotation.x;
     const reload =
       bot.reloadTime > 0 ? Math.sin((Math.PI * bot.reloadTime) / 2.4) : 0;
     active.carrier.rotation.set(
       rest +
-        inclination -
+        inclination * (1 - help) -
         reload * 0.58 -
-        (bot.assistTime ? 0.85 : 0) +
+        help * 0.81 -
+        rush * 0.16 +
+        0.45 * back +
         bot.flash * 1.72 +
         0.033 * Math.cos(t * 2) * amount,
-      -active.torso.rotation.y * 0.89,
-      reload * 0.47 - 0.07 * amount,
+      -active.torso.rotation.y * 0.89 + 0.32 * rush - 0.34 * help,
+      reload * 0.47 - 0.07 * amount + 0.18 * rush + 0.34 * help - 0.27 * across,
     );
+    if (active.elbow)
+      active.elbow.rotation.set(
+        help * (0.12 + Math.sin(time * 11) * 0.14) - 0.5 * reload,
+        help * 0.77 + 0.37 * reload,
+        -0.13 * help,
+      );
+    if (flight) suspension.apply(flight);
     if (muzzle.visible) {
       muzzle.position.set(0.062, 1.426, -1.004);
       active.arms.updateWorldMatrix(true, false);
@@ -377,55 +595,44 @@ export function createSoldier(scene, team, stamp, patrol) {
       body.worldToLocal(muzzle.position);
     }
   }
-  function fall(bot, time, camera) {
-    near = body.position.distanceToSquared(camera.position) < 26 ** 2;
-    close.rig.visible = false;
-    const rig = near ? close : far;
-    const ease = T.MathUtils.smoothstep;
-    const sink = ease(time, 0, 0.43),
-      tilt = ease(time, 0.07, 0.57);
-    const bounce =
-      Math.sin(Math.max(0, time - 0.51) * 22) *
-      Math.exp(-Math.max(0, time - 0.51) * 8);
-    const side = bot.id % 2 ? 1 : -1;
-    rig.torso.position.y = 0.862 - 0.681 * sink + 0.083 * bounce;
-    rig.torso.rotation.set(
-      0.053 + 1.39 * tilt - 0.084 * bounce,
-      0.34 * side * tilt,
-      -0.22 * side * tilt,
-    );
-    rig.head.rotation.set(-0.29 * tilt, -0.54 * side * tilt, 0.21 * tilt);
-    rig.carrier.rotation.set(-0.51 * tilt, 0.41 * side * tilt, 0.23 * tilt);
-    for (let i = 0; i < 2; i++) {
-      const leg = rig.legs[i],
-        sign = i === 1 ? 1 : -1;
-      const a = sink * (sign === side ? 2.13 : 1.84);
-      const b = tilt * (sign === side ? 0.63 : 1.1);
-      leg.upper.position.y = rig.torso.position.y;
-      leg.upper.rotation.set(a - 0.07, -sign * 0.18 * tilt, 0);
-      leg.lower.position.set(
-        sign * (0.139 + 0.071 * tilt),
-        rig.torso.position.y - 0.415 * Math.cos(a),
-        -0.415 * Math.sin(a),
-      );
-      leg.lower.rotation.set(b + 0.079, -sign * 0.18 * tilt, 0);
-      leg.foot.position.set(
-        sign * (0.154 + 0.14 * tilt),
-        Math.max(0.018, leg.lower.position.y - 0.492 * Math.cos(b)),
-        leg.lower.position.z - 0.492 * Math.sin(b),
-      );
-      leg.foot.rotation.set(0.7 * tilt, -sign * 0.52 * tilt, 0);
+  function fall(bot, time, camera, aid = 0) {
+    if (suspension) stowHarness();
+    if (!down) {
+      down = collapse(near ? close : far, hit, bot.id);
+      rise = lastFall = 0;
     }
-    occlusion.scale.set(1, 1 + 1.91 * tilt, 1);
+    const d2 = body.position.distanceToSquared(camera.position),
+      detailed = d2 < 26 ** 2;
+    occlusion.visible = d2 < 60 ** 2;
+    // Settled units need no more joint work until aid arrives or LOD changes.
+    if (lastFall >= time && detailed === near && !aid && !rise) return;
+    near = detailed;
+    close.rig.visible = false;
+    muzzle.visible = false;
+    const active = near ? close : far;
+    const elapsed = (bot.fallTime ?? time) - lastFall;
+    lastFall = bot.fallTime ?? time;
+    // Follow the real interaction, including faster medical recovery. An
+    // interrupted rescue eases back down rather than snapping to the floor.
+    rise = Math.max(
+      T.MathUtils.smoothstep(aid, 0.56, 0.98),
+      damp(rise, 0, 15, elapsed),
+    );
+    if (rise < 0.001) rise = 0;
+    if (rise) animateLegs(active, 0, 0, 1, 0, 0.49, stepLength, { brace: 1 });
+    down(active, time, occlusion, rise);
   }
   function reset() {
+    if (suspension) stowHarness();
     contactStep(null, 0, false);
-    amount = side = engagement = 0;
+    amount = side = engagement = assisting = footTurn = turn = 0;
+    if (!down) rise = 0;
+    hit = down = previousYaw = null;
     forward = 1;
     occlusion.scale.setScalar(1);
     muzzle.visible = false;
   }
-  return { group: body, muzzle, pose, fall, reset, submit };
+  return { group: body, muzzle, impact, pose, fall, reset, submit };
 }
 
 // The portrait and the player's cast shadow share the same selected silhouette.
@@ -470,10 +677,12 @@ export function createPlayerBody(scene, stamp) {
     stride = 0,
     forward = 0,
     side = 0;
+  const harness = { weight: 0, float: 0, bank: 0, dive: 0, age: 0 };
   function reset() {
     body.visible = false;
     contactStep(null, 0, false);
     jump = stride = forward = side = 0;
+    harness.weight = harness.float = 0;
   }
   function pose(player, dt, shadows) {
     if (player.dead || player.vehicle) {
@@ -487,7 +696,26 @@ export function createPlayerBody(scene, stamp) {
       c = Math.cos(yaw);
     const speed = Math.hypot(vx, vz);
     const low = clamp((1.7 - eye) / 0.62, 0, 1);
-    jump = damp(jump, grounded ? 0 : 1, grounded ? 24 : 11, dt);
+    const tucked = !grounded && !player.prone && !player.swimming;
+    jump = damp(jump, tucked ? 1 : 0, tucked ? 11 : 24, dt);
+    if (player.para) {
+      harness.age = player.canopyAge ?? 0;
+      harness.bank = player.canopyBank ?? 0;
+      harness.dive = player.canopyDive ?? 0;
+      const height = player.canopyHeight ?? y;
+      harness.float = damp(
+        harness.float,
+        T.MathUtils.smoothstep(height, 0.5, 4),
+        12,
+        dt,
+      );
+    }
+    harness.weight = damp(
+      harness.weight,
+      player.para ? 1 : 0,
+      player.para ? 11 : 24,
+      dt,
+    );
     stride = damp(stride, Math.min(1, speed / 3.4), 15, dt);
     if (speed > 0.05) {
       forward = damp(forward, (-vx * s - vz * c) / speed, 16, dt);
@@ -495,8 +723,14 @@ export function createPlayerBody(scene, stamp) {
     }
     // Keep the vest behind the eye even at the widest field of view.
     // Crouching shifts the hips back instead of pushing the camera forward.
-    const prone = clamp((1.08 - eye) / 0.62, 0, 1) * (1 - player.slideWeight);
-    const offset = 0.385 + low * 0.15 + prone * 1.37;
+    const slide = player.slideWeight;
+    const prone = clamp((1.08 - eye) / 0.62, 0, 1) * (1 - slide);
+    const offset =
+      0.385 +
+      low * 0.15 +
+      prone * 1.37 -
+      slide * 0.177 -
+      0.103 * harness.weight;
     rig.rig.rotation.x = -prone * 1.49;
     rig.rig.position.y = prone * 0.21;
     body.position.set(x + s * offset, y + jump * 0.124, z + c * offset);
@@ -505,18 +739,23 @@ export function createPlayerBody(scene, stamp) {
     animateLegs(
       rig,
       gait,
-      stride * (1 - 0.7 * jump),
+      stride * (1 - jump) * (1 - slide),
       forward,
       side,
       0.377 * low * (1 - prone) +
         0.124 * jump +
         0.032 * (1 - stride) +
-        0.148 * player.slideWeight,
+        0.178 * slide,
       player.strideLength,
+      { slide, air: jump * (1 - harness.weight), vault: player.climb, harness },
     );
     contactStep(rig, gait, grounded && !player.slide && !player.prone);
     rig.torso.rotation.set(
-      0.026 - 0.066 * sprint - 0.223 * low,
+      0.026 -
+        0.066 * sprint -
+        0.223 * low +
+        0.42 * slide +
+        0.126 * harness.weight,
       Math.sin(gait) * stride * 0.067,
       -0.086 * stride * side - player.lean * 0.37,
     );
@@ -589,6 +828,74 @@ function visorProbe(head) {
   };
 }
 
+// A vehicle turns through 360° between two captions. Measure the silhouette
+// once at each height. A single box wastes space above a low hull or treats
+// the rotor tips as though they extended all the way down to the skids.
+function orbitProfile(prop, height) {
+  const radii = new Float32Array(48);
+  const v = new T.Vector3();
+  prop.updateMatrixWorld(true);
+  prop.traverseVisible((mesh) => {
+    if (!mesh.isMesh) return;
+    const pos = mesh.geometry.attributes.position;
+    // r128 leaves meshopt's normalized position shorts undecoded on the CPU.
+    const unit = pos.normalized ? 1 / 32767 : 1;
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i)
+        .multiplyScalar(unit)
+        .applyMatrix4(mesh.matrixWorld);
+      const row = clamp(
+        Math.floor((v.y / height + 0.5) * radii.length),
+        0,
+        radii.length - 1,
+      );
+      radii[row] = Math.max(radii[row], Math.hypot(v.x, v.z));
+    }
+  });
+  return radii;
+}
+
+const studioDepth = 3.16,
+  actorDepth = 4.31,
+  garagePivot = 0.44;
+function garageFrame(control, rect, compact) {
+  const top = compact
+    ? rect.top
+    : document.querySelector(".kit-info").getBoundingClientRect().bottom;
+  const bottom = compact
+    ? control.querySelector("span").getBoundingClientRect().top
+    : document.getElementById("kitHelp").getBoundingClientRect().top;
+  const gap = Math.min(24, innerHeight * 0.022);
+  const height = Math.max(1, bottom - top - gap * 2);
+  return { height, center: (top + gap + garagePivot * height) / innerHeight };
+}
+
+function fitVehicle({ profile, extent, lift }, pixel, width, room) {
+  const d = Math.hypot(studioDepth, lift);
+  const c = studioDepth / d,
+    s = lift / d;
+  const side = pixel * width * 0.47;
+  const above = pixel * room * garagePivot,
+    below = pixel * room * (1 - garagePivot);
+  let reach = 0;
+  // Perspective: each point must satisfy z + y / above <= d in camera
+  // space. Maximise over each circular slice so turning the model never
+  // changes the zoom or puts a foot behind the text.
+  for (let i = 0; i < profile.length; i++) {
+    const r = profile[i];
+    if (!r) continue;
+    const y = extent.y * (i / profile.length - 0.5),
+      top = y + extent.y / profile.length;
+    reach = Math.max(
+      reach,
+      top * s + r * Math.hypot(c, 1 / side),
+      top * (s + c / above) + r * Math.abs(c - s / above),
+      y * (s - c / below) + r * (c + s / below),
+    );
+  }
+  return d / reach;
+}
+
 // The live selection uses the same articulated rig and equipment as the match,
 // but a separate camera: changing the presentation never changes player aim.
 export function createPortrait(environment, control) {
@@ -636,8 +943,7 @@ export function createPortrait(environment, control) {
   scene.add(base);
   let studio = false,
     preview = null,
-    grounded = false,
-    wide = 1.8;
+    grounded = false;
   let tilt = 0,
     tiltTarget = 0,
     originY = 0;
@@ -665,9 +971,15 @@ export function createPortrait(environment, control) {
         const center = bounds.getCenter(new T.Vector3());
         prop.position.copy(center).negate();
         const pivot = group(showcase);
+        if (isVehicle) pivot.userData.profile = orbitProfile(prop, size.y);
         pivot.add(prop);
         pivot.userData.extent = size;
         pivot.userData.swept = slot === "peregrine";
+        pivot.userData.lift = pivot.userData.swept
+          ? 1.46
+          : isVehicle
+            ? 0.97
+            : 0.41;
         poses.set(slot, pivot);
       }
       preview = poses.get(slot);
@@ -750,7 +1062,6 @@ export function createPortrait(environment, control) {
     else return;
     e.preventDefault();
   });
-  let framing = 0.52;
   function resize() {
     if (!control.getClientRects().length) return;
     const rect = control.getBoundingClientRect();
@@ -758,12 +1069,18 @@ export function createPortrait(environment, control) {
     // Keep some breathing room between the masthead, character and gear list.
     const compact = innerWidth <= 720;
     if (innerWidth <= 950) zoom = zoomTarget = 0;
-    framing = clamp(
+    let framing = clamp(
       (rect.x + rect.width * (compact ? 0.47 : 0.58)) / innerWidth,
       compact ? 0.65 : 0.412,
       compact ? 0.79 : 0.61,
     );
     if (studio) framing = (rect.x + rect.width * 0.5) / innerWidth;
+    const garage =
+      studio &&
+      (grounded ||
+        (!preview && !compact && document.querySelector("#lockerPanel.garage")))
+        ? garageFrame(control, rect, compact)
+        : null;
     camera.fov = compact
       ? clamp(
           (360 / Math.PI) *
@@ -774,21 +1091,28 @@ export function createPortrait(environment, control) {
       : clamp(((32.4 * innerHeight) / Math.max(1, rect.width)) * 0.51, 31, 47);
     if (studio) {
       camera.fov = compact ? 51 : 36;
-      const arc = 6.32 * Math.tan((camera.fov * Math.PI) / 360);
-      wide = Math.min(2.46, (rect.width / innerHeight) * arc * 0.845);
       if (preview) {
         const size = preview.userData.extent;
+        const pixel =
+          (2 * Math.tan((camera.fov * Math.PI) / 360)) / innerHeight;
+        const wide = Math.min(2.46, rect.width * pixel * studioDepth * 0.845);
         const height = compact
-          ? ((arc * rect.height) / innerHeight) * 0.69
+          ? pixel * studioDepth * rect.height * 0.69
           : 1.25;
-        const scale = Math.min(
-          wide / Math.max(size.z, size.x),
-          height / size.y,
-        );
+        const scale = garage
+          ? fitVehicle(preview.userData, pixel, rect.width, garage.height)
+          : Math.min(wide / Math.max(size.z, size.x), height / size.y);
         preview.scale.setScalar(scale);
         shadow.position.y = 1.17 - size.y * scale * 0.5;
-        shadow.scale.set(wide * 0.49, wide * 0.31, 1);
+        const span = Math.max(size.x, size.z) * scale;
+        shadow.scale.set(span * 0.49, span * 0.31, 1);
       } else {
+        // The on-foot entry shares the same captions but uses the live
+        // operator. Frame the full two-metre silhouette without scaling it.
+        if (garage)
+          camera.fov =
+            (360 / Math.PI) *
+            Math.atan(innerHeight / (actorDepth * garage.height));
         shadow.scale.set(0.6, 0.5, 1);
         shadow.position.y = 0;
       }
@@ -796,7 +1120,8 @@ export function createPortrait(environment, control) {
     }
     camera.updateProjectionMatrix();
     camera.projectionMatrix.elements[8] = 1 - 2 * framing;
-    if (compact) {
+    if (garage) camera.projectionMatrix.elements[9] = 2 * garage.center - 1;
+    else if (compact) {
       const head =
         (rect.y + rect.height * (studio ? 0.458 : 0.34)) / innerHeight;
       camera.projectionMatrix.elements[9] =
@@ -843,16 +1168,16 @@ export function createPortrait(environment, control) {
         shadow.rotation.z = showcase.rotation.y;
         shadow.visible = base.visible = grounded && Math.abs(tilt) < 0.053;
         camera.position.set(
-          0.012,
-          1.17 + (swept ? 1.46 : grounded ? 0.97 : 0.41),
-          3.16 - zoom * (grounded ? 1.14 : 1.57),
+          grounded ? 0 : 0.012,
+          1.17 + preview.userData.lift,
+          studioDepth - zoom * (grounded ? 1.14 : 1.57),
         );
         camera.lookAt(0, 1.17, 0);
       } else {
         const distance =
           innerWidth <= 720
             ? Math.max(3.87, (innerHeight / control.clientHeight) * 2.67)
-            : 4.31;
+            : actorDepth;
         camera.position.set(0.012, 1.29 + zoom * 0.22, distance - zoom * 2.18);
         camera.lookAt(0, 0.994 + zoom * 0.446, 0);
       }

@@ -1,6 +1,6 @@
-import { noise } from "./ground.js?rev=20261213-r6";
-import { maps } from "./art.js?rev=20261213-r6";
-import { clamp, rng } from "./core.js?rev=20261213-r6";
+import { noise } from "./ground.js?rev=20261216-r7";
+import { maps } from "./art.js?rev=20261216-r7";
+import { clamp, rng } from "./core.js?rev=20261216-r7";
 import {
   group,
   place,
@@ -10,7 +10,7 @@ import {
   finish,
   lamp,
   batchScenery,
-} from "./scenery.js?rev=20261213-r6";
+} from "./scenery.js?rev=20261216-r7";
 
 const T = window.THREE;
 
@@ -136,12 +136,12 @@ export function islands(root, state, sun, skyFunctions) {
         float aerosol=1.-exp(-range*mix(.00194,.00353,rain));
         float glare=pow(max(0.,dot(ray,sunDir)),4.);
         vec3 fog=vec3(.672,.741,.789)+glare*vec3(.177,.092,.014);
-        if(rain>.5){
+        if(rain>0.){
           // The ridge must silhouette against the actual patch of cloud
           // behind it, rather than turning a flat blue in overcast weather.
           vec3 sky=pow(1.-exp(-radiance(ray)*1.57),vec3(.4545));
-          fog=mix(vec3(.375,.446,.525),sky,.63);
-          fog=mix(fog,vec3(.512,.595,.65),bank*.84);
+          vec3 overcast=mix(vec3(.375,.446,.525),sky,.63);
+          fog=mix(fog,mix(overcast,vec3(.512,.595,.65),bank*.84),rain);
         }
         float cover=bank*.29+veil*(.19+.34*rain);
         c=mix(c,fog,clamp(aerosol+cover*(1.-aerosol)+.08*(grain-.5),.0,.98));
@@ -187,17 +187,42 @@ export function islands(root, state, sun, skyFunctions) {
   };
 }
 
-// The western light gives the range a distinct landmark. Everything here is
-// outside the play bounds. Only the lantern changes after static batching.
+// The western light is now a close pass on the hydrofoil route. Keep the
+// seawall inside the district collider and below the low-water mark.
 export function beacon(root) {
-  const pier = group(root, -155, -2.37, 66, 0.06);
+  const pier = group(root, -155, -2.37, 66);
   const cream = finish("bunker", 0xfff6e1, 3.6);
   const red = finish("patina", 0xd9522b, 3.1);
   const zinc = 0x5d6464,
     charcoal = 0x233239;
-  place(pier, "reef", 0.23, 0, 0, 39, 6.46, 27, -0.24);
-  place(pier, "basalt", -3, 0.53, -4, 16, 6.31, 15, 0.93);
-  place(pier, "basalt", 3.66, -0.21, 1, 14.9, 5.54, 14, -0.1);
+  const concrete = finish("slab", 0xb5b9af, 2.86);
+  const tide = finish("bunker", 0x526968, 2.67);
+  cube(pier, 0, -0.18, 0, 17.96, 2.78, 14.32, tide);
+  cube(pier, 0, 2.38, 0, 17.85, 2.35, 14.21, concrete);
+  cube(pier, 0, 3.68, 0, 18.58, 0.34, 14.86, cream);
+  const grit = rng(712);
+  for (const side of [-1, 1]) {
+    for (let i = -2; i <= 2; i++)
+      place(
+        pier,
+        "basalt",
+        3.22 * i,
+        -0.84,
+        side * 6.55,
+        3.8,
+        2.32 + grit() * 0.98,
+        2.13,
+        grit() * 0.22,
+      );
+    for (const z of [-5.43, -2.24, 2.24, 5.43]) {
+      cube(pier, side * 9.08, 1.36, z, 0.46, 4.29, 0.41, zinc);
+      cube(pier, side * 9.17, 2.82, z, 0.51, 0.83, 0.46, red);
+      tube(pier, side * 8.61, 4.22, z, 0.095, 0.91, charcoal);
+    }
+    for (const h of [4.23, 4.62])
+      cube(pier, side * 8.61, h, 0, 0.073, 0.071, 11.23, zinc);
+    lamp(pier, 8.61, 4.75, side * 5.43, 0xffc36b, 1.63);
+  }
   tube(pier, 0, 5.56, 0, 4.5, 3.47, cream, 24);
   for (let i = 0; i < 3; i++) {
     const w = 2.91 - 0.254 * i;
@@ -245,9 +270,6 @@ export function beacon(root) {
   tube(pier, 0, 28.71, 0, 0.095, 2.02, zinc);
   const light = lamp(pier, 1.92, 25.47, 0, 0xffe7a6, 7.91);
   light.material = light.material.clone();
-  pier.traverse((o) => {
-    o.castShadow = o.receiveShadow = false;
-  });
   const update = batchScenery(pier);
   return (time, camera) => {
     update(camera, false);

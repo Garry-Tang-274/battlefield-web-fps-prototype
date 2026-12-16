@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { box } from "../src/core.js";
+import { WATER } from "../src/theatre.js";
 import { newRound } from "../src/modes.js";
 import { combatBay } from "../src/transport.js";
 import { FLEET } from "../src/vehicles.js";
@@ -115,7 +116,14 @@ const soldier = (x, z, team = -1) => ({
 
 test("light hits cannot reduce protected hulls or chip a friendly vehicle", () => {
   const { g, player } = arena();
-  for (const id of ["orca", "bison", "kite", "peregrine"]) {
+  for (const id of [
+    "orca",
+    "bison",
+    "kite",
+    "peregrine",
+    "bastion",
+    "marlin",
+  ]) {
     const enemy = vehicle(id, -1);
     for (const from of [player, { team: 1 }]) {
       assert.equal(hullLoss(g, enemy, 900, from, "light"), 0, id);
@@ -210,7 +218,7 @@ test("every chassis has its own ability and full recharge; seat swaps share both
   assert.deepEqual(Object.keys(POWERS).sort(), Object.keys(FLEET).sort());
   assert.equal(
     new Set(Object.values(POWERS).map((spec) => spec.skill)).size,
-    11,
+    13,
   );
   for (const id of Object.keys(FLEET)) {
     const v = vehicle(id);
@@ -257,6 +265,120 @@ test("a sustained multi-beat hit earns one accuracy event and respects cover, mo
     [g.stats.shots, g.stats.vehicleHits, g.stats.hits, log.hits],
     [1, 1, 1, 1],
   );
+});
+
+test("Bastion's completed brace mitigates incoming energy, not collisions, and unlocks a second pulse", () => {
+  const v = vehicle("bastion"),
+    foe = { team: -1 };
+  const { g, log, field, advance } = arena(v);
+  v.brace = 0.99;
+  assert.equal(hullLoss(g, v, 100, foe, "siege"), 100);
+  assert.equal(pattern(v, false).length, 1);
+  v.brace = 1;
+  assert.equal(hullLoss(g, v, 100, foe, "siege"), 67);
+  assert.equal(hullLoss(g, v, 100, null, "collision"), 100);
+  g.bots.push(soldier(0, -24));
+  assert.ok(field.launch(v, start, { x: 0, y: 1, z: -24 }, north));
+  v.brace = 0;
+  advance(0.11);
+  assert.equal(log.units.length, 1);
+  advance(0.15);
+  assert.equal(log.units.length, 2);
+  assert.deepEqual([g.stats.shots, g.stats.vehicleHits, log.hits], [1, 1, 1]);
+});
+
+test("Ringquake expands from the cast point, respects cover, and never hits an actor twice", () => {
+  const v = vehicle("bastion");
+  const { g, log, field, advance } = arena(v, [box(4, 0, 1, 4, 4)]);
+  const a = soldier(0, -5),
+    b = soldier(0, -11),
+    c = soldier(0, -17);
+  g.bots.push(a, b, c, soldier(10, 0), soldier(3, 0, 1), soldier(0, -19));
+  assert.ok(field.launch(v, start, { x: 0, y: 0, z: -42 }, north, true));
+  advance(0.05);
+  assert.deepEqual(
+    log.units.map(([u]) => u),
+    [a],
+  );
+  v.z = 3;
+  a.z = -14;
+  advance(0.22);
+  assert.deepEqual(
+    log.units.map(([u]) => u),
+    [a, b],
+  );
+  advance(0.31);
+  assert.deepEqual(
+    log.units.map(([u]) => u),
+    [a, b, c],
+  );
+  assert.deepEqual(
+    log.units.map(([, amount]) => amount),
+    [175, 139, 113],
+  );
+  assert.deepEqual(
+    [log.trails.length, g.stats.shots, g.stats.hits, log.hits],
+    [0, 1, 1, 1],
+  );
+});
+
+test("leaving a walker interrupts the remaining rings", () => {
+  const v = vehicle("bastion");
+  const { g, player, log, field, advance } = arena(v);
+  g.bots.push(soldier(0, 5), soldier(0, 10));
+  field.launch(v, start, start, north, true);
+  advance(0.16);
+  player.ride = null;
+  advance(0.65);
+  assert.equal(log.units.length, 1);
+});
+
+test("Marlin needs water and boost for twin pulses; Pincer converges in pairs with one score event", () => {
+  const v = vehicle("marlin");
+  const { g, log, field, advance } = arena(v);
+  v.sport = true;
+  assert.equal(pattern(v, false).length, 1);
+  v.afloat = true;
+  assert.equal(pattern(v, false).length, 2);
+  v.sport = false;
+  assert.equal(pattern(v, false).length, 1);
+  g.bots.push(
+    soldier(-9, -27),
+    soldier(9, -27),
+    soldier(0, -40),
+    soldier(0, -40, 1),
+  );
+  assert.ok(field.launch(v, start, { x: 0, y: 1, z: -40 }, north, true));
+  advance(0.14);
+  assert.equal(log.trails.length, 2);
+  assert.equal(log.units.length, 2);
+  advance(0.15);
+  assert.equal(log.trails.length, 4);
+  advance(0.19);
+  assert.equal(log.trails.length, 5);
+  assert.ok(Math.abs(log.trails[4][2].x) < 0.1);
+  assert.ok(log.units.some(([u]) => u === g.bots[2]));
+  assert.ok(log.units.every(([u]) => u.team === -1));
+  assert.deepEqual([g.stats.shots, g.stats.vehicleHits, log.hits], [1, 1, 1]);
+});
+
+test("Pincer crosses water at the surface and leaves the shared aim point alone", () => {
+  const v = Object.assign(vehicle("marlin"), {
+    afloat: true,
+    y: WATER,
+    x: -134,
+    z: 99,
+  });
+  const { log, field, advance } = arena(v);
+  const origin = { x: v.x, y: WATER + 1.52, z: v.z };
+  const aim = { x: v.x, y: -3.75, z: 61 };
+  assert.ok(field.launch(v, origin, aim, north, true));
+  advance(0.7);
+  assert.equal(log.trails.length, 5);
+  assert.ok(
+    log.trails.every(([, from, to]) => from === origin && to.y > WATER),
+  );
+  assert.equal(aim.y, -3.75);
 });
 
 test("losing a hull stops the remaining beats without erasing a pulse already in flight", () => {

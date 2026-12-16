@@ -1,40 +1,43 @@
-import { positionFleet } from "./transport.js?rev=20261213-r6";
-import { districts } from "./districts.js?rev=20261213-r6";
-import { objective } from "./objectives.js?rev=20261213-r6";
+import { positionFleet } from "./transport.js?rev=20261216-r7";
+import { districts } from "./districts.js?rev=20261216-r7";
+import { objective } from "./objectives.js?rev=20261216-r7";
 import {
   largePoints,
   assaultPoints,
   channelBlocks,
   flooded,
   fieldLimit,
-} from "./theatre.js?rev=20261213-r6";
-import { skipHidden } from "./staging.js?rev=20261213-r6";
-import { createFleet } from "./fleet.js?rev=20261213-r6";
-import { drivetrain, FLEET } from "./vehicles.js?rev=20261213-r6";
-import { createTracks } from "./tracks.js?rev=20261213-r6";
-import { createAirdrop } from "./airdrop.js?rev=20261213-r6";
-import { createSquall } from "./squall.js?rev=20261213-r6";
-import { fitOut } from "./interiors.js?rev=20261213-r6";
-import { box, surfaceHeight, indexWalls } from "./core.js?rev=20261213-r6";
-import { MAPS, TRACKS, railSurface } from "./maps.js?rev=20261213-r6";
-import { breakwater } from "./breakwater.js?rev=20261213-r6";
-import { railhead } from "./railhead.js?rev=20261213-r6";
-import { model, glowMap, srgb, rainfall } from "./art.js?rev=20261213-r6";
-import { atmosphere } from "./atmosphere.js?rev=20261213-r6";
+} from "./theatre.js?rev=20261216-r7";
+import { skipHidden } from "./staging.js?rev=20261216-r7";
+import { createFleet } from "./fleet.js?rev=20261216-r7";
+import { drivetrain, FLEET } from "./vehicles.js?rev=20261216-r7";
+import { createTracks } from "./tracks.js?rev=20261216-r7";
+import { createAirdrop } from "./airdrop.js?rev=20261216-r7";
+import { createSquall } from "./squall.js?rev=20261216-r7";
+import { fitOut } from "./interiors.js?rev=20261216-r7";
+import { box, surfaceHeight, indexWalls } from "./core.js?rev=20261216-r7";
+import { MAPS, TRACKS, railSurface } from "./maps.js?rev=20261216-r7";
+import { breakwater } from "./breakwater.js?rev=20261216-r7";
+import { railhead } from "./railhead.js?rev=20261216-r7";
+import { floodgate } from "./floodgate.js?rev=20261216-r7";
+import { resetGate } from "./gates.js?rev=20261216-r7";
+import { relaySite } from "./escort.js?rev=20261216-r7";
+import { model, glowMap, srgb, rainfall } from "./art.js?rev=20261216-r7";
+import { atmosphere, sunlight } from "./atmosphere.js?rev=20261216-r7";
 import {
   makeGround,
   contact,
   grassCover,
   paved,
-} from "./ground.js?rev=20261213-r6";
-import { vegetation } from "./nature.js?rev=20261213-r6";
+} from "./ground.js?rev=20261216-r7";
+import { vegetation } from "./nature.js?rev=20261216-r7";
 import {
   station,
   freight,
   harbour,
   pad,
   checkpoint,
-} from "./outpost.js?rev=20261213-r6";
+} from "./outpost.js?rev=20261216-r7";
 import {
   group as subgroup,
   cube,
@@ -46,7 +49,8 @@ import {
   sides,
   half,
   batchScenery,
-} from "./scenery.js?rev=20261213-r6";
+  drawRegion,
+} from "./scenery.js?rev=20261216-r7";
 const T = window.THREE;
 
 export function buildWorld(parent, renderer, map = MAPS.breakwater, sharedAir) {
@@ -140,7 +144,7 @@ export function buildWorld(parent, renderer, map = MAPS.breakwater, sharedAir) {
       d,
       hangar,
       title,
-      yard ? (hangar ? "03" : "01") : undefined,
+      map !== MAPS.breakwater ? (hangar ? "03" : "01") : undefined,
     );
   }
   function drumModel() {
@@ -299,8 +303,10 @@ export function buildWorld(parent, renderer, map = MAPS.breakwater, sharedAir) {
     solid(0, z, 11.5, 1, 0.52, "metal", 4.9);
   }
   const yard = map === MAPS.railhead;
-  const layout = (yard ? railhead : breakwater)({
+  const build = { breakwater, railhead, floodgate }[map.id];
+  const layout = build({
     root,
+    pads,
     solid,
     building,
     container,
@@ -367,7 +373,14 @@ export function buildWorld(parent, renderer, map = MAPS.breakwater, sharedAir) {
     },
     fronts,
   );
-  const flora = vegetation(scene, colliders, [...rooms, ...exclusions]);
+  // The northern combat pad lies in the coastal grove. Reserve its rotor
+  // clearance as well as the road and the main hangars before planting.
+  if (map === MAPS.floodgate) exclusions.push(box(-28, -114, 13, 5, 15));
+  const aprons = [-1, 0, 1].map((lane) => {
+    const { x, z } = relaySite(lane, map.id);
+    return box(x, z, 12.5, 2, 12.5);
+  });
+  const flora = vegetation(scene, colliders, [...rooms, ...exclusions], aprons);
   makeGround(scene, colliders, rain, clock);
   const small = map.points.map((p) => objective(scene, p)),
     large = sectors.map((p) => objective(scene, p, yard && p.id === "D")),
@@ -375,8 +388,9 @@ export function buildWorld(parent, renderer, map = MAPS.breakwater, sharedAir) {
       i < large.length ? { ...large[i], ...p } : objective(scene, p),
     );
   let points = small;
-  const selectDetail = batchScenery(root);
-  const selectPallets = batchScenery(pallets, breakables);
+  const drawBounds = drawRegion(sunlight);
+  const selectDetail = batchScenery(root, null, true);
+  const selectPallets = batchScenery(pallets, breakables, true);
   // Newly batched meshes have frozen transforms. Propagate their room
   // offsets once, or the furniture draws at the origin instead of indoors.
   scene.updateMatrixWorld(true);
@@ -432,20 +446,23 @@ export function buildWorld(parent, renderer, map = MAPS.breakwater, sharedAir) {
     return grassCover(x, z) > 0.53 ? "grass" : "sand";
   }
   const tracks = createTracks(scene, { rain, floorAt, indoors });
-  function update(time, dt, camera, high) {
+  function update(time, dt, camera, high, active = false) {
     clock.value = time;
-    showers(!!rain.value, high);
-    selectDetail(camera, high);
-    selectPallets(camera, high, revision);
+    showers(rain.value, high);
+    // The menu visor and orthographic survey need the whole island.
+    const view = active ? drawBounds(camera) : null;
+    selectDetail(camera, high, 0, view);
+    selectPallets(camera, high, revision, view);
     for (const detail of roomsDetail) detail(camera, high);
-    air.update(time, camera);
-    flora.update(time, camera, high);
+    air.update(time, camera, active ? tracks.clock.value : time, garage.fleet);
+    flora.update(time, camera, high, view);
     layout.update(time, dt);
     animate(time);
   }
   function reset(refresh) {
     tracks.reset();
     airdrop.reset(refresh);
+    for (const gate of layout.gates ?? []) resetGate(gate, refresh);
     for (const item of breakables) {
       if (item.collider.disabled) {
         item.collider.disabled = false;
@@ -460,7 +477,7 @@ export function buildWorld(parent, renderer, map = MAPS.breakwater, sharedAir) {
       p.progress = 0;
       p.contested = false;
     }
-    garage.canopy.visible = false;
+    garage.stowCanopies();
   }
   return {
     layer: scene,
@@ -486,6 +503,8 @@ export function buildWorld(parent, renderer, map = MAPS.breakwater, sharedAir) {
       return points;
     },
     staticMap,
+    gates: layout.gates ?? [],
+    vents: layout.vents ?? null,
     pallets,
     crates,
     breakCover,
@@ -632,7 +651,7 @@ function createJeep(scene, rain) {
       halo.opacity = this.braking ? 0.94 : 0.23;
       spill.color.setHex(reverse ? 0xffedd7 : 0xff270a);
       spill.opacity =
-        (reverse || this.braking ? 0.53 : 0.084) * (rain.value ? 1 : 0.38);
+        (reverse || this.braking ? 0.53 : 0.084) * (0.38 + 0.62 * rain.value);
     },
     sync() {
       this.group.position.set(this.x, this.y + this.bump, this.z);

@@ -1,6 +1,7 @@
-import { maps } from "./art.js?rev=20261213-r6";
+import { maps } from "./art.js?rev=20261216-r7";
+import { WATER as level } from "./theatre.js?rev=20261216-r7";
+import { swellShader } from "./swell.js?rev=20261216-r7";
 const T = window.THREE;
-const level = -1.8;
 
 // Only distant scenery occupies layer 1. Mirror that layer on the open
 // water, not the hundreds of occluded buildings and props behind the beach.
@@ -49,12 +50,32 @@ function tideMirror(scene, renderer, uniforms) {
   };
 }
 
+// Keep a fine patch under the viewer. Beyond the wake's fade distance the
+// grid fans out towards the horizon and displacement fades into normal detail.
+function seaGrid() {
+  const n = 80,
+    grid = new T.PlaneGeometry(2 * n, 2 * n, 2 * n, 2 * n);
+  const p = grid.attributes.position;
+  function spread(v) {
+    return (
+      v * 0.9 + Math.sign(v) * 1024 * (Math.max(0, Math.abs(v) - 56) / 24) ** 3
+    );
+  }
+  for (let i = 0; i < p.count; i++)
+    p.setXY(i, spread(p.getX(i)), spread(p.getY(i)));
+  return grid;
+}
+
 export function ocean(scene, renderer, state, sun, skyFunctions, coast) {
+  const hulls = [new T.Vector4(), new T.Vector4()];
+  const thrust = new T.Vector2();
   const uniforms = {
     ...T.UniformsUtils.clone(T.UniformsLib.fog),
     ...state,
     sunDir: { value: sun },
     time: { value: 0 },
+    hulls: { value: hulls },
+    thrust: { value: thrust },
     waves: { value: maps.get("shale-nr") },
     mirror: { value: 0 },
     distant: { value: null },
@@ -70,8 +91,13 @@ export function ocean(scene, renderer, state, sun, skyFunctions, coast) {
       varying vec3 point;
       varying vec4 projected;
       uniform mat4 reflection;
+      uniform float time,rain;
+      ${swellShader}
       void main(){
         point=(modelMatrix*vec4(position,1.)).xyz;
+        float reach=length(point.xz);
+        point.xz+=cameraPosition.xz;
+        point.y+=swellAt(point.xz,time,rain)*(1.-smoothstep(48.,96.,reach));
         projected=reflection*vec4(point,1.);
         vec4 mvPosition=viewMatrix*vec4(point,1.);
         gl_Position=projectionMatrix*mvPosition;
@@ -83,6 +109,8 @@ export function ocean(scene, renderer, state, sun, skyFunctions, coast) {
       varying vec4 projected;
       uniform float time,mirror;
       uniform sampler2D waves,distant;
+      uniform vec4 hulls[2];
+      uniform vec2 thrust;
       ${skyFunctions}
       void main(){
         vec2 p=point.xz;
@@ -125,6 +153,21 @@ export function ocean(scene, renderer, state, sun, skyFunctions, coast) {
         float grains=clamp((a.x+b.x+c.x-1.39)*5.3,0.,1.);
         foam=foam*grains*(1.-smoothstep(1.02,1.088,bank));
         foam+=.37*smoothstep(.66,.83,a.x+b.x-.54)*(1.-smoothstep(48.,142.,range));
+        // The split bow leaves two separate contact lines. Seat even a
+        // motionless boat in the surface instead of hovering above the water.
+        for(int i=0;i<2;i++){
+          vec2 delta=p-hulls[i].xy;
+          if(dot(delta,delta)>34.) continue;
+          vec2 local=vec2(dot(delta,vec2(hulls[i].z,-hulls[i].w)),dot(delta,hulls[i].wz));
+          float along=local.y/(i==0 ? 3.39 : 2.79);
+          float beam=i==0 ? (abs(local.x)-1.13)/.63 : local.x/1.67;
+          float edge=length(vec2(beam,along*along));
+          float brim=edge+.29*(a.x+b.y-1.)+.055*sin(6.*along+time*3.4);
+          float shade=length(vec2(local.x*.53,along));
+          colour*=1.-.53*(1.-smoothstep(.5,1.45,shade));
+          float spray=(.18+.59*thrust[i])*(.28+grains)*(1.-smoothstep(.0,.26,abs(brim-1.)));
+          foam+=spray;
+        }
         colour=mix(colour,vec3(.86,.936,.935),clamp(foam,0.,.86));
         // Match the depth haze of the banks, especially above a rain squall.
         gl_FragColor=vec4(colour,1.);
@@ -134,11 +177,19 @@ export function ocean(scene, renderer, state, sun, skyFunctions, coast) {
         gl_FragColor.rgb=mix(gl_FragColor.rgb,horizon,smoothstep(332.,767.,range));
       }`,
   });
-  const mesh = new T.Mesh(new T.PlaneGeometry(1760, 1760), mat);
+  const mesh = new T.Mesh(seaGrid(), mat);
+  mesh.frustumCulled = false;
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.y = level;
   scene.add(mesh);
-  return (time, camera) => {
+  return (time, camera, fleet) => {
+    for (const h of hulls) h.set(4096, 4096, 0, 0);
+    for (const j of fleet) {
+      if (!j.afloat || j.destroyed || !j.enabled) continue;
+      const i = j.chassis.foil ? 0 : 1;
+      hulls[i].set(j.x, j.z, Math.cos(j.yaw), Math.sin(j.yaw));
+      thrust.setComponent(i, Math.min(1, Math.abs(j.speed) / 19));
+    }
     uniforms.time.value = time;
     reflect(time, camera);
   };

@@ -1,5 +1,6 @@
 import {
   box,
+  circleFree,
   clamp,
   createNav,
   damp,
@@ -7,8 +8,8 @@ import {
   indexWalls,
   moveScout,
   yieldToPlayer,
-} from "./core.js?rev=20261213-r6";
-import { stepAir, suspension } from "./vehicles.js?rev=20261213-r6";
+} from "./core.js?rev=20261216-r7";
+import { stepAir, suspension } from "./vehicles.js?rev=20261216-r7";
 
 // All posts are map-space parking locations, not shortcuts for moving units.
 // Only a fresh spawn can move up to the next post. Empty seats stay empty.
@@ -65,6 +66,33 @@ const posts = {
 export function combatPost(v, mode, attack, band = 0) {
   const d = (mode === "breakthrough" ? attack : 1) * (v.ai ? v.team : 1);
   const yaw = d < 0 ? Math.PI : 0;
+  if (v.chassis.foil) {
+    // A clear sailing line through all three western slipways.
+    const z =
+      mode !== "breakthrough"
+        ? 134
+        : d > 0
+          ? [152, 24, -128][band]
+          : [18, -126, -249][band];
+    return { x: -134, z, yaw };
+  }
+  if (v.chassis.walker) {
+    if (mode === "training") return { x: -69.7, z: 55, yaw };
+    if (mode !== "breakthrough") return { x: -12, z: 77, yaw: -0.593 };
+    const [x, z] =
+      d > 0
+        ? [
+            [7, 240],
+            [-8, 141],
+            [-29, -117],
+          ][band]
+        : [
+            [6, 140],
+            [-27, -131],
+            [-7, -244],
+          ][band];
+    return { x, z, yaw };
+  }
   if (v.dummy) return { x: -69.7, z: -18.4, yaw: Math.PI };
   const air = v.chassis.air;
   if (mode === "training")
@@ -103,7 +131,9 @@ export function prepareRoad(fleet, v) {
         !b.vehicle &&
         !b.disabled &&
         b.maxY > 0.04 &&
-        b.minY < 3 &&
+        // Both side gates can close after this graph is built. Keep the
+        // full-width central corridor as the reliable through route.
+        (b.shutter || b.minY < 3) &&
         b.minX < 105 &&
         b.maxX > -105,
     )
@@ -121,7 +151,13 @@ function centre(g, v) {
   if (g.mode === "breakthrough")
     return flags.find((q) => q.band === line(g) && Math.abs(q.x) < 100);
   const mid = flags.find((q) => q.id === "D");
-  if (g.mode === "skirmish" || mid.contested || mid.owner !== v.team)
+  if (
+    g.mode === "skirmish" ||
+    g.escort ||
+    g.salvage ||
+    mid.contested ||
+    mid.owner !== v.team
+  )
     return mid;
   const far = flags.find((q) => q.id === (v.team > 0 ? "G" : "A"));
   return far.owner === v.team && !far.contested ? mid : far;
@@ -131,7 +167,20 @@ function centre(g, v) {
 // each flight a long dwell, rather than changing its mind every frame.
 function patrol(g, v, r) {
   const flags = g.world.points;
-  if (g.mode === "skirmish") {
+  if (g.escort) {
+    const open = g.escort.lanes.filter((q) => !q.locked);
+    // Follow the live tug of war instead of circling every lane in order.
+    // Keep some momentum on long crossings; prefer unprotected reversals.
+    const priority = (q) =>
+      -v.team * (q.progress * 1.9 + q.owner * 0.8) +
+      (q.contested ? 0.35 : 0) -
+      distance(q, v) / 475 -
+      (r.goal === q && !q.contested ? 0.52 : 0);
+    return (
+      open.sort((a, b) => priority(b) - priority(a))[0] ?? g.escort.lanes[1]
+    );
+  }
+  if (g.mode === "skirmish" || g.salvage) {
     const lane = (Math.floor(g.time / 29) + (v.team > 0 ? 0 : 1)) % 3;
     return { x: [0, 210, -210][lane], z: 0 };
   }
@@ -156,7 +205,7 @@ function patrol(g, v, r) {
 }
 
 function fly(g, v, r, dt) {
-  if (!r.goal || r.band !== line(g) || g.time >= r.next) {
+  if (!r.goal || r.goal.locked || r.band !== line(g) || g.time >= r.next) {
     r.band = line(g);
     r.goal = patrol(g, v, r);
     r.next = g.time + 23;
@@ -204,6 +253,88 @@ function bypass(g, v, r, nav, mobile) {
   const tail = nav.route(bend.at(-1), approach(v, r, 0), mobile);
   return tail.length ? bend.concat(tail) : null;
 }
+const pedestrianGap = 4.65;
+// On the short central patrol the driver may be too close to a pedestrian
+// to enter the padded route grid. Pull back, pivot onto the free shoulder,
+// pass and rejoin the lane. Probe every pivot before committing to the turn.
+function shoulder(v, p, stop) {
+  const gap = pedestrianGap + 0.1;
+  const dir = Math.sign(stop.z - v.z);
+  if (
+    p.dead ||
+    p.vehicle ||
+    Math.abs(p.y - v.y) >= 3 ||
+    Math.abs(p.x) >= gap ||
+    (p.z - v.z) * dir <= 0
+  )
+    return null;
+  function hold() {
+    const z = p.z - dir * Math.sqrt(gap * gap - p.x * p.x);
+    return (z - v.z) * dir > 1 ? [{ x: 0, z }] : [];
+  }
+  if (distance(p, stop) < gap) return hold();
+  if ((stop.z - p.z) * dir <= 0) return null;
+  const radius = Math.hypot(v.chassis.halfWidth, v.chassis.halfLength) + 0.08;
+  const clear = (u, z) =>
+    circleFree(u, z, radius, v.obstacles, v.y, v.chassis.roof);
+  function sweep(x, z, dx, dz) {
+    const probe = {
+      x,
+      z,
+      yaw: Math.atan2(dx, dz),
+      limit: v.limit,
+      chassis: v.chassis,
+    };
+    const { hitX, hitZ } = moveScout(probe, dx, dz, 0, v.obstacles);
+    return !hitX && !hitZ;
+  }
+  for (const side of p.x < 0 ? [1, -1] : [-1, 1]) {
+    const x = p.x + side * gap;
+    if (Math.abs(x) > 5.5) continue;
+    // One side of the crossing may need a wider approach than the other.
+    // Allow a slight overshoot if the end post is too narrow for a pivot.
+    function turn(d) {
+      for (let span = 5.25; span <= 11.25; span += 0.25) {
+        const z = p.z + d * span;
+        if ((z - stop.z) * dir > 2.5) break;
+        if (!clear(0, z) || !clear(x, z)) continue;
+        if (!sweep(x, p.z, 0, z - p.z)) break;
+        return [
+          { x, z },
+          { x: 0, z },
+        ];
+      }
+      // A crate can close the shoulder immediately beyond the pedestrian.
+      // A 30° tangent can slip back across the lane without clipping them.
+      const z = p.z + d * 1.35;
+      const dx = -side * 2.1 - x,
+        dz = d * Math.sqrt(3) * Math.abs(dx);
+      if (
+        (z + dz - stop.z) * dir <= 2.5 &&
+        clear(x, z) &&
+        clear(x + dx, z + dz) &&
+        clear(0, z + dz) &&
+        sweep(x, p.z, 0, z - p.z) &&
+        sweep(x, z, dx, dz)
+      )
+        return [
+          { x, z },
+          { x: x + dx, z: z + dz },
+          { x: 0, z: z + dz },
+        ];
+    }
+    const enter = turn(-dir),
+      leave = turn(dir);
+    if (enter && leave) {
+      const path = enter.reverse().concat(leave);
+      if (Math.abs(path.at(-1).z - stop.z) > 0.05) path.push(stop);
+      return path;
+    }
+  }
+  // No room to turn. Hold short of the obstruction and keep the route
+  // reversible instead of entering the player's padded navigation cell.
+  return hold();
+}
 function route(g, v, r) {
   const nav = roads.get(g.world.fleet);
   const mobile = [];
@@ -227,16 +358,18 @@ function route(g, v, r) {
     return;
   }
   const centreLane = r.goal.id === "D" && r.direction > 0 && !r.east;
-  if (
-    centreLane &&
-    Math.abs(v.x) < 0.1 &&
-    v.z >= 14 &&
-    v.z < 65 &&
-    !r.blockedLane
-  ) {
+  if (centreLane && Math.abs(v.x) < 0.1 && v.z >= 14 && v.z < 65) {
     const near = g.world.map?.id === "breakwater" ? 17 : 42;
-    r.path = [{ x: 0, z: v.z > 45 ? near : 54 }];
-    return;
+    const stop = { x: 0, z: v.z > 45 ? near : 54 };
+    const diversion = shoulder(v, p, stop);
+    if (diversion || !r.blockedLane) {
+      r.path = diversion || [stop];
+      if (!r.path.length) {
+        r.blockedLane = false;
+        r.next = g.time + 0.85;
+      }
+      return;
+    }
   }
   for (let i = 0; i < 2; i++) {
     const stop = approach(v, r, i);
@@ -302,7 +435,7 @@ function roll(g, v, r, dt) {
     !p.dead &&
     !p.vehicle &&
     Math.abs(p.y - v.y) < 3 &&
-    Math.hypot(p.x - x - dx, p.z - z - dz) < 4.65 &&
+    Math.hypot(p.x - x - dx, p.z - z - dz) < pedestrianGap &&
     distance(p, v) > Math.hypot(p.x - x - dx, p.z - z - dz);
   const before = v.yaw;
   const queue = g.world.fleet.some(

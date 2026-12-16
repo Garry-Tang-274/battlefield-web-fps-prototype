@@ -9,10 +9,11 @@ import {
   place,
   batchScenery,
   finish,
-} from "./scenery.js?rev=20261213-r6";
-import { showObjective } from "./objectives.js?rev=20261213-r6";
-import { home, HOME_RADIUS, UPLINK_TIME } from "./modes.js?rev=20261213-r6";
-import { surfaceHeight } from "./core.js?rev=20261213-r6";
+} from "./scenery.js?rev=20261216-r7";
+import { showObjective } from "./objectives.js?rev=20261216-r7";
+import { operationView } from "./operation-view.js?rev=20261216-r7";
+import { home, HOME_RADIUS, UPLINK_TIME } from "./modes.js?rev=20261216-r7";
+import { surfaceHeight } from "./core.js?rev=20261216-r7";
 const T = window.THREE;
 
 function receiver(parent, team) {
@@ -106,12 +107,14 @@ function rangeRails(parent) {
   return lane;
 }
 export function missionProps(scene) {
+  const operations = operationView(scene);
   const relay = group(scene),
     receivers = sides.map((side) => receiver(relay, side)),
     kit = createCase(relay),
     rails = rangeRails(scene);
   relay.visible = rails.visible = false;
   return function update(g) {
+    operations(g);
     const active = g.phase === "active";
     for (const q of g.world.points) showObjective(g, q);
     rails.visible = active && g.mode === "challenge";

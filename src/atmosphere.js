@@ -1,16 +1,16 @@
-import { noise } from "./ground.js?rev=20261213-r6";
-import { maps, srgb, canvasMap, model } from "./art.js?rev=20261213-r6";
-import { sign } from "./scenery.js?rev=20261213-r6";
-import { islands, beacon } from "./horizon.js?rev=20261213-r6";
-import { ocean } from "./sea.js?rev=20261213-r6";
-import { rng } from "./core.js?rev=20261213-r6";
+import { noise } from "./ground.js?rev=20261216-r7";
+import { maps, srgb, canvasMap, model } from "./art.js?rev=20261216-r7";
+import { sign } from "./scenery.js?rev=20261216-r7";
+import { islands, beacon } from "./horizon.js?rev=20261216-r7";
+import { ocean } from "./sea.js?rev=20261216-r7";
+import { rng } from "./core.js?rev=20261216-r7";
 const T = window.THREE;
 
 // Sky, wet ground, ocean and both lighting rigs share the same solar direction.
 export const sunlight = new T.Vector3(-0.62, 0.343, -0.78).normalize();
 
 const skyFunctions = `
-uniform sampler2D panorama;
+uniform sampler2D panorama,stormSky;
 uniform vec3 sunDir;
 uniform float rain;
 vec3 radiance(vec3 d){
@@ -22,20 +22,28 @@ vec3 radiance(vec3 d){
   float reversed=atan(-heading.x,-heading.y)+3.14159265;
   float altitude=asin(clamp(d.y,-1.,1.))/3.14159265;
   float h=altitude*(.37+1.26*abs(altitude));
-  vec2 uv=vec2(.606-.141*rain,.503+max(0.,h));
-  vec3 front=texture2D(panorama,uv+vec2(angle*.15915494,0.)).rgb;
-  vec3 back=texture2D(panorama,uv+vec2(reversed*.15915494,0.)).rgb;
-  vec3 photo=heading.y<0.?back:front;
+  vec2 front=vec2(angle*.15915494,.503+max(0.,h));
+  vec2 back=vec2(reversed*.15915494,front.y);
   float f=max(0.,dot(d,sunDir));
-  vec3 light=pow(max(photo,vec3(.0)),vec3(2.65))*vec3(.84,.96,1.08);
-  light*=mix(vec3(1.),vec3(1.55,1.10,.73),pow(f,4.));
-  light+=vec3(1.,.61,.29)*(.51*pow(f,54.)+2.3*pow(f,740.)+12.*pow(f,11500.));
-  if(rain>.5){
-    // Separate photographed sky and light probe; retain the bright slit of
-    // light at the horizon rather than tinting the clear sky monochrome.
-    float layer=pow(max(.01,dot(photo,vec3(.25,.61,.14))),5.4);
-    light=vec3(.021,.047,.071)+layer*vec3(.817,1.03,1.31);
-    light+=vec3(.152,.136,.094)*pow(f,7.)+vec3(.095,.111,.13)*exp(-d.y*9.);
+  vec3 light=vec3(0.);
+  if(rain<1.){
+    vec3 a=texture2D(panorama,front+vec2(.606,0.)).rgb;
+    vec3 b=texture2D(panorama,back+vec2(.606,0.)).rgb;
+    vec3 photo=heading.y<0.?b:a;
+    light=pow(max(photo,vec3(.0)),vec3(2.65))*vec3(.84,.96,1.08);
+    light*=mix(vec3(1.),vec3(1.55,1.10,.73),pow(f,4.));
+    light+=vec3(1.,.61,.29)*(.51*pow(f,54.)+2.3*pow(f,740.)+12.*pow(f,11500.));
+  }
+  if(rain>0.){
+    // Keep both panoramas registered to their own sun. A bank of cloud
+    // shades the western sky first, including its reflection on the sea.
+    vec3 a=texture2D(stormSky,front+vec2(.465,0.)).rgb;
+    vec3 b=texture2D(stormSky,back+vec2(.465,0.)).rgb;
+    float layer=pow(max(.01,dot(heading.y<0.?b:a,vec3(.25,.61,.14))),5.4);
+    vec3 storm=vec3(.021,.047,.071)+layer*vec3(.817,1.03,1.31);
+    storm+=vec3(.152,.136,.094)*pow(f,7.)+vec3(.095,.111,.13)*exp(-d.y*9.);
+    float cloud=rain-.93*d.x*rain*(1.-rain);
+    light=mix(light,storm,smoothstep(.0,1.,cloud));
   }
   vec3 shore=vec3(.082,.091,.085)+vec3(.026,.032,.031)*pow(max(0.,d.y+1.),8.);
   // At flight altitude the distant ocean looks into the lower hemisphere.
@@ -299,20 +307,80 @@ function seabirds(coast, rain) {
   };
 }
 
+// r128's fromScene probes are RGBE cubeUV atlases. Blend the decoded light,
+// never the shared exponent in alpha. Only redraw the atlas on a new step;
+// rebuilding the PMREM on every frame would stall the game.
+function skyReflections(renderer, clear, storm) {
+  const atlas = new T.WebGLRenderTarget(clear.width, clear.height, {
+    encoding: clear.texture.encoding,
+    minFilter: T.NearestFilter,
+    magFilter: T.NearestFilter,
+    generateMipmaps: false,
+    depthBuffer: false,
+  });
+  atlas.texture.mapping = clear.texture.mapping;
+  const blend = { value: 0 };
+  const quad = new T.Mesh(
+    new T.PlaneGeometry(2, 2),
+    new T.ShaderMaterial({
+      uniforms: {
+        fair: { value: clear.texture },
+        storm: { value: storm.texture },
+        blend,
+      },
+      vertexShader: `
+      varying vec2 coord;
+      void main(){ coord=uv; gl_Position=vec4(position.xy,0.,1.); }`,
+      fragmentShader: `
+      varying vec2 coord;
+      uniform sampler2D fair,storm;
+      uniform float blend;
+      void main(){
+        vec4 a=RGBEToLinear(texture2D(fair,coord));
+        vec4 b=RGBEToLinear(texture2D(storm,coord));
+        gl_FragColor=LinearToRGBE(mix(a,b,blend));
+      }`,
+      depthTest: false,
+      depthWrite: false,
+      toneMapped: false,
+    }),
+  );
+  quad.frustumCulled = false;
+  const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  function probe(wet) {
+    const level = Math.round(wet * 128) / 128;
+    if (level === 0) return clear.texture;
+    if (level === 1) return storm.texture;
+    if (blend.value !== level) {
+      blend.value = level;
+      const previous = renderer.getRenderTarget();
+      renderer.setRenderTarget(atlas);
+      renderer.render(quad, camera);
+      renderer.setRenderTarget(previous);
+    }
+    return atlas.texture;
+  }
+  probe(0.5); // Compile and allocate before the first in-game weather change.
+  return probe;
+}
+
 export function atmosphere(scene, renderer, rain) {
   // Capture the actual sky in a filtered HDR probe; no runtime CDN or large raw HDR download.
-  const state = { rain, panorama: { value: maps.get("cloudbreak") } };
+  const state = {
+    rain,
+    panorama: { value: maps.get("cloudbreak") },
+    stormSky: { value: maps.get("squall") },
+  };
   const probe = new T.Scene(),
     dome = skyDome(state, true);
   probe.add(dome);
   const pmrem = new T.PMREMGenerator(renderer);
   const clear = pmrem.fromScene(probe);
   rain.value = 1;
-  state.panorama.value = maps.get("squall");
   const storm = pmrem.fromScene(probe);
   rain.value = 0;
-  state.panorama.value = maps.get("cloudbreak");
   pmrem.dispose();
+  const reflections = skyReflections(renderer, clear, storm);
   dome.geometry.dispose();
   dome.material.dispose();
   scene.environment = clear.texture;
@@ -391,27 +459,31 @@ export function atmosphere(scene, renderer, rain) {
     sun.position.copy(focus).addScaledVector(sunlight, 203);
     sun.target.position.copy(focus);
   }
+  const drySun = srgb(0xffdfb0),
+    cloudSun = srgb(0xe6edf3);
+  const cloudFog = new T.Color(0x8ca4b1),
+    cloudGround = new T.Color(0x657079);
   function forecast(wet) {
-    rain.value = wet ? 1 : 0;
-    state.panorama.value = maps.get(wet ? "squall" : "cloudbreak");
-    coast.environment = scene.environment = wet ? storm.texture : clear.texture;
-    scene.fog.density = wet ? 0.0079 : 0.00358;
-    scene.fog.color.setHex(wet ? 0x8ca4b1 : 0xb3c2cb);
-    sun.color.copy(srgb(wet ? 0xe6edf3 : 0xffdfb0));
-    sun.intensity = wet ? 1.08 : 2.58;
-    hemi.intensity = wet ? 0.49 : 0.26;
-    hemi.groundColor.setHex(wet ? 0x657079 : 0x8c7c6e);
+    rain.value = wet;
+    coast.environment = scene.environment = reflections(wet);
+    scene.fog.density = 0.00358 + wet * 0.00432;
+    scene.fog.color.setHex(0xb3c2cb).lerp(cloudFog, wet);
+    sun.color.copy(drySun).lerp(cloudSun, wet);
+    sun.intensity = 2.58 - 1.5 * wet;
+    hemi.intensity = 0.26 + 0.23 * wet;
+    hemi.groundColor.setHex(0x8c7c6e).lerp(cloudGround, wet);
   }
   return {
     sun,
+    coast,
     forecast,
-    update(time, camera) {
+    update(time, camera, seaTime, fleet) {
       follow(camera);
       smoke(time);
       birds(time);
       mist(time);
       lantern(time, camera);
-      sea(time, camera);
+      sea(seaTime, camera, fleet);
     },
   };
 }

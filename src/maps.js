@@ -1,4 +1,4 @@
-import { POINTS } from "./config.js?rev=20261213-r6";
+import { POINTS } from "./config.js?rev=20261216-r7";
 
 export const MAPS = {
   breakwater: {
@@ -31,6 +31,25 @@ export const MAPS = {
     tagline: "CROSS THE YARD.",
     camera: [-4.5, 1.96, 51.4],
     look: [-12.4, 5.23, 15.2],
+  },
+  floodgate: {
+    id: "floodgate",
+    name: "潮门电站",
+    en: "FLOODGATE",
+    number: "03",
+    points: [
+      { id: "A", name: "泵站前庭", en: "PUMP YARD", x: -32, z: 23 },
+      { id: "B", name: "主闸", en: "HEADGATE", x: 0, z: -3 },
+      { id: "C", name: "调压池", en: "VALVE COURT", x: 31, z: -26 },
+    ],
+    brief: [
+      "在闸门两侧按 E，开辟侧路或封锁追兵。",
+      "Press E at a gate panel to open or seal a flank.",
+    ],
+    title: "潮门启闭，<br/>战局逆转",
+    tagline: "TURN THE TIDE.",
+    camera: [6, 2.6, 40],
+    look: [-9, 9, 0],
   },
 };
 // Shared shoreline, aircraft routes and apron. Each layout has a different

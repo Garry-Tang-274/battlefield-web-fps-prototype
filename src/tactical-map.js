@@ -1,16 +1,19 @@
-import { chartSpan } from "./theatre.js?rev=20261213-r6";
-import { clamp, distance } from "./core.js?rev=20261213-r6";
-import { activePoint, home, isRange, LINES } from "./modes.js?rev=20261213-r6";
-import { aidEnabled, canRevive } from "./rescue.js?rev=20261213-r6";
-import { laneOf, spawnFocus } from "./tactics.js?rev=20261213-r6";
+import { chartSpan } from "./theatre.js?rev=20261216-r7";
+import { clamp, distance } from "./core.js?rev=20261216-r7";
+import { activePoint, home, isRange, LINES } from "./modes.js?rev=20261216-r7";
+import { aidEnabled, canRevive } from "./rescue.js?rev=20261216-r7";
+import { laneOf, spawnFocus } from "./tactics.js?rev=20261216-r7";
 import {
   canDirect,
   supportPost,
   laneObjective,
   commandPoint,
-} from "./squads.js?rev=20261213-r6";
-import { hasLanes, missionTarget } from "./match-ui.js?rev=20261213-r6";
-import { playerBase, mobilePost } from "./transport.js?rev=20261213-r6";
+} from "./squads.js?rev=20261216-r7";
+import { hasLanes, missionTarget } from "./match-ui.js?rev=20261216-r7";
+import { playerBase, mobilePost } from "./transport.js?rev=20261216-r7";
+import { KITS } from "./field-kit.js?rev=20261216-r7";
+import { flightX } from "./escort.js?rev=20261216-r7";
+import { GATE_WIDTH } from "./gates.js?rev=20261216-r7";
 
 const side = 224,
   center = side / 2,
@@ -65,13 +68,18 @@ function bearing(c, g, view) {
   c.restore();
 }
 
-function laneHeadings(c, g, { x }) {
+export function laneCounts(g) {
   // Count people where they are, not where their squad is heading.
   const count = [0, 0, 0];
   for (const b of g.bots) {
-    if (b.team === 1 && (b.alive || b.passenger)) count[laneOf(b) + 1]++;
+    if (b.team === 1 && (b.alive || b.passenger || b.insertion))
+      count[laneOf(b) + 1]++;
   }
   if (!g.player.dead) count[laneOf(g.player) + 1]++;
+  return count;
+}
+function laneHeadings(c, g, { x }) {
+  const count = laneCounts(g);
   for (let col = 0; col < 3; col++) {
     const chosen = col === g.axis + 1;
     const px = x((col - 1) * 220);
@@ -92,14 +100,14 @@ function laneHeadings(c, g, { x }) {
       const q = supportPost(g, lane);
       c.fillStyle = selected ? "#ffad66" : "#193338ed";
       c.fillRect(px - 19, 21, 38, 7.3);
-      c.fillStyle = selected ? ink : "#ffc784";
-      c.fillText(col + 1 + "　→　" + q.id, px, 26.6);
+      c.fillStyle = q.locked ? tint(q.locked) : selected ? ink : "#ffc784";
+      c.fillText(q.locked ? q.id + "  ✓" : col + 1 + "　→　" + q.id, px, 26.6);
     }
   }
 }
 
 // All three islands contest the same line. Each column is a geographic lane,
-// not a letter sequence: the two theatres swap some east and west flags.
+// not a letter sequence: theatres can swap the east and west flags.
 function lines(c, g, { x, z }) {
   const rows = Array.from({ length: LINES }, () => []);
   for (const q of g.world.points) rows[q.band][laneOf(q) + 1] = q;
@@ -166,7 +174,8 @@ function routes(c, g, view) {
   const { x, z, overview } = view;
   const points = g.world.points,
     front = !g.front && g.mode === "breakthrough" && g.stage < points.length;
-  if (overview && hasLanes(g.mode, g.teamSize)) laneHeadings(c, g, view);
+  if (overview && !g.player.dead && hasLanes(g.mode, g.teamSize))
+    laneHeadings(c, g, view);
   if (overview && g.front) lines(c, g, view);
   if (front) {
     c.save();
@@ -250,7 +259,11 @@ function objectives(c, g, { x, z, overview, local, scale }) {
     c.fillStyle = c.strokeStyle;
     c.font = overview ? "bold 7px Arial" : "bold 9px Arial";
     c.fillText(point.id, px, pz + (overview ? 2.4 : 3));
-    if (overview && (!g.front || active || laneOf(point) === 0)) {
+    if (
+      overview &&
+      !g.player.dead &&
+      (!g.front || active || laneOf(point) === 0)
+    ) {
       const label =
         g.front && !active
           ? passed
@@ -285,6 +298,19 @@ function contacts(c, g, { x, z, overview }) {
       c.fillStyle = "#a7ffd3";
       c.font = overview ? "bold 7px Arial" : "bold 12px Arial";
       c.fillText("+", px, pz + (overview ? 2 : 3));
+    }
+    if (b.insertion) {
+      const r = overview ? 2.4 : 4.4;
+      c.fillStyle = squad;
+      c.strokeStyle = ink;
+      c.lineWidth = 0.85;
+      c.beginPath();
+      c.arc(px, pz - r * 0.2, r, Math.PI, Math.PI * 2);
+      c.lineTo(px, pz + r);
+      c.closePath();
+      c.fill();
+      c.stroke();
+      continue;
     }
     if (!b.alive || (b.team === -1 && g.time - b.lastFired > 2.2)) continue;
     const wing = b.team === 1 && g.teamSize > 6 && b.squad === 0;
@@ -356,6 +382,18 @@ function vehicles(c, g, { x, z, overview }) {
         c.closePath();
         c.fill();
         c.fillRect(-3, 4, 6, 1.5);
+      } else if (j.chassis.walker) {
+        disk(c, 0, 0, 4);
+        c.fill();
+        for (const side of [-1, 1]) {
+          c.fillRect(side * 5 - 1, -4.6, 2, 3.5);
+          c.fillRect(side * 5 - 1, 1.1, 2, 3.5);
+        }
+        c.fillStyle = ink;
+      } else if (j.chassis.foil) {
+        c.fillRect(-4.8, -5.5, 2.3, 11);
+        c.fillRect(2.5, -5.5, 2.3, 11);
+        c.fillRect(-4, 1, 8, 2);
       } else if (j.chassis.combat) {
         c.fillRect(-4, -3.4, 8, 6.8);
         if (j.chassis.air) {
@@ -398,6 +436,215 @@ function vehicles(c, g, { x, z, overview }) {
   }
 }
 
+function flights(c, g, { x, z, scale, overview }) {
+  c.save();
+  for (const q of g.escort.lanes) {
+    const px = x(q.x),
+      pz = z(q.z);
+    const relay = !q.locked && q.relay;
+    if (relay) {
+      const rx = x(relay.x),
+        rz = z(relay.z);
+      const color = tint(relay.team || Math.sign(relay.progress));
+      c.globalAlpha = 1;
+      if (relay.team) {
+        c.beginPath();
+        c.moveTo(rx, rz);
+        c.lineTo(px, pz);
+        c.strokeStyle = color + "be";
+        c.lineWidth = 0.82;
+        c.stroke();
+      }
+      c.save();
+      c.translate(rx, rz);
+      if (overview) c.scale(0.6, 0.6);
+      disk(c, 0, 0, 5.5);
+      c.fillStyle = ink;
+      c.fill();
+      c.strokeStyle = relay.contested ? "#ffffff" : color;
+      c.lineWidth = 1;
+      c.stroke();
+      c.fillStyle = color;
+      c.beginPath();
+      c.moveTo(-2.8, 0.8);
+      c.lineTo(1, -4.1);
+      c.lineTo(0, -0.7);
+      c.lineTo(2.8, -0.7);
+      c.lineTo(-1, 4.1);
+      c.lineTo(0, 0.8);
+      c.fill();
+      c.restore();
+    }
+    if (px < -30 || px > side + 30) continue;
+    const color = tint(q.owner);
+    c.globalAlpha = q.locked ? 0.62 : 1;
+    c.lineWidth = 1.2;
+    c.strokeStyle = "#f5d49f99";
+    c.setLineDash([2, 2]);
+    c.beginPath();
+    for (let v = -q.span; v < q.span; v += 4)
+      c.lineTo(x(flightX(q.lane, v)), z(v));
+    c.lineTo(x(flightX(q.lane, q.span)), z(q.span));
+    c.stroke();
+    c.setLineDash([]);
+    for (const team of [1, -1]) {
+      const end = z(-team * q.span);
+      c.fillStyle = tint(team);
+      c.fillRect(x(flightX(q.lane, -team * q.span)) - 6, end - 1.1, 12, 2.2);
+    }
+    if (!q.locked) {
+      disk(c, px, pz, q.radius * scale);
+      c.fillStyle = color + "33";
+      c.fill();
+      c.strokeStyle = q.contested ? "#fff3be" : color;
+      c.stroke();
+    }
+    const r = overview ? 4.2 : 6;
+    c.fillStyle = ink;
+    c.fillRect(px - r, pz - r, 2 * r, 2 * r);
+    c.strokeStyle = color;
+    c.strokeRect(px - r, pz - r, 2 * r, 2 * r);
+    c.fillStyle = color;
+    c.font = overview ? "bold 6px Arial" : "bold 9px Arial";
+    c.fillText(q.locked ? "✓" : q.id, px, pz + r * 0.55);
+  }
+  c.restore();
+}
+
+function recovery(c, g, { x, z, scale, overview }) {
+  c.save();
+  for (const d of g.salvage.depots) {
+    const px = x(d.x),
+      pz = z(d.z),
+      r = Math.max(overview ? 3.6 : 6, d.radius * scale);
+    c.lineWidth = 1.4;
+    c.strokeStyle = tint(d.team);
+    c.fillStyle = ink;
+    disk(c, px, pz, r);
+    c.fill();
+    c.stroke();
+    c.beginPath();
+    c.moveTo(px - r * 0.51, pz - r * 0.2);
+    c.lineTo(px, pz + r * 0.35);
+    c.lineTo(px + r * 0.51, pz - r * 0.2);
+    c.stroke();
+  }
+  const focus = missionTarget(g);
+  for (const packet of g.salvage.items) {
+    const px = x(packet.x),
+      pz = z(packet.z);
+    if (px < -5 || pz < -5 || px > side + 5 || pz > side + 5) continue;
+    const r = (overview ? 1.95 : 3.2) + (packet.count > 1 ? 0.8 : 0);
+    c.fillStyle = gold;
+    c.strokeStyle = ink;
+    c.lineWidth = 1;
+    c.save();
+    c.translate(px, pz);
+    c.rotate(Math.PI / 4);
+    c.fillRect(-r, -r, r * 2, r * 2);
+    c.strokeRect(-r, -r, r * 2, r * 2);
+    c.restore();
+    if (packet === focus) {
+      disk(c, px, pz, r + 2.5 + 0.7 * Math.sin(g.time * 6));
+      c.strokeStyle = gold;
+      c.stroke();
+    }
+  }
+  c.restore();
+}
+
+function station(c, g, { x, z, scale, overview }) {
+  const at = g.field?.station;
+  if (!at) return;
+  const def = KITS[at.id],
+    px = x(at.x),
+    pz = z(at.z);
+  const color = at.id === "medic" ? ally : at.id === "tech" ? gold : "#a6d5ff";
+  c.save();
+  const pulse = clamp((g.time - at.last) / def.interval, 0, 1);
+  disk(c, px, pz, def.radius * scale);
+  c.strokeStyle = color + "9e";
+  c.fillStyle = color + "1e";
+  c.lineWidth = 1;
+  c.fill();
+  c.stroke();
+  if (pulse < 1) {
+    disk(c, px, pz, pulse * def.radius * scale);
+    c.strokeStyle = color;
+    c.globalAlpha = 1 - pulse;
+    c.stroke();
+    c.globalAlpha = 1;
+  }
+  const r = overview ? 2.7 : 4.4;
+  c.fillStyle = ink;
+  c.fillRect(px - r, pz - r, r * 2, r * 2);
+  c.strokeStyle = color;
+  c.strokeRect(px - r, pz - r, r * 2, r * 2);
+  c.fillStyle = color;
+  c.fillRect(px - 0.7 * r, pz - 0.9, r * 1.4, 1.8);
+  if (at.id === "medic") c.fillRect(px - 0.9, pz - 0.7 * r, 1.8, 1.4 * r);
+  for (const ping of g.field.pings) {
+    if (g.time >= ping.until) continue;
+    const size = overview ? 1.8 : 3.7;
+    c.strokeStyle = enemy;
+    c.globalAlpha = Math.min(1, (ping.until - g.time) * 2);
+    disk(c, x(ping.x), z(ping.z), size + (ping.hull ? 1.7 : 0));
+    c.stroke();
+  }
+  c.restore();
+}
+
+function itinerary(c, g, { x, z, overview }) {
+  const { points, pin } = g.guide;
+  if (!points.length) return;
+  c.save();
+  c.lineJoin = "round";
+  c.lineCap = "round";
+  c.beginPath();
+  c.moveTo(x(g.player.x), z(g.player.z));
+  for (const q of points) c.lineTo(x(q.x), z(q.z));
+  c.lineWidth = overview ? 2.75 : 4.4;
+  c.strokeStyle = "#041920c9";
+  c.stroke();
+  c.lineWidth = overview ? 1.15 : 2.1;
+  if (!pin) c.setLineDash(overview ? [3, 1.6] : [5, 3]);
+  c.strokeStyle = pin ? "#ffdc8a" : "#8fe6ea";
+  c.stroke();
+  c.setLineDash([]);
+  if (points.length > 1) {
+    const at = points[0];
+    disk(c, x(at.x), z(at.z), overview ? 1.5 : 2.7);
+    c.fillStyle = "#fff8de";
+    c.fill();
+    c.strokeStyle = ink;
+    c.lineWidth = 0.62;
+    c.stroke();
+  }
+  c.restore();
+}
+function landmark(c, g, { x, z, overview }) {
+  const pin = g.guide.pin;
+  if (!pin) return;
+  const px = x(pin.at.x),
+    pz = z(pin.at.z);
+  c.save();
+  const attached = pin.id !== "Pin";
+  disk(c, px, pz, attached ? (overview ? 6.2 : 8.4) : overview ? 3.8 : 5);
+  c.strokeStyle = ink;
+  c.lineWidth = overview ? 2.5 : 3.5;
+  c.stroke();
+  c.strokeStyle = "#ffdc8a";
+  c.lineWidth = overview ? 1.2 : 1.9;
+  c.stroke();
+  if (!attached) {
+    c.fillStyle = ink;
+    c.fill();
+    disk(c, px, pz, overview ? 1.5 : 2.1);
+    c.fillStyle = c.strokeStyle;
+    c.fill();
+  }
+  c.restore();
+}
 function signals(c, g, { x, z, local }) {
   const s = g.signal;
   if (s && (!s.delay || s.resetIn)) {
@@ -421,7 +668,7 @@ function signals(c, g, { x, z, local }) {
   // On a cropped map the current task can be hundreds of metres away.
   // Intersect its bearing from the player with the visible square.
   if (!local) return;
-  const q = missionTarget(g);
+  const q = g.guide.points[0] || g.guide.pin?.at || missionTarget(g);
   if (!q) return;
   const px = x(g.player.x),
     pz = z(g.player.z),
@@ -436,7 +683,7 @@ function signals(c, g, { x, z, local }) {
       px + dx * t,
       pz + dz * t,
       Math.atan2(-dx, -dz),
-      q === mark ? "#bcffae" : gold,
+      g.guide.pin ? gold : q === mark ? "#bcffae" : "#8fe6ea",
     );
 }
 
@@ -516,8 +763,27 @@ export function drawChart(c, chart, g, expanded) {
       c.fillText(String(i + 1), 5, 16 + 28 * i);
     }
   }
-  bearing(c, g, view);
+  if (!p.dead) bearing(c, g, view);
+  for (const gate of g.world.gates) {
+    const px = x(gate.x),
+      pz = z(gate.z),
+      half = Math.max(2.4, (scale * GATE_WIDTH) / 2);
+    c.fillStyle = ink;
+    c.fillRect(px - half - 0.8, pz - 2, 2 * half + 1.6, 4);
+    c.fillStyle = gate.moving
+      ? Math.sin(g.time * 18) > 0
+        ? "#fff"
+        : gold
+      : gate.open
+        ? ally
+        : enemy;
+    const span = half * (1 - 0.7 * gate.progress);
+    c.fillRect(px - half, pz - 1, span, 2);
+    c.fillRect(px + half - span, pz - 1, span, 2);
+  }
   supplies(c, g, view);
+  station(c, g, view);
+  if (!p.dead) itinerary(c, g, view);
   if (isRange(g.mode)) {
     for (const target of g.targets) {
       c.fillStyle = target.alive ? "#ffbc71" : "#c8c5ba";
@@ -525,13 +791,36 @@ export function drawChart(c, chart, g, expanded) {
     }
   } else {
     routes(c, g, view);
+    if (g.escort) flights(c, g, view);
+    if (g.salvage) recovery(c, g, view);
     const flags = g.mode === "conquest" || g.mode === "breakthrough";
     if (flags && !overview) objectives(c, g, view);
     contacts(c, g, view);
     if (flags && overview) objectives(c, g, view);
-    signals(c, g, view);
   }
+  if (!p.dead || !isRange(g.mode)) signals(c, g, view);
   if (g.mode !== "challenge") vehicles(c, g, view);
+  if (!p.dead) landmark(c, g, view);
+  const landing = p.para ? p.canopyLanding : p.ride?.airlift?.preview;
+  if (landing) {
+    const px = x(landing.x),
+      pz = z(landing.z);
+    c.save();
+    c.strokeStyle = "#fff5dc";
+    c.lineWidth = overview ? 0.9 : 1.45;
+    c.beginPath();
+    c.moveTo(x(p.x), z(p.z));
+    c.lineTo(px, pz);
+    c.setLineDash([2, 2]);
+    c.stroke();
+    c.setLineDash([]);
+    disk(c, px, pz, overview ? 3.5 : 6);
+    c.stroke();
+    disk(c, px, pz, overview ? 1.3 : 2);
+    c.fillStyle = gold;
+    c.fill();
+    c.restore();
+  }
   for (const grenade of g.grenades) {
     c.fillStyle = "#f6be71";
     disk(c, x(grenade.mesh.position.x), z(grenade.mesh.position.z), 2);

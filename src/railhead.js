@@ -1,5 +1,5 @@
-import { TRACKS } from "./maps.js?rev=20261213-r6";
-import { model } from "./art.js?rev=20261213-r6";
+import { TRACKS } from "./maps.js?rev=20261216-r7";
+import { model } from "./art.js?rev=20261216-r7";
 import {
   group,
   cube,
@@ -12,8 +12,8 @@ import {
   half,
   sides,
   batchScenery,
-} from "./scenery.js?rev=20261213-r6";
-import { utilities, wires } from "./outpost.js?rev=20261213-r6";
+} from "./scenery.js?rev=20261216-r7";
+import { utilities, wires } from "./outpost.js?rev=20261216-r7";
 const charcoal = 0x313c3b,
   steel = 0x646962,
   ochre = 0xd69644,

@@ -1,6 +1,22 @@
 // Vehicle actions use game-only pulse, echo and charge rules. One capacitor
 // belongs to one hull, so changing seats cannot bypass a recharge.
 export const POWERS = {
+  bastion: {
+    primary: "斥力 / REPULSE",
+    skill: "环震 / RINGQUAKE",
+    interval: 0.77,
+    cost: 0.182,
+    restore: 0.241,
+    recharge: 14,
+  },
+  marlin: {
+    primary: "浪切 / SHEAR",
+    skill: "合潮 / PINCER",
+    interval: 0.36,
+    cost: 0.113,
+    restore: 0.304,
+    recharge: 10,
+  },
   peregrine: {
     primary: "流光 / STREAK",
     skill: "星阵 / NOVA",
@@ -178,6 +194,14 @@ export function pattern(v, special, crew = false, marks = []) {
   }
   if (!special) {
     switch (v.id) {
+      case "bastion":
+        return v.brace === 1
+          ? [wave(97, 5.8), wave(69, 6.3, 0.135)]
+          : [wave(86, 5.1)];
+      case "marlin":
+        return v.afloat && v.sport
+          ? [wave(56, 4.4), wave(42, 4, 0.104)]
+          : [wave(56, 4.4)];
       case "peregrine":
         return [wave(53, 5.1)];
       case "orca":
@@ -206,6 +230,20 @@ export function pattern(v, special, crew = false, marks = []) {
   }
 
   switch (v.id) {
+    case "bastion":
+      // A single expanding front. Rings farther from the player arrive
+      // later and cannot strike a piece already touched by the same cast.
+      return [wave(175, 7.5), wave(139, 13, 0.23), wave(113, 18.5, 0.47)].map(
+        (beat) => ({ ...beat, ride: true, ring: true }),
+      );
+    case "marlin":
+      return [
+        wave(77, 6, 0, -9, -13),
+        wave(77, 6, 0, 9, -13),
+        wave(84, 6, 0.151, -5, -6),
+        wave(84, 6, 0.151, 5, -6),
+        wave(136, 8.8, 0.332),
+      ];
     case "peregrine":
       return marks.map((target, i) => ({
         ...wave(152, 8.1, i * 0.055),

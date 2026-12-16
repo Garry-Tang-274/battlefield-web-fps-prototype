@@ -1,9 +1,10 @@
-import { circleFree, distance, lineOfSight } from "./core.js?rev=20261213-r6";
-import { carries } from "./modes.js?rev=20261213-r6";
+import { circleFree, distance, lineOfSight } from "./core.js?rev=20261216-r7";
+import { carries } from "./modes.js?rev=20261216-r7";
+import { medicalBoost } from "./field-kit.js?rev=20261216-r7";
 
 export const AID_SECONDS = 1.65;
 export const aidEnabled = (g) =>
-  ["conquest", "breakthrough", "signal"].includes(g.mode);
+  ["conquest", "breakthrough", "signal", "escort"].includes(g.mode);
 export function aidState() {
   return { rescuing: null, aid: 0, revived: false, medic: null, aidUntil: 0 };
 }
@@ -36,6 +37,7 @@ export function nearFallen(g, walls) {
     p.dead ||
     p.vehicle ||
     p.vault ||
+    p.dive ||
     p.slide ||
     !p.grounded
   )
@@ -72,7 +74,7 @@ export function tendAlly(g, walls, holding, dt) {
     stopAid(p);
     return null;
   }
-  p.aid += dt;
+  p.aid += dt * (medicalBoost(g) ? 1.65 : 1);
   // Once the player starts helping, don't disappear under their hands.
   b.respawn = Math.max(0.2, b.respawn);
   if (p.aid < AID_SECONDS) return null;
@@ -98,6 +100,8 @@ function recover(g, b) {
     coverTime: 0,
     thinkTime: 0.12,
     lastDamage: g.time,
+    playerHit: -99,
+    tagUntil: -1,
     underFire: 0,
     reaction: 0.22,
     burstPause: 0.3,

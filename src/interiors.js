@@ -1,5 +1,5 @@
-import { canvasMap, maps, srgb, tile } from "./art.js?rev=20261213-r6";
-import { rng } from "./core.js?rev=20261213-r6";
+import { canvasMap, maps, srgb, tile } from "./art.js?rev=20261216-r7";
+import { rng } from "./core.js?rev=20261216-r7";
 import {
   group,
   cube,
@@ -13,7 +13,7 @@ import {
   sides,
   half,
   batchScenery,
-} from "./scenery.js?rev=20261213-r6";
+} from "./scenery.js?rev=20261216-r7";
 const T = window.THREE;
 const black = 0x222a2c,
   zinc = 0x88887d,

@@ -1,13 +1,14 @@
-import { WATER } from "./theatre.js?rev=20261213-r6";
-import { maps, canvasMap, glowMap, srgb } from "./art.js?rev=20261213-r6";
-import { smokeTexture } from "./atmosphere.js?rev=20261213-r6";
-import { noise } from "./ground.js?rev=20261213-r6";
+import { WATER } from "./theatre.js?rev=20261216-r7";
+import { footprint } from "./walker.js?rev=20261216-r7";
+import { maps, canvasMap, glowMap, srgb } from "./art.js?rev=20261216-r7";
+import { smokeTexture } from "./atmosphere.js?rev=20261216-r7";
+import { noise } from "./ground.js?rev=20261216-r7";
 import {
   clamp,
   rng,
   moveCircle,
   surfaceHeight,
-} from "./core.js?rev=20261213-r6";
+} from "./core.js?rev=20261216-r7";
 
 const T = window.THREE;
 const rand = Math.random;
@@ -70,7 +71,6 @@ function fragments(scene) {
     chip.shade = shade;
   }
   function update(dt) {
-    let n = 0;
     for (const c of pool.list) {
       if (c.life <= 0) continue;
       c.life -= dt;
@@ -83,7 +83,24 @@ function fragments(scene) {
         c.v.x *= 0.76;
         c.v.z *= 0.76;
       }
-      const scale = c.size * clamp(c.life * 9, 0, 1);
+    }
+  }
+  // Pack once per view, after the lens and chase boom have settled. Keep
+  // the simulated path but cap apparent diameter at ~3% of frame height.
+  const forward = new T.Vector3();
+  const delta = new T.Vector3();
+  function project(camera) {
+    forward.set(0, 0, -1).applyQuaternion(camera.quaternion);
+    const limit = 0.019 / camera.projectionMatrix.elements[5];
+    let n = 0;
+    for (const c of pool.list) {
+      if (c.life <= 0) continue;
+      const depth = delta.subVectors(c.position, camera.position).dot(forward);
+      if (depth <= camera.near) continue;
+      const scale = Math.min(
+        c.size * clamp(c.life * 9, 0, 1),
+        (depth - camera.near) * limit,
+      );
       pose.position.copy(c.position);
       pose.rotation.set(c.spin * c.life, c.spin * 0.7, c.life * 7);
       pose.scale.set(scale, scale * 0.53, scale * 1.54);
@@ -101,7 +118,7 @@ function fragments(scene) {
     for (const c of pool.list) c.life = 0;
     mesh.count = 0;
   }
-  return { spawn, update, reset };
+  return { spawn, update, project, reset };
 }
 
 // A splintered end is visible even after the dust has settled. Sleeping
@@ -326,7 +343,7 @@ function streaks(scene) {
 }
 
 export class Effects {
-  constructor(scene) {
+  constructor(scene, coast) {
     this.chips = fragments(scene);
     this.boards = wreckage(scene);
     this.lines = streaks(scene);
@@ -428,10 +445,11 @@ export class Effects {
     band.position.y = -0.012;
     this.throwable.add(band);
     this.light = new T.PointLight(0xff9849, 0, 16);
-    // The sea mirror must see the same light counts as the main camera.
-    // Otherwise r128 compiles new variants on the first turn toward each coast.
+    // The mirror renders only the nested coastal scene. The flash belongs
+    // there, not just on layer 1: both renders must see the same point light
+    // or the first pan past each shoreline compiles a new shader variant.
     this.light.layers.enable(1);
-    scene.add(this.light);
+    coast.add(this.light);
     this.lightTime = 0;
     this.pools = [
       this.clouds,
@@ -511,6 +529,13 @@ export class Effects {
       pos.x += Math.cos(v.yaw) * wing;
       pos.z -= Math.sin(v.yaw) * wing;
       pos.y -= 0.27;
+      if (v.pulseOrigin) {
+        // Follow the independent gimbal. On a double pulse each arm lights
+        // once, even when the hull turns between the two visual beats.
+        const phase = cast.emitted ?? 0;
+        v.pulseOrigin(pos, (cast.serial + phase) % 2 ? 1 : -1);
+        cast.emitted = phase + 1;
+      }
       if (v.id === "orca" && !special) {
         const a = v.aimYaw,
           h = v.aimPitch;
@@ -835,9 +860,24 @@ export class Effects {
     );
   }
   vehicle(j, dt, wet, fleet, player) {
+    if (j.chassis.walker && j.planted && !j.destroyed) {
+      for (const side of [-1, 1]) {
+        const { x, z } = footprint(j, side);
+        this.puff(
+          this.clouds,
+          normalised.set(x, surfaceHeight(x, z) + 0.09, z),
+          this.v.set((x - j.x) * 0.57, 0.78, (z - j.z) * 0.57),
+          wet ? 0xcde2e7 : 0xc1a78b,
+          0.57,
+          1.35,
+          0.39,
+          0.3,
+        );
+      }
+    }
     this.vehicleClock -= dt;
     if (this.vehicleClock <= 0) {
-      this.vehicleClock = 0.091;
+      this.vehicleClock = j.chassis.foil && j.afloat ? 0.053 : 0.091;
       if (!j.destroyed && j.enabled !== false) this.wash(j, wet);
     }
     // A distant convoy shouldn't evict close billboards from the shared pool.
@@ -886,7 +926,7 @@ export class Effects {
       }
       return;
     }
-    if (speed > 4 || (amphibious && j.rpm > 0.32)) {
+    if (!j.chassis.walker && (speed > 4 || (amphibious && j.rpm > 0.32))) {
       const spray = wet || j.afloat;
       for (let i = 0; i < (bike ? 1 : 2); i++) {
         const d = bike ? 0 : i ? 1 : -1;
@@ -902,7 +942,7 @@ export class Effects {
           normalised.set(x, y, z),
           this.v.set(
             s * rear + lateral * c,
-            j.afloat ? 1.97 : 1.36,
+            j.afloat ? 1.97 + j.foil * 1.06 : 1.36,
             c * rear - lateral * s,
           ),
           spray ? 0xcde2e7 : 0xbbac93,

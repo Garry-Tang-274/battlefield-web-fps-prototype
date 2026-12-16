@@ -3,22 +3,37 @@
 import { stage, block, drum, ring, cord, link, both, tau } from "./sculpt.mjs";
 import { ink, seal, steel, cream, metal, orange, red } from "./transport.mjs";
 
-export function commandDeck(root, name, accent) {
+export function commandDeck(root, name, accent, rig) {
   const flight = name === "flightDeck",
     turret = name === "scopeDeck";
+  const marine = rig === "marlin",
+    walker = rig === "bastion";
   const g = stage(name, root, 0, flight ? 10 : 14);
   const w = flight ? 0.904 : turret ? 1.02 : 1.116;
   const top = flight ? 0.664 : turret ? 0.536 : 0.489;
   const base = flight ? -0.348 : turret ? -0.407 : -0.338;
-  const bar = flight ? 0.037 : turret ? 0.052 : 0.078;
+  const bar = flight || marine ? 0.037 : turret ? 0.052 : 0.078;
   // The rear station has a swept canopy and a hood over the front seat.
   // The lower station uses a wraparound observation arch and side controls.
   block(g, 0, base - 0.357, -0.952, w * 2, 0.739, 0.257, seal, 0.028);
   block(g, 0, base - 0.651, -0.438, w * 2, 0.047, 1.706, ink);
   block(g, 0, base - 0.477, -0.733, 0.498, 0.482, 0.311, ink, 0.024);
   block(g, 0, base - 0.017, -0.901, 1.23, 0.053, 0.366, ink, 0.014, [-0.043]);
-  block(g, 0, top + 0.097, -0.158, w * 2.13, 0.159, 1.27, steel, 0.042);
-  block(g, 0, top + 0.031, -0.806, w * 1.81, 0.062, 0.156, seal, 0.013);
+  // Leave the sky visible through the cutter's canopy. The upright walker
+  // instead gets an opaque sun visor and a pair of slotted suspension posts.
+  if (!marine)
+    block(g, 0, top + 0.097, -0.158, w * 2.13, 0.159, 1.27, steel, 0.042);
+  block(
+    g,
+    0,
+    top + 0.031,
+    -0.806,
+    w * 1.81,
+    0.062,
+    0.156,
+    marine ? cream : seal,
+    0.013,
+  );
   for (const s of both) {
     const frame = [
       [s * w, base - 0.365, -1.063],
@@ -27,7 +42,101 @@ export function commandDeck(root, name, accent) {
       [s * (w - 0.18), top, -0.764],
       [s * 0.44, top, -0.749],
     ];
-    cord(g, frame, bar, seal);
+    cord(g, frame, bar, marine ? cream : seal);
+    if (marine) {
+      cord(
+        g,
+        frame.map(([x, y, z]) => [x - s * 0.034, y - 0.018, z]),
+        0.014,
+        ink,
+      );
+      link(
+        g,
+        [s * 0.57, top, -0.755],
+        [s * 0.467, top + 0.238, -0.103],
+        0.027,
+        metal,
+      );
+      link(
+        g,
+        [s * 0.467, top + 0.238, -0.103],
+        [s * 0.427, top + 0.266, 0.379],
+        0.028,
+        metal,
+      );
+      block(
+        g,
+        s * 0.776,
+        base - 0.014,
+        -0.91,
+        0.627,
+        0.074,
+        0.308,
+        cream,
+        0.027,
+      );
+      block(
+        g,
+        s * 0.776,
+        base - 0.001,
+        -0.748,
+        0.612,
+        0.028,
+        0.037,
+        accent,
+        0.008,
+      );
+      for (let i = 0; i < 6; i++)
+        block(
+          g,
+          s * (0.712 + i * 0.052),
+          base + 0.019,
+          -0.898,
+          0.021,
+          0.012,
+          0.132,
+          ink,
+          0,
+          [0, s * 0.345],
+        );
+    }
+    if (walker) {
+      const pillar = stage("", g, s * 0.988, 0.067, -0.888, [
+        0.337,
+        0,
+        s * 0.142,
+      ]);
+      drum(pillar, 0, 0, 0, 0.038, 0.81, metal, "y", 12);
+      for (const d of both) {
+        drum(pillar, 0, d * 0.283, 0, 0.061, 0.231, accent, "y", 12);
+        for (let i = 0; i < 3; i++)
+          drum(
+            pillar,
+            0,
+            d * (0.185 + i * 0.056),
+            0,
+            0.065,
+            0.023,
+            seal,
+            "y",
+            12,
+          );
+      }
+      block(g, s * 0.787, top - 0.073, -0.742, 0.447, 0.12, 0.12, ink, 0.029);
+      for (let i = 0; i < 7; i++)
+        block(
+          g,
+          s * (0.623 + i * 0.05),
+          top - 0.083,
+          -0.68,
+          0.024,
+          0.072,
+          0.01,
+          accent,
+          0,
+          [0, 0, s * 0.304],
+        );
+    }
     for (const [x, y, z] of frame.slice(1, 4)) {
       drum(g, x, y, z + bar, 0.023, 0.016, steel, "z", 10);
       drum(g, x, y, z + bar + 0.011, 0.012, 0.009, metal, "z", 6);
@@ -51,7 +160,7 @@ export function commandDeck(root, name, accent) {
     // A return rib above each side window, plus two inboard braces on the
     // low command cab, keep the viewpoint inside a complete shell.
     link(g, [s * (w - 0.145), top, -0.751], [s * w, top, 0.252], bar, seal);
-    if (!flight && !turret) {
+    if (!flight && !turret && !marine) {
       link(
         g,
         [s * w, base, -0.733],
@@ -84,7 +193,17 @@ export function commandDeck(root, name, accent) {
     link(g, [s * w, base, -1.04], [s * (w + 0.04), base, 0.32], 0.033, seal);
     // Rounded instrument shrouds; three live displays share the same sockets.
     const h = stage("", g, s * 0.351, base - 0.14, -0.774);
-    block(h, 0, 0, 0, 0.328, 0.236, 0.112, steel, 0.021);
+    block(
+      h,
+      0,
+      0,
+      0,
+      0.328,
+      0.236,
+      0.112,
+      marine ? cream : walker ? accent : steel,
+      0.021,
+    );
     block(h, 0, 0, 0.046, 0.308, 0.221, 0.053, ink, 0.012);
     for (let k = -2; k <= 2; k++) {
       block(
@@ -105,19 +224,21 @@ export function commandDeck(root, name, accent) {
     // Guarded toggles on the upper brow, artificial horizon controls beneath.
     for (let i = 0; i < 6; i++) {
       const x = s * (0.281 + 0.051 * i);
-      block(g, x, top + 0.006, -0.713, 0.037, 0.041, 0.077, ink);
-      block(
-        g,
-        x,
-        top - 0.002,
-        -0.688,
-        0.021,
-        0.025,
-        0.056,
-        i === 0 ? red : i === 1 ? orange : steel,
-        0,
-        [i % 2 ? 0.36 : -0.34],
-      );
+      if (!marine) {
+        block(g, x, top + 0.006, -0.713, 0.037, 0.041, 0.077, ink);
+        block(
+          g,
+          x,
+          top - 0.002,
+          -0.688,
+          0.021,
+          0.025,
+          0.056,
+          i === 0 ? red : i === 1 ? orange : steel,
+          0,
+          [i % 2 ? 0.36 : -0.34],
+        );
+      }
       drum(
         g,
         s * (0.198 + i * 0.062),
@@ -198,7 +319,17 @@ export function commandDeck(root, name, accent) {
     }
   }
   const centre = stage("", g, 0, base - 0.14, -0.774);
-  block(centre, 0, 0, 0, 0.351, 0.284, 0.118, steel, 0.024);
+  block(
+    centre,
+    0,
+    0,
+    0,
+    0.351,
+    0.284,
+    0.118,
+    marine ? cream : walker ? accent : steel,
+    0.024,
+  );
   block(centre, 0, 0, 0.057, 0.324, 0.263, 0.066, ink, 0.016);
   for (const s of both)
     for (let i = -3; i <= 3; i++)
@@ -212,6 +343,18 @@ export function commandDeck(root, name, accent) {
         0.014,
         i === 1 && s > 0 ? accent : cream,
       );
+  if (marine) {
+    block(g, 0, top + 0.006, -0.751, 0.893, 0.053, 0.078, accent, 0.019);
+    for (const s of both)
+      link(
+        g,
+        [s * 0.692, base - 0.219, -0.772],
+        [s * 0.991, base - 0.189, -0.725],
+        0.023,
+        metal,
+      );
+    return;
+  }
   block(g, 0, top + 0.018, -0.717, 0.419, 0.109, 0.084, ink, 0.018);
   for (let i = 0; i < 11; i++)
     block(

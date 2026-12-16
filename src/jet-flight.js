@@ -5,7 +5,7 @@ import {
   distance,
   local,
   surfaceHeight,
-} from "./core.js?rev=20261213-r6";
+} from "./core.js?rev=20261216-r7";
 
 const delta = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 

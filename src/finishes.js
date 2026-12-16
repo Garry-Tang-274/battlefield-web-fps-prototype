@@ -1,6 +1,12 @@
-import { canvasMap, fieldGear } from "./art.js?rev=20261213-r6";
-import { rng } from "./core.js?rev=20261213-r6";
-import { FLEET } from "./vehicles.js?rev=20261213-r6";
+import { canvasMap, fieldGear } from "./art.js?rev=20261216-r7";
+import { rng } from "./core.js?rev=20261216-r7";
+import { FLEET } from "./vehicles.js?rev=20261216-r7";
+import {
+  MERITS,
+  bests,
+  earned,
+  recordMerits,
+} from "./merits.js?rev=20261216-r7";
 
 // Each stencil repeats in model UVs, so it stays put on moving limbs, doors
 // and small articulated parts. Swatches in the locker sample the same artwork.
@@ -15,8 +21,106 @@ export const COLLECTION = [
   ["赤陶", "SIENNA", ["#923e28", "#bf7447", "#733626", "#d59760", "#45261e"]],
   ["深潜", "HADAL", ["#173442", "#244e5b", "#378089", "#14232c", "#95c4bf"]],
   ["玄武岩", "BASALT", ["#202429", "#15191d", "#39383a", "#626364", "#df993f"]],
+  ...MERITS.map((row) => [...row.name, row.palette]),
 ];
+export const STANDARD_COUNT = COLLECTION.length - MERITS.length;
 const slots = ["operator", ...fieldGear, ...Object.keys(FLEET)];
+
+// Periodic cuts tile across a seam. Their large silhouettes remain readable
+// on a small first-person part as well as on a full vehicle hull.
+function insignia(c, n, id, ink, rand) {
+  const turn = 2 * Math.PI;
+  c.lineJoin = "round";
+  if (id === 0) {
+    // Breaking currents, with a thin white line of foam on each third crest.
+    for (let row = -5; row < 22; row++) {
+      const k = (row * turn) / 8;
+      c.beginPath();
+      for (let x = -2; x <= n + 2; x += 2) {
+        const t = (turn * x) / n;
+        c.lineTo(
+          x,
+          32 * row +
+            42 * Math.cos(t * 2 + k) +
+            18 * Math.sin(3 * t - k) +
+            10 * Math.cos(t * 5 + k),
+        );
+      }
+      c.strokeStyle = ink[(row + 20) % 4];
+      c.lineWidth = 38;
+      c.stroke();
+      c.strokeStyle = ink[(row + 20) % 4 === 2 ? 4 : 0];
+      c.lineWidth = 3.2;
+      c.stroke();
+    }
+  } else {
+    const dawn = id === 1;
+    for (let j = -4; j < 12; j++)
+      for (let i = -6; i < 16; i++) {
+        const phase = ((i + 24) % 8) * 3 + ((j + 16) % 8) * 5;
+        const u = dawn ? (i + (j & 1) * 0.5) * 64 : i * 64;
+        const v = j * 64;
+        c.beginPath();
+        c.moveTo(u, v);
+        if (dawn) {
+          c.lineTo(u + 32, v - 19);
+          c.lineTo(u + 64, v);
+          c.lineTo(u + 64, v + 45);
+          c.lineTo(u + 32, v + 64);
+          c.lineTo(u, v + 45);
+        } else {
+          c.lineTo(u + 64, v);
+          c.lineTo(u - 16, v + 80);
+          c.lineTo(u - 83, v + 83);
+        }
+        c.closePath();
+        c.fillStyle =
+          ink[
+            dawn
+              ? [0, 1, 0, 2, 1, 3, 0][phase % 7]
+              : [0, 0, 1, 2, 1, 0][phase % 6]
+          ];
+        c.fill();
+        c.lineWidth = 1.4;
+        c.strokeStyle = ink[dawn ? 1 : 0];
+        c.stroke();
+      }
+    for (let i = -2; i < 3; i++) {
+      const start = i * n + (dawn ? 64 : 90);
+      for (const [offset, w, tone] of dawn
+        ? [
+            [0, 57, 3],
+            [10, 30, 4],
+            [45, 5, 0],
+            [58, 4, 4],
+          ]
+        : [
+            [-55, 7, 2],
+            [-24, 12, 4],
+            [0, 84, 3],
+            [26, 31, 2],
+            [108, 8, 3],
+            [151, 3, 4],
+            [294, 25, 2],
+          ]) {
+        const u = start + offset;
+        c.beginPath();
+        c.moveTo(u, 0);
+        c.lineTo(u + w, 0);
+        c.lineTo(u + w - n, n);
+        c.lineTo(u - n, n);
+        c.closePath();
+        c.fillStyle = ink[tone];
+        c.fill();
+      }
+    }
+  }
+  c.globalAlpha = 0.18;
+  for (let i = 0; i < 4200; i++) {
+    c.fillStyle = ink[i % 5];
+    c.fillRect(rand() * n, rand() * n, 0.8 + rand() * 4.2, rand() + 0.75);
+  }
+}
 function print(index) {
   const source = COLLECTION[index][2],
     rand = rng(9012 + index);
@@ -26,6 +130,10 @@ function print(index) {
     (c, n) => {
       c.fillStyle = source[0];
       c.fillRect(0, 0, n, n);
+      if (index >= STANDARD_COUNT) {
+        insignia(c, n, index - STANDARD_COUNT, source, rand);
+        return;
+      }
       // A toroidal paint surface: wrap the shape rather than stretching the edges.
       function brush(x, y, path) {
         for (const dx of [-n, 0, n])
@@ -115,25 +223,46 @@ export function createFinishes() {
   const channel = {},
     picks = {},
     copies = new Map();
-  let saved;
+  let saved, records;
+  const key = "frontline.merits.v1";
+  try {
+    records = JSON.parse(localStorage.getItem(key));
+  } catch {}
+  const book = bests(records);
+  const available = (i) =>
+    Number.isInteger(i) &&
+    i >= 0 &&
+    i < COLLECTION.length &&
+    (i < STANDARD_COUNT || earned(book, MERITS[i - STANDARD_COUNT]));
+  function complete({ mode, stats }) {
+    const unlocks = recordMerits(book, mode, stats);
+    if (mode === "training" || mode === "challenge") return { unlocks };
+    try {
+      localStorage.setItem(key, JSON.stringify(book));
+      return { unlocks, saved: true };
+    } catch {
+      return { unlocks, saved: false };
+    }
+  }
   try {
     saved = JSON.parse(localStorage.getItem("frontline.skins.v1"));
   } catch {}
-  function select(slot, index) {
+  function preview(slot, index = picks[slot]) {
     const v = channel[slot];
-    picks[slot] = index;
     v.ink.value = textures[index];
     v.intensity.value = index === 0 ? 0 : 1;
+  }
+  function select(slot, index) {
+    picks[slot] = index;
+    preview(slot, index);
   }
   for (const slot of slots) {
     channel[slot] = { ink: { value: null }, intensity: { value: 0 } };
     const id = saved?.[slot];
-    select(
-      slot,
-      Number.isInteger(id) && id >= 0 && id < COLLECTION.length ? id : 0,
-    );
+    select(slot, available(id) ? id : 0);
   }
   function wear(slot, index) {
+    if (!available(index)) return false;
     for (const key of slot === "all" ? slots : [slot]) select(key, index);
     try {
       localStorage.setItem("frontline.skins.v1", JSON.stringify(picks));
@@ -219,5 +348,5 @@ export function createFinishes() {
       m.material = copies.get(source);
     });
   }
-  return { bind, wear, picks, textures };
+  return { bind, wear, picks, textures, available, preview, complete, book };
 }

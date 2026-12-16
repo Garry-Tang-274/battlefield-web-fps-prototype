@@ -1,4 +1,4 @@
-import { relief, WATER } from "./theatre.js?rev=20261213-r6";
+import { relief, WATER } from "./theatre.js?rev=20261216-r7";
 // Engine-independent simulation primitives. Used by the live game and Node tests.
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const lerp = (a, b, t) => a + (b - a) * t;
@@ -524,7 +524,7 @@ export function createNav(colliders, size = 83, cell = 2) {
       }
   }
   refresh();
-  function nearest(p, mobile, entering) {
+  function nearest(p, mobile, entering, radius) {
     const q = index(p);
     for (let r = 0; r < 7; r++) {
       let best = -1,
@@ -541,7 +541,7 @@ export function createNav(colliders, size = 83, cell = 2) {
             d = (at.x - p.x) ** 2 + (at.z - p.z) ** 2;
           if (d >= bestD || cutsLane(at, at, mobile, 0.56)) continue;
           // The first step may start right beside the object which forced this replan.
-          if (entering && !clear(p, at, mobile, 0.429)) continue;
+          if (entering && !clear(p, at, mobile, radius)) continue;
           best = i;
           bestD = d;
         }
@@ -579,17 +579,26 @@ export function createNav(colliders, size = 83, cell = 2) {
     cell,
     size,
     refresh,
-    route(from, to, mobile) {
+    // A map click on a roof or the edge of a wall can still select a
+    // nearby walkable spot. Never snap to the far bank of a channel.
+    anchor(point, reach) {
+      const i = nearest(point, null, false);
+      return i >= 0 && distance(point, nodes[i]) <= reach
+        ? { ...nodes[i] }
+        : null;
+    },
+    clear,
+    route(from, to, mobile, radius = 0.429) {
       if (
         Math.abs(to.x) <= size &&
         Math.abs(to.z) <= size &&
         clear(from, to, mobile)
       )
         return [{ x: to.x, z: to.z }];
-      return smooth(from, this.path(from, to, mobile), mobile);
+      return smooth(from, this.path(from, to, mobile, radius), mobile);
     },
-    path(from, to, mobile = null) {
-      const start = nearest(from, mobile, true),
+    path(from, to, mobile = null, radius = 0.429) {
+      const start = nearest(from, mobile, true, radius),
         end = nearest(to, mobile, false);
       if (start < 0 || end < 0) return [];
       const open = [];
@@ -646,7 +655,7 @@ export function createNav(colliders, size = 83, cell = 2) {
             c = parent[c];
           }
           path.reverse();
-          if (path.length && !clear(from, path[0], mobile, 0.429))
+          if (path.length && !clear(from, path[0], mobile, radius))
             path.unshift({ ...nodes[start] });
           return path;
         }

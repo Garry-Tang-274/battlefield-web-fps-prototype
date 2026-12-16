@@ -1,5 +1,5 @@
-import { chartSpan, CROSSINGS } from "./theatre.js?rev=20261213-r6";
-import { TRACKS } from "./maps.js?rev=20261213-r6";
+import { chartSpan, CROSSINGS } from "./theatre.js?rev=20261216-r7";
+import { TRACKS } from "./maps.js?rev=20261216-r7";
 // Finish initial shader compilation and static uploads while the progress
 // screen is still visible. Cold WebGL drivers may take several seconds here.
 const T = window.THREE;
@@ -14,22 +14,72 @@ export function skipHidden(group) {
 export const paint = () =>
   new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
 
-export async function warmUp(renderer, scene, camera, progress) {
+const serialDrivers = new WeakSet();
+export async function warmUp(renderer, scene, camera, progress, exhibits = []) {
   const preview = new T.Scene();
   preview.environment = scene.environment;
   preview.fog = scene.fog;
   const materials = new Set(),
     items = [];
-  scene.traverse((o) => {
-    if (o.isLight) preview.add(o.clone(false));
+  function collect(o) {
     if (!o.material) return;
-    const key = o.material.id + ":" + !!o.isInstancedMesh;
+    const key =
+      o.material.id + ":" + !!o.isInstancedMesh + ":" + !!o.instanceColor;
     if (materials.has(key)) return;
     materials.add(key);
     items.push(o);
+  }
+  scene.traverse((o) => {
+    if (o.isLight) preview.add(o.clone(false));
+    collect(o);
   });
+  for (const exhibit of exhibits)
+    exhibit.traverse((o) => {
+      if (o.material?.isMeshStandardMaterial) collect(o);
+    });
   // Compile against the real fog, reflection probe and light counts. Keep
   // the original objects in their scene; only the material cache is shared.
+  const gl = renderer.getContext();
+  const ext = gl.getExtension("KHR_parallel_shader_compile");
+  if (ext && !serialDrivers.has(gl)) {
+    // The two small r128 hooks in vendor/three.min.js defer the queries
+    // that otherwise synchronously block the CPU once per linked program.
+    // Never leave the hook installed across a yield or a real draw.
+    const pending = new Set(),
+      jobs = [];
+    for (const item of items) preview.add(item.clone(false));
+    renderer.debug.deferLink = (program, finish) => {
+      pending.add(program);
+      jobs.push(finish);
+    };
+    try {
+      renderer.compile(preview, camera);
+    } finally {
+      delete renderer.debug.deferLink;
+    }
+    const total = pending.size;
+    gl.flush();
+    // Some drivers never report completion. After a bounded poll, fall
+    // through to the same blocking status checks used without the extension.
+    let lastProgress = performance.now();
+    while (pending.size) {
+      await paint();
+      if (gl.isContextLost()) throw new Error("Context lost while staging");
+      const before = pending.size;
+      for (const program of pending)
+        if (gl.getProgramParameter(program, ext.COMPLETION_STATUS_KHR))
+          pending.delete(program);
+      if (before !== pending.size) {
+        lastProgress = performance.now();
+        progress(1 - pending.size / total);
+      } else if (performance.now() - lastProgress > 5000) {
+        serialDrivers.add(gl);
+        break;
+      }
+    }
+    for (const finish of jobs) finish();
+    return;
+  }
   let start = performance.now();
   for (let i = 0; i < items.length; i++) {
     const sample = items[i].clone(false);
@@ -157,7 +207,7 @@ export function survey(renderer, scene, world) {
       }
   }
   for (const b of world.staticMap) {
-    if (b.minY > 0 || b.maxY < 0.55) continue;
+    if (b.shutter || b.minY > 0 || b.maxY < 0.55) continue;
     const w = b.maxX - b.minX,
       d = b.maxZ - b.minZ;
     if (w * d < 0.56) continue;

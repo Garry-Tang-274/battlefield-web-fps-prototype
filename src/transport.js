@@ -5,14 +5,14 @@ import {
   moveScout,
   yieldToPlayer,
   surfaceHeight,
-} from "./core.js?rev=20261213-r6";
+} from "./core.js?rev=20261216-r7";
 import {
   combatPost,
   formationStep,
   prepareRoad,
-} from "./formation-drive.js?rev=20261213-r6";
-import { landable } from "./aviation.js?rev=20261213-r6";
-import { fieldLimit, STRIP } from "./theatre.js?rev=20261213-r6";
+} from "./formation-drive.js?rev=20261216-r7";
+import { landable } from "./aviation.js?rev=20261216-r7";
+import { fieldLimit, STRIP, WATER } from "./theatre.js?rev=20261216-r7";
 
 // During a full assault the hangars and runway switch ends with the player.
 // Other modes keep their forward bays and compact substitutes.
@@ -47,6 +47,7 @@ function resetRoute(v, wait) {
   v.route.curve = null;
   v.route.reverse = null;
   v.route.noPass = false;
+  v.route.stop = null;
 }
 
 export function positionFleet(fleet, size, mode, selected, attack = 1) {
@@ -55,7 +56,8 @@ export function positionFleet(fleet, size, mode, selected, attack = 1) {
   const substitute =
     !large &&
     mode !== "challenge" &&
-    (selected in apron || selected === "orca" || selected === "kite");
+    (selected in apron ||
+      ["orca", "kite", "bastion", "marlin"].includes(selected));
   const replace =
     selected === "osprey" || selected === "kite" ? "petrel" : "mako";
   for (const v of fleet) {
@@ -63,12 +65,17 @@ export function positionFleet(fleet, size, mode, selected, attack = 1) {
     const { x, z } = v.chassis;
     v.dummy =
       v.ai && v.id === "orca" && v.team === -1 && large && mode === "training";
-    if (v.ai) {
+    if (v.ai || v.chassis.tilt) {
       for (const b of v.passengers ?? []) b.passenger = null;
       v.passengers = [];
+    }
+    if (v.chassis.tilt) v.airlift = null;
+    if (v.ai) {
       v.enabled =
         large &&
-        (push || mode === "conquest" || mode === "skirmish" || v.dummy);
+        (push ||
+          ["conquest", "skirmish", "salvage", "escort"].includes(mode) ||
+          v.dummy);
     }
     if (v.chassis.jet) {
       v.enabled = large && mode !== "challenge" && !v.ai;
@@ -121,7 +128,8 @@ export function canRespawn(g, v) {
   if (v.chassis.combat && assault(g))
     v.base = combatPost(v, g.mode, g.attack, Math.min(2, g.stage));
   const { x, z, yaw } = v.base;
-  const y = surfaceHeight(x, z);
+  const ground = surfaceHeight(x, z);
+  const y = v.chassis.amphibious ? Math.max(WATER, ground) : ground;
   const { halfWidth: w, halfLength: l, roof, air } = v.chassis;
   const radius = Math.max(
     4,
@@ -145,15 +153,21 @@ export function canRespawn(g, v) {
       cruise: 0,
       obstacles: v.obstacles,
     });
-  return !local(v.obstacles, x - w, z - l, x + w, z + l).some(
+  // Oblique bays need clear corners too. Match the parked collider's
+  // projected size so a respawn cannot pin a neighbouring vehicle.
+  const c = Math.abs(Math.cos(yaw)),
+    s = Math.abs(Math.sin(yaw));
+  const width = c * w + s * l + 0.05,
+    depth = s * w + c * l + 0.05;
+  return !local(v.obstacles, x - width, z - depth, x + width, z + depth).some(
     (b) =>
       !b.disabled &&
       b.minY < y + roof &&
       b.maxY > y + 0.04 &&
-      b.minX < x + w + 0.05 &&
-      b.maxX > x - w - 0.05 &&
-      b.minZ < z + l + 0.05 &&
-      b.maxZ > z - l - 0.05,
+      b.minX < x + width &&
+      b.maxX > x - width &&
+      b.minZ < z + depth &&
+      b.maxZ > z - depth,
   );
 }
 
@@ -176,6 +190,7 @@ export function combatBay(g, id) {
   if (v.returning || v.altitude > 0.17) return { status: "返航 / RTB" };
   if (
     Math.abs(v.speed) > 0.5 ||
+    (v.chassis.walker && Math.abs(v.drift) > 0.5) ||
     g.bots.some((b) => b.alive && b.team === -1 && distance(b, v) < 18) ||
     g.world.fleet.some(
       (r) =>
@@ -257,7 +272,20 @@ function unload(v, deploy) {
 }
 
 function frontStop(g, v) {
-  if (!assault(g)) return v.team * (g.mode === "skirmish" ? 23 : 31);
+  if (g.escort) {
+    const q = g.escort.lanes[v.lane + 1];
+    const target = q.locked ? v.team * 56 : clamp(q.z + v.team * 22, -131, 131);
+    // Follow the floating objective until braking distance. Freeze the last
+    // few metres so a reversal can't send a loaded truck into endless turns.
+    if (v.inbound) return v.base.z;
+    if (v.route.stop == null && (v.z - target) * v.team < 17) {
+      const braking = Math.max(0, v.speed) ** 2 / 22;
+      v.route.stop = v.team * Math.min(target * v.team, v.z * v.team - braking);
+    }
+    return v.route.stop ?? target;
+  }
+  if (!assault(g))
+    return v.team * (["skirmish", "salvage"].includes(g.mode) ? 23 : 31);
   const route = v.route,
     band = Math.min(2, g.stage);
   if (band !== route.band) {
@@ -439,6 +467,7 @@ function curveStep(v, p, dt) {
 
 function serviceStop(g, v, deploy) {
   v.route.noPass = false;
+  v.route.stop = null;
   v.stalled = v.speed = 0;
   v.braking = true;
   if (v.inbound) {

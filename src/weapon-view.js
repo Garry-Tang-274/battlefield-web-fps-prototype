@@ -1,12 +1,15 @@
-import { damp, lerp } from "./core.js?rev=20261213-r6";
+import { damp, lerp } from "./core.js?rev=20261216-r7";
 import {
   model,
   fieldGear,
   srgb,
   glowMap,
   canvasMap,
-} from "./art.js?rev=20261213-r6";
-import { sunlight, smokeTexture } from "./atmosphere.js?rev=20261213-r6";
+} from "./art.js?rev=20261216-r7";
+import { sunlight, smokeTexture } from "./atmosphere.js?rev=20261216-r7";
+import { handMotion } from "./hand-motion.js?rev=20261216-r7";
+import { canopyHands } from "./canopy-view.js?rev=20261216-r7";
+import { skipHidden } from "./staging.js?rev=20261216-r7";
 
 const T = window.THREE;
 // All offsets are local to the authored model, independent of the world FOV.
@@ -254,8 +257,24 @@ export class WeaponView {
     this.needles = ["second", "minute", "hour"].map((name) =>
       hands.getObjectByName(name),
     );
+    // Share the glove meshes and the selected uniform, but not the support
+    // hand's finger morphs, field-kit indicators or normal clock.
+    this.canopy = canopyHands(
+      this.carrier,
+      this.left.clone(),
+      this.right.clone(),
+      this.needles[2].position,
+      this.dial,
+    );
+    skipHidden(this.canopy.group);
     this.left.add(...this.needles);
     watchFace(this.left, this.needles[2].position, this.dial);
+    this.arms = handMotion(
+      this.root,
+      this.left,
+      this.needles[2].position,
+      this.dial,
+    );
     this.root.add(hands);
     this.kick = this.kickVelocity = 0;
     this.swayX = this.swayY = 0;
@@ -266,15 +285,19 @@ export class WeaponView {
     this.scene.environment = environment;
     this.sun.color.copy(sun.color);
     this.strength = sun.intensity;
-    this.fill.intensity = wet ? 0.58 : 0.32;
+    this.fill.intensity = 0.32 + 0.26 * wet;
   }
   select(index) {
     this.index = index;
     this.models.forEach((m, i) => (m.group.visible = i === index));
     this.kick = this.kickVelocity = 0;
+    this.arms.reset();
+    this.canopy.reset();
     this.age = 1;
   }
   fire(strength = 1) {
+    // A shot on the first grounded tick takes priority over stowing the straps.
+    this.canopy.reset();
     this.kickVelocity += 1.45 * strength;
     this.age = 0;
   }
@@ -285,6 +308,8 @@ export class WeaponView {
   update(
     dt,
     {
+      motion,
+      shake = 1,
       ads = 0,
       sprint = 0,
       vault = 0,
@@ -324,7 +349,8 @@ export class WeaponView {
       this.dial,
       (-localTime * Math.PI) / 21600,
     );
-    this.root.visible = alive && !scoped;
+    this.root.visible = alive && !scoped && !motion?.para;
+    const returning = this.canopy.update(dt, motion, this.camera, shake);
     if (rotation) {
       // Foreground and world share the same sun angle and environment reflection.
       this.carrier.quaternion.copy(rotation);
@@ -352,31 +378,32 @@ export class WeaponView {
       pose = poses[i],
       pistol = i === 4;
     const hip = 1 - ads,
-      bob = Math.min(1, speed / 5) * hip;
+      bob = Math.min(1, speed / 5) * hip * shake;
+    sprint *= hip;
     const ease = T.MathUtils.smoothstep;
     const tilt = ease(reload, 0, 0.32) - ease(reload, 0.73, 1);
     const lower = ease(1 - switching, 0, 0.44) - ease(1 - switching, 0.44, 1);
     const reach = ease(reload, 0.04, 0.28) - ease(reload, 0.68, 0.94);
     const pull = ease(reload, 0.27, 0.46) - ease(reload, 0.5, 0.7);
-    const thrust = Math.sin(melee * Math.PI),
-      toss = Math.sin(grenade * Math.PI);
-    const breath = Math.sin(time * 1.61) * 0.0017 * hip;
+    const thrust = ease(1 - melee, 0, 0.176) - ease(1 - melee, 0.225, 0.94),
+      toss = motion ? 0 : Math.sin(grenade * Math.PI);
+    const breath = Math.sin(time * 1.61) * 0.0017 * hip * shake;
     const x = pistol ? 0.121 : 0.169,
       y = pistol ? -0.162 : i === 3 ? -0.221 : -0.194;
     this.root.position.set(
       x * hip +
         Math.sin(gait) * 0.009 * bob -
-        this.swayX * hip +
+        this.swayX * hip * shake +
         tilt * (pistol ? 0.009 : 0.022) +
         lower * 0.035,
       lerp(y, -pose.sight, ads) +
         Math.cos(gait * 2) * 0.006 * bob +
         breath -
         this.kick * 0.018 -
-        sprint * 0.09 +
+        sprint * 0.073 +
         tilt * (pistol ? 0.161 : 0.151) -
         lower * 0.38 -
-        land * 0.017 -
+        land * 0.027 * shake * hip -
         toss * 0.35,
       -pose.depth +
         (pistol ? -0.033 : i === 2 ? -0.056 : 0.055) * ads +
@@ -387,31 +414,33 @@ export class WeaponView {
     this.root.rotation.set(
       hip * 0.046 +
         this.kick * 0.58 -
-        sprint * 0.29 +
+        sprint * 0.24 +
         tilt * 0.224 +
         pull * 0.036 +
-        thrust * 0.47 -
-        lower * 0.37,
-      hip * (0.109 + this.swayX * 1.35) +
-        thrust * 0.58 +
+        thrust * 0.28 -
+        lower * 0.37 -
+        land * 0.052 * shake * hip,
+      hip * (0.109 + this.swayX * 1.35 * shake) +
+        thrust * 0.65 +
         tilt * (pistol ? 0.54 : 0.42) +
-        sprint * 0.48 +
+        sprint * 0.41 +
         lower * 0.25,
-      hip * (0.018 + Math.sin(gait) * 0.011 * bob + this.swayY) -
+      hip * (0.018 + Math.sin(gait) * 0.011 * bob + this.swayY * shake) -
         tilt * 0.74 -
         pull * 0.092 +
-        sprint * 0.21 -
+        sprint * 0.25 +
+        thrust * 0.37 -
         toss * 0.5 -
         lower * 0.32,
     );
-    const fold = Math.max(vault, rescue);
-    this.root.position.y -= fold * 0.16 + slide * 0.019;
+    const fold = motion ? 0 : Math.max(vault, rescue);
+    this.root.position.y -= fold * 0.16 + slide * 0.019 * hip;
     this.root.position.x += lean * 0.022 * hip;
     this.root.rotation.x -= fold * 0.39;
-    this.root.rotation.z += fold * 0.91 - slide * 0.37 + lean * 0.087 * hip;
-    if (prone && speed > 0.3) {
-      this.root.rotation.z += Math.sin(gait) * 0.09 * hip;
-      this.root.position.z += Math.sin(gait) * 0.021 * hip;
+    this.root.rotation.z += fold * 0.91 + (lean * 0.087 - slide * 0.37) * hip;
+    if (prone && speed > 0.3 && !motion?.dive) {
+      this.root.rotation.z += Math.sin(gait) * 0.09 * hip * shake;
+      this.root.position.z += Math.sin(gait) * 0.021 * hip * shake;
     }
     // Inspection is entirely local to the foreground scene. It never rotates
     // the world camera and an action returns to the normal pose immediately.
@@ -449,8 +478,21 @@ export class WeaponView {
     );
     this.left.position.z -= fold * 0.125;
     this.left.position.x -= fold * 0.082;
-    this.left.rotation.z = 0.25 * reach - 0.35 * fold;
+    this.left.rotation.set(0, 0, 0.25 * reach - 0.35 * fold);
     this.right.position.set(0, pistol ? 0.008 : 0, pistol ? -0.062 : 0);
+    if (alive && motion)
+      this.arms.apply(
+        dt,
+        motion,
+        shake,
+        pistol ? 0.79 : i === 3 || i === 5 ? 1.15 : 1,
+      );
+    else this.arms.reset();
+    if (returning) {
+      this.root.position.y -= returning * 0.46;
+      this.root.rotation.x -= returning * 0.43;
+      this.root.rotation.z += returning * 0.23;
+    }
     if (m.mag) {
       m.mag.position.y = m.magY - pull * 0.204;
       m.mag.rotation.z = pull * 0.076;
@@ -480,7 +522,7 @@ export class WeaponView {
     }
   }
   render(renderer) {
-    if (!this.root.visible) return;
+    if (!this.root.visible && !this.canopy.group.visible) return;
     renderer.autoClear = false;
     renderer.clearDepth();
     renderer.render(this.scene, this.camera);

@@ -1,5 +1,5 @@
-import { relay, utilities, wires } from "./outpost.js?rev=20261213-r6";
-import { place, half } from "./scenery.js?rev=20261213-r6";
+import { relay, utilities, wires } from "./outpost.js?rev=20261216-r7";
+import { place, half } from "./scenery.js?rev=20261216-r7";
 
 export function breakwater(kit) {
   const {

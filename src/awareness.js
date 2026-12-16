@@ -5,11 +5,11 @@ import {
   lineOfSight,
   local,
   surfaceHeight,
-} from "./core.js?rev=20261213-r6";
-import { canEngage, heavyHull, hullCenter } from "./armor.js?rev=20261213-r6";
-import { DIFFICULTIES } from "./config.js?rev=20261213-r6";
-import { carries } from "./modes.js?rev=20261213-r6";
-import { notices, shareContact } from "./steering.js?rev=20261213-r6";
+} from "./core.js?rev=20261216-r7";
+import { canEngage, heavyHull, hullCenter } from "./armor.js?rev=20261216-r7";
+import { DIFFICULTIES } from "./config.js?rev=20261216-r7";
+import { carries } from "./modes.js?rev=20261216-r7";
+import { notices, shareContact } from "./steering.js?rev=20261216-r7";
 
 export function sightPoint(g, u) {
   if (u.chassis) return hullCenter(u);

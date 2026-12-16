@@ -437,7 +437,7 @@ test("more flags drain tickets; skirmish uses the selected roster target", () =>
   }
 });
 
-test("eleven player bays plus four shuttles and four combat vehicles on full conquest; compact substitutes compatible chassis", () => {
+test("thirteen player bays plus four shuttles and four combat vehicles on full conquest; compact substitutes compatible chassis", () => {
   const { fleet } = operation().world;
   const available = () => fleet.filter((v) => v.enabled);
   assert.deepEqual(
@@ -447,10 +447,10 @@ test("eleven player bays plus four shuttles and four combat vehicles on full con
       .sort(),
     Object.keys(FLEET).sort(),
   );
-  assert.equal(available().length, 19);
-  assert.equal(new Set(available().map((v) => [v.x, v.z].join())).size, 19);
+  assert.equal(available().length, 21);
+  assert.equal(new Set(available().map((v) => [v.x, v.z].join())).size, 21);
   positionFleet(fleet, 16, "training", "ray");
-  assert.equal(available().length, 12);
+  assert.equal(available().length, 14);
   assert.deepEqual(
     available()
       .filter((v) => v.dummy)

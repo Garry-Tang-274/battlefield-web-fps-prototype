@@ -1,14 +1,17 @@
 // Match-scale decisions. A four-member squad has a route, an assignment
 // and a short-lived shared sighting; no world-wide target is broadcast.
-import { clamp, distance } from "./core.js?rev=20261213-r6";
-import { carries, home } from "./modes.js?rev=20261213-r6";
-import { STRIP } from "./theatre.js?rev=20261213-r6";
+import { clamp, distance } from "./core.js?rev=20261216-r7";
+import { carries, home } from "./modes.js?rev=20261216-r7";
+import { STRIP } from "./theatre.js?rev=20261216-r7";
+import { escortPost, escortGoal } from "./escort.js?rev=20261216-r7";
+import { salvageGoal } from "./salvage.js?rev=20261216-r7";
 
 const axes = [-1, 0, 1];
 export const laneOf = (q) => (Math.abs(q.x) < 100 ? 0 : Math.sign(q.x));
 export const linePoint = (g, lane, band = g.stage) =>
   g.world.points.find((q) => q.band === band && laneOf(q) === lane);
 export function laneObjective(g) {
+  if (g.escort) return escortPost(g, g.axis);
   if (g.front) return linePoint(g, g.axis);
   return g.mode === "conquest" ? g.columns?.groups[0].post : null;
 }
@@ -22,15 +25,15 @@ export function crewFocus(g) {
 }
 export function commandPoint(g) {
   const v = g.player.ride;
-  return v?.crewSeat ? v.orbit : g.order;
+  return v?.crewSeat ? v.orbit : g.order?.kind === "follow" ? null : g.order;
 }
 const section = (g, lane, team) => {
   const strip = g.world.points.filter((q) => laneOf(q) === lane);
   if (team < 0) strip.reverse();
   return strip;
 };
-function split(g, team, flank) {
-  const order = [0, -1, 1, flank, 0, -flank, 0, -flank];
+function split(g, team, reserves) {
+  const order = [0, -1, 1, ...reserves];
   if (team === 1 && g.axis) {
     const i = order.indexOf(g.axis);
     [order[0], order[i]] = [order[i], order[0]];
@@ -51,9 +54,19 @@ function split(g, team, flank) {
 export function formSquads(g, rng = Math.random) {
   g.columns = null;
   if (g.teamSize <= 6 || !g.bots.length) return;
-  const flank = rng() < 0.5 ? -1 : 1;
-  const blue = split(g, 1, flank),
-    red = split(g, -1, -flank);
+  // With a moving objective, mirrored reserves virtually guarantee a trade
+  // on the wings. Pick each side's rotation independently; every island
+  // still gets a full squad before any receives its second or third.
+  const rotation = () => {
+    const first = Math.floor(rng() * 3);
+    const next = rng() < 0.5 ? 1 : 2;
+    return Array.from({ length: 5 }, (_, i) => axes[(first + i * next) % 3]);
+  };
+  const flank = g.escort ? 0 : rng() < 0.5 ? -1 : 1;
+  const reserve = (side) =>
+    g.escort ? rotation() : [side, 0, -side, 0, -side];
+  const blue = split(g, 1, reserve(flank)),
+    red = split(g, -1, reserve(-flank));
   g.columns = {
     groups: [...blue, ...red],
     next: 0,
@@ -123,9 +136,14 @@ export function frontPost(g, team, lane) {
 }
 
 export function openingPost(g, team, lane) {
+  if (g.escort) {
+    const q = escortPost(g, lane);
+    return { x: q.x, z: q.z + team * 51 };
+  }
   if (g.front) return frontPost(g, team, lane);
   if (g.mode === "signal") return { x: lane * 40, z: team * 72 };
-  if (g.mode === "skirmish") return { x: lane * STRIP, z: team * 56 };
+  if (g.mode === "skirmish" || g.salvage)
+    return { x: lane * STRIP, z: team * 56 };
   const q = mainPost(g, team, lane);
   const anchor = section(g, lane, team)
     .filter((p) => p.owner === team && !p.contested && (p.z - q.z) * team > 0)
@@ -147,7 +165,8 @@ export function billet(g, b, initial) {
   const paused = initial && g.front && facing < 0;
   const shift = spread[rank] ?? (rank % 2 ? -32 : 32);
   let x = base.x + shift + step * 4.7;
-  if (b.lane && !g.signal) x = b.lane * clamp(Math.abs(x), 176, 243);
+  if (b.lane && !g.signal && !g.escort)
+    x = b.lane * clamp(Math.abs(x), 176, 243);
   if (g.signal) x = base.x + shift * 0.55 + step * 5;
   const depth = paused ? -26 + rank * 9 : rank * 9 + (initial ? -5 : 1);
   const z = base.z + facing * (depth + (b.slot % 2 === 0 ? -4 : 3));
@@ -159,11 +178,22 @@ export function billet(g, b, initial) {
 function reinforce(g, groups) {
   const team = groups[0].team;
   const target = (lane) =>
-    g.front ? linePoint(g, lane) : mainPost(g, team, lane);
+    g.escort
+      ? g.escort.lanes[lane + 1]
+      : g.front
+        ? linePoint(g, lane)
+        : mainPost(g, team, lane);
   const load = axes.map((lane) => groups.filter((s) => s.lane === lane).length);
   const weight = axes.map((lane) => {
     const q = target(lane);
     const deficit = (q.red - q.blue) * team;
+    if (g.escort) {
+      if (q.locked) return -Infinity;
+      // Commit a reserve when a drone is slipping away, not for a
+      // one-frame dip in occupancy. A docked route is never a destination.
+      const lost = -q.progress * team;
+      return 3 * lost + clamp(deficit * 0.46, -1, 2) - load[lane + 1] * 0.65;
+    }
     return (
       (q.owner === team ? (q.contested ? 3 : 0) : 2.5) +
       clamp(deficit * 0.47, -1.6, 2.5) -
@@ -179,7 +209,7 @@ function reinforce(g, groups) {
       s.id === 0 ||
       s.lane === dest ||
       load[s.lane + 1] < 2 ||
-      g.time - s.changed < 48 ||
+      g.time - s.changed < (g.escort && !s.changed ? 18 : 48) ||
       (team === 1 && g.columns.relief?.squad === s.id)
     )
       continue;
@@ -199,6 +229,15 @@ function chooseAssignment(g, s) {
   if (team === 1 && g.columns.relief?.squad === s.id) {
     s.task = "relief";
     return g.columns.relief.post;
+  }
+  if (g.escort) {
+    const q = escortPost(g, lane, rank);
+    s.task = q.owner === team ? "escort" : "intercept";
+    return q;
+  }
+  if (g.salvage) {
+    s.task = "recover";
+    return null;
   }
   if (g.signal) {
     s.task = g.signal.side === team ? "escort" : "recover";
@@ -258,16 +297,40 @@ export function planColumns(g, force = false) {
     for (const s of staff.groups) s.contact = null;
     force = true;
   }
-  if (staff.relief && g.time >= staff.relief.until) {
+  if (
+    staff.relief &&
+    (g.time >= staff.relief.until || staff.relief.post.locked)
+  ) {
     staff.relief = null;
     force = true;
   }
   if (!force && g.time < staff.next) return;
   if (g.front && g.stage > 0) updateFront(g);
-  staff.next = g.time + 1.38;
+  staff.next = g.time + (g.escort ? 0.8 : 1.38);
+  if (g.escort) {
+    const open = g.escort.lanes.filter((q) => !q.locked);
+    // Re-task, don't redeploy. First squad follows the player's new line.
+    if (open.length) {
+      if (g.escort.lanes[g.axis + 1].locked) g.axis = open[0].lane;
+      for (const s of staff.groups) {
+        if (!g.escort.lanes[s.lane + 1].locked) continue;
+        s.lane =
+          s.team === 1 && !s.id
+            ? g.axis
+            : open[(s.id + Number(s.team < 0)) % open.length].lane;
+        s.contact = null;
+        s.changed = g.time;
+        staff.shifts++;
+      }
+    }
+  }
   for (const team of [1, -1]) {
     const groups = staff.groups.filter((s) => s.team === team);
-    if ((g.mode === "conquest" || g.front) && g.time >= staff.turn && !force)
+    if (
+      (g.mode === "conquest" || g.front || (g.escort && !g.escort.sprint)) &&
+      g.time >= staff.turn &&
+      !force
+    )
       reinforce(g, groups);
     for (const lane of axes) {
       let rank = 0;
@@ -400,6 +463,8 @@ function districtGoal(g, b) {
 }
 
 export function columnGoal(g, b) {
+  if (g.escort) return escortGoal(g, b);
+  if (g.salvage) return salvageGoal(g, b);
   if (g.signal) return caseGoal(g, b);
   if (g.mode === "skirmish") return patrolGoal(g, b);
   return districtGoal(g, b);
@@ -448,8 +513,13 @@ function updateFront(g) {
 }
 
 export const canDirect = (g) =>
-  !!(g.columns && (g.front || g.mode === "conquest") && g.stage < 3);
+  !!(
+    g.columns &&
+    (g.front || g.escort || g.mode === "conquest") &&
+    g.stage < 3
+  );
 export function supportPost(g, lane) {
+  if (g.escort) return g.escort.lanes[lane + 1];
   return g.front ? linePoint(g, lane) : mainPost(g, 1, lane);
 }
 
@@ -460,6 +530,7 @@ export function directRelief(g, lane) {
   const staff = g.columns;
   if (staff.relief && g.time < staff.relief.readyAt) return null;
   const post = supportPost(g, lane);
+  if (post.locked) return null;
   const groups = staff.groups.filter((s) => s.team === 1);
   const spare = groups.filter((s) => s.id !== 0 && s.rank > 0);
   const nearest = spare.find((s) => s.lane === lane);

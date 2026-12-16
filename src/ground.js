@@ -1,6 +1,6 @@
-import { highway } from "./theatre.js?rev=20261213-r6";
-import { maps, canvasMap, srgb } from "./art.js?rev=20261213-r6";
-import { rng, clamp, lerp, terrainHeight } from "./core.js?rev=20261213-r6";
+import { highway } from "./theatre.js?rev=20261216-r7";
+import { maps, canvasMap, srgb } from "./art.js?rev=20261216-r7";
+import { rng, clamp, lerp, terrainHeight } from "./core.js?rev=20261216-r7";
 const T = window.THREE;
 const W = 704,
   D = 704;
@@ -313,21 +313,60 @@ const colour = `
   diffuseColor.a=1.-wet*paving;
 `;
 
-export function makeGround(scene, boxes, rain, clock) {
-  const g = new T.PlaneGeometry(W, D, 352, 352);
+// All theatres share the same coastline, but not their contact shadows.
+// Keep the 2 m grid on slopes. Flat blocks can use a fan, retaining every
+// edge vertex so adjoining slopes have neither cracks nor T-junctions.
+function islandMesh() {
+  const n = W / 2,
+    stride = n + 1,
+    block = 8;
+  const g = new T.PlaneGeometry(W, D, n, n);
   g.rotateX(-Math.PI / 2);
   const pos = g.attributes.position;
   for (let i = 0; i < pos.count; i++)
     pos.setY(i, terrainHeight(pos.getX(i), pos.getZ(i)));
   g.computeVertexNormals();
+  const indices = [],
+    normal = g.attributes.normal;
+  function flat(origin) {
+    const h = pos.getY(origin);
+    for (let row = 0; row <= block; row++)
+      for (let col = 0; col <= block; col++) {
+        const i = origin + row * stride + col;
+        if (pos.getY(i) !== h || normal.getY(i) !== 1) return false;
+      }
+    return true;
+  }
+  for (let row = 0; row < n; row += block)
+    for (let col = 0; col < n; col += block) {
+      const origin = row * stride + col;
+      if (!flat(origin)) {
+        for (let k = 0; k < block; k++) {
+          const start = ((row + k) * n + col) * 6;
+          indices.push(...g.index.array.subarray(start, start + block * 6));
+        }
+        continue;
+      }
+      const middle = origin + (stride + 1) * (block / 2);
+      let p = origin;
+      for (const step of [stride, 1, -stride, -1])
+        for (let k = 0; k < block; k++, p += step)
+          indices.push(middle, p, p + step);
+    }
+  g.setIndex(indices);
+  return g;
+}
+let terrain, wear, vegetation;
+export function makeGround(scene, boxes, rain, clock) {
+  const g = (terrain ??= islandMesh());
   const mat = new T.MeshStandardMaterial({
     map: maps.get("runway"),
     normalMap: maps.get("runway-nr"),
     roughness: 1,
     envMapIntensity: 0.76,
   });
-  const weathering = roadWear(),
-    biome = blendField(),
+  const weathering = (wear ??= roadWear()),
+    biome = (vegetation ??= blendField()),
     occlusion = contacts(boxes);
   mat.onBeforeCompile = (s) => {
     Object.assign(s.uniforms, {
@@ -354,9 +393,9 @@ export function makeGround(scene, boxes, rain, clock) {
           "#include <normal_fragment_maps>",
           `
         vec2 xy=(nr.rg*2.-1.)*mix(.94,.056,wet);
-        if(rain>.5 && wet>.15){
+        if(rain>0. && wet>.15){
           float reach=1.-smoothstep(6.,19.,length(vViewPosition));
-          xy+=reach*wet*(ripples(p*2.7)+ripples(p*3.756+vec2(15.12)))*.15;
+          xy+=rain*reach*wet*(ripples(p*2.7)+ripples(p*3.756+vec2(15.12)))*.15;
         }
         normal=perturbNormal2Arb(-vViewPosition,normal,vec3(xy,sqrt(max(.01,1.-dot(xy,xy)))),faceDirection);
       `,

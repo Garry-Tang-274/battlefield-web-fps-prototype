@@ -1,3 +1,5 @@
+import { lineOfSight, rng } from "./core.js?rev=20261216-r7";
+
 // Distinct fundamentals and harmonics share one smoothly automated graph.
 // Pitch of the tread links follows distance travelled, not motor throttle.
 export const hornHz = {
@@ -12,6 +14,8 @@ export const hornHz = {
   orca: 139,
   kite: 742,
   peregrine: 856,
+  bastion: 124,
+  marlin: 389,
 };
 
 export function motorVoice(j) {
@@ -20,6 +24,37 @@ export function motorVoice(j) {
   const { air, tilt, tracked, amphibious, bike, combat } = j.chassis;
   const rpm = j.rpm,
     brake = j.braking ? Math.min(1, speed * 0.24) : 0;
+  if (j.chassis.walker) {
+    // The pump follows sideways steps as well as forward motion. When
+    // planted, the frame settles and the holding servos rise in pitch.
+    const pace = Math.hypot(speed, j.drift),
+      anchor = j.brace;
+    return {
+      body: 32 + pace * 1.86 - 8 * anchor,
+      cutoff: 124 + pace * 13,
+      level: 0.057 + rpm * 0.023,
+      whine: 149 + pace * 9.4 + anchor * 241,
+      tone: 0.01 + anchor * 0.009,
+      filter: 450 + pace * 64,
+      wind: 0.018 + pace * 0.008,
+      beat: 2 + pace * 0.67,
+      pulse: Math.min(0.071, pace * 0.009),
+    };
+  }
+  if (j.chassis.foil) {
+    const lift = j.foil;
+    return {
+      body: 39 + rpm * 33 + speed * 1.35,
+      cutoff: 210 + speed * 4.1,
+      level: 0.028 + rpm * 0.03,
+      whine: 165 + 156 * rpm + speed * 6.2 + 206 * lift,
+      tone: 0.007 + 0.009 * rpm + lift * 0.003,
+      filter: 520 + speed * 27 + lift * 820,
+      wind: 0.023 + speed * (j.afloat ? 0.005 : 0.0027) + 0.037 * lift,
+      beat: 10 + 33 * rpm,
+      pulse: 0.014 + lift * 0.025,
+    };
+  }
   if (j.chassis.jet) {
     const flow = speed / j.chassis.top;
     return {
@@ -29,7 +64,7 @@ export function motorVoice(j) {
       whine: 270 + rpm * 810 + flow * 180,
       tone: 0.006 + 0.008 * rpm,
       filter: 320 + rpm * 730 + flow * 1300,
-      wind: 0.045 + 0.125 * rpm + 0.19 * flow,
+      wind: 0.045 + 0.102 * rpm + 0.156 * flow,
       beat: 0,
       pulse: 0,
     };
@@ -44,9 +79,9 @@ export function motorVoice(j) {
         whine: 164 + 562 * rpm + 27 * load,
         tone: 0.014 * thrust,
         filter: 240 + rpm * 441 + speed * 7,
-        wind: 0.162 * thrust + speed * 0.003,
+        wind: 0.135 * thrust + speed * 0.0028,
         beat: 3 + rpm * 19,
-        pulse: 0.148 * thrust,
+        pulse: 0.109 * thrust,
       };
     return {
       body: 24 + (tilt ? 43 : 56) * rpm,
@@ -55,9 +90,9 @@ export function motorVoice(j) {
       whine: 137 + (tilt ? 391 : 510) * rpm + 198 * j.cruise,
       tone: 0.012 * thrust,
       filter: 120 + rpm * 391 + 560 * j.cruise,
-      wind: 0.203 * thrust + 0.056 * j.cruise,
+      wind: 0.172 * thrust + 0.056 * j.cruise,
       beat: 2 + rpm * (tilt ? 16 : 11),
-      pulse: (0.17 - 0.09 * j.cruise) * thrust,
+      pulse: (0.129 - 0.071 * j.cruise) * thrust,
     };
   }
   if (amphibious)
@@ -157,10 +192,11 @@ function diesel(ctx) {
 function turbine(ctx) {
   const buffer = ctx.createBuffer(1, 24000, 24000);
   const row = buffer.getChannelData(0);
+  const random = rng(8463);
   let rumble = 0;
   for (let n = 0; n < row.length; n++) {
     const t = (2 * Math.PI * n) / row.length;
-    rumble = rumble * 0.89 + 0.1 * (Math.random() - 0.5);
+    rumble = rumble * 0.89 + 0.1 * (random() - 0.5);
     const fade = Math.min(1, n / 120, (row.length - n) / 120);
     row[n] =
       fade * rumble +
@@ -170,25 +206,114 @@ function turbine(ctx) {
   return buffer;
 }
 
-function distant(ctx, master, buffer) {
+// Two staggered chains share a loop. Baked contacts avoid a new sound
+// source for each link, even when the driver pivots at full speed.
+function trackBed(ctx) {
+  const length = 24000,
+    buffer = ctx.createBuffer(2, length, length);
+  const random = rng(621);
+  for (let i = 0; i < 2; i++) {
+    const row = buffer.getChannelData(i);
+    for (let n = 0; n < 18; n++) {
+      const start = Math.floor((length * (n + i * 0.33)) / 18);
+      const gain = 0.63 + random() * 0.37;
+      const pitch = 323 + random() * 60;
+      let body = 0;
+      for (let k = 0; k < 1320; k++) {
+        const t = k / length;
+        body += (random() - 0.5 - body) * 0.42;
+        row[(start + k) % length] +=
+          gain *
+          Math.min(k / 16, 1) *
+          Math.exp(-t * 112) *
+          (1.35 * body +
+            0.23 * Math.sin(2 * Math.PI * t * pitch) +
+            0.11 * Math.sin(2 * Math.PI * t * 893));
+      }
+    }
+  }
+  return buffer;
+}
+
+// One additional texture while driving, never a second fleet of idle
+// sources. Crossfade out on dismount; a fresh seat shares the same motor.
+export function runningGear(ctx, master, rotors) {
+  const beds = { air: rotors, road: diesel(ctx), track: trackBed(ctx) };
+  let playing;
+  return (ride, enclosed = false) => {
+    const now = ctx.currentTime,
+      c = ride?.chassis;
+    const bed = c?.rotor
+      ? "air"
+      : c?.tracked
+        ? "track"
+        : c && ["atlas", "scout", "swift"].includes(ride.id)
+          ? "road"
+          : null;
+    if (playing && playing.bed !== bed) {
+      playing.level.setTargetAtTime(0, now, 0.057);
+      playing.source.stop(now + 0.31);
+      playing = null;
+    }
+    if (!bed) return;
+    if (!playing) {
+      const source = ctx.createBufferSource(),
+        fader = ctx.createGain();
+      source.buffer = beds[bed];
+      source.loop = true;
+      fader.gain.value = 0;
+      source.connect(fader);
+      fader.connect(master);
+      source.onended = () => {
+        source.disconnect();
+        fader.disconnect();
+      };
+      source.start();
+      playing = { source, level: fader.gain, bed };
+    }
+    const pace = Math.max(Math.abs(ride.speed), Math.abs(ride.steering) * 2.7);
+    const rpm = ride.rpm;
+    let rate, level;
+    if (bed === "track") {
+      rate = (c.combat ? 0.41 : 0.52) + pace * 0.092;
+      level = Math.min(c.combat ? 0.31 : 0.23, pace * 0.062);
+    } else if (bed === "air") {
+      rate = 0.25 + rpm * (c.combat ? 1 : c.tilt ? 0.65 : 0.82);
+      level = rpm * (c.combat ? 0.2 : 0.155) * (enclosed ? 0.65 : 1);
+    } else {
+      rate = (c.bike ? 1.66 : 0.8) + rpm * (c.bike ? 2.6 : 0.63);
+      level = (c.bike ? 0.048 : 0.107) * (0.48 + rpm);
+    }
+    playing.source.playbackRate.setTargetAtTime(rate, now, 0.09);
+    playing.level.setTargetAtTime(level, now, 0.06);
+  };
+}
+
+export function spatialLoop(ctx, master, buffer, speed = 1) {
   const source = ctx.createBufferSource(),
     amp = ctx.createGain(),
     pan = ctx.createStereoPanner();
   source.buffer = buffer;
   source.loop = true;
+  source.playbackRate.value = speed;
   amp.gain.value = 0;
   source.connect(amp);
   amp.connect(pan);
   pan.connect(master);
+  source.onended = () => {
+    source.disconnect();
+    amp.disconnect();
+    pan.disconnect();
+  };
   source.start();
-  return { rate: source.playbackRate, level: amp.gain, pan: pan.pan };
+  return { source, rate: source.playbackRate, level: amp.gain, pan: pan.pan };
 }
 
 export function trafficMixer(ctx, master, rotors) {
   const voices = [],
     road = diesel(ctx);
   let previous = -1;
-  return (fleet, listener, indoors) => {
+  return (fleet, listener, indoors, walls) => {
     const t = ctx.currentTime;
     if (t - previous < 0.045) return;
     previous = t;
@@ -207,7 +332,7 @@ export function trafficMixer(ctx, master, rotors) {
         d = Math.hypot(dx, j.y + 1 - y, dz);
       if (d > (j.chassis.combat ? 132 : 105)) continue;
       const air = j.chassis.air;
-      const voice = (voices[i] ??= distant(
+      const voice = (voices[i] ??= spatialLoop(
         ctx,
         master,
         j.chassis.jet ? turbine(ctx) : air ? rotors : road,
@@ -228,8 +353,17 @@ export function trafficMixer(ctx, master, rotors) {
       );
       const pan = (dx * Math.cos(yaw) - dz * Math.sin(yaw)) / Math.max(3, d);
       voice.pan.setTargetAtTime(pan, t, 0.057);
+      if (d < 54 && walls?.length && t >= (voice.nextCheck ?? 0)) {
+        voice.nextCheck = t + 0.16;
+        voice.blocked = !lineOfSight(
+          listener,
+          { x: j.x, y: j.y + 1, z: j.z },
+          walls,
+        );
+      }
+      const shade = walls?.length && d < 54 && voice.blocked ? 0.48 : 1;
       const level =
-        ((air ? 0.34 : 0.186) * (indoors ? 0.48 : 1)) /
+        (shade * (air ? 0.34 : 0.186) * (indoors ? 0.48 : 1)) /
         (1 + (d / (air ? 31 : 19)) ** 2);
       // Release automatically when a match ends or this vehicle disappears.
       voice.level.cancelScheduledValues(t);

@@ -11,6 +11,10 @@
 
 Browser libraries ship with the repository. The separate offline modelling tools pin their dependencies in [tools/art/package-lock.json](tools/art/package-lock.json).
 
+本地 `vendor/three.min.js` 在原 r128 上加入两处可选的 `debug.deferLink` 回调：预热阶段延后检查程序链接结果和查询 uniform。未安装回调时保留原来的同步路径。上游许可和署名保留。
+
+The bundled `vendor/three.min.js` modifies r128 with two optional `debug.deferLink` hooks. They defer program link checks and uniform lookup during warm-up. Without the hooks the original synchronous path runs. The upstream notice and licence are retained.
+
 ## Poly Haven · CC0
 
 以下三维扫描、材质与天空照片来自 [Poly Haven](https://polyhaven.com/license)，素材按 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) 提供。作者列按素材页列出；内部文件名仅表示游戏中的用途。
@@ -63,8 +67,8 @@ The following models, surfaces and sky photographs are [Poly Haven assets](https
 
 ## 项目原创 / Original work
 
-角色、手套与手表、六套手持装备、十一款可驾驶载具、铁路车辆、运输机和货轮的建模源码见 [tools/art](tools/art/)。建筑、海岛、棕榈、降落伞、植被摆动、界面和 Web Audio 声音由本项目实现。模型表面使用上表所列材质及程序化纹理。
+角色、手套与手表、六套手持装备、十三款可驾驶载具、铁路车辆、运输机和货轮的建模源码见 [tools/art](tools/art/)。电站与闸门、护送航标、黑匣、支援站、海岛、棕榈、降落伞、植被摆动、界面和 Web Audio 声音由本项目实现。模型表面使用上表所列材质及程序化纹理。
 
-The [modelling sources](tools/art/) cover the characters, gloves and watch, six hand-held props, eleven playable vehicles, rolling stock, supply aircraft and coaster. The game generates the architecture, island terrain, palms, parachute, vegetation motion, interface and Web Audio soundscape. Model finishes combine the credited materials above with procedural textures.
+The [modelling sources](tools/art/) cover the characters, gloves and watch, six hand-held props, thirteen playable vehicles, rolling stock, supply aircraft and coaster. The game generates the plant and gates, escort drones, cases, field stations, island terrain, palms, parachute, vegetation motion, interface and Web Audio soundscape. Model finishes combine the credited materials above with procedural textures.
 
 原创配乐与编曲 / Original score and arrangement: [Northbound · 北行](tools/music/).

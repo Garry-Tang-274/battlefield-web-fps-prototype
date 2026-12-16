@@ -1,6 +1,6 @@
-import { BUILD } from "./config.js?rev=20261213-r6";
-import { rng } from "./core.js?rev=20261213-r6";
-import { FLEET } from "./vehicles.js?rev=20261213-r6";
+import { BUILD } from "./config.js?rev=20261216-r7";
+import { rng } from "./core.js?rev=20261216-r7";
+import { FLEET } from "./vehicles.js?rev=20261216-r7";
 
 const T = globalThis.THREE;
 export const loadout = ["ar", "vx", "m12", "s82", "p17"];
@@ -273,7 +273,7 @@ export function applyFinish(mat, key, strength, pattern) {
            #include <color_fragment>
            vec3 marks=texture2D(abrasion,vUv*.81).rgb;
            vec3 beads=vec3(.5,.5,0.);
-           if(rainfall>.0)beads=texture2D(drops,vUv*.719).rgb;
+           if(rainfall>.0){beads=texture2D(drops,vUv*.719).rgb;beads.b*=rainfall;}
            diffuseColor.rgb*=1.-rainfall*(.234-scuff*.124);
            float grime=texture2D(map,vUv*.21+vec2(.43,.731)).g;
            diffuseColor.rgb*=clamp(.24+grime*.94,.52,1.33)*(.72+.52*marks.r);

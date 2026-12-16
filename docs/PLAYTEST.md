@@ -1,5 +1,41 @@
 # 验证记录 / Playtest record
 
+## v0.6.0 · 逆潮行动 / Countercurrent
+
+`20261216-r7` · Windows · Chrome 160.0.8195.19（无头 / headless）· ANGLE / Direct3D 11 · RTX 5070 Ti Laptop
+
+### 从菜单打到结算 / From menu to debrief
+
+以下用自动化键鼠操作普通游戏页面，选择窗口模式。未重新测试实体鼠标锁定。原始输入处理见 v0.2。
+
+These runs used automated keyboard and mouse input on the normal game page in windowed mode. Physical pointer capture was not retested. See v0.2 for the earlier raw-input check.
+
+- **潮门电站 · 32 对 32 护送。** 动态天气，带 31 名友军对阵 32 名敌方 AI。实走滑铲、部署医疗站、加入队友、护送、阵亡和重新部署。70.8 秒时以 1∶2 结束，记录 1 次击杀、1 次协助、60 支援分。回看事件后再开局，分数与击杀归零。
+- **Floodgate · 32v32 Escort.** Played with dynamic weather, 31 AI allies and 32 opponents. Slid, placed an aid station, joined a squadmate, escorted a drone and redeployed. The round ended 1–2 at 70.8 s with one elimination, one assist and 60 support points. Reviewed events, then restarted with score and kills reset.
+- **配乐。** 该局首次采样在 1.7 秒，配乐静默。29.7 秒起势，35.4 秒回到静默，66 秒出现危局提示，70.8 秒切至结算乐句。新局恢复静默。
+- **Music.** In that match, the first sample at 1.7 s was silent. A surge cue appeared at 29.7 s, silence at 35.4 s, danger at 66 s and the loss cue at 70.8 s. The next match began without music.
+- **伞降与动作。** 开局两名队员随行。侧移、刹车、俯冲、暂停与恢复改变或保持相应状态。空中按换装、换弹、瞄准和支援键，落地后未误执行。另在全域靶场持续按 W，一次预测与触地位置的水平误差为 0.17 米。地面测试冲刺飞扑、卧倒、起身、换装与部署支援站。
+- **Drop and movement.** Two squadmates joined the opening glide. Checked banking, braking, diving, pause and resume. Attempts to change gear, reload, aim or deploy a station in the air did not carry over to touchdown. A constant-W glide in Full Free Range landed 0.17 m from its forecast in one run. Also tested sprint dive, prone, standing, switching gear and station placement.
+- **鱼鹰接驳。** 停机下客再召回，升至约 35 米后按两次 Z，暂停再继续。两名乘员先后开伞，均落地后为 120 支援分。自动降落并召回，两名队员从约 55 米外跑回后舱；驾驶员离机后两人下客。全程 63 名 AI，两人均为本局第一条生命。
+- **Osprey airlift.** Unloaded and recalled on the ground, climbed to about 35 m, pressed Z twice and paused mid-release. Two staggered jumps paid 120 support points once both landed. After auto-landing the same pair ran back from about 55 m away. Both disembarked when the pilot left. The roster stayed at 63 bots and both riders remained on their first life.
+- **驾驶。** 磐蟹横移、锚定、环震和切换座舱；旗鱼起翼、合潮和切换驾驶视角。对每种车型检查跟拍环绕、缩放、复位、原视角恢复和暂停。跟拍时点击没有增加个人出手计数。
+- **Driving.** Tested Bastion strafe, brace, Ringquake and cockpit switch; Marlin lift, Pincer and helm view. On all 13 vehicles, exercised orbit, zoom, reset, return and pause. Clicking in orbit did not increase the personal shot count.
+
+### 本地预设和加速模拟 / Local fixtures and accelerated simulation
+
+- 三张地图、三路、五个分路模式（推进攻防分测），共 54 个 32 对 32 开局。以 1/60 秒步长观察 108 名随行队员，全部落地，空中单步位移均未超过 0.18 米。另用固定起点和按键跟随私人路线，25.1 秒经西桥抵达供能站。
+- Tested 54 openings in 32v32 across three maps, three lanes and five lane modes, covering both sides of Breakthrough. All 108 accompanying bots landed. No airborne step exceeded 0.18 m at a 1/60 s test step. In a separate fixed-start input run, the foot route reached the relay via the west bridge in 25.1 s.
+- 以相同的 12 组随机种子比较 32 对 32 护送，玩家不移动。边路和中路单向距离从 64 / 74 米调整至 72 / 78 米后，60 秒内结束的对局从 3 场降至 1 场。调整后 12 场均送达结算，8 场进入 1∶1；最短 39 秒，中位数 135.5 秒。这不是玩家局时长预测。
+- Compared the same 12 seeds with an idle player in 32v32 Escort. Increasing flank/centre distances from 64/74 m to 72/78 m reduced sub-minute matches from three to one. All 12 retests ended by delivery; eight reached 1–1. Minimum 39 s, median 135.5 s. These times describe the simulation, not expected player matches.
+- 预设战局覆盖六种团队模式的回放、事件定位、倍率与局部跟随。另测地图选点、救援后按 E 起身、移动航标跟踪、争夺供能站、黑匣拾取和入库。对局外用旧版保存值检查预选链接、设置和返回菜单；在显卡不支持并行预热和不返回完成状态两种条件下均能出击。
+- Staged rounds exercised replay, event seeking, speed and follow across all six team modes. Other fixtures covered spawn selection, accepting a revive with E, tracking a drone, linking a relay, collecting and banking cases. Checked sortie links against existing local settings and deployment without parallel compilation or with a stalled completion signal.
+
+### 大幅转向 / Rapid turns
+
+1440 × 900，全域潮门电站自由靶场，记录三组右键大幅拖动期间主场景相邻绘制的间隔。三组分别采到 369、386、390 帧，95 百分位为 14.2、13.1、12.3 毫秒，期间没有新增着色器程序。仅代表这台机器上三段转向的采样，不代表 32 对 32 全局帧率。
+
+At 1440 × 900 in Full Free Range at Floodgate, three windows of large RMB drags captured 369, 386 and 390 main scene draw intervals. The 95th percentiles were 14.2, 13.1 and 12.3 ms, with no new shader programs during the turns. These are short turn samples on one machine, not a 32v32 frame-rate estimate.
+
 ## v0.5.0 · 破浪攻势 / Breaking Tide
 
 `20261213-r6` · Windows · Chrome 160.0.8195.19（无头 / headless）· ANGLE / Direct3D 11 · RTX 5070 Ti Laptop

@@ -6,27 +6,35 @@
 
 `index.html` contains deployment, HUD, pause, settings, redeployment and results. `src/game.js` owns the match state machine, player state and loop. There is no server-side game simulation.
 
-| 模块 / Module                                                                  | 职责 / Responsibility                                                                                                 |
-| ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| `config.js`, `look-input.js`                                                   | 发行标识、默认值、输入与视角 / Build ID, defaults, input and view angles                                              |
-| `core.js`                                                                      | 可独立测试的碰撞、射线、导航、库存和占领规则 / Testable collision, ray, routing, inventory and capture rules          |
-| `world.js`, `scenery.js`, `outpost.js`, `interiors.js`                         | 碰撞布局、静态合批、港区与室内陈设 / Colliders, batching, port and interiors                                          |
-| `ground.js`, `nature.js`, `atmosphere.js`, `horizon.js`, `sea.js`, `squall.js` | 地貌、植被、天空与照明、远景、海面和降雨 / Terrain, vegetation, sky and lighting, coastal landmarks, water and rain   |
-| `art.js`, `actors.js`, `weapon-view.js`                                        | GLB 与材质、角色骨架、部署特写、第一人称前景 / Asset loading and finishes, articulated rigs, portrait and view models |
-| `staging.js`, `cinema.js`                                                      | 预热、地图测绘、景深和后处理 / Warm-up, map survey, focus and compositing                                             |
-| `flight.js`, `airdrop.js`                                                      | 运输机航线、空投时序、伞面与落点 / Flight path, drop schedule, canopy and landing                                     |
-| `tracks.js`                                                                    | 鞋印、轮胎压痕与淡出 / Footprint and tyre-track geometry and fading                                                   |
-| `effects.js`, `audio.js`                                                       | 碎片、粒子、痕迹与空间声场 / Debris, particles, decals and spatial audio                                              |
-| `maps.js`, `theatre.js`, `districts.js`, `breakwater.js`, `railhead.js`        | 双图布局、边界、路桥与外围地标 / Layouts, boundaries, roads, bridges and outer districts                              |
-| `fleet.js`, `vehicles.js`, `aviation.js`, `running-gear.js`, `windscreen.js`   | 车辆与飞行、运动部件与驾驶视野 / Driving, flight, animated parts and cockpit views                                    |
-| `command-view.js`, `peregrine-view.js`, `jet-flight.js`                        | 双席视角、独立炮塔和战机飞行 / Tandem cockpits, independent turret and jet flight                                     |
-| `drive-powers.js`, `pulse-field.js`, `armor.js`                                | 充能、延时技能与装甲判定 / Charge, timed effects and armour rules                                                     |
-| `squads.js`, `awareness.js`, `steering.js`, `formation-drive.js`               | 分队调度、局部感知、步兵与载具路线 / Squad orders, local awareness, infantry and crew movement                        |
-| `headworks.js`, `objectives.js`                                                | 据点设施、边界与旗帜 / District landmarks, boundaries and flags                                                       |
-| `transport.js`, `tactics.js`, `modes.js`, `mission-props.js`                   | 接驳、部署、战术、任务规则及道具 / Shuttles, spawns, tactics, rules and mission props                                 |
-| `movement.js`, `rescue.js`                                                     | 步兵动作与救援 / Locomotion and revival                                                                               |
-| `music.js`, `motor-audio.js`                                                   | 事件配乐及引擎声场 / Event score and vehicle sound                                                                    |
-| `locker.js`, `finishes.js`, `ui.js`, `match-ui.js`, `tactical-map.js`          | 整备、外观、HUD、战术地图、设置和成绩 / Locker, paints, HUD, map, settings and records                                |
+| 模块 / Module                                                                                       | 职责 / Responsibility                                                                                                 |
+| --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `config.js`, `look-input.js`                                                                        | 发行标识、默认值、输入与视角 / Build ID, defaults, input and view angles                                              |
+| `core.js`                                                                                           | 可独立测试的碰撞、射线、导航、库存和占领规则 / Testable collision, ray, routing, inventory and capture rules          |
+| `world.js`, `scenery.js`, `outpost.js`, `interiors.js`                                              | 碰撞布局、静态合批、港区与室内陈设 / Colliders, batching, port and interiors                                          |
+| `ground.js`, `nature.js`, `atmosphere.js`, `horizon.js`, `sea.js`, `squall.js`                      | 地貌、植被、天空与照明、远景、海面和降雨 / Terrain, vegetation, sky and lighting, coastal landmarks, water and rain   |
+| `art.js`, `actors.js`, `weapon-view.js`                                                             | GLB 与材质、角色骨架、部署特写、第一人称前景 / Asset loading and finishes, articulated rigs, portrait and view models |
+| `staging.js`, `cinema.js`                                                                           | 预热、地图测绘、景深和后处理 / Warm-up, map survey, focus and compositing                                             |
+| `flight.js`, `airdrop.js`                                                                           | 运输机航线、空投时序、伞面与落点 / Flight path, drop schedule, canopy and landing                                     |
+| `tracks.js`                                                                                         | 鞋印、轮胎压痕与淡出 / Footprint and tyre-track geometry and fading                                                   |
+| `effects.js`, `audio.js`                                                                            | 碎片、粒子、痕迹与空间声场 / Debris, particles, decals and spatial audio                                              |
+| `maps.js`, `theatre.js`, `districts.js`, `breakwater.js`, `railhead.js`, `floodgate.js`, `gates.js` | 三图布局、路桥、侧闸与外围地标 / Layouts, roads, bridges, side gates and outer districts                              |
+| `weather.js`, `swell.js`                                                                            | 雨带、风浪与船身共用的海面 / Squall timing and one wave field for the sea and hulls                                   |
+| `fleet.js`, `vehicles.js`, `aviation.js`, `running-gear.js`, `windscreen.js`                        | 车辆与飞行、运动部件与驾驶视野 / Driving, flight, animated parts and cockpit views                                    |
+| `command-view.js`, `peregrine-view.js`, `jet-flight.js`                                             | 双席视角、独立炮塔和战机飞行 / Tandem cockpits, independent turret and jet flight                                     |
+| `walker.js`, `littoral-view.js`, `vehicle-camera.js`                                                | 机甲步态、水翼和避障跟拍 / Walker gait, foils and obstruction-aware orbit                                             |
+| `canopy.js`, `air-section.js`, `airlift.js`                                                         | 滑翔、落点预测、编队进场与后舱接驳 / Glide, landing forecast, squad entry and ramp transfers                          |
+| `drive-powers.js`, `pulse-field.js`, `armor.js`                                                     | 充能、延时技能与装甲判定 / Charge, timed effects and armour rules                                                     |
+| `squads.js`, `awareness.js`, `steering.js`, `formation-drive.js`                                    | 分队调度、局部感知、步兵与载具路线 / Squad orders, local awareness, infantry and crew movement                        |
+| `headworks.js`, `objectives.js`                                                                     | 据点设施、边界与旗帜 / District landmarks, boundaries and flags                                                       |
+| `transport.js`, `tactics.js`, `modes.js`, `mission-props.js`                                        | 接驳、部署、战术、任务规则及道具 / Shuttles, spawns, tactics, rules and mission props                                 |
+| `escort.js`, `salvage.js`, `operation-view.js`, `relay-view.js`                                     | 移动航标、供能站与携带物 / Moving drones, relays and cargo                                                            |
+| `orders.js`, `order-wheel.js`, `route-guide.js`, `field-kit.js`                                     | 集结与任务、轮盘、个人路径和支援站 / Orders, command wheel, personal route and field kit                              |
+| `reinforcement.js`, `deploy-map.js`, `rescue.js`                                                    | 重部署条件、选点和救援 / Spawn eligibility, live map and revival                                                      |
+| `movement.js`, `body-motion.js`, `hand-motion.js`                                                   | 步兵移动、全身与手部姿态 / Locomotion, body and hand poses                                                            |
+| `commendations.js`, `feedback.js`, `merits.js`                                                      | 战绩计分、命中反馈与解锁条件 / Awards, hit feedback and finish unlocks                                                |
+| `battle-trace.js`, `debrief.js`                                                                     | 轨迹采样、事件索引与结算回放 / Tracks, event index and post-match replay                                              |
+| `music.js`, `motor-audio.js`, `foley.js`                                                            | 事件配乐、引擎与拟音 / Event score, engines and foley                                                                 |
+| `locker.js`, `finishes.js`, `ui.js`, `match-ui.js`, `tactical-map.js`                               | 整备、外观、HUD、战术地图、设置和成绩 / Locker, paints, HUD, map, settings and records                                |
 
 ## 120 Hz 模拟，按显示帧读取鼠标 / 120 Hz simulation, render-frame mouse input
 
@@ -41,6 +49,10 @@ Desktop input prefers `unadjustedMovement`. Only an unsupported-option error ret
 侦察车的车外镜头从车载视点向后做带半径的碰撞检测，遇墙立即缩短，离开后平滑回到跟随距离。相机偏移不写回鼠标方向。准星与命中反馈投影到车载视点的视线交点，车外镜头不改变判定起点。
 
 The scout chase camera sweeps a padded segment behind the on-board viewpoint. It retracts at walls and eases back out without changing mouse angles. The reticle and hit feedback project the point traced from the on-board viewpoint, not from the exterior camera.
+
+跟拍镜头单独保存水平角、仰角和变焦。遇阻先缩短距离，再提高机位，空间不足则暂时回到座舱。地图光标、轮盘和跟拍各自消费鼠标位移，退出后不把积累的位移加到玩家视角。
+
+The tracking camera stores its own azimuth, elevation and zoom. It shortens the boom, then looks for a higher eye point, reverting to the seat when enclosed. The chart cursor, command wheel and tracking camera consume their own mouse deltas without passing them back to the player view.
 
 ## 碰撞与战斗共用遮挡 / Collision and combat share occlusion
 
@@ -68,9 +80,13 @@ All hull damage passes through `hullLoss`. Heavy armour ignores ordinary shots. 
 
 ## AI 与据点 / AI and objectives
 
-两张地图共用近距（边长 166 米）和全域（边长 640 米）边界。地形高度供渲染、移动和遮挡共用，16 米网格索引缩小碰撞查询范围。全域争夺、推进和交锋中，每方两辆接驳车、一辆坦克和一架武直。乘客来自步兵名单，在车上不参与占领与救援，卸载后才重新进入步兵模拟。
+三张地图共用近距（边长 166 米）和全域（边长 640 米）边界。地形高度供渲染、移动和遮挡共用，16 米网格索引缩小碰撞查询范围。全域争夺、推进、护送、回收和交锋中，每方两辆接驳车、一辆坦克和一架武直。乘客来自步兵名单，在车上不参与占领与救援，卸载后才重新进入步兵模拟。
 
-Both maps use a 166 m or 640 m square. Drawing, movement and occlusion share terrain heights. A 16 m spatial index narrows collision queries. Full Conquest, Breakthrough and Skirmish run two shuttles, one tank and one gunship per side. Passengers belong to the infantry roster and rejoin infantry, capture and rescue logic only after disembarking.
+All three maps use a 166 m or 640 m square. Drawing, movement and occlusion share terrain heights. A 16 m spatial index narrows collision queries. Full Conquest, Breakthrough, Escort, Salvage and Skirmish run two shuttles, one tank and one gunship per side. Passengers belong to the infantry roster and rejoin infantry, capture and rescue logic only after disembarking.
+
+鱼鹰用同一角色依次表现上坡道、乘舱、出舱、空中和落地状态。出舱前重新检查该成员的通路。空降队员预留各自的落点，地面被占用时从当前位置重新规划。玩家的落点预报在运动状态副本上执行滑翔步进，不触发动作、声音或积分。
+
+Osprey uses the same actor through boarding, transit, release, glide and touchdown. The departing member’s corridor is rechecked at release. Each gliding rider reserves a landing and can divert from the current position if it becomes occupied. The player landing forecast steps a copy of the glide state without triggering action, audio or score events.
 
 全域步兵以四人小队分路。指挥逻辑分配路线与任务，近处的接敌信息只在队内短时共享。改路和增援只更新任务，不移动角色。前沿部署点跟随本路第二名抵达的地面成员逐步前移；落单的先行者或飞越据点的飞机不能把整队出生点直接带到前线。
 
@@ -108,6 +124,16 @@ The [offline workshop](../tools/art/) bakes multi-view occlusion into vertex col
 
 Before deployment, the client warms materials in batches, uploads geometry, surveys a top-down tactical map and paints the aim and damage overlays. On WebGL 2, High and Balanced resolve multisampled colour and depth, compute ambient obscurance and light shafts at half resolution, then composite road reflections, grading and inspection focus. Coastal reflections draw only the horizon layer but keep the same light counts as the main scene, avoiding shader variants on the first turn toward the sea. The portrait visor uses a cube capture refreshed on weather changes. Performance bypasses dynamic shadows and battlefield post-processing. Independent foreground and portrait cameras never write to player aim.
 
+## 反馈与回放 / Feedback and replay
+
+计分以模拟事件为准。同一目标在 0.58 秒内的连续命中合计显示，目标之间互不累加。同一显示帧保留优先级较高的确认音。连杀计时与单次出击战绩分开，暂停不消耗计时。
+
+Simulation events award points. Successive hits within 0.58 s accumulate per target. One high-priority confirmation plays per rendered frame. The chain timer is independent of a life streak and freezes during pause.
+
+战局轨迹每 0.5 秒及关键事件时采样，位置按分米存入定长整数数组。回放按时间查找相邻快照，不重跑 AI，也不录制屏幕。轨迹只存于内存；退出战报返回菜单或重新开始后清除。
+
+The tactical trace samples every 0.5 s and at key events, storing decimetre positions in typed arrays. Playback looks up nearby snapshots by time rather than rerunning AI or recording the screen. The trace stays in memory only until the next round or return to the menu.
+
 ## 资源、保存与发布 / Resources, persistence and publishing
 
 标牌共用图集，固定灯光、可破坏道具和士兵按材质或阵营合批。近景和远景角色保留各自的关节变换，手持裂甲的特殊姿态单独渲染。木箱和油桶的碰撞状态同时决定模型与投影是否进入批次。海面倒影只遍历远岸子场景，海面和陆地共用天气雾。特效池有固定容量。
@@ -117,6 +143,8 @@ Signs use a shared atlas. Fixed lamps, breakable props and troops batch by mater
 `frontline.settings.v2` 保存设置，`frontline.record.v2` 兼容原 6 对 6 据点战纪录，其余按玩法、攻守和规模追加后缀。地图、规模、车库和涂装分别使用 `frontline.region.v1`、`frontline.size.v1`、`frontline.garage.v1`、`frontline.skins.v1`。存储不可用时，设置或结算界面会提示。
 
 Settings use `frontline.settings.v2`. The unsuffixed `frontline.record.v2` retains old 6v6 Conquest records. Other records add mode, side or team size as applicable. Region, size, garage and skins use the four v1 keys above. Settings and results report unavailable storage.
+
+支援类型与功勋单局最佳值分别保存到 `frontline.field.v1` 和 `frontline.merits.v1`。 / Field kit selection and single-match merit bests use `frontline.field.v1` and `frontline.merits.v1` respectively.
 
 音效在浏览器合成，室内环境会滤去部分雨声和室外声音。《北行》从六段本地 Ogg Opus 音轨解码。`CueDirector` 观察局势变化而非持续状态：普通乐句至少间隔 27 秒，反转可以打断前奏，结算优先。每次只创建一次性音源，播完即释放。用户操作后启用音频，暂停时挂起。运行时无需 CDN。
 

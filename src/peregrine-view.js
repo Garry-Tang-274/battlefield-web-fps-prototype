@@ -1,8 +1,8 @@
 // Peregrine's opaque outer airframe and bubble interior never draw together.
 // The short nozzle pivots turn down in the hover and trail astern in flight.
-import { clamp } from "./core.js?rev=20261213-r6";
-import { group, lamp, sign, sides, half } from "./scenery.js?rev=20261213-r6";
-import { cockpit, flash, tintCanopy } from "./command-view.js?rev=20261213-r6";
+import { clamp } from "./core.js?rev=20261216-r7";
+import { group, lamp, sign, sides, half } from "./scenery.js?rev=20261216-r7";
+import { cockpit, flash, tintCanopy } from "./command-view.js?rev=20261216-r7";
 
 const T = window.THREE;
 const plume = new T.CylinderGeometry(0.016, 0.362, 1, 24, 12, true);

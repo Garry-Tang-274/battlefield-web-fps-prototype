@@ -1,19 +1,24 @@
-import { relief, WATER } from "./theatre.js?rev=20261213-r6";
-import { rng } from "./core.js?rev=20261213-r6";
+import { relief, WATER } from "./theatre.js?rev=20261216-r7";
+import { rng } from "./core.js?rev=20261216-r7";
 const T = window.THREE;
 
 // Project roofs and cover into a small height map. A nearest sample keeps
 // doorways sharp. Repaint it only when movable cover appears or breaks.
-function rainShadow(walls) {
-  const n = 1280,
-    k = n / 640,
-    data = new Uint8Array(n * n * 4);
+let terrain;
+function rainTerrain(n, k) {
+  const data = new Uint8Array(n * n * 4);
   for (let y = 0; y < n; y++)
     for (let x = 0; x < n; x++) {
       const h = Math.max(WATER, relief(x / k - 320, y / k - 320));
       data[(y * n + x) * 4] = Math.round((h + 2) * 8);
     }
-  const field = data.slice();
+  return data;
+}
+function rainShadow(walls) {
+  const n = 1280,
+    k = n / 640;
+  const field = (terrain ??= rainTerrain(n, k));
+  const data = new Uint8Array(field.length);
   const mask = new T.DataTexture(data, n, n, T.RGBAFormat);
   mask.minFilter = mask.magFilter = T.NearestFilter;
   const props = walls.filter((b) => b.crate || b.barrel || b.airdrop);
@@ -47,7 +52,7 @@ function rainShadow(walls) {
 }
 
 const common = `
-  uniform float clock;
+  uniform float clock,strength;
   uniform sampler2D cover;
   varying float opacity;
   float heightAt(vec2 p){
@@ -72,7 +77,7 @@ const rainVertex =
     vec3 world=vec3(pos.x,level-mod(h+level,17.)-drop.x*length,pos.y);
     float d=distance(world,cameraPosition);
     opacity=(.056+.137*drop.x)*smoothstep(.78,2.3,d)*(1.-smoothstep(9.,16.5,d));
-    opacity*=step(heightAt(pos),world.y);
+    opacity*=strength*step(heightAt(pos),world.y);
     gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
   }`;
 const sprayVertex =
@@ -87,7 +92,7 @@ const sprayVertex =
     float y=heightAt(p)+.016+f*(1.-f)*.188;
     vec3 world=vec3(p.x,y,p.y);
     float d=distance(world,cameraPosition);
-    opacity=.47*(1.-f)*(1.-smoothstep(4.,8.78,d));
+    opacity=strength*.47*(1.-f)*(1.-smoothstep(4.,8.78,d));
     gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
     gl_PointSize=clamp(screen*(.004+f*.008)/max(.1,d),1.,8.);
   }`;
@@ -96,11 +101,12 @@ export function createSquall(scene, walls, clock) {
   const group = new T.Group();
   const seed = rng(711);
   const screen = { value: innerHeight };
+  const strength = { value: 0 };
   const { mask, refresh } = rainShadow(walls);
   const cover = { value: mask };
   function material(vertexShader, fragment) {
     return new T.ShaderMaterial({
-      uniforms: { cover, screen, clock },
+      uniforms: { cover, screen, clock, strength },
       vertexShader,
       fragmentShader: "varying float opacity; void main(){" + fragment + "}",
       transparent: true,
@@ -145,11 +151,15 @@ export function createSquall(scene, walls, clock) {
   scene.add(group);
   group.visible = false;
   return (rain, high) => {
-    group.visible = rain;
+    group.visible = rain > 0;
     if (!rain) return;
+    strength.value = Math.sqrt(rain);
     refresh();
-    lines.setDrawRange(0, high ? 26600 : 11800);
-    seeds.setDrawRange(0, high ? 2800 : 720);
+    lines.setDrawRange(
+      0,
+      2 * Math.round(strength.value * (high ? 13300 : 5900)),
+    );
+    seeds.setDrawRange(0, Math.round(strength.value * (high ? 2800 : 720)));
     screen.value = innerHeight;
   };
 }

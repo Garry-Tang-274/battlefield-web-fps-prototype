@@ -1,6 +1,7 @@
-import { BUILD } from "./config.js?rev=20261213-r6";
-import { clamp, distance } from "./core.js?rev=20261213-r6";
-import { home, teamKey, HOLD_SECONDS } from "./modes.js?rev=20261213-r6";
+import { BUILD } from "./config.js?rev=20261216-r7";
+import { SPRINT_METRES } from "./escort.js?rev=20261216-r7";
+import { clamp, distance } from "./core.js?rev=20261216-r7";
+import { home, teamKey, HOLD_SECONDS } from "./modes.js?rev=20261216-r7";
 
 // Northbound is a set of one-shot phrases. Outside a cue there is no
 // running music source, not even a silent loop.
@@ -28,6 +29,21 @@ function push(g, previous) {
     const gaining = (q.blue - q.red) * g.attack > 0;
     const active = previous ? q.pressure > 0.43 : gaining && q.pressure >= 0.62;
     return active ? g.attack : 0;
+  }
+  if (g.escort) {
+    // Near a winning dock, small stalls don't count as a failed push.
+    for (const q of g.escort.lanes) {
+      if (q.locked) continue;
+      const side = Math.sign(q.progress);
+      if (!side || g.tickets[teamKey(side)] !== g.goal - 1) continue;
+      if (
+        previous === side
+          ? Math.abs(q.progress) > 0.59
+          : q.owner === side && Math.abs(q.progress) >= 0.83
+      )
+        return side;
+    }
+    return 0;
   }
   const s = g.signal;
   if (
@@ -59,6 +75,11 @@ function closing(g) {
   const { blue, red } = g.tickets;
   if (g.mode === "conquest")
     return Math.min(blue, red) <= clamp(g.bank * 0.03, 9, 18);
+  if (g.salvage) return Math.max(blue, red) >= g.goal - 3;
+  if (g.escort?.sprint)
+    return (
+      Math.max(g.escort.sprint.blue, g.escort.sprint.red) >= SPRINT_METRES - 13
+    );
   if (g.mode === "skirmish")
     return Math.max(blue, red) >= g.goal - clamp(Math.ceil(g.goal / 20), 3, 8);
   return false;
@@ -79,7 +100,11 @@ export function scoreCue(g) {
   if (!closing(g)) return "silence";
   const lead =
     driving ||
-    (g.mode === "breakthrough" ? -g.attack : g.tickets.blue - g.tickets.red);
+    (g.mode === "breakthrough"
+      ? -g.attack
+      : g.tickets.blue - g.tickets.red ||
+        (g.escort?.sprint ? g.escort.sprint.blue - g.escort.sprint.red : 0) ||
+        (g.escort?.lanes.reduce((sum, q) => sum + q.progress, 0) ?? 0));
   return lead > 0 && !g.overtime ? "rise" : "danger";
 }
 
@@ -100,6 +125,7 @@ export class CueDirector {
       this.round = g.stats;
       this.stage = g.stage;
       this.nextCue = 0;
+      this.deliveries = g.escort ? g.tickets.blue + g.tickets.red : 0;
       this.closingSeen = this.pushScored = false;
       this.side = 0;
       this.motif = null;
@@ -117,7 +143,20 @@ export class CueDirector {
     const firstClose = close && !this.closingSeen;
     if (close) this.closingSeen = true;
     let cue = null;
-    if (advanced || (before && this.side !== before)) {
+    const docked =
+      g.escort && this.deliveries !== g.tickets.blue + g.tickets.red;
+    if (docked) {
+      // A delivery is a one-time swing, not a cue on every change of
+      // possession. A 1-1 split opens the decider rather than a setback.
+      this.deliveries = g.tickets.blue + g.tickets.red;
+      if (available)
+        cue = g.escort.sprint
+          ? "crosscurrent"
+          : g.tickets.blue > g.tickets.red
+            ? "surge"
+            : "setback";
+      this.pushScored = false;
+    } else if (advanced || (before && this.side !== before)) {
       // Sector lost by defenders, or the attacker's progress erased.
       // A successful push already ends on a downbeat: don't double it.
       if (available || this.pushScored) {

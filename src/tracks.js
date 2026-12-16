@@ -1,6 +1,8 @@
-import { canvasMap } from "./art.js?rev=20261213-r6";
-import { WATER } from "./theatre.js?rev=20261213-r6";
-import { rng, surfaceHeight } from "./core.js?rev=20261213-r6";
+import { canvasMap } from "./art.js?rev=20261216-r7";
+import { WATER } from "./theatre.js?rev=20261216-r7";
+import { swellShader } from "./swell.js?rev=20261216-r7";
+import { rng, surfaceHeight } from "./core.js?rev=20261216-r7";
+import { footprint } from "./walker.js?rev=20261216-r7";
 
 const T = window.THREE;
 
@@ -94,9 +96,10 @@ export function createTracks(scene, world) {
   const mesh = new T.Mesh(
     geometry,
     new T.ShaderMaterial({
-      uniforms: { clock, ink: { value: impressions() } },
+      uniforms: { clock, rain: world.rain, ink: { value: impressions() } },
       vertexShader: `
-      uniform float clock;
+      uniform float clock,rain;
+      ${swellShader}
       attribute vec4 history;
       attribute vec2 spread;
       varying vec2 coords;
@@ -109,7 +112,10 @@ export function createTracks(scene, world) {
         strength=history.z*(1.-smoothstep(.48,1.,t))*
           (1.-smoothstep(23.,43.,distance(position,cameraPosition)));
         vec3 world=position;
-        if(silt<0.)world.xz+=spread*clamp(t,0.,1.);
+        if(silt<0.) {
+          world.xz+=spread*clamp(t,0.,1.);
+          world.y+=swellAt(world.xz,clock,rain);
+        }
         gl_Position=projectionMatrix*viewMatrix*vec4(world,1.);
       }`,
       fragmentShader: `
@@ -142,7 +148,7 @@ export function createTracks(scene, world) {
     geometry.setDrawRange(0, 0);
     clock.value = 0;
   }
-  function stamp(a, b, print, grip = 0, outward = 0) {
+  function stamp(a, b, print, grip = 0) {
     const wake = print === FOAM,
       tyre = print !== BOOT;
     const floor = world.floorAt(b);
@@ -153,17 +159,15 @@ export function createTracks(scene, world) {
     )
       return;
     const soft = floor === "grass" || floor === "sand";
-    const wet = !!world.rain.value;
+    const wet = world.rain.value;
     if (!soft && !wet && !tyre) return;
     const opacity = wake
       ? grip
       : tyre
-        ? (soft ? 0.74 : wet ? 0.47 : 0.14) + grip
+        ? (soft ? 0.74 : 0.14 + 0.33 * wet) + grip
         : soft
           ? 0.84
-          : world.indoors(b)
-            ? 0.14
-            : 0.59;
+          : (world.indoors(b) ? 0.14 : 0.59) * wet;
     const silt = wake ? -1 : floor === "grass" ? 0.39 : soft || tyre ? 0 : 1;
     const duration = wake ? 2.05 : tyre ? 9 : soft ? 17 : 5;
     const base = (head++ % count) * 4;
@@ -184,14 +188,15 @@ export function createTracks(scene, world) {
         i < 2 ? 0.002 : 0.998,
       );
       if (wake) {
-        const drift = outward * 4.92 + side * 1.95;
+        // Adjacent quads share both the age and drift of their common edge.
+        const drift = p.outward * 4.92 + side * 1.95;
         spread.setXY(base + i, p.dx * drift, p.dz * drift);
       }
       history.setXYZW(
         base + i,
-        clock.value,
+        wake ? p.time : clock.value,
         1 / duration,
-        Math.min(1, opacity),
+        Math.min(1, wake ? p.strength : opacity),
         silt,
       );
     }
@@ -214,16 +219,35 @@ export function createTracks(scene, world) {
   }
   function drive(j, braking) {
     const wake = j.afloat;
-    if (j.chassis.air || (j.chassis.amphibious && !wake)) {
+    if (j.chassis.air || (j.chassis.amphibious && !j.chassis.foil && !wake)) {
       trails.delete(j);
       return;
     }
     const c = Math.cos(j.yaw),
       s = Math.sin(j.yaw),
       speed = Math.abs(j.speed);
+    if (j.chassis.walker) {
+      if (!j.planted) return;
+      // The two diagonal pads land together. These are discrete impressions,
+      // not continuous caterpillar tracks stretching through the return arc.
+      for (const side of [-1, 1]) {
+        const { x, z } = footprint(j, side);
+        const dx = 0.296 * c,
+          dz = -0.296 * s;
+        stamp(
+          { x: x - dz * 1.13, z: z + dx * 1.13, dx, dz },
+          { x: x + dz * 1.13, z: z - dx * 1.13, dx, dz },
+          TREAD,
+          0.13,
+        );
+      }
+      return;
+    }
     const print = wake ? FOAM : j.chassis.tracked ? TREAD : TYRE;
     const width = wake
-      ? 0.76
+      ? j.chassis.foil
+        ? 0.73 + j.foil * 0.35
+        : 0.76
       : j.chassis.tracked
         ? 0.265
         : j.chassis.bike
@@ -232,30 +256,52 @@ export function createTracks(scene, world) {
             ? 0.143
             : 0.224;
     const grip = wake
-      ? Math.min(0.42, speed * 0.025)
+      ? j.chassis.foil
+        ? Math.min(0.76, speed * 0.031)
+        : Math.min(0.42, speed * 0.025)
       : braking
         ? Math.min(0.66, speed * 0.091)
         : Math.min(0.32, Math.abs(j.drift) * 0.16);
-    const count = wake ? 2 : (j.contactPatch?.length ?? 2);
-    let rear = trails.get(j);
-    if (!rear) trails.set(j, (rear = []));
+    const count = wake
+      ? j.chassis.foil
+        ? 4
+        : 2
+      : (j.contactPatch?.length ?? 2);
+    let trace = trails.get(j);
+    if (!trace || trace.wake !== wake) {
+      trace = { wake, rear: [] };
+      trails.set(j, trace);
+    }
+    const { rear } = trace;
     // Join each end to its previous contact patch rather than the centre of
     // the car. The two edges of a wake spread outward as they age on the GPU.
     for (let i = 0; i < count; i++) {
-      const side = i ? 1 : -1;
+      const side = i % 2 ? 1 : -1;
+      const bow = wake && i >= 2;
       const patch = wake
         ? null
         : (j.contactPatch?.[i] ?? j.wheels[i * 2 + 1].position);
-      const u = wake ? side * 0.97 : patch.x,
-        v = wake ? Math.sign(j.speed) * 2.14 : patch.z;
+      const u = wake
+          ? side * (bow ? 1.49 : j.chassis.foil ? 1.17 : 0.97)
+          : patch.x,
+        // Start the strip under the hull so the stern cannot outrun the
+        // last strip while it waits for the next 0.79 m sampling interval.
+        v = wake
+          ? Math.sign(j.speed) * (bow ? -1.29 : j.chassis.foil ? 2.41 : 2.14)
+          : patch.z;
       const x = j.x + u * c + v * s,
         z = j.z - u * s + v * c;
       const last = rear[i];
       const d = last ? Math.hypot(x - last.x, z - last.z) : Infinity;
       if (d < (wake ? 0.79 : 0.4)) continue;
-      const next = { x, z, dx: width * c, dz: -width * s, time: clock.value };
+      const span = bow ? 0.42 : width;
+      const next = { x, z, dx: span * c, dz: -span * s, time: clock.value };
+      if (wake) {
+        next.outward = side * (bow ? 2.21 + speed * 0.106 : 1);
+        next.strength = bow ? grip * 0.87 : grip;
+      }
       if (d < (wake ? 1.43 : 0.95) && clock.value - last.time < 0.8)
-        stamp(last, next, print, grip, side);
+        stamp(last, next, print, grip);
       rear[i] = next;
     }
   }
@@ -263,5 +309,5 @@ export function createTracks(scene, world) {
     clock.value = time;
   }
   reset();
-  return { boot, drive, update, reset };
+  return { boot, drive, update, reset, clock };
 }

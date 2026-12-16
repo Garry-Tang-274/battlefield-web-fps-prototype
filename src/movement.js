@@ -9,13 +9,23 @@ import {
   castWorld,
   local,
   surfaceHeight,
-} from "./core.js?rev=20261213-r6";
+} from "./core.js?rev=20261216-r7";
+
+import { glide, canopyState } from "./canopy.js?rev=20261216-r7";
+
+// The first part of a dive is ballistic, the rest lets the forearms take
+// the landing. The arc is not a teleport or an alternative collision path.
+export const DIVE_SECONDS = 0.54;
 
 export function motionState() {
   return {
     swimming: false,
-    para: false,
+    ...canopyState(),
     prone: false,
+    proneLatch: false,
+    dive: 0,
+    diveContact: false,
+    launchEye: 1.7,
     slide: 0,
     slideWeight: 0,
     slideLock: 0,
@@ -33,6 +43,7 @@ export function stance(p) {
   if (p.para) return "canopy";
   if (p.swimming) return "swim";
   if (p.vault) return "vault";
+  if (p.dive > 0) return "dive";
   if (p.slide > 0) return "slide";
   if (p.prone) return "prone";
   if (!p.grounded) return "air";
@@ -175,42 +186,6 @@ function leanStep(p, amount, obstacles, dt) {
   p.offsetZ = -s * d;
 }
 
-function glide(p, input, dt, obstacles, notify) {
-  const k = input.keys;
-  const forward =
-    3.8 + Number(k.has("KeyW")) * 4.3 - Number(k.has("KeyS")) * 5.3;
-  const side = (Number(k.has("KeyD")) - Number(k.has("KeyA"))) * 5.4;
-  const s = Math.sin(p.yaw),
-    c = Math.cos(p.yaw);
-  p.vx = damp(p.vx, -s * forward + c * side, 3, dt);
-  p.vz = damp(p.vz, -c * forward - s * side, 3, dt);
-  p.vy = damp(p.vy, -4.16 - (k.has("KeyW") ? 0.8 : 0), 4, dt);
-  const before = p.y;
-  moveCircle(p, p.vx * dt, p.vz * dt, 0.4, obstacles, p.y, 1.85);
-  p.y += p.vy * dt;
-  let floor = surfaceHeight(p.x, p.z);
-  for (const b of obstacles)
-    if (
-      !b.disabled &&
-      b.maxY <= before + 0.02 &&
-      p.x + 0.37 > b.minX &&
-      p.x - 0.37 < b.maxX &&
-      p.z + 0.37 > b.minZ &&
-      p.z - 0.37 < b.maxZ
-    )
-      floor = Math.max(floor, b.maxY);
-  if (p.y <= floor) {
-    p.y = floor;
-    p.vy = 0;
-    p.land = 0.75;
-    p.grounded = true;
-    p.para = false;
-    notify("land");
-  }
-  input.jumpBuffer = 0;
-  input.slideRequest = input.toggleProne = false;
-}
-
 export function moveFoot(
   p,
   input,
@@ -223,7 +198,7 @@ export function moveFoot(
 ) {
   const k = input.keys;
   if (p.para) {
-    glide(p, input, dt, obstacles, notify);
+    glide(p, input, dt, obstacles, wet, notify);
     return;
   }
   const forward = Number(k.has("KeyW")) - Number(k.has("KeyS"));
@@ -231,8 +206,8 @@ export function moveFoot(
   const holdShift = k.has("ShiftLeft") || k.has("ShiftRight");
   p.swimming = surface === "water" && p.y < -1.61;
   if (p.swimming) {
-    p.prone = false;
-    p.slide = 0;
+    p.prone = p.proneLatch = false;
+    p.slide = p.dive = 0;
     input.jumpBuffer = 0;
     input.toggleProne = input.slideRequest = false;
   }
@@ -247,9 +222,57 @@ export function moveFoot(
   }
   p.stanceTime = Math.max(0, p.stanceTime - dt);
   p.slideLock = Math.max(0, p.slideLock - dt);
+  p.dive = Math.max(0, p.dive - dt);
+  const deploying = p.fieldTime > 0.16;
+  if (!holdShift || forward <= 0) p.proneLatch = false;
+  const running =
+    p.grounded &&
+    !p.swimming &&
+    !p.prone &&
+    !p.slideLock &&
+    !p.rescuing &&
+    !p.stanceTime &&
+    !deploying &&
+    p.sprint > 0.53 &&
+    Math.hypot(p.vx, p.vz) > 5.7;
+  if (
+    input.toggleProne &&
+    running &&
+    holdShift &&
+    forward > 0 &&
+    !p.crouched &&
+    !input.aim &&
+    !input.fire &&
+    !p.switchTime &&
+    !p.reloadTime &&
+    !p.grenadeTime &&
+    !p.meleeTime &&
+    p.stamina >= 20
+  ) {
+    // Commit to actual momentum, not where the mouse turns in mid-air.
+    const burst = Math.min(1.21, 10.6 / Math.hypot(p.vx, p.vz));
+    p.vx *= burst;
+    p.vz *= burst;
+    p.vy = 3.65;
+    p.launchEye = p.eye;
+    p.diveContact = false;
+    p.dive = p.stanceTime = DIVE_SECONDS;
+    p.slideLock = 1.6;
+    p.stamina -= 20;
+    p.staminaDelay = 1.05;
+    p.prone = p.proneLatch = true;
+    p.grounded = false;
+    p.coyote = 0;
+    notify("dive");
+  }
+  if (p.dive) {
+    input.jumpBuffer = 0;
+    input.slideRequest = input.toggleProne = false;
+  }
   if (input.toggleProne && p.grounded && !p.slide && !p.stanceTime) {
     if (!p.prone || circleFree(p.x, p.z, 0.4, obstacles, p.y, 1.26)) {
       p.prone = !p.prone;
+      p.proneLatch = p.prone && holdShift && forward > 0;
       p.stanceTime = 0.35;
       p.sprint = 0;
       notify("cloth");
@@ -258,22 +281,16 @@ export function moveFoot(
   input.toggleProne = false;
   if (
     p.prone &&
-    (input.jumpBuffer > 0 || (holdShift && forward > 0 && !input.aim)) &&
+    !p.dive &&
+    (input.jumpBuffer > 0 ||
+      (!p.proneLatch && holdShift && forward > 0 && !input.aim)) &&
     circleFree(p.x, p.z, 0.4, obstacles, p.y, 1.26)
   ) {
     p.prone = false;
     input.jumpBuffer = 0;
     p.stanceTime = 0.21;
   }
-  if (
-    input.slideRequest &&
-    p.grounded &&
-    p.slideLock === 0 &&
-    !p.prone &&
-    p.sprint > 0.53 &&
-    Math.hypot(p.vx, p.vz) > 5.7 &&
-    p.stamina >= 14
-  ) {
+  if (input.slideRequest && running && !p.prone && p.stamina >= 14) {
     p.slide = 0.72;
     p.slideLock = 1.33;
     p.stamina -= 14;
@@ -292,7 +309,9 @@ export function moveFoot(
     crouch ||
     !circleFree(p.x, p.z, 0.4, obstacles, p.y, 1.85);
   const targetEye = p.prone ? 0.46 : p.slide ? 0.81 : p.crouched ? 1.08 : 1.7;
-  p.eye = damp(p.eye, targetEye, p.prone || p.stanceTime > 0 ? 8.3 : 14, dt);
+  p.eye = p.dive
+    ? lerp(p.launchEye, targetEye, smooth((DIVE_SECONDS - p.dive) / 0.37))
+    : damp(p.eye, targetEye, p.prone || p.stanceTime > 0 ? 8.3 : 14, dt);
   const lean =
     !p.swimming &&
     k.has("KeyF") &&
@@ -309,6 +328,7 @@ export function moveFoot(
     !p.grenadeTime &&
     !p.meleeTime &&
     !p.slide &&
+    !deploying &&
     !p.rescuing &&
     !p.stanceTime;
   p.ads = damp(p.ads, aim ? 1 : 0, 14, dt);
@@ -351,7 +371,11 @@ export function moveFoot(
     s = Math.sin(p.yaw),
     c = Math.cos(p.yaw);
   const hard = surface === "slab" || surface === "pavement";
-  if (p.slide > 0) {
+  if (p.dive > 0) {
+    const drag = p.grounded ? (hard ? 10 - 2 * wet : 12) : 0.48;
+    p.vx *= Math.exp(-dt * drag);
+    p.vz *= Math.exp(-dt * drag);
+  } else if (p.slide > 0) {
     const drag = hard ? 1.77 - 0.48 * wet : surface === "grass" ? 2.08 : 2.46;
     p.vx *= Math.exp(-dt * drag);
     p.vz *= Math.exp(-dt * drag);
@@ -377,6 +401,7 @@ export function moveFoot(
     forward > 0 &&
     !p.crouched &&
     !p.rescuing &&
+    !deploying &&
     p.stamina > 8 &&
     !p.grenadeTime &&
     !p.meleeTime &&
@@ -392,7 +417,12 @@ export function moveFoot(
     vaultStep(p, dt, obstacles, notify);
     return;
   }
-  const height = p.prone ? 0.67 : p.crouched ? 1.25 : 1.85;
+  // The eyes must clear a low lintel too: choosing prone doesn't instantly
+  // shorten a standing collision capsule before the posture has settled.
+  const height = Math.max(
+    p.prone ? 0.67 : p.crouched ? 1.25 : 1.85,
+    p.eye + 0.15,
+  );
   const oldX = p.x,
     oldZ = p.z,
     oldY = p.y;
@@ -405,8 +435,8 @@ export function moveFoot(
     p.y,
     height,
   );
-  if (collision.hitX) p.vx = 0;
-  if (collision.hitZ) p.vz = 0;
+  if (collision.hitX || Math.abs(p.x) >= (p.limit ?? 83)) p.vx = 0;
+  if (collision.hitZ || Math.abs(p.z) >= (p.limit ?? 83)) p.vz = 0;
   p.vy -= 21 * dt;
   p.coyote = p.grounded ? 0.1 : Math.max(0, p.coyote - dt);
   if (
@@ -446,9 +476,13 @@ export function moveFoot(
     }
   }
   if (p.y <= floor) {
-    if (surface !== "water" && !p.grounded && p.vy < -3) {
-      p.land = Math.min(2, (-p.vy - 3) * 0.25);
-      notify("land", Math.max(0, (-p.vy - 13) * 6));
+    // A slope can briefly unground the player for several ticks. Only the
+    // first contact takes the dive impact; a later hard fall still counts.
+    const braced = p.dive && !p.diveContact;
+    if (surface !== "water" && !p.grounded && (braced || p.vy < -3)) {
+      p.land = clamp((-p.vy - 3) * 0.25, braced ? 0.83 : 0, 2);
+      if (braced) p.diveContact = true;
+      notify(braced ? "diveLand" : "land", Math.max(0, (-p.vy - 13) * 6));
     }
     p.y = floor;
     p.vy = 0;
@@ -457,12 +491,13 @@ export function moveFoot(
   p.strideLength =
     (1.79 + 0.51 * p.sprint) *
     (0.39 + 0.61 * clamp((p.eye - 1.08) / 0.62, 0, 1));
-  if (p.grounded && !p.slide) {
+  if (p.grounded && !p.slide && !p.dive) {
     const step = Math.floor(p.gait / Math.PI);
     p.gait += (Math.hypot(p.x - oldX, p.z - oldZ) * Math.PI) / p.strideLength;
     if (Math.floor(p.gait / Math.PI) !== step) {
       if (!p.crouched) notify(sprint ? "run" : "step");
       else if (p.prone) notify("crawl");
+      else notify("crouch");
     }
     if (
       !p.swimming &&

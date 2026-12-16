@@ -1,8 +1,8 @@
 // The outer theatre is made of three islands joined by six causeways.
 // Its industrial yards are authored at infantry scale, not enlarged port art.
-import { CROSSINGS } from "./theatre.js?rev=20261213-r6";
-import { headworks } from "./headworks.js?rev=20261213-r6";
-import { rng, box, terrainHeight, circleFree } from "./core.js?rev=20261213-r6";
+import { CROSSINGS } from "./theatre.js?rev=20261216-r7";
+import { headworks } from "./headworks.js?rev=20261216-r7";
+import { rng, box, terrainHeight, circleFree } from "./core.js?rev=20261216-r7";
 import {
   group,
   cube,
@@ -16,7 +16,7 @@ import {
   sides,
   half,
   batchScenery,
-} from "./scenery.js?rev=20261213-r6";
+} from "./scenery.js?rev=20261216-r7";
 const steel = 0x414d4c,
   chrome = 0x959e9a,
   blue = 0x335969,
@@ -28,13 +28,45 @@ const red = 0xff6027,
 const slate = "#182e31";
 const T = window.THREE;
 
-function causeway({ root, solid }, x, z) {
+function causeway({ root, solid, exclusions }, x, z) {
   const bridge = group(root, x, 0, z);
+  exclusions.push(box(x, z, 13.2, 4, 35));
   const main = z === -12;
   const deck = finish("slab", 0x908b82);
   for (const s of sides) {
-    // Broken parapets let a swimmer make the climb at both ends.
+    // The uninterrupted middle slipway lets both amphibious chassis traverse
+    // the channel. The pale chevrons mark the same opening on the dry deck.
     for (let i = -2; i <= 2; i++) {
+      if (i === 0) {
+        for (const d of sides) {
+          for (let k = 0; k < 2; k++)
+            cube(
+              bridge,
+              d * 0.994,
+              0.026,
+              s * (6.43 - k * 0.863),
+              2.29,
+              0.025,
+              0.237,
+              ochre,
+              false,
+            ).rotation.y = s * d * 0.495;
+          for (let k = 0; k < 6; k++)
+            cube(
+              bridge,
+              d * (3.08 + 0.546 * k),
+              0.031,
+              s * 6.391,
+              0.258,
+              0.031,
+              1.501,
+              ochre,
+              false,
+            ).rotation.y = -s * d * 0.31;
+          lamp(bridge, d * 6.924, 0.994, s * 7.18, 0x87ffef, 0.851);
+        }
+        continue;
+      }
       const u = i * 12.4;
       cube(bridge, u, 0.407, s * 7.18, 11.56, 0.814, 0.54, deck);
       cube(bridge, u, 0.84, s * 7.18, 11.79, 0.076, 0.62, chrome);
@@ -73,24 +105,16 @@ function causeway({ root, solid }, x, z) {
         cube(leg, 0, h - 3 + j, 0, 1.26, 0.43, 1.46, rust);
       solid(x + 18 * s, z + 8 * d, 1.71, h, 1.73);
       lamp(leg, 0, h + 0.09, 0, red, 1.44);
-      for (let i = 0; i < 5; i++) {
-        const end = 3 + i * 3;
-        beam(
-          leg,
-          [0, h - 1.3 - i * 0.51, 0],
-          [-s * end, 0.82, 0],
-          0.045,
-          steel,
-        );
-        if (i < 4)
+      // Anchor the stays on the remaining parapets, not across the opening.
+      for (let i = 0; i < 5; i++)
+        for (const f of sides)
           beam(
             leg,
             [0, h - 1.3 - i * 0.51, 0],
-            [s * end, 0.82, 0],
+            [f * (2 + i * 2), 0.82, -d * 0.82],
             0.046,
             steel,
           );
-      }
     }
     cube(
       bridge,

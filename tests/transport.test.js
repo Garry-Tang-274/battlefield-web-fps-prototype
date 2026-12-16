@@ -1,7 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { box, distance, indexWalls, surfaceHeight } from "../src/core.js";
+import {
+  box,
+  createNav,
+  distance,
+  indexWalls,
+  rng,
+  surfaceHeight,
+} from "../src/core.js";
+import { chooseSpawn } from "../src/tactics.js";
 import { MAPS } from "../src/maps.js";
+import { newEscort } from "../src/escort.js";
 import { assaultPoints, STRIP } from "../src/theatre.js";
 import {
   FLEET,
@@ -117,12 +126,12 @@ function run(g, seconds, deploy, step = 1 / 60, observe = () => {}) {
   }
 }
 
-test("eleven player bays face the active line; all four aircraft have clean approaches", () => {
+test("thirteen player bays face the active line; all four aircraft have clean approaches", () => {
   for (const attack of [1, -1]) {
     const g = operation(MAPS.railhead, attack);
     const base = playerBase(g);
     assert.deepEqual(base, { x: 0, z: 248 * attack });
-    assert.equal(g.world.fleet.filter((v) => v.enabled).length, 19);
+    assert.equal(g.world.fleet.filter((v) => v.enabled).length, 21);
     for (const v of g.world.fleet.filter((v) => !v.ai)) {
       if (!v.chassis.combat)
         assert.equal(v.z, v.chassis.jet ? 265 * attack : base.z);
@@ -414,7 +423,7 @@ test("the large training area has one stationary armour target; switching modes 
   assert.ok(target.dummy && target.team === -1 && target.id === "orca");
   run(g, 4, () => assert.fail());
   assert.equal(distance(target, target.base), 0);
-  for (const id of ["orca", "kite"]) {
+  for (const id of ["orca", "kite", "bastion", "marlin"]) {
     positionFleet(fleet, 6, "training", id);
     assert.ok(!fleet.some((v) => v.dummy));
     const active = fleet.filter((v) => v.enabled);
@@ -427,6 +436,174 @@ test("the large training area has one stationary armour target; switching modes 
     assert.ok(exit);
     assert.equal(availableRide({ ...g, player: { ...exit, y: 0 } }), v);
   }
+});
+
+test("moving escort lanes retask approaching shuttles without reversing during the final stop", () => {
+  const g = operation();
+  g.mode = "escort";
+  g.escort = newEscort(32);
+  const { fleet } = g.world;
+  positionFleet(fleet, g.teamSize, g.mode, "marlin");
+  const west = g.escort.lanes[0],
+    east = g.escort.lanes[2];
+  west.z = 30;
+  east.locked = 1;
+  const trucks = fleet.filter((v) => v.ai && !v.chassis.combat);
+  const lead = trucks.find((v) => v.team === 1 && v.lane === -1);
+  for (const v of trucks) assert.ok(embark(g, recruit(g, v)));
+  const delivered = new Map();
+  const deploy = (b, initial, v) => {
+    assert.ok(!initial && b.passenger === null && distance(b, v) < 0.01);
+    assert.ok(!delivered.has(v));
+    delivered.set(v, v.z);
+  };
+  run(g, 4, deploy);
+  west.z = 18;
+  let frozen;
+  run(g, 22, deploy, 1 / 60, (v) => {
+    if (v !== lead || delivered.has(v) || v.route.stop == null) return;
+    frozen ??= v.route.stop;
+    assert.equal(v.route.stop, frozen);
+    west.z = Math.sin(g.time * 3) * 4 + 19;
+  });
+  assert.equal(frozen, 40, "the approach followed the new drone position");
+  assert.equal(delivered.size, 4);
+  assert.ok(Math.abs(delivered.get(lead) - frozen) < 0.05);
+  for (const v of trucks.filter((v) => v.lane === 1))
+    assert.ok(Math.abs(delivered.get(v) - 56 * v.team) < 0.05);
+  run(g, 28, deploy);
+  assert.ok(trucks.every((v) => !v.passengers.length));
+});
+
+test("the full salvage roster includes both fleets and the two player-only rigs", () => {
+  const g = operation();
+  g.mode = "salvage";
+  const { fleet } = g.world;
+  positionFleet(fleet, 16, g.mode, "bastion");
+  assert.equal(fleet.filter((v) => v.enabled).length, 21);
+  assert.equal(fleet.filter((v) => v.ai && v.enabled).length, 8);
+  for (const id of ["bastion", "marlin"]) {
+    const rides = fleet.filter((v) => v.id === id);
+    assert.equal(rides.length, 1);
+    assert.ok(rides[0].enabled && !rides[0].ai && canRespawn(g, rides[0]));
+  }
+  const j = fleet.find((v) => v.id === "bastion");
+  const { x, z } = j.base;
+  j.obstacles = [box(x + 2.27, z, 0.17, 3, 0.17)];
+  assert.equal(
+    canRespawn(g, j),
+    false,
+    "the parked diagonal corner is not clear",
+  );
+  j.base.yaw = 0;
+  assert.equal(canRespawn(g, j), true);
+});
+
+test("Railhead prefers pedestrian spawns outside the busy patrol lane without redirecting requested posts", () => {
+  const g = operation(MAPS.railhead);
+  g.mode = "escort";
+  g.escort = newEscort(32);
+  const { fleet } = g.world;
+  positionFleet(fleet, 32, g.mode, "foot");
+  g.world.obstacles = fleet.map((v) => v.collider);
+  g.player.dead = true;
+  const nav = createNav([], 100, 2);
+  for (let i = 1; i < 30; i++) {
+    const spot = chooseSpawn(g, nav, 1, 0, true, null, rng(i));
+    assert.ok(spot && (Math.abs(spot.x) >= 5 || spot.z >= 61 || spot.z < 39));
+  }
+  const requested = { x: 0, z: 49, ai: true };
+  const expected = chooseSpawn(g, nav, 1, 0, false, requested, rng(51));
+  const orca = fleet.find((v) => v.ai && v.team === 1 && v.id === "orca");
+  orca.ai = false;
+  assert.deepEqual(
+    chooseSpawn(g, nav, 1, 0, false, requested, rng(51)),
+    expected,
+  );
+});
+
+test("patrols pass stationary pedestrians without cutting through a post or clipping a corner", () => {
+  for (const [map, x, z] of [
+    [MAPS.railhead, 2, 48],
+    [MAPS.railhead, 4, 54],
+    [MAPS.railhead, -2, 48],
+    [MAPS.railhead, 0, 48],
+    [MAPS.breakwater, 2, 48],
+    [MAPS.breakwater, -2, 48],
+    [MAPS.breakwater, 0, 48],
+  ]) {
+    // Railhead's short loop has a blind turn. The harbour has two crates
+    // on one side of its longer loop and a narrow lamp post on the other.
+    const walls =
+      map === MAPS.railhead
+        ? [
+            box(5.5, 48, 0.86, 1.15, 5),
+            box(-9.5, 57, 5, 1.15, 0.86),
+            box(-7.69, 43, 0.47, 6, 0.52),
+            box(-10, 51.6, 2.6, 3, 0.96),
+            box(-10, 32, 3, 3, 13.24),
+            box(-5, 35, 1.53, 2, 1.53),
+            box(-3.46, 35.16, 1.37, 2, 1.37),
+          ]
+        : [
+            box(-9, 49, 0.86, 1.15, 5),
+            box(-8, 59, 0.86, 1.15, 4),
+            box(-6.73, 43, 0.4, 6, 0.4),
+            box(3.47, 42, 1.44, 2, 1.44),
+            box(4.99, 42.36, 1.4, 2, 1.4),
+          ];
+    const g = operation(map, 1, 32, walls);
+    g.mode = "escort";
+    g.escort = newEscort(32);
+    const { fleet } = g.world;
+    positionFleet(fleet, 32, g.mode, "foot");
+    Object.assign(g.player, { x, z });
+    const lead = fleet.find((v) => v.ai && v.team === 1 && v.id === "orca");
+    let nearest = distance(lead, g.player),
+      reached = false,
+      moved = 0;
+    const dt = 1 / 60;
+    for (let i = 0; i < 25 / dt; i++) {
+      g.time += dt;
+      const before = { x: lead.x, z: lead.z };
+      convoyStep(g, lead, dt, () => assert.fail());
+      const travel = distance(lead, before);
+      assert.ok(travel <= lead.chassis.top * dt + 0.001);
+      moved += travel;
+      nearest = Math.min(nearest, distance(lead, g.player));
+      if (lead.z < (map === MAPS.railhead ? 42.1 : 17.1)) reached = true;
+    }
+    assert.ok(
+      reached && moved > 17,
+      [map.id, x, z, lead.x, lead.z, moved].join("/"),
+    );
+    assert.ok(nearest >= Math.min(4.65, Math.hypot(x, z - 56)) - 0.001);
+  }
+});
+
+test("a blocked central patrol holds in the lane, then resumes when the pedestrian leaves", () => {
+  const g = operation(MAPS.railhead, 1, 32, [
+    box(-3, 48, 1, 2, 22),
+    box(3, 48, 1, 2, 22),
+  ]);
+  g.mode = "salvage";
+  g.salvage = {};
+  const { fleet } = g.world;
+  positionFleet(fleet, 32, g.mode, "foot");
+  Object.assign(g.player, { x: 0, z: 48 });
+  const v = fleet.find((v) => v.ai && v.team === 1 && v.id === "orca");
+  let cleared = false;
+  for (let i = 0; i < 20 * 60; i++) {
+    if (i === 12 * 60) g.player.x = 10;
+    g.time += 1 / 60;
+    convoyStep(g, v, 1 / 60);
+    if (i < 12 * 60) {
+      assert.ok(distance(v, g.player) >= 4.65);
+      assert.ok(Math.abs(v.x) < 0.01);
+      if (i > 6 * 60) assert.equal(v.speed, 0);
+    } else if (v.z < 42.1) cleared = true;
+  }
+  assert.ok(cleared);
 });
 
 test("the jet belongs to the player on full fields only and never replaces a compact bay", () => {

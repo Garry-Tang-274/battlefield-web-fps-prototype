@@ -1,11 +1,15 @@
 // Pure match rules. game.js owns the live round and dispatches returned events.
-import { MATCH_SECONDS, START_TICKETS } from "./config.js?rev=20261213-r6";
+import { MATCH_SECONDS, START_TICKETS } from "./config.js?rev=20261216-r7";
+import { newEscort, escortStep } from "./escort.js?rev=20261216-r7";
+import { newSalvage, salvageStep } from "./salvage.js?rev=20261216-r7";
+import { newField } from "./field-kit.js?rev=20261216-r7";
+import { combatLog } from "./commendations.js?rev=20261216-r7";
 import {
   clamp,
   distance,
   ticketDrain,
   updateCapture,
-} from "./core.js?rev=20261213-r6";
+} from "./core.js?rev=20261216-r7";
 
 export const MODES = {
   conquest: {
@@ -28,6 +32,26 @@ export const MODES = {
       "阻止敌军逐区突破，守到倒计时结束。",
       "Hold the line until the sector clock expires.",
     ],
+  },
+  escort: {
+    title: "航标护送 / ESCORT",
+    seconds: 210,
+    goal: 1,
+    copy: [
+      "靠近航标，以人数优势护送至北端。",
+      "Outnumber rivals at the drone. Push it north.",
+    ],
+    briefing: "进入光圈 · 护送航标北上 / OUTNUMBER RIVALS · PUSH NORTH",
+  },
+  salvage: {
+    title: "黑匣回收 / SALVAGE",
+    seconds: 300,
+    goal: 18,
+    copy: [
+      "收集黑匣，带回蓝色回收站。",
+      "Pick up cases and bank them at a blue station.",
+    ],
+    briefing: "徒步收集黑匣 · 带回蓝色回收站 / COLLECT ON FOOT · BANK AT BLUE",
   },
   signal: {
     title: "信标夺运 / SIGNAL RUN",
@@ -80,9 +104,15 @@ export const UPLINK_TIME = 1.5;
 export const HOME_RADIUS = 5;
 export const PICKUP_RADIUS = 2.3;
 
-export const scoreLimit = (mode, size) =>
-  mode === "skirmish" && size > 6 ? (size === 32 ? 144 : 88) : MODES[mode].goal;
-export function newRound(mode, attack = 1, teamSize = 6) {
+export function scoreLimit(mode, size) {
+  if (size > 6) {
+    if (mode === "skirmish") return size === 32 ? 144 : 88;
+    if (mode === "escort") return 2;
+    if (mode === "salvage") return size === 32 ? 84 : 48;
+  }
+  return MODES[mode].goal;
+}
+export function newRound(mode, attack = 1, teamSize = 6, map) {
   const large = teamSize > 6;
   const bank =
     mode === "conquest"
@@ -92,7 +122,13 @@ export function newRound(mode, attack = 1, teamSize = 6) {
           : 400
         : START_TICKETS
       : 0;
-  const extended = { conquest: 720, skirmish: 420, breakthrough: 180 };
+  const extended = {
+    conquest: 720,
+    skirmish: 420,
+    breakthrough: 180,
+    escort: 360,
+    salvage: 360,
+  };
   return {
     mode,
     attack,
@@ -110,6 +146,10 @@ export function newRound(mode, attack = 1, teamSize = 6) {
     grace: 0,
     tickets: { blue: bank, red: bank },
     signal: mode === "signal" ? newSignal(0) : null,
+    escort: mode === "escort" ? newEscort(teamSize, map) : null,
+    salvage: mode === "salvage" ? newSalvage(teamSize) : null,
+    field: newField(),
+    combat: combatLog(),
     order: null,
     intel: { blue: null, red: null },
     stats: {
@@ -121,9 +161,19 @@ export function newRound(mode, attack = 1, teamSize = 6) {
       headshots: 0,
       captures: 0,
       deliveries: 0,
+      escorted: 0,
+      relays: 0,
+      deployments: 0,
+      healed: 0,
+      repaired: 0,
+      support: 0,
+      airlifts: 0,
+      spotAssists: 0,
       pickups: 0,
       streak: 0,
       bestStreak: 0,
+      bestChain: 0,
+      longest: 0,
       assists: 0,
       revives: 0,
       vehicles: 0,
@@ -343,7 +393,7 @@ function newSignal(delay) {
   return { x: 0, z: 0, carrier: null, side: 0, delay, resetIn: 0, uplink: 0 };
 }
 export function carries(g, unit) {
-  return g.signal?.carrier === unit;
+  return g.signal?.carrier === unit || !!(g.salvage && unit?.haul > 0);
 }
 export function dropSignal(g, unit) {
   if (!carries(g, unit)) return false;
@@ -455,6 +505,8 @@ export function tickRound(g, dt, reachable) {
       : null;
   if (g.mode === "breakthrough")
     return g.front ? lineStep(g, dt) : frontStep(g, dt);
+  if (g.escort) return escortStep(g, dt);
+  if (g.salvage) return salvageStep(g, dt, reachable);
   if (g.mode !== "conquest") return race(g, dt, reachable);
   let blue = 0,
     red = 0,

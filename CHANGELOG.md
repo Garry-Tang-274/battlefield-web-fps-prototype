@@ -1,5 +1,22 @@
 # 更新记录 / Changelog
 
+## v0.6.0 · 逆潮行动 / Countercurrent
+
+- **潮门电站、航标护送与黑匣回收。** 两道侧闸可改变通路。全域护送中三路同时推进，双方各送达一台后争夺最后一台。回收时最多携带四件，阵亡掉落，在己方站内停留才能入库。
+- **Floodgate, Escort and Salvage.** Two working gates reshape the flanks. Full Escort runs three simultaneous routes and breaks a 1–1 tie with a final sprint. Carry up to four cases, risk dropping the stack or stay in a friendly bank to secure it.
+- **抢占侧翼。** 全域护送每路有独立供能站，独占 2.5 秒可换来 30 秒推进优势。展开 M 地图可标记私人路线、跟踪移动航标，或用 T 把小队派往光标位置。
+- **Flank routes.** In full Escort, each lane has its own relay. Hold it uncontested for 2.5 s to boost that lane for 30 s. Pin a personal route, track a moving drone or send the squad to the cursor with T on the map.
+- **步兵与小队。** 冲刺中按 Z 飞扑；翻越、着地、游泳、受击、倒地与施救使用分阶段动作。长按 T 发出小队指令，B 部署医疗、工程或侦察站。全域阵亡后在实时地图上选择部署点，或等队友脱离交战再加入。
+- **Infantry and squads.** Sprint into a dive with Z. Vaults, landings, swimming, impacts, falls and rescues have distinct transitions. Hold T for orders, B for a medic, repair or recon station. Full-map redeployment lets you pick a post on the live map or rejoin a squadmate out of combat.
+- **反馈与回放。** 短时伤害合计，4 秒连杀、精准、协助、反击与目标奖励分别反馈。三套可试穿的功勋涂装。六种团队模式可在战报内回看本局双方位置、任务变化和个人高光。
+- **Feedback and replay.** See combined damage, 4 s elimination chains, precision, assists, payback and objective awards. Preview three earnable finishes. Replay positions, objectives and personal highlights after any team match.
+- **磐蟹与旗鱼。** 可横移锚定的四足机甲和可起翼登岸的双体艇加入车库。全域五种分路玩法有 13 辆玩家载具和 8 辆 AI 载具。双方护送队独立分兵，预备队和空中支援根据战况改路。
+- **Bastion and Marlin.** A strafing, bracing quadruped and an amphibious hydrofoil bring the fleet to 13 playable vehicles plus 8 AI vehicles in five full-map lane modes. Escort teams split independently and redirect reserves and air support as pressure shifts.
+- **伞降与接驳。** 可选 42 米小队伞降、可操纵滑翔与预计落点。鱼鹰可接回或分批空投两名队员，新增后舱动作、绞盘、开伞和拉带声。所有载具按 I 自由跟拍，镜头不改变座位朝向。
+- **Air Drop and airlift.** Glide in from 42 m with squadmates and a live landing estimate. Osprey can collect two squad members and drop them in sequence. New ramp animation, winch, canopy and riser sounds accompany the trip. Press I in any vehicle for a tracking camera independent of the seat view.
+- **天气、声音和性能。** 可选动态雨带；海浪、船身和尾流同步。加入远雷、闸门、旋翼与分层命中音效，音乐仍只响应局势变化。支持的显卡并行预热着色器，减少首次看向海面时的卡顿。暂停与结算时停止重复绘制静止的三维画面。
+- **Weather, sound and performance.** Optional moving squalls, shared wave motion for hulls and wakes, distant thunder, gate motors, drone rotors and layered confirmations. Music remains event-driven. Compatible drivers stage shaders in parallel; the first coastal turn reuses warmed programs. Paused and completed rounds stop redrawing static 3D frames.
+
 ## v0.5.0 · 破浪攻势 / Breaking Tide
 
 - 新增岩鲸主战坦克、赤鸢双座武直与游隼战机。十一款载具各有主攻和专属技能。赤鸢可与 AI 换座，游隼能巡航、倾转和自动返航。大图阵亡后可换乘空闲主力载具，沿用原车耐久与充能。

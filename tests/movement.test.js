@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { box, circleFree } from "../src/core.js";
+import { box, circleFree, surfaceHeight } from "../src/core.js";
 import { moveFoot, vaultPath, motionState, stance } from "../src/movement.js";
 
 function walk(walls = [], wet = 0) {
@@ -23,9 +23,9 @@ function walk(walls = [], wet = 0) {
   };
   const input = { keys: new Set(), jumpBuffer: 0 };
   const cues = [];
-  const step = (frames) => {
+  const step = (frames, surface = "pavement") => {
     for (let i = 0; i < frames; i++) {
-      moveFoot(p, input, 1 / 120, 1, walls, "pavement", wet, (cue) =>
+      moveFoot(p, input, 1 / 120, 1, walls, surface, wet, (cue) =>
         cues.push(cue),
       );
       assert.ok(Number.isFinite(p.x + p.y + p.z + p.eye));
@@ -116,4 +116,143 @@ test("steady focus drains stamina and releases when moving", () => {
   input.keys.add("KeyA");
   step(90);
   assert.ok(p.focus < 0.01);
+});
+
+function fullStride(walls = [], side = false) {
+  const sim = walk(walls);
+  sim.input.keys = new Set(["KeyW", "ShiftLeft"]);
+  if (side) sim.input.keys.add("KeyD");
+  sim.step(84);
+  sim.cues.length = 0;
+  sim.input.toggleProne = true;
+  return sim;
+}
+
+test("a running dive follows velocity across a turn, then holds prone until a new sprint", () => {
+  const { p, input, step, cues } = fullStride([], true);
+  const { x, z, stamina } = p;
+  step(1);
+  assert.equal(stance(p), "dive");
+  assert.equal(p.stamina, stamina - 20);
+  assert.ok(!p.grounded && p.vy > 0);
+  p.yaw = Math.PI;
+  input.aim = true;
+  step(22);
+  assert.equal(p.ads, 0);
+  assert.ok(p.y > 0.24 && p.y < 0.35);
+  assert.equal(p.yaw, Math.PI);
+  input.aim = false;
+  input.toggleProne = input.slideRequest = true;
+  input.jumpBuffer = 0.15;
+  step(42);
+  assert.equal(input.jumpBuffer, 0);
+  assert.deepEqual(cues, ["dive", "diveLand"]);
+  assert.ok(Math.abs(p.x - x - (z - p.z)) < 0.001);
+  const distance = Math.hypot(p.x - x, p.z - z);
+  assert.ok(distance > 3.6 && distance < 4.45);
+  step(38);
+  assert.equal(stance(p), "prone");
+  assert.ok(p.grounded && p.slideLock > 0 && p.eye < 0.48);
+  input.keys.delete("ShiftLeft");
+  step(1);
+  input.keys.add("ShiftLeft");
+  step(1);
+  assert.equal(p.prone, false);
+});
+
+test("dive cannot tunnel through a thin wall or cross either map boundary", () => {
+  const walls = [];
+  const { p, step, cues } = fullStride(walls);
+  const edge = p.z - 1.8;
+  walls.push(box(0, edge, 5, 2.2, 0.03));
+  for (let i = 0; i < 72; i++) {
+    step(1);
+    assert.ok(p.z > edge);
+    assert.ok(circleFree(p.x, p.z, 0.4, walls, p.y, p.eye + 0.15));
+    if (i > 20 && p.dive > 0) assert.equal(p.vz, 0);
+  }
+  assert.equal(stance(p), "prone");
+  assert.deepEqual(cues, ["dive", "diveLand"]);
+  for (const limit of [83, 320]) {
+    const sim = fullStride();
+    sim.p.limit = limit;
+    sim.p.x = limit - 1.5;
+    sim.p.vx = -sim.p.vz;
+    sim.p.vz = 0;
+    sim.step(24);
+    assert.equal(sim.p.x, limit);
+    assert.equal(sim.p.vx, 0);
+  }
+});
+
+test("going prone does not let the eyes pass through a low beam", () => {
+  const walls = [];
+  const { p, step } = fullStride(walls);
+  walls.push(box(0, p.z - 1.7, 8, 2, 1.6, 0.85));
+  for (let i = 0; i < 125; i++) {
+    step(1);
+    if (p.z < walls[0].maxZ) assert.ok(p.y + p.eye < 0.85);
+  }
+  assert.ok(p.z < walls[0].maxZ);
+  assert.equal(stance(p), "prone");
+});
+
+test("a tired or occupied sprint cannot chain into a dive; Z still lowers to prone", () => {
+  for (const block of [
+    { stamina: 19 },
+    { fieldTime: 0.3 },
+    { slideLock: 0.1 },
+    { reloadTime: 0.14 },
+    { grenadeTime: 0.32 },
+    { meleeTime: 0.1 },
+  ]) {
+    const { p, step, cues } = fullStride();
+    Object.assign(p, block);
+    step(1);
+    assert.equal(stance(p), "prone");
+    assert.ok(cues.includes("cloth") && !cues.includes("dive"));
+  }
+  const { p, input, step, cues } = walk();
+  input.keys = new Set(["KeyW", "KeyC"]);
+  step(130);
+  assert.equal(stance(p), "crouch");
+  assert.ok(cues.length > 0 && cues.every((c) => c === "crouch"));
+});
+
+test("a dive only braces once on uneven ground and gives way to swimming", () => {
+  const { p, step, cues } = fullStride();
+  step(45);
+  assert.ok(p.grounded && p.dive);
+  p.grounded = false;
+  p.y += 0.015;
+  step(8);
+  assert.ok(p.grounded);
+  assert.deepEqual(cues, ["dive", "diveLand"]);
+
+  const bank = fullStride();
+  bank.step(18);
+  Object.assign(bank.p, {
+    limit: 320,
+    x: 134,
+    z: 63,
+    y: surfaceHeight(134, 63),
+  });
+  bank.input.jumpBuffer = 0.13;
+  bank.step(1, "water");
+  assert.equal(stance(bank.p), "swim");
+  assert.equal(bank.input.jumpBuffer, 0);
+  assert.equal(bank.p.dive, 0);
+  assert.equal(bank.p.prone, false);
+  assert.deepEqual(bank.cues, ["dive"]);
+});
+
+test("field deployment frees the sight only when the wrist gesture ends", () => {
+  const { p, input, step } = walk();
+  p.fieldTime = 0.18;
+  input.aim = true;
+  step(2);
+  assert.equal(p.ads, 0);
+  p.fieldTime = 0.16;
+  step(2);
+  assert.ok(p.ads > 0.1);
 });

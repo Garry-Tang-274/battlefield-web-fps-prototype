@@ -4,8 +4,9 @@ import {
   circleFree,
   moveCircle,
   surfaceHeight,
-} from "./core.js?rev=20261213-r6";
-import { carries } from "./modes.js?rev=20261213-r6";
+} from "./core.js?rev=20261216-r7";
+import { carries } from "./modes.js?rev=20261216-r7";
+import { following } from "./tactics.js?rev=20261216-r7";
 
 // A column hears a contact at a position, not a live pointer to an enemy.
 // An observation can turn teammates to look, but never bypass visibility.
@@ -38,7 +39,8 @@ export function shareContact(g, b, enemy) {
 // Nudge it to a walkable, unreserved patch before asking for a route.
 export function openGoal(g, b, goal) {
   if (
-    !b.column ||
+    (!b.column && !following(g, b)) ||
+    goal.cache ||
     b.assisting ||
     g.player.medic === b ||
     carries(g, b) ||
@@ -46,10 +48,11 @@ export function openGoal(g, b, goal) {
   )
     return goal;
   const walls = g.world.navigable;
+  const edge = g.teamSize > 6 ? 295 : 78;
   function good(at) {
     if (
-      Math.abs(at.x) > 295 ||
-      Math.abs(at.z) > 295 ||
+      Math.abs(at.x) > edge ||
+      Math.abs(at.z) > edge ||
       !circleFree(at.x, at.z, 0.82, walls, surfaceHeight(at.x, at.z))
     )
       return false;
@@ -112,13 +115,25 @@ export function walkRoute(g, b, next, walls, dt) {
   const d = Math.hypot(dx, dz) || 1,
     ux = dx / d,
     uz = dz / d;
-  const fast = b.column && length > 36;
+  const join = g.order?.kind === "follow" && length > 6 && following(g, b);
+  // A powered drone can outrun a walking escort. Catch up from behind,
+  // without dragging the flank, ordered squads or rescuers along with it.
+  const catchUp =
+    g.escort &&
+    b.post?.relay?.team === b.team &&
+    b.post.owner === b.team &&
+    (b.z - b.post.z) * b.team > 4 &&
+    !following(g, b) &&
+    !b.assisting &&
+    g.player.medic !== b &&
+    b.coverTime <= 0;
+  const fast = (b.column && length > 36) || join;
   const inTransit =
     fast &&
     (b.duty === "relief" ||
       (g.front && b.team !== g.attack && b.z > b.post.z + 48));
   const pace =
-    b.evade || inTransit
+    b.evade || inTransit || catchUp
       ? 5.9
       : carries(g, b)
         ? 4.8

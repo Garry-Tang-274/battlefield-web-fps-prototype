@@ -1,12 +1,15 @@
-import { COLLECTION } from "./finishes.js?rev=20261213-r6";
-import { fieldGear, loadout } from "./art.js?rev=20261213-r6";
-import { FLEET } from "./vehicles.js?rev=20261213-r6";
-import { GEAR, RIFT } from "./config.js?rev=20261213-r6";
+import { COLLECTION, STANDARD_COUNT } from "./finishes.js?rev=20261216-r7";
+import { MERITS, meritHint } from "./merits.js?rev=20261216-r7";
+import { fieldGear, loadout } from "./art.js?rev=20261216-r7";
+import { FLEET } from "./vehicles.js?rev=20261216-r7";
+import { GEAR, RIFT } from "./config.js?rev=20261216-r7";
 
 const $ = (id) => document.getElementById(id);
 const caption = {
   operator: ["潮汐小队 · 01", "TIDE-01"],
   foot: ["徒步", "ON FOOT"],
+  bastion: ["磐蟹机甲", "BASTION"],
+  marlin: ["旗鱼双体艇", "MARLIN"],
   orca: ["主战坦克", "ORCA"],
   kite: ["双座武直", "KITE"],
   peregrine: ["游隼战机", "PEREGRINE"],
@@ -21,6 +24,10 @@ const caption = {
 };
 // Side views keep similar names and colourways easy to tell apart.
 const icons = {
+  bastion:
+    '<path d="m8 10 1-6 3-2h8l3 2 1 6-3 3H11ZM12 6h8M9 9H5l-2 4 2 6H2m7-8-3 3 1 5H5m18-10h4l2 4-2 6h3m-7-8 3 3-1 5h2m-15-6-3 3 1 5H7m13-8 3 3-1 5h3"/>',
+  marlin:
+    '<path d="M2 14h9l3-4h6l3 4h7l-4 4H6ZM4 13 3 8l5 4m7-2V6h4v4m-7 5h6M3 21h7m3 0h7m3 0h5M8 16h3m11 0h3"/>',
   peregrine:
     '<path d="m16 1 2 4 1 4 11 6v2l-11-2v3l4 3v1l-7-1-7 1v-1l4-3v-3L2 17v-2l11-6 1-4Zm0 8v7"/>',
   orca: '<path d="M3 14h23l4 2-4 5H6l-4-4Zm1-2 6-7h9l4 4v3M19 6h12v2H21M8 17.5h.2m5.8 0h.2m5.8 0h.2m4.8 0h.2M11 5V3h4v2"/>',
@@ -42,6 +49,18 @@ const icons = {
     '<path d="M3 8v6l10 4h11l6-3-4-4H9ZM6 4h10M11 4v3M9 11V7h4v4M17 4h10M22 4v3M20 11V7h4v4m-11 7v2m11-2v2"/>',
 };
 const hints = {
+  bastion: [
+    "WASD 平移。按住空格锚定，减伤并强化主攻。G 环震。",
+    "Strafe · Hold Space for armor and twin pulses · G Ringquake.",
+  ],
+  marlin: [
+    "水陆两栖。水上 W + ⇧ 加速，主攻变双脉冲。G 合潮。",
+    "On water: W + Shift for boost and twin pulses · G Pincer.",
+  ],
+  shore: [
+    "近距地图仅限陆行。左键浪切，G 合潮。大图可下水。",
+    "Land only here · LMB Shear · G Pincer · Full maps add water.",
+  ],
   peregrine: [
     "空格起飞，W 加速回能。G 星阵同时打击最多四个金色标记。",
     "Space to launch · W recharges faster · G hits up to 4 marks.",
@@ -99,8 +118,8 @@ const hints = {
     "Space to lift · LMB twin pulses · G cluster.",
   ],
   osprey: [
-    "空格升空。左键重击，G 沿视线连续释放五次冲击。",
-    "Space to lift · LMB comet · G cascading pulses.",
+    "空格升空，G 星列。全域战按 Z 接驳队员或空投。",
+    "Space to lift · G Cascade · Z squad lift on full battlefields.",
   ],
 };
 export function locker(ui, portrait, view, finishes, getWorld) {
@@ -171,7 +190,7 @@ export function locker(ui, portrait, view, finishes, getWorld) {
   );
   const bays = $("combatBays");
   bays.innerHTML = buttons(
-    ["foot", "orca", "kite", "peregrine"],
+    ["foot", "bastion", "marlin", "orca", "kite", "peregrine"],
     (k) =>
       `<button type="button" data-bay="${k}" aria-label="${caption[k].join(" / ")}"><svg viewBox="0 0 32 24" aria-hidden="true">${icons[k]}</svg>${caption[k][0]}<small></small></button>`,
   );
@@ -191,20 +210,81 @@ export function locker(ui, portrait, view, finishes, getWorld) {
     ([zh, en], i) =>
       `<button data-finish="${i}"><canvas width="320" height="104"></canvas><span>${zh}<small>${en}</small></span></button>`,
   );
-  for (const b of document.querySelectorAll("[data-finish]")) {
+  const patterns = [...$("patterns").children];
+  let medals = false,
+    preview = null;
+  for (const b of patterns) {
     const i = Number(b.dataset.finish);
     b.querySelector("canvas")
       .getContext("2d")
       .drawImage(finishes.textures[i].image, 0, 76, 512, 166, 0, 0, 320, 104);
-    b.onclick = () => paint(slot, i);
+    b.onclick = () => {
+      if (finishes.available(i)) paint(slot, i);
+      else {
+        preview = i;
+        finishes.preview(slot, i);
+        $("kitStatus").textContent = "预览中 / PREVIEW";
+        equipped();
+        sound();
+      }
+    };
   }
   const equipped = () => {
     const i = finishes.picks[slot];
-    for (const b of document.querySelectorAll("[data-finish]"))
-      active(b, Number(b.dataset.finish) === i);
-    $("kitCount").textContent = "0" + (i + 1) + " / 0" + COLLECTION.length;
+    let unlocked = 0;
+    for (const [n, b] of patterns.entries()) {
+      active(b, n === i);
+      const special = n >= STANDARD_COUNT;
+      const ready = finishes.available(n);
+      b.classList.toggle("hidden", special !== medals);
+      b.classList.toggle("locked", !ready);
+      b.classList.toggle("preview", n === preview);
+      const name = COLLECTION[n].slice(0, 2).join(" / ");
+      b.setAttribute("aria-label", name + (ready ? "" : " · 预览 / PREVIEW"));
+      if (special && ready) unlocked++;
+    }
+    active($("regularPatterns"), !medals);
+    active($("meritPatterns"), medals);
+    $("matchKit").disabled = preview != null;
+    $("kitCount").textContent = medals
+      ? unlocked + " / " + MERITS.length
+      : (i >= STANDARD_COUNT ? "—" : "0" + (i + 1)) + " / 0" + STANDARD_COUNT;
+    const hint = $("meritHint");
+    hint.classList.toggle("hidden", !medals);
+    if (medals) {
+      const at =
+        preview ??
+        (i >= STANDARD_COUNT
+          ? i
+          : patterns.findIndex((_, n) => !finishes.available(n)));
+      const row = MERITS[at - STANDARD_COUNT];
+      const [zh, en] =
+        row && !finishes.available(at)
+          ? meritHint(finishes.book, row)
+          : at === i
+            ? ["已装备", "Equipped"]
+            : ["已解锁 · 点选应用", "Unlocked · Select to equip"];
+      const sub = document.createElement("small");
+      sub.textContent = en;
+      hint.replaceChildren((row ? row.name[0] + "　" : "") + zh, sub);
+    }
   };
+  function clearPreview() {
+    if (preview == null) return;
+    finishes.preview(slot);
+    preview = null;
+  }
+  function page(show) {
+    clearPreview();
+    medals = show;
+    $("kitStatus").textContent = "";
+    equipped();
+    sound();
+  }
+  $("regularPatterns").onclick = () => page(false);
+  $("meritPatterns").onclick = () => page(true);
   function paint(key, i) {
+    clearPreview();
     const ok = finishes.wear(key, i);
     equipped();
     sound();
@@ -215,6 +295,7 @@ export function locker(ui, portrait, view, finishes, getWorld) {
         : "已保存 / SAVED";
   }
   function choose(tab, item = ui.weapon) {
+    clearPreview();
     category = tab;
     const gear = category === "equipment",
       ride = category === "vehicle",
@@ -247,12 +328,15 @@ export function locker(ui, portrait, view, finishes, getWorld) {
         : caption.operator;
     $("kitName").textContent = name;
     $("kitCall").textContent = code;
-    const [zh, en] = hints[ride ? car : gear && item === RIFT ? "rift" : tab];
+    const vehicleHint = car === "marlin" && ui.fieldSize === 6 ? "shore" : car;
+    const [zh, en] =
+      hints[ride ? vehicleHint : gear && item === RIFT ? "rift" : tab];
     const sub = document.createElement("span");
     sub.textContent = en;
     $("kitHelp").replaceChildren(zh, sub);
     const drive = ride && car !== "foot";
     slot = drive ? car : gear ? fieldGear[item] : "operator";
+    medals = finishes.picks[slot] >= STANDARD_COUNT;
     const source = drive
       ? getWorld().fleet.find((v) => !v.ai && v.id === car).group
       : gear
@@ -273,6 +357,7 @@ export function locker(ui, portrait, view, finishes, getWorld) {
   }
   function close() {
     if (!category) return;
+    clearPreview();
     category = null;
     $("menu").classList.remove("outfitting");
     $("lockerPanel").classList.add("hidden");
@@ -306,6 +391,39 @@ export function locker(ui, portrait, view, finishes, getWorld) {
   $("kitDone").onclick = $("kitBack").onclick = close;
   return {
     close,
+    reportRound(g) {
+      const { unlocks, saved } = finishes.complete(g);
+      const root = $("newPatterns");
+      root.classList.toggle("hidden", !unlocks.length);
+      if (!unlocks.length) return;
+      const label = document.createElement("span");
+      label.textContent = saved
+        ? "新涂装 / UNLOCKED"
+        : "本次解锁 / SESSION ONLY";
+      root.replaceChildren(label);
+      for (const row of unlocks) {
+        const index = MERITS.indexOf(row) + STANDARD_COUNT;
+        const item = document.createElement("b");
+        const swatch = document.createElement("canvas");
+        swatch.width = 104;
+        swatch.height = 48;
+        swatch
+          .getContext("2d")
+          .drawImage(
+            finishes.textures[index].image,
+            0,
+            72,
+            512,
+            236,
+            0,
+            0,
+            104,
+            48,
+          );
+        item.append(swatch, row.name.join(" / "));
+        root.append(item);
+      }
+    },
     get open() {
       return category !== null;
     },

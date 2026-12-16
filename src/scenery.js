@@ -1,6 +1,6 @@
 // Reusable architectural kit. Model and collision extents are chosen by world.js.
-import { srgb, scan, tile, canvasMap, glowMap } from "./art.js?rev=20261213-r6";
-import { rng } from "./core.js?rev=20261213-r6";
+import { srgb, scan, tile, canvasMap, glowMap } from "./art.js?rev=20261216-r7";
+import { rng } from "./core.js?rev=20261216-r7";
 const T = window.THREE;
 const unit = new T.BoxGeometry(1, 1, 1);
 const pipe = new T.CylinderGeometry(1, 1, 1, 14);
@@ -308,9 +308,55 @@ function batchLamps(root, lamps, inverse) {
   root.add(batch);
 }
 
+// r128 can't cull individual members of an instanced draw. Clip dense
+// batches once for both passes. A caster can be behind the eye while its
+// shadow is still visible: test the whole sweep down to the seabed.
+export function drawRegion(sun) {
+  const clip = new T.Frustum(),
+    projection = new T.Matrix4();
+  const eye = new T.Vector3(),
+    rotation = new T.Quaternion();
+  let fov, aspect;
+  const view = {
+    serial: 0,
+    visible({ center, radius }, shadow) {
+      const sweep = shadow ? Math.max(0, (center.y + radius + 4) / sun.y) : 0;
+      // Cover sub-metre movement and the small angular dead band below.
+      const pad = radius + 1.1 + 0.026 * (eye.distanceTo(center) + sweep);
+      for (const plane of clip.planes) {
+        const extension = Math.max(0, -plane.normal.dot(sun)) * sweep;
+        if (plane.distanceToPoint(center) + extension < -pad) return false;
+      }
+      return true;
+    },
+  };
+  return (camera) => {
+    if (
+      fov === camera.fov &&
+      aspect === camera.aspect &&
+      camera.position.distanceToSquared(eye) < 0.64 &&
+      Math.abs(rotation.dot(camera.quaternion)) > 0.99995
+    )
+      return view;
+    eye.copy(camera.position);
+    rotation.copy(camera.quaternion);
+    fov = camera.fov;
+    aspect = camera.aspect;
+    camera.updateMatrixWorld();
+    clip.setFromProjectionMatrix(
+      projection.multiplyMatrices(
+        camera.projectionMatrix,
+        camera.matrixWorldInverse,
+      ),
+    );
+    view.serial++;
+    return view;
+  };
+}
+
 // Repeated geometry is instanced (including quantized GLB data, without a CPU
 // decode). Merge the remaining unique opaque, indexed meshes with tiled UVs.
-export function batchScenery(root, owners) {
+export function batchScenery(root, owners, selective = false) {
   root.updateMatrixWorld(true);
   const groups = new Map(),
     unique = new Map();
@@ -394,14 +440,28 @@ export function batchScenery(root, owners) {
       });
     }
     const detail = first.userData.detail;
-    if (detail) {
+    const dense =
+      selective &&
+      (m.geometry.index?.count ?? m.geometry.attributes.position.count) *
+        list.length >
+        24000;
+    if (detail || dense) {
       // Hold on to the original transforms. Compact only the active level
       // into the instance buffer, shared by both the colour and shadow pass.
       const blockers =
         owners && list.map((part) => owners[part.userData.coverIndex].collider);
+      if (dense && !m.geometry.boundingBox) m.geometry.computeBoundingBox();
       levels.push({
         m,
-        detail,
+        detail: detail ?? "fixed",
+        bounds: dense
+          ? list.map((part) =>
+              m.geometry.boundingBox
+                .clone()
+                .applyMatrix4(part.matrixWorld)
+                .getBoundingSphere(new T.Sphere()),
+            )
+          : null,
         poses: m.instanceMatrix.array.slice(),
         // Use the exact same center in every LOD, even for offset GLB pivots.
         centers: list.map(
@@ -466,21 +526,29 @@ export function batchScenery(root, owners) {
     lastY = Infinity,
     lastZ = Infinity,
     lastHigh,
-    lastRevision;
-  return (camera, high, revision = 0) => {
+    lastRevision,
+    lastView;
+  return (camera, high, revision = 0, view = null) => {
     const { x, y, z } = localEye.copy(camera.position).applyMatrix4(inverse);
-    if (
+    const stationary =
       revision === lastRevision &&
       high === lastHigh &&
-      (x - lastX) ** 2 + (y - lastY) ** 2 + (z - lastZ) ** 2 < 0.72
-    )
-      return;
-    lastX = x;
-    lastY = y;
-    lastZ = z;
+      (x - lastX) ** 2 + (y - lastY) ** 2 + (z - lastZ) ** 2 < 0.72;
+    if (stationary && lastView === view?.serial) return;
+    lastView = view?.serial;
+    if (!stationary) {
+      lastX = x;
+      lastY = y;
+      lastZ = z;
+    } else {
+      // Turning alone can update the dense near level but skip its cheap
+      // far proxy. Keep both on the same side of their LOD boundary.
+      localEye.set(lastX, lastY, lastZ);
+    }
     lastHigh = high;
     lastRevision = revision;
-    for (const { m, detail, poses, centers, blockers } of levels) {
+    for (const { m, detail, poses, centers, blockers, bounds } of levels) {
+      if (stationary && !bounds) continue;
       const limit =
         detail === "shrub"
           ? high
@@ -493,7 +561,8 @@ export function batchScenery(root, owners) {
             : high
               ? 22
               : 14;
-      let n = 0;
+      let n = 0,
+        changed = false;
       for (let i = 0; i < poses.length; i += 16) {
         if (blockers?.[i / 16].disabled) continue;
         const d2 = centers[i / 16].distanceToSquared(localEye);
@@ -509,13 +578,20 @@ export function batchScenery(root, owners) {
                 : detail !== "fixed" && !near
         )
           continue;
-        for (let j = 0; j < 16; j++)
-          m.instanceMatrix.array[n * 16 + j] = poses[i + j];
+        if (bounds && view && !view.visible(bounds[i / 16], m.castShadow))
+          continue;
+        for (let j = 0; j < 16; j++) {
+          const slot = n * 16 + j;
+          if (m.instanceMatrix.array[slot] !== poses[i + j]) {
+            m.instanceMatrix.array[slot] = poses[i + j];
+            changed = true;
+          }
+        }
         n++;
       }
       m.count = n;
       m.visible = n > 0;
-      m.instanceMatrix.needsUpdate = true;
+      if (changed) m.instanceMatrix.needsUpdate = true;
     }
   };
 }

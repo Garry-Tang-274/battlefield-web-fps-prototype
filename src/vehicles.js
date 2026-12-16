@@ -5,9 +5,11 @@ import {
   moveScout,
   circleFree,
   distance,
-} from "./core.js?rev=20261213-r6";
-import { WATER, flooded } from "./theatre.js?rev=20261213-r6";
-export { stepAir, landable } from "./aviation.js?rev=20261213-r6";
+} from "./core.js?rev=20261216-r7";
+import { WATER, flooded } from "./theatre.js?rev=20261216-r7";
+import { swellAt } from "./swell.js?rev=20261216-r7";
+import { walkDrive, walkCycle } from "./walker.js?rev=20261216-r7";
+export { stepAir, landable } from "./aviation.js?rev=20261216-r7";
 
 // Positions are the compact-operation bays. The all-island operation stores
 // its own home position and heading on each instance, never on this catalogue.
@@ -285,6 +287,57 @@ export const FLEET = {
     armored: true,
     largeOnly: true,
   },
+  bastion: {
+    ...frame,
+    id: "bastion",
+    name: "磐蟹步行机甲 / BASTION",
+    code: "BS · 44",
+    x: 0,
+    z: 61,
+    health: 475,
+    halfWidth: 1.88,
+    halfLength: 2.28,
+    roof: 3.25,
+    eye: 2.68,
+    reach: 5.25,
+    boom: 8.9,
+    top: 8.8,
+    accel: 31,
+    turn: 2.36,
+    brake: 43,
+    walker: true,
+    combat: true,
+    armored: true,
+  },
+  marlin: {
+    ...frame,
+    id: "marlin",
+    name: "旗鱼双体艇 / MARLIN",
+    code: "ML · 18",
+    x: 0,
+    z: 61,
+    health: 355,
+    halfWidth: 1.77,
+    halfLength: 3.63,
+    roof: 2.73,
+    eye: 1.92,
+    eyeZ: -0.34,
+    radius: 0.36,
+    reach: 5.63,
+    boom: 10.7,
+    top: 13.2,
+    reverse: 7.2,
+    accel: 10.6,
+    turn: 1.24,
+    brake: 5.8,
+    amphibious: true,
+    waterSpeed: 29,
+    boost: true,
+    sprint: 41,
+    foil: true,
+    combat: true,
+    armored: true,
+  },
 };
 export function drivetrain() {
   return {
@@ -308,6 +361,14 @@ export function drivetrain() {
     blocked: false,
     warning: 0,
     afloat: false,
+    draft: 0,
+    foil: 0,
+    stride: 0,
+    planted: false,
+    stepX: 0,
+    stepZ: 0,
+    stepTurn: 0,
+    brace: 0,
     escape: null,
     escapeAfter: 0,
     pitch: 0,
@@ -319,6 +380,15 @@ export function drivetrain() {
     horn: 0,
     impactLock: 0,
   };
+}
+
+// Camera, reticle and the vehicle's own sight ray must agree, even as a
+// walking platform kneels or a foil starts carrying the hull out of the sea.
+export function stationHeight(j) {
+  if (j.crewSeat) return j.chassis.crewEye;
+  if (j.chassis.walker) return j.chassis.eye - j.brace * 0.36;
+  if (j.chassis.foil) return j.chassis.eye + j.foil * 0.53 - j.draft * 0.47;
+  return j.chassis.eye;
 }
 
 // Sweep the access path as well as checking the endpoint: a player cannot
@@ -351,7 +421,8 @@ export function availableRide(g) {
     p.dead ||
     p.para ||
     g.mode === "challenge" ||
-    g.signal?.carrier === p
+    g.signal?.carrier === p ||
+    (g.salvage && p.haul > 0)
   )
     return null;
   let best = null,
@@ -473,7 +544,7 @@ function marineHeight(x, z) {
 
 // Pitch and bank follow the contact plane. Keep inertia and steering roll
 // separate so wheel suspension can compensate without cancelling the slope.
-export function suspension(j, x, z, previous, ground, dt, time) {
+export function suspension(j, x, z, previous, ground, dt, time, wet = 0) {
   const { halfLength, halfWidth, bike, amphibious, tracked } = j.chassis;
   const s = Math.sin(j.yaw),
     c = Math.cos(j.yaw);
@@ -481,6 +552,16 @@ export function suspension(j, x, z, previous, ground, dt, time) {
   const h = sample(j.x, j.z),
     speed = Math.abs(j.speed);
   j.afloat = amphibious && h === WATER;
+  if (amphibious) j.draft = clamp(WATER - surfaceHeight(j.x, j.z), 0, 1);
+  if (j.chassis.foil) {
+    if (!j.afloat) j.sport = false;
+    j.foil = damp(
+      j.foil,
+      j.afloat ? clamp((speed - 12) / 21, 0, 1) : 0,
+      j.afloat ? 4.1 : 10.5,
+      dt,
+    );
+  }
   const u = halfWidth * 0.89,
     v = halfLength * 0.76;
   const front = sample(j.x - s * v, j.z - c * v),
@@ -497,53 +578,67 @@ export function suspension(j, x, z, previous, ground, dt, time) {
   // Only the unpredicted part of the height step excites the spring.
   j.bump += clamp(j.y + expected - h, -0.14, 0.14);
   const rough = (0.00125 + (1 - ground) * 0.042) * Math.min(1, speed / 6);
+  // Read the waves under the bow, stern and both beams. Leave the road
+  // grade alone: we should not kick the suspension twice at the shoreline.
+  let lift = 0,
+    pitch = 0,
+    bank = 0;
+  if (j.afloat) {
+    const weight = j.draft * (1 - 0.63 * j.foil);
+    const at = (dx, dz) => swellAt(j.x + dx, j.z + dz, time, wet) * weight;
+    lift = at(0, 0);
+    pitch = (at(-s * v, -c * v) - at(s * v, c * v)) / (2 * v);
+    bank = (at(c * u, -s * u) - at(-c * u, s * u)) / (2 * u);
+  }
   const target = j.afloat
-    ? 0.065 * Math.sin(time * 3.1 + j.z * 0.27) + 0.044
+    ? lift + 0.022 * j.draft
     : rough *
         (Math.sin(j.x * 4 + j.z * 2.76) +
           0.48 * Math.cos(j.z * 7.11 - j.x * 4.4)) +
       0.0012 * Math.sin(time * 26);
   j.spring += ((target - j.bump) * 198 - j.spring * 18) * dt;
-  j.bump = clamp(j.bump + j.spring * dt, -0.082, 0.118);
+  j.bump = clamp(
+    j.bump + j.spring * dt,
+    j.afloat ? -0.118 : -0.082,
+    j.afloat ? 0.15 : 0.118,
+  );
   j.y = h;
   const transfer = clamp((previous - j.speed) / dt, -21, 31);
   const roll = bike
     ? Math.atan(0.054 * j.steering * Math.min(speed, 13))
     : j.steering * speed * (tracked ? -0.0017 : amphibious ? 0.0062 : -0.0039);
-  const wave = j.afloat ? 0.021 * Math.sin(time * 2.34) : 0;
   j.pitch = damp(
     j.pitch,
-    j.grade - transfer * 0.0025 + rough * Math.cos(j.z * 2.6) + wave,
+    j.grade - transfer * 0.0025 + rough * Math.cos(j.z * 2.6) + pitch,
     12,
     dt,
   );
   j.roll = damp(
     j.roll,
-    j.bank + roll + rough * Math.sin(j.x * 3.5) - wave,
+    j.bank + roll + rough * Math.sin(j.x * 3.5) + bank,
     bike ? 7.8 : 12,
     dt,
   );
 }
 
-export function stepRoad(j, keys, dt, terrain, wet, time) {
+function wheelDrive(j, keys, dt, ground, wet) {
   const frame = j.chassis;
-  const { tracked, amphibious, boost } = frame;
+  const { tracked, amphibious, boost, foil } = frame;
   const forward = Number(keys.has("KeyW")) - Number(keys.has("KeyS"));
   const steer = Number(keys.has("KeyA")) - Number(keys.has("KeyD"));
   const brake = keys.has("Space");
-  const surface = terrain === "sand" ? 0.8 : terrain === "grass" ? 0.87 : 1;
-  const ground = amphibious ? 1 : tracked ? 0.8 + 0.2 * surface : surface;
   const previous = j.speed;
   const opposing =
     forward && Math.sign(previous) !== forward && Math.abs(previous) > 0.4;
   j.sport =
     boost &&
+    (!foil || j.afloat) &&
     (keys.has("ShiftLeft") || keys.has("ShiftRight")) &&
     forward > 0 &&
     !brake &&
     j.battery > 0;
   if (j.sport) j.battery = Math.max(0, j.battery - dt * 0.256);
-  else if (boost && (!forward || brake))
+  else if (boost && (!forward || brake || (foil && !j.afloat)))
     j.battery = Math.min(1, j.battery + dt * (brake ? 0.31 : 0.126));
   j.braking = !!(brake || opposing);
   // Dismounting stops the chassis. Reboarding must not replay its last
@@ -555,7 +650,8 @@ export function stepRoad(j, keys, dt, terrain, wet, time) {
     opposing ? 24 : tracked || amphibious ? 7 : 15,
     dt,
   );
-  const accel = frame.accel * (j.sport ? 1.36 : 1);
+  const accel =
+    frame.accel * (j.sport ? 1.36 : 1) * (foil && j.afloat ? 1.48 : 1);
   j.speed += j.throttle * (opposing ? 21 : accel) * ground * dt;
   // Static friction holds a parked vehicle and lets it back up a bank
   // while reverse torque is still building.
@@ -571,15 +667,16 @@ export function stepRoad(j, keys, dt, terrain, wet, time) {
   j.speed = clamp(
     j.speed,
     -frame.reverse,
-    Math.max(limit, previous - dt * 7.5),
+    Math.max(limit, previous - dt * (foil && !j.afloat ? 23 : 7.5)),
   );
   j.steering = damp(j.steering, steer, boost ? 12 : amphibious ? 4.6 : 9.5, dt);
   const speed = Math.abs(j.speed);
   // Differential tracks and independently vectored fans can pivot from rest.
   // Wheeled vehicles need a rolling tyre and steer oppositely in reverse.
+  const steerTop = foil && j.afloat ? frame.sprint : frame.top;
   const yawRate =
     tracked || amphibious
-      ? frame.turn * (1 - (0.22 * speed) / frame.top)
+      ? frame.turn * (1 - (0.22 * speed) / steerTop)
       : Math.sign(j.speed) * Math.min(frame.turn, speed * frame.lock);
   const turn = j.steering * yawRate * dt;
   const slip = 1 - ground + wet * 0.4;
@@ -588,7 +685,8 @@ export function stepRoad(j, keys, dt, terrain, wet, time) {
     // forward thrust follows the fan while the skirt continues to skim.
     const lateral = j.drift * Math.cos(turn) + j.speed * Math.sin(turn);
     j.speed = j.speed * Math.cos(turn) - j.drift * Math.sin(turn);
-    j.drift = lateral * Math.exp(-dt * (brake ? 3 : j.afloat ? 1.87 : 2.83));
+    const grip = foil ? (j.afloat ? 3.8 : 8) : j.afloat ? 1.87 : 2.83;
+    j.drift = lateral * Math.exp(-dt * (brake ? (foil ? 7 : 3) : grip));
   } else {
     const slide = tracked ? 0.018 : (boost ? 0.092 : 0.067) + slip * 0.18;
     j.drift = damp(
@@ -598,6 +696,23 @@ export function stepRoad(j, keys, dt, terrain, wet, time) {
       dt,
     );
   }
+  return turn;
+}
+
+export function stepRoad(j, keys, dt, terrain, wet, time) {
+  const frame = j.chassis;
+  const { walker, tracked, amphibious, boost } = frame;
+  const surface = terrain === "sand" ? 0.8 : terrain === "grass" ? 0.87 : 1;
+  const ground = amphibious
+    ? 1
+    : tracked || walker
+      ? 0.8 + 0.2 * surface
+      : surface;
+  const previous = j.speed;
+  const turn = walker
+    ? walkDrive(j, keys, dt, ground)
+    : wheelDrive(j, keys, dt, ground, wet);
+  const speed = walker ? Math.hypot(j.speed, j.drift) : Math.abs(j.speed);
   const x = j.x,
     z = j.z,
     heading = j.yaw;
@@ -612,7 +727,14 @@ export function stepRoad(j, keys, dt, terrain, wet, time) {
   );
   const wall = hitX || hitZ;
   let impact = 0;
-  if (wall) {
+  if (walker && wall) {
+    // A sideways obstruction should leave the forward component intact.
+    const dx = -s * j.speed + c * j.drift,
+      dz = -c * j.speed - s * j.drift;
+    impact = Math.hypot(hitX ? dx : 0, hitZ ? dz : 0);
+    j.speed = -(hitX ? 0 : dx * s) - (hitZ ? 0 : dz * c);
+    j.drift = (hitX ? 0 : dx * c) - (hitZ ? 0 : dz * s);
+  } else if (wall) {
     impact = wall.crate
       ? speed
       : Math.max(
@@ -634,14 +756,18 @@ export function stepRoad(j, keys, dt, terrain, wet, time) {
   if (
     Math.max(Math.abs(j.x), Math.abs(j.z)) >= (j.limit ?? 83) - 4 &&
     travel < dt * speed * 0.1
-  )
+  ) {
     j.speed = 0;
+    if (walker) j.drift = 0;
+  }
+  if (walker) walkCycle(j, j.x - x, j.z - z, j.yaw - heading, dt);
   const revs = Math.max(
-    Math.abs(j.speed) / frame.top,
+    (walker ? Math.hypot(j.speed, j.drift) : Math.abs(j.speed)) /
+      (frame.foil && j.afloat ? frame.sprint : frame.top),
     Math.abs(j.throttle) * 0.61,
     tracked || amphibious ? Math.abs(j.steering) * 0.48 : 0,
   );
   j.rpm = damp(j.rpm, 0.27 + 0.73 * Math.min(1, revs), j.sport ? 9 : 4.5, dt);
-  suspension(j, x, z, previous, ground, dt, time);
+  suspension(j, x, z, previous, ground, dt, time, wet);
   return { wall, impact, travel, turn: j.yaw - heading };
 }

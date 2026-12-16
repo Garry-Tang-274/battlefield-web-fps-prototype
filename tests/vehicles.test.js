@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   FLEET,
   drivetrain,
+  stationHeight,
+  suspension,
   stepRoad,
   stepAir,
   landable,
@@ -11,6 +13,8 @@ import {
 } from "../src/vehicles.js";
 import { box, surfaceHeight } from "../src/core.js";
 import { WATER, CROSSINGS, flooded } from "../src/theatre.js";
+import { swellAt } from "../src/swell.js";
+import { footprint, kneeAngles, padPose } from "../src/walker.js";
 import { BattlefieldAudio } from "../src/audio.js";
 import { hornHz, motorVoice, trafficMixer } from "../src/motor-audio.js";
 const dt = 1 / 120;
@@ -177,7 +181,15 @@ test("motorcycle leans into a bend and spends boost; tracked and fan vehicles pi
 });
 
 test("the inlet stops every road vehicle without trapping it; all causeways remain open", () => {
-  for (const id of ["scout", "mako", "swift", "bison", "atlas", "orca"]) {
+  for (const id of [
+    "scout",
+    "mako",
+    "swift",
+    "bison",
+    "atlas",
+    "orca",
+    "bastion",
+  ]) {
     const j = onTheatre(id, 68, 47, -Math.PI / 2);
     drive(j, 5.3, ["KeyW"]);
     assert.ok(!flooded(j.x, j.z) && j.x > 101 && j.x < 111, id);
@@ -190,6 +202,149 @@ test("the inlet stops every road vehicle without trapping it; all causeways rema
     drive(j, 8.1, ["KeyW"]);
     assert.ok(!j.blocked && j.x > 171 && j.y === 0, "crossing at " + z);
   }
+});
+
+test("Bastion strafes relative to the view without snapping after a flick or speeding up diagonally", () => {
+  const j = car("bastion");
+  drive(j, 1, ["KeyD"]);
+  assert.ok(j.x > 7 && j.z === 61 && j.yaw === 0);
+  drive(j, 1, ["KeyA", "KeyW"]);
+  assert.ok(Math.abs(Math.hypot(j.speed, j.drift) - j.chassis.top) < 1e-6);
+  drive(j, 1, ["KeyW"]);
+  const { x, z } = j;
+  j.aimYaw = -Math.PI / 2;
+  drive(j, dt, ["KeyW"]);
+  assert.ok(
+    j.z < z - 0.06 && j.x - x < 0.01,
+    "keep forward inertia while the view swings",
+  );
+  drive(j, 1, ["KeyW"]);
+  assert.ok(j.x > x + 6 && Math.abs(j.yaw - j.aimYaw) < 1e-6);
+  drive(j, 1, ["KeyD"]);
+  assert.ok(j.z > z + 4, "right is now south");
+});
+
+test("Bastion plants only after stopping, settles its sight and never marches against a wall", () => {
+  const j = car("bastion");
+  drive(j, 1, ["KeyA"]);
+  drive(j, 0.1, ["Space"]);
+  assert.ok(j.drift < 0 && j.brace === 0);
+  drive(j, 1, ["Space", "KeyW"]);
+  assert.equal(j.brace, 1);
+  assert.equal(stationHeight(j), j.chassis.eye - 0.36);
+  const { x, z, stride } = j;
+  j.aimYaw = 1.2;
+  drive(j, 1, ["Space", "KeyD"]);
+  assert.deepEqual([j.x, j.z, j.yaw, j.stride], [x, z, 0, stride]);
+  j.aimYaw = 0;
+  j.obstacles.push(box(x + 5, z, 1, 4, 40));
+  drive(j, 1, ["KeyD"]);
+  assert.equal(j.brace, 0);
+  assert.equal(stationHeight(j), j.chassis.eye);
+  assert.equal(j.drift, 0);
+  const contact = j.stride;
+  drive(j, 1, ["KeyD"]);
+  assert.ok(!j.planted && j.stride === contact && Math.abs(j.stepX) < 0.001);
+  drive(j, 0.8, ["KeyD", "KeyW"]);
+  assert.ok(j.z < z - 3 && !j.drift, "retain motion parallel to the wall");
+});
+
+test("diagonal pad pairs share a beat and both rigid links reach the same ankle as the tread print", () => {
+  const j = car("bastion");
+  j.stepZ = -1;
+  for (const phase of [0.5, 1.5]) {
+    j.stride = phase;
+    for (const side of [-1, 1]) {
+      const planted = phase < 1 ? side : -side;
+      const stance = padPose(j, side, planted);
+      assert.equal(stance.lift, 0);
+      assert.deepEqual(footprint(j, side), {
+        x: j.x + stance.x,
+        z: j.z + stance.z,
+      });
+      assert.ok(padPose(j, side, -planted).lift > 0.39);
+    }
+  }
+  for (const [run, drop] of [
+    [1.4, 1.33],
+    [0.65, 0.37],
+    [1.65, 2.23],
+    [0.33, 0.11],
+  ]) {
+    const { thigh, shin, extension } = kneeAngles(run, drop);
+    const on = (project) =>
+      0.88 * project(thigh) + 1.45 * extension * project(shin);
+    assert.ok(Math.abs(on(Math.sin) - run) < 1e-6);
+    assert.ok(Math.abs(on(Math.cos) - drop) < 1e-6);
+  }
+});
+
+test("Marlin spends boost only on water, lifts its seat, folds down the wheels and takes to the water again", () => {
+  const j = onTheatre("marlin", -134, 134);
+  const fast = ["KeyW", "ShiftLeft"];
+  drive(j, 0.12);
+  assert.ok(j.afloat && j.y === WATER);
+  const low = stationHeight(j);
+  drive(j, 3, fast);
+  assert.ok(j.speed > 32 && j.sport && j.battery < 0.25);
+  assert.ok(j.foil > 0.94 && stationHeight(j) > low + 0.49);
+  const exit = safeExit(j, []);
+  const g = {
+    world: { fleet: [j] },
+    player: { ...exit, y: surfaceHeight(exit.x, exit.z) },
+  };
+  assert.equal(availableRide(g), j);
+  for (let i = 0; i < 480 && j.afloat; i++) drive(j, dt, fast);
+  assert.ok(!j.afloat && !j.sport && j.z > -12);
+  const before = j.battery;
+  drive(j, 0.78, fast);
+  assert.ok(!j.afloat && !j.sport && j.foil < 0.01 && j.battery > before);
+  drive(j, 1.44, fast);
+  assert.ok(j.afloat && j.z < -27 && j.y === WATER && j.foil > 0);
+  const road = car("marlin");
+  drive(road, 2.8, fast);
+  assert.equal(road.speed, road.chassis.top);
+  assert.ok(!road.sport && road.foil === 0 && road.battery === 1);
+});
+
+test("moored craft ride the same swell as the sea, with a stronger response during rain but a stable waterline", () => {
+  function motion(id, wet, x) {
+    const j = onTheatre(id, x, 134);
+    const heave = [],
+      pitch = [],
+      roll = [];
+    for (let n = 0; n < 9 / dt; n++) {
+      suspension(j, j.x, j.z, 0, 1, dt, n * dt, wet);
+      if (n < 120) continue;
+      assert.equal(j.y, x === -134 ? WATER : surfaceHeight(x, 134));
+      heave.push(j.bump);
+      pitch.push(j.pitch);
+      roll.push(j.roll);
+    }
+    return [heave, pitch, roll].map(
+      (samples) => Math.max(...samples) - Math.min(...samples),
+    );
+  }
+  const height = swellAt(-134, 134, 3.6, 0);
+  assert.ok(Math.abs(height) > 1e-3);
+  assert.ok(Math.abs(swellAt(-134, 134, 3.6, 1) - height * 1.84) < 1e-9);
+  for (const id of ["ray", "marlin"]) {
+    const fair = motion(id, 0, -134),
+      storm = motion(id, 1, -134);
+    assert.ok(fair[0] > 0.075 && storm[0] < 0.27);
+    for (let i = 0; i < 3; i++)
+      assert.ok(storm[i] > fair[i] * 1.6 && fair[i] > 0.004);
+    assert.deepEqual(motion(id, 1, 0), motion(id, 0, 0));
+  }
+});
+
+test("a player carrying a recovered case cannot board until the cargo is released", () => {
+  const j = car("bastion"),
+    player = { x: j.x + 3, z: j.z, y: j.y, haul: 1 };
+  const g = { world: { fleet: [j] }, player, mode: "salvage", salvage: {} };
+  assert.equal(availableRide(g), null);
+  player.haul = 0;
+  assert.equal(availableRide(g), j);
 });
 
 test("the hovercraft rides the water rather than the seabed and can reach the opposite shore", () => {

@@ -5,10 +5,10 @@ import {
   clamp,
   terrainHeight,
   circleFree,
-} from "./core.js?rev=20261213-r6";
-import { model, srgb, canvasMap, tile } from "./art.js?rev=20261213-r6";
-import { grassCover, paved, noise } from "./ground.js?rev=20261213-r6";
-import { place, batchScenery } from "./scenery.js?rev=20261213-r6";
+} from "./core.js?rev=20261216-r7";
+import { model, srgb, canvasMap, tile } from "./art.js?rev=20261216-r7";
+import { grassCover, paved, noise } from "./ground.js?rev=20261216-r7";
+import { place, batchScenery } from "./scenery.js?rev=20261216-r7";
 
 const T = window.THREE,
   turn = Math.PI * 2;
@@ -545,7 +545,7 @@ function scatter(root, colliders, groves, rooms) {
   }
 }
 
-export function vegetation(scene, colliders, rooms) {
+export function vegetation(scene, colliders, rooms, aprons = []) {
   const root = new T.Group();
   scene.add(root);
   const r = rng(9603),
@@ -732,12 +732,18 @@ export function vegetation(scene, colliders, rooms) {
     );
   }
   scatter(props, colliders, at, rooms);
-  const foliage = grass(root, r, indexWalls([...colliders, ...rooms]), clock);
-  const selectDetail = batchScenery(props);
+  // Mow the relay pads without disturbing seeded trees or their collisions.
+  const foliage = grass(
+    root,
+    r,
+    indexWalls([...colliders, ...rooms, ...aprons]),
+    clock,
+  );
+  const selectDetail = batchScenery(props, null, true);
   return {
-    update(time, camera, high) {
+    update(time, camera, high, view) {
       clock.value = time;
-      selectDetail(camera, high);
+      selectDetail(camera, high, 0, view);
       const px = camera.position.x,
         pz = camera.position.z;
       for (const patch of foliage) {

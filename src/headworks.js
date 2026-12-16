@@ -1,7 +1,7 @@
 // The northern shore has two working industrial sites. Keep machines and
 // their solids in the same local metre grid, with clear entrances off the
 // ring road and a through route to the houses behind each compound.
-import { box } from "./core.js?rev=20261213-r6";
+import { box } from "./core.js?rev=20261216-r7";
 import {
   batchScenery,
   beam,
@@ -16,7 +16,7 @@ import {
   sides,
   sign,
   tube,
-} from "./scenery.js?rev=20261213-r6";
+} from "./scenery.js?rev=20261216-r7";
 
 const T = window.THREE;
 const steel = 0x414d4c,

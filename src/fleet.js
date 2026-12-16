@@ -1,24 +1,27 @@
-import { model, canvasMap, srgb } from "./art.js?rev=20261213-r6";
-import { contact } from "./ground.js?rev=20261213-r6";
-import { box, clamp, surfaceHeight } from "./core.js?rev=20261213-r6";
-import { FLEET, drivetrain } from "./vehicles.js?rev=20261213-r6";
+import { model, canvasMap } from "./art.js?rev=20261216-r7";
+import { contact } from "./ground.js?rev=20261216-r7";
+import { box, clamp, surfaceHeight } from "./core.js?rev=20261216-r7";
+import { FLEET, drivetrain } from "./vehicles.js?rev=20261216-r7";
+import { WATER } from "./theatre.js?rev=20261216-r7";
 import {
   group,
   lamp,
   sign,
   sides,
   half,
-  beam,
   material,
-} from "./scenery.js?rev=20261213-r6";
+} from "./scenery.js?rev=20261216-r7";
 import {
   trailBike,
   sixWheeler,
   crawler,
-} from "./running-gear.js?rev=20261213-r6";
-import { windscreen } from "./windscreen.js?rev=20261213-r6";
-import { commandView } from "./command-view.js?rev=20261213-r6";
-import { peregrineView } from "./peregrine-view.js?rev=20261213-r6";
+} from "./running-gear.js?rev=20261216-r7";
+import { windscreen } from "./windscreen.js?rev=20261216-r7";
+import { commandView } from "./command-view.js?rev=20261216-r7";
+import { littoralView } from "./littoral-view.js?rev=20261216-r7";
+import { peregrineView } from "./peregrine-view.js?rev=20261216-r7";
+import { canopyView } from "./canopy-wing.js?rev=20261216-r7";
+import { airliftView } from "./airlift-view.js?rev=20261216-r7";
 
 const T = window.THREE;
 const full = Math.PI * 2;
@@ -528,6 +531,7 @@ function bridgeView(g, key, team) {
   const { contactPatch, animate } = station.gear(g);
   const dials = team ? [] : [display(bridge, 0, -0.472, -0.725)];
   const glass = team ? null : windscreen(bridge, key);
+  const bay = key === "osprey" ? airliftView(body, bridge) : null;
   if (key === "osprey")
     for (const s of sides)
       dials.push(display(bridge, s * 0.355, -0.47, -0.724, false, s > 0));
@@ -599,6 +603,7 @@ function bridgeView(g, key, team) {
         for (const dial of dials) dial(j, t);
       }
       if (beacon) beacon.visible = j.rpm > 0.08 && t % 1.19 < 0.17;
+      if (bay) bay(j.airlift, t);
       for (const brake of brakes)
         brake.scale.setScalar(j.braking ? 0.925 : 0.247);
       animate(j, dt, t);
@@ -632,13 +637,16 @@ function makeRide(scene, key, team = 0) {
     scene.add(distant);
     distant.visible = false;
   }
-  const parts = chassis.jet
-    ? peregrineView(g, distant, chassis)
-    : chassis.combat
-      ? commandView(g, distant, chassis, team, rotorDisc)
-      : views[key]
-        ? views[key](g)
-        : bridgeView(g, key, team);
+  const parts =
+    chassis.walker || chassis.foil
+      ? littoralView(g, distant, chassis)
+      : chassis.jet
+        ? peregrineView(g, distant, chassis)
+        : chassis.combat
+          ? commandView(g, distant, chassis, team, rotorDisc)
+          : views[key]
+            ? views[key](g)
+            : bridgeView(g, key, team);
   if (team) {
     g.convoy = true;
     const bands = new Map();
@@ -705,6 +713,11 @@ function makeRide(scene, key, team = 0) {
         steering: 0,
         drift: 0,
       });
+      if (chassis.amphibious && this.y < WATER) {
+        this.afloat = true;
+        this.draft = clamp(WATER - this.y, 0, 1);
+        this.y = WATER;
+      }
       for (const wheel of this.wheels) wheel.rotation.set(0, 0, 0, "YXZ");
       if (pad) {
         pad.position.set(x, this.y + 0.047, z);
@@ -778,37 +791,8 @@ function makeRide(scene, key, team = 0) {
   return state;
 }
 
-function chute(parent) {
-  const rig = group(parent);
-  const mat = material(0x53635c),
-    accent = material(0xb8975b);
-  for (let i = -5; i <= 5; i++) {
-    const z = Math.abs(i) * 0.093;
-    const cell = new T.Mesh(
-      new T.SphereGeometry(1, 12, 9),
-      Math.abs(i) === 4 ? accent : mat,
-    );
-    cell.position.set(i * 0.627, 6.27 - 0.055 * i * i, z);
-    cell.rotation.z = -0.147 * i;
-    cell.scale.set(0.392, 0.306, 1.966);
-    cell.castShadow = cell.receiveShadow = true;
-    rig.add(cell);
-    if (i % 2 !== 0)
-      for (const d of sides)
-        beam(
-          rig,
-          [Math.sign(i) * 0.28, 1.33, 0],
-          [i * 0.627, 6.18 - 0.055 * i * i, z + d * 1.31],
-          0.008,
-          0x373931,
-        );
-  }
-  rig.visible = false;
-  return rig;
-}
-
 export function createFleet(scene, jeep, staticWalls) {
-  const canopy = chute(scene);
+  const { canopy, drawCanopy } = canopyView(scene);
   const fleet = [jeep];
   for (const id of Object.keys(FLEET))
     if (id !== "scout") fleet.push(makeRide(scene, id));
@@ -819,15 +803,41 @@ export function createFleet(scene, jeep, staticWalls) {
   const obstacles = staticWalls.concat(mobile);
   for (const j of fleet)
     j.obstacles = obstacles.filter((b) => b !== j.collider);
-  function vehicles(time, dt, p, exterior) {
+  // Deform one independent set of lines per canopy. Cloth and material
+  // are shared; a map that never sees a squad drop allocates no extra rigs.
+  const pair = [];
+  function stowCanopies() {
+    canopy.visible = false;
+    for (const rig of pair) if (rig) rig.canopy.visible = false;
+  }
+  function vehicles(time, dt, p, exterior, squad) {
     canopy.visible = !!p?.para && !p.dead;
-    if (canopy.visible) {
-      canopy.position.set(p.x, p.y, p.z);
-      canopy.rotation.set(0.04, p.yaw, 0.054 * Math.sin(time * 1.9), "YXZ");
+    if (canopy.visible) drawCanopy(time, p);
+    for (let i = 0; i < 2; i++) {
+      const b = squad?.[i];
+      // A negative age is the brief freefall after leaving the ramp. Never
+      // reuse a previous flight's touchdown pose on board or across resets.
+      const landed = time - (b?.touchdownAt ?? -Infinity);
+      const stowing =
+        b?.alive &&
+        !b.passenger &&
+        !b.insertion &&
+        landed >= 0 &&
+        landed < 0.42;
+      if (b?.insertion ? b.canopyAge < 0 : !stowing) {
+        if (pair[i]) pair[i].canopy.visible = false;
+        continue;
+      }
+      const rig = (pair[i] ??= canopyView(scene));
+      const t = stowing ? T.MathUtils.smoothstep(landed, 0, 0.42) : 0;
+      rig.canopy.visible = true;
+      rig.drawCanopy(time, b);
+      rig.canopy.scale.set(1 - t * 0.81, 1 - t * 0.95, 1 - t * 0.92);
+      if (t) rig.canopy.translateZ(t * 1.8);
     }
     jeep.lights();
     for (let i = 1; i < fleet.length; i++)
       fleet[i].lights(time, dt, p, exterior);
   }
-  return { fleet, mobile, obstacles, vehicles, canopy };
+  return { fleet, mobile, obstacles, vehicles, canopy, stowCanopies };
 }

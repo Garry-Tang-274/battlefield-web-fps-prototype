@@ -15,9 +15,9 @@ npm ci --prefix tools/art
 npm --prefix tools/art run build -- ../../.artwork/preview
 ```
 
-去掉最后的 `-- ../../.artwork/preview`，会直接更新 `assets/models` 中的 25 个原创模型及 `assets/loadout.webp`。仅重绘剪影使用 `npm --prefix tools/art run icons`。导出后在仓库根目录运行 `npm run check`，再进入游戏检查姿势、光照和近远切换。
+去掉最后的 `-- ../../.artwork/preview`，会直接更新 `assets/models` 中的 27 个原创模型及 `assets/loadout.webp`。仅重绘剪影使用 `npm --prefix tools/art run icons`。导出后在仓库根目录运行 `npm run check`，再进入游戏检查姿势、光照和近远切换。
 
-Omitting `-- ../../.artwork/preview` replaces the 25 original models under `assets/models` and the menu atlas at `assets/loadout.webp`. Use `npm --prefix tools/art run icons` to regenerate just the silhouettes. Run `npm run check` at the repository root, then inspect poses, lighting and distance transitions in the game.
+Omitting `-- ../../.artwork/preview` replaces the 27 original models under `assets/models` and the menu atlas at `assets/loadout.webp`. Use `npm --prefix tools/art run icons` to regenerate just the silhouettes. Run `npm run check` at the repository root, then inspect poses, lighting and distance transitions in the game.
 
 ## 资源约定 / Asset contract
 
@@ -30,6 +30,7 @@ Omitting `-- ../../.artwork/preview` replaces the 25 original models under `asse
 | `bison.mjs`, `atlas.mjs`                 | `bison`、`atlas`：履带运输车和六轮补给车 / tracked shuttle and six-wheel supply lorry    |
 | `ray.mjs`, `petrel.mjs`, `osprey.mjs`    | `ray`、`petrel`、`osprey`：气垫船、直升机和倾转机 / hovercraft, helicopter and tiltrotor |
 | `orca.mjs`, `kite.mjs`, `command.mjs`    | `orca`、`kite`：岩鲸坦克和赤鸢双座直升机 / tank and tandem helicopter                    |
+| `bastion.mjs`, `marlin.mjs`              | `bastion`、`marlin`：磐蟹机甲和旗鱼双体艇 / quadruped walker and amphibious catamaran    |
 | `peregrine.mjs`                          | `peregrine`：游隼喷气战机 / Peregrine jet                                                |
 | `skylark.mjs`, `coaster.mjs`, `rail.mjs` | `skylark`、`coaster`、`switcher`、`cistern`：场景交通工具 / scenery vehicles             |
 | `silhouettes.mjs`                        | `loadout.webp`：从五件模型生成的透明遮罩 / alpha mask rasterized from all five meshes    |
@@ -43,6 +44,14 @@ Units are metres, +Y is up and −Z is forward. Named nodes are animation pivots
 先在整备间旋转车体、试换涂装，再出发按 V 切换座舱，检查前方视野和仪表读数。驾驶眼点由 [vehicles.js](../../src/vehicles.js) 的 `eye` 和 `eyeZ` 定义；在赤鸢上按 Z 切到前座，检查 `crewEye` 和 `crewEyeZ`。移动玻璃框架时，请同步检查 [windscreen.js](../../src/windscreen.js) 中的雨刷范围；游隼使用随速度变化的雨痕。
 
 Rotate the body and switch finishes in the locker, then deploy and press V to check sightlines and instrument readings. The `eye` and `eyeZ` coordinates in [vehicles.js](../../src/vehicles.js) locate the driver. In Kite, press Z to check the forward seat at `crewEye` and `crewEyeZ`. When moving a frame, check the wiper sweep in [windscreen.js](../../src/windscreen.js); Peregrine uses speed-dependent rain streaks.
+
+在 [littoral-view.js](../../src/littoral-view.js) 中，磐蟹的四条腿共用一组关节，旗鱼的四轮和两片水翼各共用一个原型。驾驶磐蟹横移后按住空格，检查对角落脚、机身下沉和背板展开。驾驶旗鱼沿西航道穿过桥面，检查水翼回收、车轮落地及重新下水时的眼高变化。两车眼高由 `stationHeight` 计算。
+
+[littoral-view.js](../../src/littoral-view.js) reuses one leg assembly for Bastion and one wheel and one foil template for Marlin. Strafe in Bastion, then hold Space to check diagonal footfalls, kneeling and radiator deployment. Run Marlin up a western causeway to check foil retraction, wheel contact and sight height on re-entry. Both seats follow `stationHeight`.
+
+鱼鹰后舱由 [airlift-view.js](../../src/airlift-view.js) 在运行时装配。选全域航标护送，以鱼鹰出击，按 I 看向后舱。检查 Z 下客、召回和离机时坡道边缘与角色脚步的衔接，同时核对座舱和后舱人数。
+
+[airlift-view.js](../../src/airlift-view.js) assembles the Osprey bay at runtime. Deploy in Osprey in Full Escort and press I to frame the ramp. Use Z to check foot contact on disembarkation, pickup and jumps. Check the passenger count in both cockpit and rear displays.
 
 远景节点 `distant_<id>` 与近景同轴，单独绘制，不参与近景遮蔽烘焙。岩鲸与赤鸢各保留一个独立远景转轴。游隼的起落架在离地 3 至 9 米之间收放。野牛的 128 块履带板、14 只路轮，岩鲸的 152 块履带板、16 只路轮以及阿特拉斯的六只车轮在 [running-gear.js](../../src/running-gear.js) 内实例化；雨燕和越野车共用 `swift` 中的手套和袖口。验收时两种车把都应检查。
 

@@ -1,7 +1,7 @@
 // Detail and distant rigs share world-facing aim and rotor phase. The only
 // camera-facing surfaces are the instrument panels in the occupied station.
-import { canvasMap, glowMap, srgb } from "./art.js?rev=20261213-r6";
-import { clamp, damp } from "./core.js?rev=20261213-r6";
+import { canvasMap, glowMap, srgb } from "./art.js?rev=20261216-r7";
+import { clamp, damp } from "./core.js?rev=20261216-r7";
 import {
   cube,
   group,
@@ -9,9 +9,10 @@ import {
   sign,
   sides,
   half,
-} from "./scenery.js?rev=20261213-r6";
-import { crawler } from "./running-gear.js?rev=20261213-r6";
-import { windscreen } from "./windscreen.js?rev=20261213-r6";
+} from "./scenery.js?rev=20261216-r7";
+import { crawler } from "./running-gear.js?rev=20261216-r7";
+import { windscreen } from "./windscreen.js?rev=20261216-r7";
+import { padPose } from "./walker.js?rev=20261216-r7";
 
 const T = window.THREE;
 const deckHeight = {
@@ -73,7 +74,9 @@ function instruments(parent) {
     last = t;
     ctx.fillStyle = "#0c1e25";
     ctx.fillRect(0, 0, 1024, 208);
-    const speed = Math.round(Math.abs(j.speed) * 3.6);
+    const { walker, foil } = j.chassis;
+    const velocity = walker ? Math.hypot(j.speed, j.drift) : Math.abs(j.speed);
+    const speed = Math.round(velocity * 3.6);
     const energy = j.power?.energy ?? 1;
     const charge = j.power?.charge ?? 1;
     const num = (n) => String(n).padStart(3, "0");
@@ -82,7 +85,13 @@ function instruments(parent) {
     if (observer)
       meter(23, "RESERVE", num(Math.round(charge * 100)) + "%", charge, amber);
     else
-      meter(23, "KM / H", num(speed), Math.abs(j.speed) / j.chassis.top, ice);
+      meter(
+        23,
+        "KM / H",
+        num(speed),
+        velocity / (foil && j.afloat ? j.chassis.sprint : j.chassis.top),
+        ice,
+      );
     if (air)
       meter(
         705,
@@ -91,7 +100,23 @@ function instruments(parent) {
         j.altitude / (j.limit > 83 ? 86 : 46),
         amber,
       );
-    else
+    else if (walker || foil) {
+      const value = walker ? j.brace : j.battery;
+      const label = walker
+        ? j.brace === 1
+          ? "ANCHORED"
+          : "BRACE"
+        : j.sport
+          ? "BOOST"
+          : "BATTERY";
+      meter(
+        705,
+        label,
+        num(Math.round(value * 100)) + "%",
+        value,
+        j.brace === 1 || j.sport ? amber : ice,
+      );
+    } else
       meter(
         705,
         "ENERGY",
@@ -148,6 +173,30 @@ function instruments(parent) {
       }
       ctx.fillStyle = "#649da3";
       ctx.fillRect(-14, -27, 28, 54);
+      if (walker) {
+        // Each square follows one foot. All four turn amber when anchored.
+        for (const s of sides)
+          for (const d of sides) {
+            const pad = padPose(j, s, d);
+            ctx.fillStyle =
+              pad.lift > 0.034 ? "#365869" : j.brace === 1 ? amber : ice;
+            ctx.fillRect(pad.x * 27 - 8, pad.z * 27 - 11, 16, 22);
+          }
+      } else if (foil) {
+        for (const s of sides) {
+          ctx.fillStyle = j.afloat ? ice : "#829691";
+          ctx.fillRect(s * 24 - 6, -42, 12, 90);
+          ctx.fillStyle = j.sport ? amber : "#4f929f";
+          const width = 14 + 33 * j.foil;
+          for (const d of sides)
+            ctx.fillRect(
+              s * (21 + width * 0.5) - width * 0.5,
+              23 * d - 3,
+              width,
+              6,
+            );
+        }
+      }
       ctx.save();
       ctx.rotate(-angle);
       ctx.fillStyle = amber;
@@ -155,7 +204,11 @@ function instruments(parent) {
       ctx.restore();
       ctx.fillStyle = ice;
       ctx.font = "bold 23px monospace";
-      ctx.fillText(observer ? "OBS" : "DRV", -159, -61);
+      ctx.fillText(
+        observer ? "OBS" : walker ? "BS-44" : foil ? "ML-18" : "DRV",
+        -159,
+        -61,
+      );
       ctx.fillText(
         num(Math.round((((-angle * 180) / Math.PI) % 360) + 360) % 360),
         98,
@@ -208,6 +261,7 @@ export function cockpit(root, station, chassis, team) {
     angles.set(p.pitch + j.pitch * 0.5, p.yaw, j.roll * 0.74, "YXZ");
     view.setFromEuler(angles);
     node.quaternion.copy(root.quaternion).invert().multiply(view);
+    eye.y = p.eye;
     node.position
       .set(0, 0, front ? -0.209 : -0.162)
       .applyQuaternion(node.quaternion)

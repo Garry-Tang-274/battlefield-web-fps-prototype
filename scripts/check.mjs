@@ -8,6 +8,14 @@ const build = /export const BUILD = "([^"]+)"/.exec(
 )?.[1];
 if (!build) throw new Error("Missing release revision");
 let failed = false;
+const vendor = path.join(root, "vendor/three.min.js");
+if (
+  spawnSync(process.execPath, ["--check", vendor]).status !== 0 ||
+  !fs.readFileSync(vendor, "utf8").includes("debug.deferLink")
+) {
+  failed = true;
+  console.error("Check the r128 staging hooks in vendor/three.min.js");
+}
 for (const file of fs
   .readdirSync(path.join(root, "src"))
   .filter((n) => n.endsWith(".js"))) {
@@ -54,6 +62,7 @@ for (const match of html.matchAll(/(?:src|href)="([^"#]+)"/g)) {
   if (/^(https?:|data:|\.\/)/.test(match[1])) continue;
   if (
     (match[1].startsWith("src/") ||
+      match[1].startsWith("vendor/three.min.js") ||
       match[1].startsWith("assets/breakwater.")) &&
     !match[1].endsWith(`?rev=${build}`)
   ) {

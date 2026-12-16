@@ -1,4 +1,4 @@
-import { maps, rainfall } from "./art.js?rev=20261213-r6";
+import { maps, rainfall } from "./art.js?rev=20261216-r7";
 
 const T = window.THREE;
 // [half width, bottom y, bottom z, top y, top z] in the cockpit's local
