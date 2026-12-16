@@ -63,6 +63,7 @@ for (const match of html.matchAll(/(?:src|href)="([^"#]+)"/g)) {
   if (
     (match[1].startsWith("src/") ||
       match[1].startsWith("vendor/three.min.js") ||
+      match[1].startsWith("assets/models/") ||
       match[1].startsWith("assets/breakwater.")) &&
     !match[1].endsWith(`?rev=${build}`)
   ) {

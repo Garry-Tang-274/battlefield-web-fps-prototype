@@ -1,6 +1,6 @@
 // The shutter is a vertical, continuous collider in the static X/Z grid.
 // Only a change in walking clearance requires a local path graph update.
-import { clamp } from "./core.js?rev=20261216-r7";
+import { clamp } from "./core.js?rev=20261216-r8";
 
 export const GATE_SECONDS = 1.65;
 export const GATE_RISE = 5.2;

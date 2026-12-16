@@ -2,8 +2,8 @@ import {
   castWorld,
   lineOfSight,
   surfaceHeight,
-} from "./core.js?rev=20261216-r7";
-import { GEAR, RIFT } from "./config.js?rev=20261216-r7";
+} from "./core.js?rev=20261216-r8";
+import { GEAR, RIFT } from "./config.js?rev=20261216-r8";
 
 // Arcade damage classes. Every route, including AI, goes through this rule.
 // Light hits can make sparks, but they cannot chip away a heavy health bar.

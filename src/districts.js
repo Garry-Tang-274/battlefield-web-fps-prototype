@@ -1,8 +1,8 @@
 // The outer theatre is made of three islands joined by six causeways.
 // Its industrial yards are authored at infantry scale, not enlarged port art.
-import { CROSSINGS } from "./theatre.js?rev=20261216-r7";
-import { headworks } from "./headworks.js?rev=20261216-r7";
-import { rng, box, terrainHeight, circleFree } from "./core.js?rev=20261216-r7";
+import { CROSSINGS } from "./theatre.js?rev=20261216-r8";
+import { headworks } from "./headworks.js?rev=20261216-r8";
+import { rng, box, terrainHeight, circleFree } from "./core.js?rev=20261216-r8";
 import {
   group,
   cube,
@@ -16,7 +16,7 @@ import {
   sides,
   half,
   batchScenery,
-} from "./scenery.js?rev=20261216-r7";
+} from "./scenery.js?rev=20261216-r8";
 const steel = 0x414d4c,
   chrome = 0x959e9a,
   blue = 0x335969,

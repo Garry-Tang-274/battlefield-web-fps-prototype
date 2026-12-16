@@ -1,5 +1,5 @@
-import { box, clamp, distance } from "./core.js?rev=20261216-r7";
-import { course, overhead, period } from "./flight.js?rev=20261216-r7";
+import { box, clamp, distance } from "./core.js?rev=20261216-r8";
+import { course, overhead, period } from "./flight.js?rev=20261216-r8";
 import {
   group,
   cube,
@@ -9,10 +9,10 @@ import {
   half,
   finish,
   batchScenery,
-} from "./scenery.js?rev=20261216-r7";
-import { srgb, glowMap, tile } from "./art.js?rev=20261216-r7";
-import { contact } from "./ground.js?rev=20261216-r7";
-import { smokeTexture } from "./atmosphere.js?rev=20261216-r7";
+} from "./scenery.js?rev=20261216-r8";
+import { srgb, glowMap, tile } from "./art.js?rev=20261216-r8";
+import { contact } from "./ground.js?rev=20261216-r8";
+import { smokeTexture } from "./atmosphere.js?rev=20261216-r8";
 
 const T = window.THREE;
 const { sin, cos, PI } = Math;

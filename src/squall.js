@@ -1,5 +1,5 @@
-import { relief, WATER } from "./theatre.js?rev=20261216-r7";
-import { rng } from "./core.js?rev=20261216-r7";
+import { relief, WATER } from "./theatre.js?rev=20261216-r8";
+import { rng } from "./core.js?rev=20261216-r8";
 const T = window.THREE;
 
 // Project roofs and cover into a small height map. A nearest sample keeps

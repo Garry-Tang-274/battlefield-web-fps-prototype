@@ -1,5 +1,5 @@
-import { clamp } from "./core.js?rev=20261216-r7";
-import { sides } from "./scenery.js?rev=20261216-r7";
+import { clamp } from "./core.js?rev=20261216-r8";
+import { sides } from "./scenery.js?rev=20261216-r8";
 
 const T = window.THREE;
 // Keep glTF's quantized payload and dequantization transform. One instance

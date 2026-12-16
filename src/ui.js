@@ -1,32 +1,33 @@
-import { MAPS } from "./maps.js?rev=20261216-r7";
-import { Feedback } from "./feedback.js?rev=20261216-r7";
-import { LIFT_HEIGHT } from "./airlift.js?rev=20261216-r7";
-import { KITS } from "./field-kit.js?rev=20261216-r7";
-import { salvageTarget } from "./salvage.js?rev=20261216-r7";
-import { stance } from "./movement.js?rev=20261216-r7";
-import { SIZES } from "./theatre.js?rev=20261216-r7";
-import { mobilePost } from "./transport.js?rev=20261216-r7";
-import { actionsOf } from "./drive-powers.js?rev=20261216-r7";
+import { MAPS } from "./maps.js?rev=20261216-r8";
+import { Feedback } from "./feedback.js?rev=20261216-r8";
+import { vehicleBrief } from "./locker.js?rev=20261216-r8";
+import { LIFT_HEIGHT } from "./airlift.js?rev=20261216-r8";
+import { KITS } from "./field-kit.js?rev=20261216-r8";
+import { salvageTarget } from "./salvage.js?rev=20261216-r8";
+import { stance } from "./movement.js?rev=20261216-r8";
+import { SIZES } from "./theatre.js?rev=20261216-r8";
+import { mobilePost } from "./transport.js?rev=20261216-r8";
+import { actionsOf } from "./drive-powers.js?rev=20261216-r8";
 import {
   canDirect,
   commandPoint,
   crewFocus,
-} from "./squads.js?rev=20261216-r7";
-import { drawChart } from "./tactical-map.js?rev=20261216-r7";
-import { createDeployMap } from "./deploy-map.js?rev=20261216-r7";
+} from "./squads.js?rev=20261216-r8";
+import { drawChart } from "./tactical-map.js?rev=20261216-r8";
+import { createDeployMap } from "./deploy-map.js?rev=20261216-r8";
 import {
   AID_SECONDS,
   aidEnabled,
   canRevive,
   aided,
-} from "./rescue.js?rev=20261216-r7";
+} from "./rescue.js?rev=20261216-r8";
 import {
   isRange,
   MODES,
   activePoint,
   home,
   carries,
-} from "./modes.js?rev=20261216-r7";
+} from "./modes.js?rev=20261216-r8";
 import {
   modePicker,
   missionHeader,
@@ -36,16 +37,16 @@ import {
   results,
   scoreDetail,
   vehicleReport,
-} from "./match-ui.js?rev=20261216-r7";
+} from "./match-ui.js?rev=20261216-r8";
 import {
   WEAPONS,
   GEAR,
   RIFT,
   DEFAULT_SETTINGS,
-} from "./config.js?rev=20261216-r7";
-import { clamp, distance, surfaceHeight } from "./core.js?rev=20261216-r7";
-import { weatherName } from "./weather.js?rev=20261216-r7";
-import { orderName, orderedMarker } from "./orders.js?rev=20261216-r7";
+} from "./config.js?rev=20261216-r8";
+import { clamp, distance, surfaceHeight } from "./core.js?rev=20261216-r8";
+import { weatherName } from "./weather.js?rev=20261216-r8";
+import { orderName, orderedMarker } from "./orders.js?rev=20261216-r8";
 
 export const $ = (id) => document.getElementById(id);
 export const show = (id, on = true) => $(id).classList.toggle("hidden", !on);
@@ -400,7 +401,21 @@ export class Interface {
         callbacks.uiSound();
         callbacks.mapChanged(b.dataset.map, this.fieldSize);
       };
-    modePicker(this);
+    const objective = modePicker(this);
+    const [topic, tip, detail] = this.airborne
+      ? [
+          "伞降 / AIR DROP",
+          "W 滑翔，A / D 侧移，S 减速。按住 Shift 俯冲。",
+          "W glide · A / D bank · S brake · Hold Shift to dive.",
+        ]
+      : this.mode !== "challenge" &&
+          this.assaultRide &&
+          this.assaultRide !== "foot"
+        ? vehicleBrief(this.assaultRide)
+        : objective;
+    $("launchTopic").textContent = topic;
+    $("launchTip").textContent = tip;
+    $("launchDetail").textContent = detail;
     for (const id of [
       "volume",
       "music",

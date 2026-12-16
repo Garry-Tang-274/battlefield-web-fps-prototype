@@ -1,8 +1,8 @@
 // Three low contact banks sit outside a flush induction pad. Nothing solid
 // occupies the capture area, even while a truck is straddling the centre.
-import { canvasMap, glowMap, srgb } from "./art.js?rev=20261216-r7";
-import { clamp, rng } from "./core.js?rev=20261216-r7";
-import { RELAY_SECONDS } from "./escort.js?rev=20261216-r7";
+import { canvasMap, glowMap, srgb } from "./art.js?rev=20261216-r8";
+import { clamp, rng } from "./core.js?rev=20261216-r8";
+import { RELAY_SECONDS } from "./escort.js?rev=20261216-r8";
 import {
   group,
   cube,
@@ -11,7 +11,7 @@ import {
   sides,
   half,
   batchScenery,
-} from "./scenery.js?rev=20261216-r7";
+} from "./scenery.js?rev=20261216-r8";
 
 const T = window.THREE;
 const tau = 2 * Math.PI;

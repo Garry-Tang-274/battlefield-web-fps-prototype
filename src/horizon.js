@@ -1,6 +1,6 @@
-import { noise } from "./ground.js?rev=20261216-r7";
-import { maps } from "./art.js?rev=20261216-r7";
-import { clamp, rng } from "./core.js?rev=20261216-r7";
+import { noise } from "./ground.js?rev=20261216-r8";
+import { maps } from "./art.js?rev=20261216-r8";
+import { clamp, rng } from "./core.js?rev=20261216-r8";
 import {
   group,
   place,
@@ -10,7 +10,7 @@ import {
   finish,
   lamp,
   batchScenery,
-} from "./scenery.js?rev=20261216-r7";
+} from "./scenery.js?rev=20261216-r8";
 
 const T = window.THREE;
 

@@ -3,15 +3,15 @@ import {
   clamp,
   lineOfSight,
   surfaceHeight,
-} from "./core.js?rev=20261216-r7";
-import { isRange } from "./modes.js?rev=20261216-r7";
-import { WATER } from "./theatre.js?rev=20261216-r7";
+} from "./core.js?rev=20261216-r8";
+import { isRange } from "./modes.js?rev=20261216-r8";
+import { WATER } from "./theatre.js?rev=20261216-r8";
 import {
   actionsOf,
   pattern,
   spendPower,
   refillPower,
-} from "./drive-powers.js?rev=20261216-r7";
+} from "./drive-powers.js?rev=20261216-r8";
 
 const length = (a, b) => Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
 const pointOf = (u) => ({

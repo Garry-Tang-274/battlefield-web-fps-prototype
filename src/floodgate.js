@@ -1,12 +1,12 @@
 // Tide control plant. The two service roads are short, reversible shortcuts.
 // The causeway and the route under the bridge are always open.
-import { box } from "./core.js?rev=20261216-r7";
+import { box } from "./core.js?rev=20261216-r8";
 import {
   createGate,
   GATE_WIDTH,
   GATE_DEPTH,
   GATE_RISE,
-} from "./gates.js?rev=20261216-r7";
+} from "./gates.js?rev=20261216-r8";
 import {
   group,
   cube,
@@ -21,7 +21,7 @@ import {
   sides,
   half,
   batchScenery,
-} from "./scenery.js?rev=20261216-r7";
+} from "./scenery.js?rev=20261216-r8";
 const T = window.THREE;
 const steel = 0x31464d,
   rust = 0xc4532b,

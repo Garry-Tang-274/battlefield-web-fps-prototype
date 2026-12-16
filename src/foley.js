@@ -1,7 +1,7 @@
 // Original foley etched into mono buffers at load time. Each contact is
 // one source at runtime, including its grip, grit, after-rattle and release.
 // Relative resonances and micro-delays are more distinctive than pitch alone.
-import { rng } from "./core.js?rev=20261216-r7";
+import { rng } from "./core.js?rev=20261216-r8";
 
 const hz = 32000;
 const tau = (2 * Math.PI) / hz;

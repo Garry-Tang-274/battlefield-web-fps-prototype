@@ -1,8 +1,8 @@
-import { canvasMap } from "./art.js?rev=20261216-r7";
-import { WATER } from "./theatre.js?rev=20261216-r7";
-import { swellShader } from "./swell.js?rev=20261216-r7";
-import { rng, surfaceHeight } from "./core.js?rev=20261216-r7";
-import { footprint } from "./walker.js?rev=20261216-r7";
+import { canvasMap } from "./art.js?rev=20261216-r8";
+import { WATER } from "./theatre.js?rev=20261216-r8";
+import { swellShader } from "./swell.js?rev=20261216-r8";
+import { rng, surfaceHeight } from "./core.js?rev=20261216-r8";
+import { footprint } from "./walker.js?rev=20261216-r8";
 
 const T = window.THREE;
 

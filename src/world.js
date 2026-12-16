@@ -1,43 +1,43 @@
-import { positionFleet } from "./transport.js?rev=20261216-r7";
-import { districts } from "./districts.js?rev=20261216-r7";
-import { objective } from "./objectives.js?rev=20261216-r7";
+import { positionFleet } from "./transport.js?rev=20261216-r8";
+import { districts } from "./districts.js?rev=20261216-r8";
+import { objective } from "./objectives.js?rev=20261216-r8";
 import {
   largePoints,
   assaultPoints,
   channelBlocks,
   flooded,
   fieldLimit,
-} from "./theatre.js?rev=20261216-r7";
-import { skipHidden } from "./staging.js?rev=20261216-r7";
-import { createFleet } from "./fleet.js?rev=20261216-r7";
-import { drivetrain, FLEET } from "./vehicles.js?rev=20261216-r7";
-import { createTracks } from "./tracks.js?rev=20261216-r7";
-import { createAirdrop } from "./airdrop.js?rev=20261216-r7";
-import { createSquall } from "./squall.js?rev=20261216-r7";
-import { fitOut } from "./interiors.js?rev=20261216-r7";
-import { box, surfaceHeight, indexWalls } from "./core.js?rev=20261216-r7";
-import { MAPS, TRACKS, railSurface } from "./maps.js?rev=20261216-r7";
-import { breakwater } from "./breakwater.js?rev=20261216-r7";
-import { railhead } from "./railhead.js?rev=20261216-r7";
-import { floodgate } from "./floodgate.js?rev=20261216-r7";
-import { resetGate } from "./gates.js?rev=20261216-r7";
-import { relaySite } from "./escort.js?rev=20261216-r7";
-import { model, glowMap, srgb, rainfall } from "./art.js?rev=20261216-r7";
-import { atmosphere, sunlight } from "./atmosphere.js?rev=20261216-r7";
+} from "./theatre.js?rev=20261216-r8";
+import { skipHidden } from "./staging.js?rev=20261216-r8";
+import { createFleet } from "./fleet.js?rev=20261216-r8";
+import { drivetrain, FLEET } from "./vehicles.js?rev=20261216-r8";
+import { createTracks } from "./tracks.js?rev=20261216-r8";
+import { createAirdrop } from "./airdrop.js?rev=20261216-r8";
+import { createSquall } from "./squall.js?rev=20261216-r8";
+import { fitOut } from "./interiors.js?rev=20261216-r8";
+import { box, surfaceHeight, indexWalls } from "./core.js?rev=20261216-r8";
+import { MAPS, TRACKS, railSurface } from "./maps.js?rev=20261216-r8";
+import { breakwater } from "./breakwater.js?rev=20261216-r8";
+import { railhead } from "./railhead.js?rev=20261216-r8";
+import { floodgate } from "./floodgate.js?rev=20261216-r8";
+import { resetGate } from "./gates.js?rev=20261216-r8";
+import { relaySite } from "./escort.js?rev=20261216-r8";
+import { model, glowMap, srgb, rainfall } from "./art.js?rev=20261216-r8";
+import { atmosphere, sunlight } from "./atmosphere.js?rev=20261216-r8";
 import {
   makeGround,
   contact,
   grassCover,
   paved,
-} from "./ground.js?rev=20261216-r7";
-import { vegetation } from "./nature.js?rev=20261216-r7";
+} from "./ground.js?rev=20261216-r8";
+import { vegetation } from "./nature.js?rev=20261216-r8";
 import {
   station,
   freight,
   harbour,
   pad,
   checkpoint,
-} from "./outpost.js?rev=20261216-r7";
+} from "./outpost.js?rev=20261216-r8";
 import {
   group as subgroup,
   cube,
@@ -50,7 +50,7 @@ import {
   half,
   batchScenery,
   drawRegion,
-} from "./scenery.js?rev=20261216-r7";
+} from "./scenery.js?rev=20261216-r8";
 const T = window.THREE;
 
 export function buildWorld(parent, renderer, map = MAPS.breakwater, sharedAir) {

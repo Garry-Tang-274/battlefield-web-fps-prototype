@@ -1,5 +1,32 @@
 # 验证记录 / Playtest record
 
+## v0.6.1 · 出击准备 / Faster starts
+
+`20261216-r8` · Windows · Chrome 160.0.8195.19（无头 / headless）· 1440 × 900
+
+本地 HTTP/2，响应统一延迟 900 毫秒，共享传输限速设为 2,400 KiB/s。每次用新的浏览器上下文，从导航开始计时，交替运行顺序以减少显卡预热的影响。资源时间取最后一项美术资源的响应结束；菜单时间为首次确认可出击且已有运行状态。四次均从同一链接进入潮门电站 32 对 32 护送，开伞时有 63 名 AI。
+
+Local HTTP/2, 900 ms response delay, shared rate limit set to 2,400 KiB/s. Each run used a fresh browser context. We reversed the order to vary which build ran on a warm GPU. Times start at navigation and end at the last art response or the first observation of an enabled deploy button with live telemetry. All four runs entered the same 32v32 Floodgate Escort drop with 63 bots.
+
+| 顺序 / Order | 版本 / Build | 资源 / Art (s) | 菜单 / Ready (s) |
+| ------------ | ------------ | -------------- | ---------------- |
+| A1           | v0.6.0       | 19.77          | 25.17            |
+| A2           | v0.6.1       | 13.93          | 17.17            |
+| B1           | v0.6.1       | 13.93          | 19.22            |
+| B2           | v0.6.0       | 19.89          | 22.99            |
+
+两次平均资源时间从 19.83 秒降到 13.93 秒，缩短 29.8%。新版两次各请求 167 个文件，无重复请求。此对照使用模拟网络，公网等待取决于连接、缓存和硬件。
+
+Mean time to the last art response fell from 19.83 to 13.93 s (29.8%). Both v0.6.1 runs requested 167 files with no duplicates. The network was simulated; live load time depends on connectivity, cache and hardware.
+
+另在载入中模拟断网、模型缺失和脚本缺失。三次均禁止出击，恢复后点击「重新加载」即可用原链接进入窗口模式伞降。
+
+Simulated a disconnect mid-load, a missing model and a missing module separately. Deployment remained disabled on each error. After restoring access, Reload preserved the sortie and reached the drop in windowed mode.
+
+启动时在横竖屏尺寸间切换，最后恢复到 1440 × 900。修复前画面只占左侧一部分；修复后画布与窗口尺寸一致，角色恢复到部署面板之间。切换到岬角货场、6 对 6 黑匣回收后可正常出击。
+
+Resized between landscape and portrait during startup, ending at 1440 × 900. The 3D view previously covered only the left part of the window. After the fix the canvas matched the viewport and the portrait returned between the panels. Switching to 6v6 Salvage at Railhead and deploying also worked.
+
 ## v0.6.0 · 逆潮行动 / Countercurrent
 
 `20261216-r7` · Windows · Chrome 160.0.8195.19（无头 / headless）· ANGLE / Direct3D 11 · RTX 5070 Ti Laptop

@@ -20,26 +20,182 @@ body,
   margin: 0;
   overflow: hidden;
 }
-#game[aria-busy="true"] {
-  background:
-    linear-gradient(90deg, #06182678, #16344210 48%, #08141f50),
-    url("../assets/breakwater.jpg?rev=20261216-r7") center / cover no-repeat,
-    #14292e;
-}
 #game[aria-busy="true"] canvas,
-body:has(#game[aria-busy="true"]) #inspectOperator {
+#game[aria-busy="true"] ~ #menu :is(.menu-content, .menu-footer) {
   visibility: hidden;
+}
+#game[aria-busy="true"] ~ #menu {
+  overflow: hidden;
+}
+#game[aria-busy="true"] ~ #menu .masthead {
+  z-index: 1;
+  margin: 3.5vh 5vw;
 }
 #game[aria-busy="true"] ~ #hud {
   opacity: 0.006;
 }
 #startButton:disabled {
-  background: linear-gradient(
-    90deg,
-    #edcfaa var(--progress, 0%),
-    #af9c81 var(--progress, 0%)
-  );
+  background: #af9c81;
   opacity: 0.94;
+}
+#launch {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  isolation: isolate;
+  background: #14292e;
+  padding: 0 5vw 5vh;
+}
+#launch img,
+#launch::before {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -2;
+  object-fit: cover;
+}
+#launch::before {
+  content: "";
+  z-index: -1;
+  background:
+    linear-gradient(
+      #061621ac,
+      transparent 24%,
+      #0616210a 44%,
+      #091b22c9 79%,
+      #07161eff
+    ),
+    linear-gradient(90deg, #02243255, transparent 56%);
+}
+.launch-brief,
+.launch-status {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+}
+.launch-brief {
+  gap: 3vw;
+  margin-bottom: 5vh;
+}
+#launch h1 {
+  margin: 0;
+  font-size: clamp(42px, min(6.2vw, 11vh), 124px);
+  letter-spacing: 0.065em;
+  line-height: 1.12;
+  white-space: nowrap;
+}
+#launch small {
+  display: flex;
+  align-items: center;
+  gap: 0.9em;
+  margin: 0 0 0.85em 0.35em;
+  color: var(--sand);
+  font-size: max(11px, 0.19em);
+  letter-spacing: 0.32em;
+}
+#launch small::before {
+  content: "";
+  width: 2em;
+  height: 0.7em;
+  transform: skew(-26deg);
+  background: repeating-linear-gradient(
+    90deg,
+    currentColor 0 23%,
+    transparent 23% 37%
+  );
+}
+.launch-brief > div {
+  border-left: 2px solid var(--blue);
+  padding: 0 0 0 1.25em;
+  font-size: clamp(14px, 1.2vw, 21px);
+  line-height: 1.4;
+  text-shadow: 0 2px 8px #061b28;
+}
+#launchTopic {
+  display: block;
+  font-size: max(11px, 0.76em);
+  color: var(--blue);
+  letter-spacing: 0.13em;
+}
+#launchTip {
+  margin: 0.55em 0 0.12em;
+  font-weight: 600;
+}
+#launchDetail {
+  font-size: max(12px, 0.84em);
+  color: #cfdddc;
+}
+#launchProgress {
+  display: block;
+  appearance: none;
+  width: 100%;
+  height: 3px;
+  border: none;
+  background: #b0c9c74a;
+}
+#launchProgress::-webkit-progress-bar {
+  background: transparent;
+}
+#launchProgress::-webkit-progress-value {
+  background: var(--sand);
+}
+#launchProgress::-moz-progress-bar {
+  background: var(--sand);
+}
+#launchProgress:indeterminate {
+  background: linear-gradient(
+      90deg,
+      transparent 38%,
+      var(--sand) 50%,
+      transparent 62%
+    )
+    100% / 250% 100% #b0c9c74a;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #launchProgress::-webkit-progress-value {
+    transition: width 0.1s;
+  }
+  #launchProgress:indeterminate {
+    animation: connect 1.8s linear infinite;
+  }
+}
+@keyframes connect {
+  to {
+    background-position: 0%;
+  }
+}
+.launch-status {
+  margin-top: 12px;
+  font-size: clamp(12px, 0.92vw, 16px);
+  letter-spacing: 0.14em;
+  font-weight: 600;
+}
+#launchPercent {
+  color: var(--sand);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 750px) {
+  .launch-brief {
+    flex-direction: column;
+    align-items: start;
+    gap: 4vh;
+  }
+  #launch::before {
+    background: linear-gradient(
+      #061621ab,
+      transparent 20%,
+      #061621a8 56%,
+      #061621
+    );
+  }
+}
+@media (max-height: 390px) {
+  #launch h1 {
+    font-size: 32px;
+  }
 }
 button,
 input,
@@ -486,7 +642,7 @@ h1 {
   aspect-ratio: 2;
   margin: auto;
   background: currentColor;
-  mask: url("../assets/loadout.webp?rev=20261216-r7") center var(--pose) / 100%
+  mask: url("../assets/loadout.webp?rev=20261216-r8") center var(--pose) / 100%
     500% no-repeat;
 }
 .loadout svg {
@@ -3418,6 +3574,9 @@ a:hover {
 #errorScreen {
   z-index: 20;
 }
+#errorMessage {
+  font-size: 14px;
+}
 #portraitNotice {
   display: none;
 }
@@ -4459,13 +4618,13 @@ noscript {
   gap: 6px;
 }
 .map-tabs [data-map="breakwater"] {
-  --view: url("../assets/breakwater.webp?rev=20261216-r7");
+  --view: url("../assets/breakwater.webp?rev=20261216-r8");
 }
 .map-tabs [data-map="railhead"] {
-  --view: url("../assets/railhead.webp?rev=20261216-r7");
+  --view: url("../assets/railhead.webp?rev=20261216-r8");
 }
 .map-tabs [data-map="floodgate"] {
-  --view: url("../assets/floodgate.webp?rev=20261216-r7");
+  --view: url("../assets/floodgate.webp?rev=20261216-r8");
 }
 .map-tabs button {
   text-align: left;

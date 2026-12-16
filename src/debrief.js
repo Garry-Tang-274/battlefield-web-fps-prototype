@@ -1,8 +1,8 @@
-import { beforeTime, readTrace } from "./battle-trace.js?rev=20261216-r7";
-import { chartSpan } from "./theatre.js?rev=20261216-r7";
-import { clamp } from "./core.js?rev=20261216-r7";
-import { MODES } from "./modes.js?rev=20261216-r7";
-import { formatTime } from "./match-ui.js?rev=20261216-r7";
+import { beforeTime, readTrace } from "./battle-trace.js?rev=20261216-r8";
+import { chartSpan } from "./theatre.js?rev=20261216-r8";
+import { clamp } from "./core.js?rev=20261216-r8";
+import { MODES } from "./modes.js?rev=20261216-r8";
+import { formatTime } from "./match-ui.js?rev=20261216-r8";
 
 const $ = (id) => document.getElementById(id);
 const gold = "#ffdb96",

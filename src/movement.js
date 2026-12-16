@@ -9,9 +9,9 @@ import {
   castWorld,
   local,
   surfaceHeight,
-} from "./core.js?rev=20261216-r7";
+} from "./core.js?rev=20261216-r8";
 
-import { glide, canopyState } from "./canopy.js?rev=20261216-r7";
+import { glide, canopyState } from "./canopy.js?rev=20261216-r8";
 
 // The first part of a dive is ballistic, the rest lets the forearms take
 // the landing. The arc is not a teleport or an alternative collision path.

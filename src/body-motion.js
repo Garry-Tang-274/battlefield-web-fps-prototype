@@ -1,6 +1,6 @@
 // Presentation only. Never turn the unit or move its combat capsule to fit
 // an animation. Source and footprint directions are resolved at contact.
-import { circleFree, clamp, lerp } from "./core.js?rev=20261216-r7";
+import { circleFree, clamp, lerp } from "./core.js?rev=20261216-r8";
 
 export function reaction(bot, source, amount, head, walls) {
   const c = Math.cos(bot.yaw),

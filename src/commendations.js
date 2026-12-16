@@ -1,6 +1,6 @@
 // Gameplay scores are credited once here. The short combo and the life
 // streak measure different things; no UI timer or audio callback changes XP.
-import { distance } from "./core.js?rev=20261216-r7";
+import { distance } from "./core.js?rev=20261216-r8";
 
 export const CHAIN_SECONDS = 4;
 export function combatLog() {

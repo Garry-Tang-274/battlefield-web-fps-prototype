@@ -8,8 +8,8 @@ import {
   distance,
   lerp,
   surfaceHeight,
-} from "./core.js?rev=20261216-r7";
-import { flooded } from "./theatre.js?rev=20261216-r7";
+} from "./core.js?rev=20261216-r8";
+import { flooded } from "./theatre.js?rev=20261216-r8";
 
 const progress = (t) => t * (1.24 - 0.24 * t);
 

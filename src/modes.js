@@ -1,15 +1,15 @@
 // Pure match rules. game.js owns the live round and dispatches returned events.
-import { MATCH_SECONDS, START_TICKETS } from "./config.js?rev=20261216-r7";
-import { newEscort, escortStep } from "./escort.js?rev=20261216-r7";
-import { newSalvage, salvageStep } from "./salvage.js?rev=20261216-r7";
-import { newField } from "./field-kit.js?rev=20261216-r7";
-import { combatLog } from "./commendations.js?rev=20261216-r7";
+import { MATCH_SECONDS, START_TICKETS } from "./config.js?rev=20261216-r8";
+import { newEscort, escortStep } from "./escort.js?rev=20261216-r8";
+import { newSalvage, salvageStep } from "./salvage.js?rev=20261216-r8";
+import { newField } from "./field-kit.js?rev=20261216-r8";
+import { combatLog } from "./commendations.js?rev=20261216-r8";
 import {
   clamp,
   distance,
   ticketDrain,
   updateCapture,
-} from "./core.js?rev=20261216-r7";
+} from "./core.js?rev=20261216-r8";
 
 export const MODES = {
   conquest: {

@@ -12,7 +12,7 @@
 | `core.js`                                                                                           | 可独立测试的碰撞、射线、导航、库存和占领规则 / Testable collision, ray, routing, inventory and capture rules          |
 | `world.js`, `scenery.js`, `outpost.js`, `interiors.js`                                              | 碰撞布局、静态合批、港区与室内陈设 / Colliders, batching, port and interiors                                          |
 | `ground.js`, `nature.js`, `atmosphere.js`, `horizon.js`, `sea.js`, `squall.js`                      | 地貌、植被、天空与照明、远景、海面和降雨 / Terrain, vegetation, sky and lighting, coastal landmarks, water and rain   |
-| `art.js`, `actors.js`, `weapon-view.js`                                                             | GLB 与材质、角色骨架、部署特写、第一人称前景 / Asset loading and finishes, articulated rigs, portrait and view models |
+| `asset-stream.js`, `art.js`, `actors.js`, `weapon-view.js`                                          | GLB 与材质、角色骨架、部署特写、第一人称前景 / Asset loading and finishes, articulated rigs, portrait and view models |
 | `staging.js`, `cinema.js`                                                                           | 预热、地图测绘、景深和后处理 / Warm-up, map survey, focus and compositing                                             |
 | `flight.js`, `airdrop.js`                                                                           | 运输机航线、空投时序、伞面与落点 / Flight path, drop schedule, canopy and landing                                     |
 | `tracks.js`                                                                                         | 鞋印、轮胎压痕与淡出 / Footprint and tyre-track geometry and fading                                                   |
@@ -116,9 +116,13 @@ The aircraft and cargo share match time and the same flight curve. Passes altern
 
 ## 从模型到一帧画面 / From asset to frame
 
-[离线工具](../tools/art/)把多角度遮蔽烘焙进顶点色，按转轴、材质合并后输出压缩 GLB。运行时最多并行载入 6 项资源，解码后共用网格和贴图。部署角色、近景士兵、远景士兵分用三套网格，各自 GLB 文件中的三角形数为 136,422、28,778 和 3,171，不含另挂的装备。树叶、草与扫描道具使用实例批次，细节切换只更新有效实例。
+[离线工具](../tools/art/)把多角度遮蔽烘焙进顶点色，按转轴、材质合并后输出压缩 GLB。运行时共享已解码的网格和贴图。部署角色、近景士兵、远景士兵分用三套网格，各自 GLB 文件中的三角形数为 136,422、28,778 和 3,171，不含另挂的装备。树叶、草与扫描道具使用实例批次，细节切换只更新有效实例。
 
-The [offline workshop](../tools/art/) bakes multi-view occlusion into vertex colours, merges by pivot and material and exports compressed GLBs. Up to six resources load concurrently. Decoded meshes and textures are shared. The deployment, near and distant character GLBs contain 136,422, 28,778 and 3,171 triangles respectively, excluding separately attached equipment. Instanced scans and foliage compact active transforms as detail changes.
+The [offline workshop](../tools/art/) bakes multi-view occlusion into vertex colours, merges by pivot and material and exports compressed GLBs. The game shares decoded meshes and textures. The deployment, near and distant character GLBs contain 136,422, 28,778 and 3,171 triangles respectively, excluding separately attached equipment. Instanced scans and foliage compact active transforms as detail changes.
+
+入口预取四个依赖较深的模块，并以低优先级请求首批中的四个大模型。`asset-stream.js` 在 HTTP/2 和 HTTP/3 下最多并行处理 24 项，其他或未知协议为 6 项。下载完成就可排队解码，不等清单里排在前面的慢文件。最多同时解码 6 项；首个错误会取消其余未完成的下载。脚本下载失败时，入口本身仍能显示重试按钮。
+
+The entry preloads four deep modules and gives four large first-batch models a low-priority head start. `asset-stream.js` handles up to 24 items over HTTP/2 or HTTP/3 and six on other or unknown transports. Completed responses enter the decode queue in arrival order. No more than six assets decode at once. The first failure aborts outstanding downloads. The page can offer a retry even when a script fails to load.
 
 首局部署前分批预热材质、提交模型缓冲、正射测绘战术地图，并让浏览器先绘制一遍瞄准和受击图层。高与均衡档在 WebGL 2 上用多重采样颜色和深度，半分辨率计算环境遮蔽和光束，再合成路面积水倒影、调色及检视景深。近海反射只绘制远景图层，与主场景共用相同数量的灯光，避免第一次看向海面时编译新着色器；护目镜在部署菜单按天气捕获一次立方体反射。性能档跳过动态阴影和战场后处理。第一人称前景和部署特写各有独立相机，不回写玩家朝向。
 

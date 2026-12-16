@@ -1,4 +1,4 @@
-import { clamp, damp } from "./core.js?rev=20261216-r7";
+import { clamp, damp } from "./core.js?rev=20261216-r8";
 
 // Each metre of translation (or of sweep around the hip ring) advances the
 // gait. Steering the view while stationary leaves all four pads planted.

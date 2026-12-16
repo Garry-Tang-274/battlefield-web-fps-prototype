@@ -1,6 +1,6 @@
-import { circleFree, distance, lineOfSight } from "./core.js?rev=20261216-r7";
-import { carries } from "./modes.js?rev=20261216-r7";
-import { medicalBoost } from "./field-kit.js?rev=20261216-r7";
+import { circleFree, distance, lineOfSight } from "./core.js?rev=20261216-r8";
+import { carries } from "./modes.js?rev=20261216-r8";
+import { medicalBoost } from "./field-kit.js?rev=20261216-r8";
 
 export const AID_SECONDS = 1.65;
 export const aidEnabled = (g) =>

@@ -1,5 +1,5 @@
-import { canvasMap, rainfall, srgb } from "./art.js?rev=20261216-r7";
-import { clamp } from "./core.js?rev=20261216-r7";
+import { canvasMap, rainfall, srgb } from "./art.js?rev=20261216-r8";
+import { clamp } from "./core.js?rev=20261216-r8";
 
 const T = globalThis.THREE;
 const smooth = T.MathUtils.smoothstep;

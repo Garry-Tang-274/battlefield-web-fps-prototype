@@ -7,7 +7,7 @@ import {
   local,
   moveCircle,
   surfaceHeight,
-} from "./core.js?rev=20261216-r7";
+} from "./core.js?rev=20261216-r8";
 
 export const DROP_HEIGHT = 42;
 export function canopyState() {

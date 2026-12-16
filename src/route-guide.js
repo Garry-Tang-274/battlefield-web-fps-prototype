@@ -1,9 +1,9 @@
 // Route hints share the infantry graph. They never steer, resite a squad,
 // reveal hidden opponents or require a second simulation clock.
-import { distance, clamp, surfaceHeight } from "./core.js?rev=20261216-r7";
-import { activePoint } from "./modes.js?rev=20261216-r7";
-import { chartSpan, flooded } from "./theatre.js?rev=20261216-r7";
-import { LINK_TIME } from "./escort.js?rev=20261216-r7";
+import { distance, clamp, surfaceHeight } from "./core.js?rev=20261216-r8";
+import { activePoint } from "./modes.js?rev=20261216-r8";
+import { chartSpan, flooded } from "./theatre.js?rev=20261216-r8";
+import { LINK_TIME } from "./escort.js?rev=20261216-r8";
 
 export function newGuide() {
   return { pin: null, points: [], next: 0, goal: null, metres: 0 };

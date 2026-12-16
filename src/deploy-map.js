@@ -1,14 +1,14 @@
-import { chartSpan } from "./theatre.js?rev=20261216-r7";
-import { squadPost } from "./reinforcement.js?rev=20261216-r7";
-import { spawnFocus } from "./tactics.js?rev=20261216-r7";
-import { isRange } from "./modes.js?rev=20261216-r7";
+import { chartSpan } from "./theatre.js?rev=20261216-r8";
+import { squadPost } from "./reinforcement.js?rev=20261216-r8";
+import { spawnFocus } from "./tactics.js?rev=20261216-r8";
+import { isRange } from "./modes.js?rev=20261216-r8";
 import {
   mobilePost,
   playerBase,
   combatBay,
-} from "./transport.js?rev=20261216-r7";
-import { deployment, formatTime } from "./match-ui.js?rev=20261216-r7";
-import { drawChart, laneCounts } from "./tactical-map.js?rev=20261216-r7";
+} from "./transport.js?rev=20261216-r8";
+import { deployment, formatTime } from "./match-ui.js?rev=20261216-r8";
+import { drawChart, laneCounts } from "./tactical-map.js?rev=20261216-r8";
 
 // Use the real survey and normal contact visibility, not replay intel.
 // Pins designate deployment areas. The dropdown is also the keyboard path.

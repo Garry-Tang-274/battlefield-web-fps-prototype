@@ -1,10 +1,10 @@
 // One physical standard per site. A and B on the close operation are not
 // A and B on the full island chain; the shared large-map sites reuse meshes.
-import { canvasMap, glowMap, srgb } from "./art.js?rev=20261216-r7";
-import { smokeTexture } from "./atmosphere.js?rev=20261216-r7";
-import { group, tube, half } from "./scenery.js?rev=20261216-r7";
-import { skipHidden } from "./staging.js?rev=20261216-r7";
-import { activePoint, HOLD_SECONDS } from "./modes.js?rev=20261216-r7";
+import { canvasMap, glowMap, srgb } from "./art.js?rev=20261216-r8";
+import { smokeTexture } from "./atmosphere.js?rev=20261216-r8";
+import { group, tube, half } from "./scenery.js?rev=20261216-r8";
+import { skipHidden } from "./staging.js?rev=20261216-r8";
+import { activePoint, HOLD_SECONDS } from "./modes.js?rev=20261216-r8";
 
 const T = window.THREE;
 const banners = new Map();

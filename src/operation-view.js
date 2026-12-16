@@ -12,17 +12,17 @@ import {
   material,
   finish,
   batchScenery,
-} from "./scenery.js?rev=20261216-r7";
-import { KITS } from "./field-kit.js?rev=20261216-r7";
-import { relayView } from "./relay-view.js?rev=20261216-r7";
-import { SIZES } from "./theatre.js?rev=20261216-r7";
-import { DOCK_HEIGHT, SURGE_SPEED, flightX } from "./escort.js?rev=20261216-r7";
+} from "./scenery.js?rev=20261216-r8";
+import { KITS } from "./field-kit.js?rev=20261216-r8";
+import { relayView } from "./relay-view.js?rev=20261216-r8";
+import { SIZES } from "./theatre.js?rev=20261216-r8";
+import { DOCK_HEIGHT, SURGE_SPEED, flightX } from "./escort.js?rev=20261216-r8";
 import {
   surfaceHeight,
   clamp,
   distance,
   damp,
-} from "./core.js?rev=20261216-r7";
+} from "./core.js?rev=20261216-r8";
 
 const T = window.THREE;
 const blue = 0x49efda,

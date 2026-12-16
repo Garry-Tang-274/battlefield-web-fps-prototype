@@ -1,19 +1,19 @@
-import { chartSpan } from "./theatre.js?rev=20261216-r7";
-import { clamp, distance } from "./core.js?rev=20261216-r7";
-import { activePoint, home, isRange, LINES } from "./modes.js?rev=20261216-r7";
-import { aidEnabled, canRevive } from "./rescue.js?rev=20261216-r7";
-import { laneOf, spawnFocus } from "./tactics.js?rev=20261216-r7";
+import { chartSpan } from "./theatre.js?rev=20261216-r8";
+import { clamp, distance } from "./core.js?rev=20261216-r8";
+import { activePoint, home, isRange, LINES } from "./modes.js?rev=20261216-r8";
+import { aidEnabled, canRevive } from "./rescue.js?rev=20261216-r8";
+import { laneOf, spawnFocus } from "./tactics.js?rev=20261216-r8";
 import {
   canDirect,
   supportPost,
   laneObjective,
   commandPoint,
-} from "./squads.js?rev=20261216-r7";
-import { hasLanes, missionTarget } from "./match-ui.js?rev=20261216-r7";
-import { playerBase, mobilePost } from "./transport.js?rev=20261216-r7";
-import { KITS } from "./field-kit.js?rev=20261216-r7";
-import { flightX } from "./escort.js?rev=20261216-r7";
-import { GATE_WIDTH } from "./gates.js?rev=20261216-r7";
+} from "./squads.js?rev=20261216-r8";
+import { hasLanes, missionTarget } from "./match-ui.js?rev=20261216-r8";
+import { playerBase, mobilePost } from "./transport.js?rev=20261216-r8";
+import { KITS } from "./field-kit.js?rev=20261216-r8";
+import { flightX } from "./escort.js?rev=20261216-r8";
+import { GATE_WIDTH } from "./gates.js?rev=20261216-r8";
 
 const side = 224,
   center = side / 2,

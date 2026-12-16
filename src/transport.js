@@ -5,14 +5,14 @@ import {
   moveScout,
   yieldToPlayer,
   surfaceHeight,
-} from "./core.js?rev=20261216-r7";
+} from "./core.js?rev=20261216-r8";
 import {
   combatPost,
   formationStep,
   prepareRoad,
-} from "./formation-drive.js?rev=20261216-r7";
-import { landable } from "./aviation.js?rev=20261216-r7";
-import { fieldLimit, STRIP, WATER } from "./theatre.js?rev=20261216-r7";
+} from "./formation-drive.js?rev=20261216-r8";
+import { landable } from "./aviation.js?rev=20261216-r8";
+import { fieldLimit, STRIP, WATER } from "./theatre.js?rev=20261216-r8";
 
 // During a full assault the hangars and runway switch ends with the player.
 // Other modes keep their forward bays and compact substitutes.

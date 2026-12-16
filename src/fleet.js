@@ -1,8 +1,8 @@
-import { model, canvasMap } from "./art.js?rev=20261216-r7";
-import { contact } from "./ground.js?rev=20261216-r7";
-import { box, clamp, surfaceHeight } from "./core.js?rev=20261216-r7";
-import { FLEET, drivetrain } from "./vehicles.js?rev=20261216-r7";
-import { WATER } from "./theatre.js?rev=20261216-r7";
+import { model, canvasMap } from "./art.js?rev=20261216-r8";
+import { contact } from "./ground.js?rev=20261216-r8";
+import { box, clamp, surfaceHeight } from "./core.js?rev=20261216-r8";
+import { FLEET, drivetrain } from "./vehicles.js?rev=20261216-r8";
+import { WATER } from "./theatre.js?rev=20261216-r8";
 import {
   group,
   lamp,
@@ -10,18 +10,18 @@ import {
   sides,
   half,
   material,
-} from "./scenery.js?rev=20261216-r7";
+} from "./scenery.js?rev=20261216-r8";
 import {
   trailBike,
   sixWheeler,
   crawler,
-} from "./running-gear.js?rev=20261216-r7";
-import { windscreen } from "./windscreen.js?rev=20261216-r7";
-import { commandView } from "./command-view.js?rev=20261216-r7";
-import { littoralView } from "./littoral-view.js?rev=20261216-r7";
-import { peregrineView } from "./peregrine-view.js?rev=20261216-r7";
-import { canopyView } from "./canopy-wing.js?rev=20261216-r7";
-import { airliftView } from "./airlift-view.js?rev=20261216-r7";
+} from "./running-gear.js?rev=20261216-r8";
+import { windscreen } from "./windscreen.js?rev=20261216-r8";
+import { commandView } from "./command-view.js?rev=20261216-r8";
+import { littoralView } from "./littoral-view.js?rev=20261216-r8";
+import { peregrineView } from "./peregrine-view.js?rev=20261216-r8";
+import { canopyView } from "./canopy-wing.js?rev=20261216-r8";
+import { airliftView } from "./airlift-view.js?rev=20261216-r8";
 
 const T = window.THREE;
 const full = Math.PI * 2;

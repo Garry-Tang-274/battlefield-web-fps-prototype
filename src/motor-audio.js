@@ -1,4 +1,4 @@
-import { lineOfSight, rng } from "./core.js?rev=20261216-r7";
+import { lineOfSight, rng } from "./core.js?rev=20261216-r8";
 
 // Distinct fundamentals and harmonics share one smoothly automated graph.
 // Pitch of the tread links follows distance travelled, not motor throttle.

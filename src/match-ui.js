@@ -10,30 +10,30 @@ import {
   FRONT_BONUS,
   HOLD_SECONDS,
   LINES,
-} from "./modes.js?rev=20261216-r7";
-import { clamp, distance } from "./core.js?rev=20261216-r7";
-import { fieldLimit } from "./theatre.js?rev=20261216-r7";
+} from "./modes.js?rev=20261216-r8";
+import { clamp, distance } from "./core.js?rev=20261216-r8";
+import { fieldLimit } from "./theatre.js?rev=20261216-r8";
 import {
   salvageTarget,
   BANK_TIME,
   PACK_LIMIT,
-} from "./salvage.js?rev=20261216-r7";
+} from "./salvage.js?rev=20261216-r8";
 import {
   SPRINT_METRES,
   SURGE_SPEED,
   RELAY_SECONDS,
-} from "./escort.js?rev=20261216-r7";
-import { orderName } from "./orders.js?rev=20261216-r7";
+} from "./escort.js?rev=20261216-r8";
+import { orderName } from "./orders.js?rev=20261216-r8";
 import {
   playerBase,
   mobilePost,
   combatBay,
-} from "./transport.js?rev=20261216-r7";
+} from "./transport.js?rev=20261216-r8";
 import {
   linePoint,
   laneObjective,
   commandPoint,
-} from "./squads.js?rev=20261216-r7";
+} from "./squads.js?rev=20261216-r8";
 
 const $ = (id) => document.getElementById(id);
 const visible = (id, v) => $(id).classList.toggle("hidden", !v);
@@ -230,6 +230,7 @@ export function modePicker(ui) {
     const span = document.createElement("span");
     span.textContent = en;
     $("modeDescription").replaceChildren(zh, span);
+    return [m.title, zh, en];
   }
   for (const b of document.querySelectorAll(
     "[data-mode],[data-role],[data-size],[data-axis]",
@@ -252,7 +253,7 @@ export function modePicker(ui) {
       refresh();
     };
   ui.refreshMode = refresh;
-  refresh();
+  return refresh();
 }
 
 export function formatTime(t) {

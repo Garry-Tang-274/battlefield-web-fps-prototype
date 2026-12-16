@@ -5,9 +5,9 @@ import {
   canvasMap,
   srgb,
   maps,
-} from "./art.js?rev=20261216-r7";
-import { skipHidden } from "./staging.js?rev=20261216-r7";
-import { contact } from "./ground.js?rev=20261216-r7";
+} from "./art.js?rev=20261216-r8";
+import { skipHidden } from "./staging.js?rev=20261216-r8";
+import { contact } from "./ground.js?rev=20261216-r8";
 import {
   group,
   cube,
@@ -15,15 +15,15 @@ import {
   material,
   sign,
   sides,
-} from "./scenery.js?rev=20261216-r7";
-import { clamp, damp, lerp } from "./core.js?rev=20261216-r7";
+} from "./scenery.js?rev=20261216-r8";
+import { clamp, damp, lerp } from "./core.js?rev=20261216-r8";
 import {
   collapse,
   reaction,
   turnRate,
   insertionPose,
   suspendedArms,
-} from "./body-motion.js?rev=20261216-r7";
+} from "./body-motion.js?rev=20261216-r8";
 
 const T = window.THREE;
 const variants = new Map();

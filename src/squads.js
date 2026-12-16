@@ -1,10 +1,10 @@
 // Match-scale decisions. A four-member squad has a route, an assignment
 // and a short-lived shared sighting; no world-wide target is broadcast.
-import { clamp, distance } from "./core.js?rev=20261216-r7";
-import { carries, home } from "./modes.js?rev=20261216-r7";
-import { STRIP } from "./theatre.js?rev=20261216-r7";
-import { escortPost, escortGoal } from "./escort.js?rev=20261216-r7";
-import { salvageGoal } from "./salvage.js?rev=20261216-r7";
+import { clamp, distance } from "./core.js?rev=20261216-r8";
+import { carries, home } from "./modes.js?rev=20261216-r8";
+import { STRIP } from "./theatre.js?rev=20261216-r8";
+import { escortPost, escortGoal } from "./escort.js?rev=20261216-r8";
+import { salvageGoal } from "./salvage.js?rev=20261216-r8";
 
 const axes = [-1, 0, 1];
 export const laneOf = (q) => (Math.abs(q.x) < 100 ? 0 : Math.sign(q.x));

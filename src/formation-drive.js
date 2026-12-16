@@ -8,8 +8,8 @@ import {
   indexWalls,
   moveScout,
   yieldToPlayer,
-} from "./core.js?rev=20261216-r7";
-import { stepAir, suspension } from "./vehicles.js?rev=20261216-r7";
+} from "./core.js?rev=20261216-r8";
+import { stepAir, suspension } from "./vehicles.js?rev=20261216-r8";
 
 // All posts are map-space parking locations, not shortcuts for moving units.
 // Only a fresh spawn can move up to the next post. Empty seats stay empty.

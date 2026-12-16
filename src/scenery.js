@@ -1,6 +1,6 @@
 // Reusable architectural kit. Model and collision extents are chosen by world.js.
-import { srgb, scan, tile, canvasMap, glowMap } from "./art.js?rev=20261216-r7";
-import { rng } from "./core.js?rev=20261216-r7";
+import { srgb, scan, tile, canvasMap, glowMap } from "./art.js?rev=20261216-r8";
+import { rng } from "./core.js?rev=20261216-r8";
 const T = window.THREE;
 const unit = new T.BoxGeometry(1, 1, 1);
 const pipe = new T.CylinderGeometry(1, 1, 1, 14);

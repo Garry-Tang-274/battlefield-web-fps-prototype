@@ -1,8 +1,8 @@
-import { COLLECTION, STANDARD_COUNT } from "./finishes.js?rev=20261216-r7";
-import { MERITS, meritHint } from "./merits.js?rev=20261216-r7";
-import { fieldGear, loadout } from "./art.js?rev=20261216-r7";
-import { FLEET } from "./vehicles.js?rev=20261216-r7";
-import { GEAR, RIFT } from "./config.js?rev=20261216-r7";
+import { COLLECTION, STANDARD_COUNT } from "./finishes.js?rev=20261216-r8";
+import { MERITS, meritHint } from "./merits.js?rev=20261216-r8";
+import { fieldGear, loadout } from "./art.js?rev=20261216-r8";
+import { FLEET } from "./vehicles.js?rev=20261216-r8";
+import { GEAR, RIFT } from "./config.js?rev=20261216-r8";
 
 const $ = (id) => document.getElementById(id);
 const caption = {
@@ -122,6 +122,9 @@ const hints = {
     "Space to lift · G Cascade · Z squad lift on full battlefields.",
   ],
 };
+export function vehicleBrief(id) {
+  return [caption[id].join(" / "), ...hints[id]];
+}
 export function locker(ui, portrait, view, finishes, getWorld) {
   let category = null,
     slot,

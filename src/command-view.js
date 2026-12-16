@@ -1,7 +1,7 @@
 // Detail and distant rigs share world-facing aim and rotor phase. The only
 // camera-facing surfaces are the instrument panels in the occupied station.
-import { canvasMap, glowMap, srgb } from "./art.js?rev=20261216-r7";
-import { clamp, damp } from "./core.js?rev=20261216-r7";
+import { canvasMap, glowMap, srgb } from "./art.js?rev=20261216-r8";
+import { clamp, damp } from "./core.js?rev=20261216-r8";
 import {
   cube,
   group,
@@ -9,10 +9,10 @@ import {
   sign,
   sides,
   half,
-} from "./scenery.js?rev=20261216-r7";
-import { crawler } from "./running-gear.js?rev=20261216-r7";
-import { windscreen } from "./windscreen.js?rev=20261216-r7";
-import { padPose } from "./walker.js?rev=20261216-r7";
+} from "./scenery.js?rev=20261216-r8";
+import { crawler } from "./running-gear.js?rev=20261216-r8";
+import { windscreen } from "./windscreen.js?rev=20261216-r8";
+import { padPose } from "./walker.js?rev=20261216-r8";
 
 const T = window.THREE;
 const deckHeight = {

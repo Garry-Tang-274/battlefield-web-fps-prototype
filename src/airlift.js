@@ -6,15 +6,15 @@ import {
   distance,
   lineOfSight,
   surfaceHeight,
-} from "./core.js?rev=20261216-r7";
+} from "./core.js?rev=20261216-r8";
 import {
   approach,
   rampArc,
   startDescent,
-} from "./air-section.js?rev=20261216-r7";
-import { flooded } from "./theatre.js?rev=20261216-r7";
-import { carries } from "./modes.js?rev=20261216-r7";
-import { safeExit } from "./vehicles.js?rev=20261216-r7";
+} from "./air-section.js?rev=20261216-r8";
+import { flooded } from "./theatre.js?rev=20261216-r8";
+import { carries } from "./modes.js?rev=20261216-r8";
+import { safeExit } from "./vehicles.js?rev=20261216-r8";
 
 export const LIFT_HEIGHT = 14;
 export const PICKUP_RANGE = 64;

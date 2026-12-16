@@ -5,10 +5,10 @@ import {
   clamp,
   terrainHeight,
   circleFree,
-} from "./core.js?rev=20261216-r7";
-import { model, srgb, canvasMap, tile } from "./art.js?rev=20261216-r7";
-import { grassCover, paved, noise } from "./ground.js?rev=20261216-r7";
-import { place, batchScenery } from "./scenery.js?rev=20261216-r7";
+} from "./core.js?rev=20261216-r8";
+import { model, srgb, canvasMap, tile } from "./art.js?rev=20261216-r8";
+import { grassCover, paved, noise } from "./ground.js?rev=20261216-r8";
+import { place, batchScenery } from "./scenery.js?rev=20261216-r8";
 
 const T = window.THREE,
   turn = Math.PI * 2;

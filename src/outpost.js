@@ -1,4 +1,4 @@
-import { noise } from "./ground.js?rev=20261216-r7";
+import { noise } from "./ground.js?rev=20261216-r8";
 import {
   group,
   material,
@@ -11,9 +11,9 @@ import {
   lamp,
   sides,
   half,
-} from "./scenery.js?rev=20261216-r7";
-import { tile, canvasMap } from "./art.js?rev=20261216-r7";
-import { rng } from "./core.js?rev=20261216-r7";
+} from "./scenery.js?rev=20261216-r8";
+import { tile, canvasMap } from "./art.js?rev=20261216-r8";
+import { rng } from "./core.js?rev=20261216-r8";
 
 const T = window.THREE;
 const steel = 0x555952,

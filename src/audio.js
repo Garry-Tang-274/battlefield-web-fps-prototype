@@ -4,12 +4,12 @@ import {
   runningGear,
   spatialLoop,
   trafficMixer,
-} from "./motor-audio.js?rev=20261216-r7";
-import { Score } from "./music.js?rev=20261216-r7";
-import { clamp, lineOfSight, rng } from "./core.js?rev=20261216-r7";
-import { foleyBank } from "./foley.js?rev=20261216-r7";
-import { GATE_SECONDS } from "./gates.js?rev=20261216-r7";
-import { DOCK_HEIGHT } from "./escort.js?rev=20261216-r7";
+} from "./motor-audio.js?rev=20261216-r8";
+import { Score } from "./music.js?rev=20261216-r8";
+import { clamp, lineOfSight, rng } from "./core.js?rev=20261216-r8";
+import { foleyBank } from "./foley.js?rev=20261216-r8";
+import { GATE_SECONDS } from "./gates.js?rev=20261216-r8";
+import { DOCK_HEIGHT } from "./escort.js?rev=20261216-r8";
 
 // Each report has a brittle onset, overlapping noisy bands and the early
 // reflections from the quayside. Bake the short events in advance so a

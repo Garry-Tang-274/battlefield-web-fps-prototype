@@ -9,11 +9,11 @@ import {
   place,
   batchScenery,
   finish,
-} from "./scenery.js?rev=20261216-r7";
-import { showObjective } from "./objectives.js?rev=20261216-r7";
-import { operationView } from "./operation-view.js?rev=20261216-r7";
-import { home, HOME_RADIUS, UPLINK_TIME } from "./modes.js?rev=20261216-r7";
-import { surfaceHeight } from "./core.js?rev=20261216-r7";
+} from "./scenery.js?rev=20261216-r8";
+import { showObjective } from "./objectives.js?rev=20261216-r8";
+import { operationView } from "./operation-view.js?rev=20261216-r8";
+import { home, HOME_RADIUS, UPLINK_TIME } from "./modes.js?rev=20261216-r8";
+import { surfaceHeight } from "./core.js?rev=20261216-r8";
 const T = window.THREE;
 
 function receiver(parent, team) {

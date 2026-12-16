@@ -1,5 +1,14 @@
 # 更新记录 / Changelog
 
+## v0.6.1 · 出击准备 / Faster starts
+
+- 首次加载时提前下载部分大模型，分开调度下载与解码。保留模型、贴图和光照精度。
+- Large models start downloading earlier. Separate limits for downloads and decoding preserve the original meshes, textures and lighting.
+- 启动画面显示当前阶段、进度和预选玩法的提示。脚本或模型缺失时可直接重试，保留链接中的出击方案。
+- The loading screen shows the current stage, progress and a tip for the selected sortie. Retry a missing script or model without losing the sortie link.
+- 修复启动中改变窗口大小后，角色偏移、画面只占窗口一角的问题。
+- Resizing during startup no longer leaves the portrait off-centre or the 3D view stuck in one corner.
+
 ## v0.6.0 · 逆潮行动 / Countercurrent
 
 - **潮门电站、航标护送与黑匣回收。** 两道侧闸可改变通路。全域护送中三路同时推进，双方各送达一台后争夺最后一台。回收时最多携带四件，阵亡掉落，在己方站内停留才能入库。

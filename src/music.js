@@ -1,7 +1,7 @@
-import { BUILD } from "./config.js?rev=20261216-r7";
-import { SPRINT_METRES } from "./escort.js?rev=20261216-r7";
-import { clamp, distance } from "./core.js?rev=20261216-r7";
-import { home, teamKey, HOLD_SECONDS } from "./modes.js?rev=20261216-r7";
+import { BUILD } from "./config.js?rev=20261216-r8";
+import { SPRINT_METRES } from "./escort.js?rev=20261216-r8";
+import { clamp, distance } from "./core.js?rev=20261216-r8";
+import { home, teamKey, HOLD_SECONDS } from "./modes.js?rev=20261216-r8";
 
 // Northbound is a set of one-shot phrases. Outside a cue there is no
 // running music source, not even a silent loop.

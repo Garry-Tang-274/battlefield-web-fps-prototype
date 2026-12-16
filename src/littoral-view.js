@@ -1,8 +1,8 @@
-import { clamp, surfaceHeight } from "./core.js?rev=20261216-r7";
-import { stationHeight } from "./vehicles.js?rev=20261216-r7";
-import { kneeAngles, padPose } from "./walker.js?rev=20261216-r7";
-import { cockpit, flash } from "./command-view.js?rev=20261216-r7";
-import { group, sign, sides, half } from "./scenery.js?rev=20261216-r7";
+import { clamp, surfaceHeight } from "./core.js?rev=20261216-r8";
+import { stationHeight } from "./vehicles.js?rev=20261216-r8";
+import { kneeAngles, padPose } from "./walker.js?rev=20261216-r8";
+import { cockpit, flash } from "./command-view.js?rev=20261216-r8";
+import { group, sign, sides, half } from "./scenery.js?rev=20261216-r8";
 
 // Bake one leg, wheel or hydrofoil, then share its materials and geometry
 // across the rig. Close-up parts and their proxies use the same paint slot.

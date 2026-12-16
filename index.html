@@ -31,12 +31,41 @@
     />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="src/style.css?rev=20261216-r8" />
+    <!-- Fetch the roots of the deepest scene branches with the entry script. -->
+    <link rel="modulepreload" href="src/fleet.js?rev=20261216-r8" />
+    <link rel="modulepreload" href="src/districts.js?rev=20261216-r8" />
+    <link rel="modulepreload" href="src/aviation.js?rev=20261216-r8" />
+    <link rel="modulepreload" href="src/operation-view.js?rev=20261216-r8" />
+    <!-- Let large first-batch transfers fill the gaps between script imports. -->
     <link
       rel="preload"
-      as="image"
-      href="assets/breakwater.jpg?rev=20261216-r7"
+      href="assets/models/lead.glb?rev=20261216-r8"
+      as="fetch"
+      crossorigin
+      fetchpriority="low"
     />
-    <link rel="stylesheet" href="src/style.css?rev=20261216-r7" />
+    <link
+      rel="preload"
+      href="assets/models/kite.glb?rev=20261216-r8"
+      as="fetch"
+      crossorigin
+      fetchpriority="low"
+    />
+    <link
+      rel="preload"
+      href="assets/models/peregrine.glb?rev=20261216-r8"
+      as="fetch"
+      crossorigin
+      fetchpriority="low"
+    />
+    <link
+      rel="preload"
+      href="assets/models/scout.glb?rev=20261216-r8"
+      as="fetch"
+      crossorigin
+      fetchpriority="low"
+    />
   </head>
   <body>
     <div
@@ -46,12 +75,38 @@
     ></div>
     <div class="grain" aria-hidden="true"></div>
     <section id="menu" class="screen">
+      <div id="launch">
+        <img
+          src="assets/breakwater.jpg?rev=20261216-r8"
+          alt=""
+          fetchpriority="high"
+        />
+        <div class="launch-brief">
+          <h1><small>COUNTERCURRENT</small>逆潮行动</h1>
+          <div>
+            <b id="launchTopic">操作提示 / CONTROLS</b>
+            <p id="launchTip">使用键鼠游玩，按 P 暂停。</p>
+            <span id="launchDetail" lang="en"
+              >Use a mouse and keyboard. Press P to pause.</span
+            >
+          </div>
+        </div>
+        <progress
+          id="launchProgress"
+          aria-labelledby="launchStage"
+          max="100"
+        ></progress>
+        <div class="launch-status">
+          <span id="launchStage" role="status">启动引擎 / STARTING</span>
+          <b id="launchPercent" aria-hidden="true"></b>
+        </div>
+      </div>
       <header class="masthead">
         <a class="brand" href="./" aria-label="群岛前线 / Archipelago Frontline"
           ><span class="brand-symbol">A<span>F</span></span
           ><span>群岛前线 <small>ARCHIPELAGO FRONTLINE</small></span></a
         ><span class="build-label"
-          >SINGLE PLAYER <i></i> v0.6.0 / 20261216-r7</span
+          >SINGLE PLAYER <i></i> v0.6.1 / 20261216-r8</span
         >
       </header>
       <main class="menu-content">
@@ -1369,10 +1424,16 @@
         </div>
       </div>
     </section>
-    <section id="errorScreen" class="screen overlay hidden">
+    <section
+      id="errorScreen"
+      class="screen overlay hidden"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="errorTitle"
+      aria-describedby="errorMessage"
+    >
       <div class="dialog">
-        <p class="overline">CONNECTION INTERRUPTED</p>
-        <h2>战场暂未就绪<span>UNABLE TO START</span></h2>
+        <h2 id="errorTitle">战场暂未就绪<span>UNABLE TO START</span></h2>
         <p id="errorMessage"></p>
         <button id="retryButton" class="primary">重新加载 / RELOAD</button>
       </div>
@@ -1385,9 +1446,31 @@
     <noscript
       >此游戏需要 JavaScript。 / This game requires JavaScript.</noscript
     >
-    <script src="vendor/three.min.js?rev=20261216-r7"></script>
+    <script>
+      // A missing dependency prevents game.js itself from running.
+      document.getElementById("retryButton").onclick = () => location.reload();
+      document.addEventListener(
+        "error",
+        (event) => {
+          if (
+            !(event.target instanceof HTMLScriptElement) ||
+            !document.getElementById("launch")
+          )
+            return;
+          document.getElementById("errorMessage").textContent =
+            location.protocol === "file:"
+              ? "请通过本地启动器打开游戏。 / Open the game with the local launcher."
+              : "游戏程序未能载入。请检查网络连接后重试。 / Game scripts could not load. Check your connection and retry.";
+          document.getElementById("menu").inert = true;
+          document.getElementById("errorScreen").classList.remove("hidden");
+          document.getElementById("retryButton").focus();
+        },
+        true,
+      );
+    </script>
+    <script src="vendor/three.min.js?rev=20261216-r8"></script>
     <script src="vendor/meshopt_decoder.js"></script>
     <script src="vendor/GLTFLoader.js"></script>
-    <script type="module" src="src/game.js?rev=20261216-r7"></script>
+    <script type="module" src="src/game.js?rev=20261216-r8"></script>
   </body>
 </html>

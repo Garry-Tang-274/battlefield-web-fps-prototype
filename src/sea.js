@@ -1,6 +1,6 @@
-import { maps } from "./art.js?rev=20261216-r7";
-import { WATER as level } from "./theatre.js?rev=20261216-r7";
-import { swellShader } from "./swell.js?rev=20261216-r7";
+import { maps } from "./art.js?rev=20261216-r8";
+import { WATER as level } from "./theatre.js?rev=20261216-r8";
+import { swellShader } from "./swell.js?rev=20261216-r8";
 const T = window.THREE;
 
 // Only distant scenery occupies layer 1. Mirror that layer on the open

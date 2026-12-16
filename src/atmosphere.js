@@ -1,9 +1,9 @@
-import { noise } from "./ground.js?rev=20261216-r7";
-import { maps, srgb, canvasMap, model } from "./art.js?rev=20261216-r7";
-import { sign } from "./scenery.js?rev=20261216-r7";
-import { islands, beacon } from "./horizon.js?rev=20261216-r7";
-import { ocean } from "./sea.js?rev=20261216-r7";
-import { rng } from "./core.js?rev=20261216-r7";
+import { noise } from "./ground.js?rev=20261216-r8";
+import { maps, srgb, canvasMap, model } from "./art.js?rev=20261216-r8";
+import { sign } from "./scenery.js?rev=20261216-r8";
+import { islands, beacon } from "./horizon.js?rev=20261216-r8";
+import { ocean } from "./sea.js?rev=20261216-r8";
+import { rng } from "./core.js?rev=20261216-r8";
 const T = window.THREE;
 
 // Sky, wet ground, ocean and both lighting rigs share the same solar direction.

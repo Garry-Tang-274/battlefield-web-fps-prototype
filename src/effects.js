@@ -1,14 +1,14 @@
-import { WATER } from "./theatre.js?rev=20261216-r7";
-import { footprint } from "./walker.js?rev=20261216-r7";
-import { maps, canvasMap, glowMap, srgb } from "./art.js?rev=20261216-r7";
-import { smokeTexture } from "./atmosphere.js?rev=20261216-r7";
-import { noise } from "./ground.js?rev=20261216-r7";
+import { WATER } from "./theatre.js?rev=20261216-r8";
+import { footprint } from "./walker.js?rev=20261216-r8";
+import { maps, canvasMap, glowMap, srgb } from "./art.js?rev=20261216-r8";
+import { smokeTexture } from "./atmosphere.js?rev=20261216-r8";
+import { noise } from "./ground.js?rev=20261216-r8";
 import {
   clamp,
   rng,
   moveCircle,
   surfaceHeight,
-} from "./core.js?rev=20261216-r7";
+} from "./core.js?rev=20261216-r8";
 
 const T = window.THREE;
 const rand = Math.random;

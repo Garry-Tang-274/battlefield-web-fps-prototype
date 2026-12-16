@@ -4,9 +4,9 @@ import {
   circleFree,
   moveCircle,
   surfaceHeight,
-} from "./core.js?rev=20261216-r7";
-import { carries } from "./modes.js?rev=20261216-r7";
-import { following } from "./tactics.js?rev=20261216-r7";
+} from "./core.js?rev=20261216-r8";
+import { carries } from "./modes.js?rev=20261216-r8";
+import { following } from "./tactics.js?rev=20261216-r8";
 
 // A column hears a contact at a position, not a live pointer to an enemy.
 // An observation can turn teammates to look, but never bypass visibility.

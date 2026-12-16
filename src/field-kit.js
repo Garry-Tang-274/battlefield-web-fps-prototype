@@ -3,8 +3,8 @@ import {
   distance,
   lineOfSight,
   surfaceHeight,
-} from "./core.js?rev=20261216-r7";
-import { flooded } from "./theatre.js?rev=20261216-r7";
+} from "./core.js?rev=20261216-r8";
+import { flooded } from "./theatre.js?rev=20261216-r8";
 
 // A shared clock survives redeployment and a change of role. The current
 // beacon keeps its original job until it goes dark.

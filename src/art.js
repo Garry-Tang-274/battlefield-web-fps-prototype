@@ -1,6 +1,7 @@
-import { BUILD } from "./config.js?rev=20261216-r7";
-import { rng } from "./core.js?rev=20261216-r7";
-import { FLEET } from "./vehicles.js?rev=20261216-r7";
+import { BUILD } from "./config.js?rev=20261216-r8";
+import { rng } from "./core.js?rev=20261216-r8";
+import { FLEET } from "./vehicles.js?rev=20261216-r8";
+import { streamAssets } from "./asset-stream.js?rev=20261216-r8";
 
 const T = globalThis.THREE;
 export const loadout = ["ar", "vx", "m12", "s82", "p17"];
@@ -68,13 +69,24 @@ export async function loadArt(progress) {
   const texture = new T.TextureLoader();
   const files = artFiles();
   let done = 0;
-  async function load(path) {
+  async function read(path, signal) {
+    const response = await fetch(url(path), { signal });
+    if (!response.ok) throw new Error(path + ": HTTP " + response.status);
+    return path.endsWith(".glb") ? response.arrayBuffer() : response.blob();
+  }
+  async function decode(path, data) {
     const key = path.split("/").pop().split(".")[0];
     if (path.endsWith(".glb")) {
-      const { scene } = await gltf.loadAsync(url(path));
+      const base = new URL(".", url(path)).href;
+      const { scene } = await new Promise((resolve, reject) =>
+        gltf.parse(data, base, resolve, reject),
+      );
       models.set(key, scene);
     } else {
-      const map = await texture.loadAsync(url(path));
+      const objectURL = URL.createObjectURL(data);
+      const map = await texture
+        .loadAsync(objectURL)
+        .finally(() => URL.revokeObjectURL(objectURL));
       map.wrapS = T.RepeatWrapping;
       if (key !== "cloudbreak" && key !== "squall") {
         map.wrapT = T.RepeatWrapping;
@@ -85,12 +97,9 @@ export async function loadArt(progress) {
     }
     progress(++done, files.length);
   }
-  // Limit decoders in flight on slower PCs, also when serving on localhost.
-  let next = 0;
-  async function stream() {
-    while (next < files.length) await load(files[next++]);
-  }
-  await Promise.all(Array.from({ length: 6 }, stream));
+  const protocol =
+    performance.getEntriesByType("navigation")[0]?.nextHopProtocol;
+  await streamAssets(files, protocol, read, decode);
   maps.set("pattern", camouflage());
   maps.set("wear", wear());
   maps.set("droplets", droplets());

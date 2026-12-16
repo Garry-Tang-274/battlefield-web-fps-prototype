@@ -1,15 +1,15 @@
-import { damp, lerp } from "./core.js?rev=20261216-r7";
+import { damp, lerp } from "./core.js?rev=20261216-r8";
 import {
   model,
   fieldGear,
   srgb,
   glowMap,
   canvasMap,
-} from "./art.js?rev=20261216-r7";
-import { sunlight, smokeTexture } from "./atmosphere.js?rev=20261216-r7";
-import { handMotion } from "./hand-motion.js?rev=20261216-r7";
-import { canopyHands } from "./canopy-view.js?rev=20261216-r7";
-import { skipHidden } from "./staging.js?rev=20261216-r7";
+} from "./art.js?rev=20261216-r8";
+import { sunlight, smokeTexture } from "./atmosphere.js?rev=20261216-r8";
+import { handMotion } from "./hand-motion.js?rev=20261216-r8";
+import { canopyHands } from "./canopy-view.js?rev=20261216-r8";
+import { skipHidden } from "./staging.js?rev=20261216-r8";
 
 const T = window.THREE;
 // All offsets are local to the authored model, independent of the world FOV.
