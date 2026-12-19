@@ -8,6 +8,12 @@ Glide into Floodgate with two squadmates from 42 metres up. Three islands, three
 
 ![穿过运输机的航线，三人伞降潮门电站 / A three-person drop above Floodgate](assets/screenshots/airborne.jpg)
 
+**[出击手册 · 选一种开局 / Choose a start](https://garry-tang-274.github.io/battlefield-web-fps-prototype/sortie/)**
+
+从伞降、开船、飞行和地面载具中选一种，看实机画面和第一组按键。手机上可以先挑好，再复制链接到电脑。手册只加载截图，进入部署后才加载游戏。
+
+Browse seven starts with gameplay stills and the first controls to try. Pick one on a phone and copy the link to a desktop. The guide loads the game only when you open the deployment screen.
+
 ## 开始游戏 / Start playing
 
 **桌面 Chrome 或 Edge，开启硬件加速。** 单人键鼠游戏，32 对 32 是你与 31 名友军 AI 对阵 32 名敌方 AI。下面的链接只预选出击方案，点击「伞降出击」或「部署出击」才会开局。想先试车可选「自由靶场 → 全域」。

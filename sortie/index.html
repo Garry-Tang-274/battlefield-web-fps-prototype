@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#07161e">
+  <title>出击手册 · 群岛前线 / Archipelago Frontline</title>
+  <meta name="description" content="七种开局，实机截图和上手按键。选择群岛前线的地图、行动与出击载具组合，复制链接，或直接进入部署菜单。">
+  <link rel="stylesheet" href="sortie.css">
+  <script type="module" src="menu.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <a class="brand" href="../" aria-label="群岛前线 · 游戏主菜单">
+        <svg viewBox="0 0 44 32" aria-hidden="true"><path d="M0 30 17 2h10L10 30zm15 0L29 7l5 8-9 15zm15 0 7-11 7 11z"/></svg>
+        群岛前线 <span lang="en">ARCHIPELAGO FRONTLINE</span>
+      </a>
+      <a class="source" href="https://github.com/Garry-Tang-274/battlefield-web-fps-prototype#操作--controls">完整按键 ↗</a>
+    </header>
+    <div class="title">
+      <h1>出击手册 <span lang="en">Sorties</span></h1>
+      <p>单人 · 32 对 32 · 键鼠 <small lang="en">Single player · AI teams · Mouse & keyboard</small></p>
+    </div>
+    <div class="layout">
+      <nav aria-label="选择出击方案">
+        <div class="label">选择开局 <span>SELECT A START</span></div>
+        <div id="choices"></div>
+        <label class="compact">选择开局 <select id="picker" aria-label="选择出击方案"></select></label>
+      </nav>
+      <article aria-live="polite">
+        <figure>
+          <img id="shot" src="../assets/screenshots/airborne.jpg" alt="小队伞降" width="1600" height="900">
+          <figcaption><span id="number">01 / 07</span> IN GAME</figcaption>
+        </figure>
+        <div class="brief">
+          <div class="brief-title">
+            <h2 id="heading">小队伞降</h2>
+            <span id="mission">潮门电站 · 航标护送</span>
+          </div>
+          <p id="tip"></p><p lang="en" id="hint"></p>
+          <div class="actions">
+            <a class="primary" id="launch" href="../?map=floodgate&amp;operation=escort&amp;insertion=air">进入部署 <span>DEPLOY →</span></a>
+            <button id="copy" type="button">复制出击链接</button>
+          </div>
+          <p role="status" id="message"></p>
+          <input id="manual" aria-label="手动复制出击链接" readonly hidden>
+        </div>
+      </article>
+    </div>
+    <footer>
+      <span>链接只预选方案。加载完成后，在电脑上点「伞降出击」或「部署出击」开局。</span>
+      <span lang="en">Open a preset, then select Air Drop or Deploy on desktop to play.</span>
+    </footer>
+  </main>
+</body>
+</html>

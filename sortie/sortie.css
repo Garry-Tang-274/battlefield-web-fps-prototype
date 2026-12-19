@@ -1,0 +1,66 @@
+* {box-sizing:border-box}
+:root {color-scheme:dark;--ink:#f0f6f5;--dim:#a1b6bf;--line:#304650;--accent:#f8c366;--cyan:#8ddbd4}
+body {margin:0;min-height:100vh;background:radial-gradient(ellipse at 70% 12%,#142d36,transparent 62%),#07161e;color:var(--ink);font:16px/1.55 "Segoe UI","Microsoft YaHei",sans-serif}
+main {max-width:1280px;margin:auto;padding:0 5%}
+a,button,select {font:inherit;color:inherit;text-decoration:none;cursor:pointer}
+a:focus-visible,button:focus-visible,select:focus-visible {outline:3px solid var(--accent);outline-offset:3px}
+header,.brand,.title,.brief-title,.actions,.label {display:flex;align-items:center;justify-content:space-between;gap:14px}
+header {border-bottom:1px solid var(--line);padding:22px 0}
+.brand {font-weight:bold;font-size:18px;letter-spacing:.06em}
+.brand svg {width:36px;fill:var(--accent)}
+.brand span,.label span,figcaption,.primary span {font:600 12px/1.2 Consolas,monospace;letter-spacing:.1em}
+.brand span,.source {color:var(--dim)}
+.source {font-size:14px}
+.source:hover {color:var(--accent)}
+.title {margin:32px 0 23px}
+h1,h2,p,figure {margin:0}
+h1 {font-size:clamp(28px,4vw,44px);line-height:1.1;letter-spacing:.02em}
+h1 span {margin-left:.17em;color:var(--cyan);font:italic 500 0.8em Georgia,serif}
+.title p {text-align:right;color:var(--dim);font-size:14px}
+.title small {display:block;font-size:13px}
+.layout {display:grid;grid-template-columns:minmax(238px,28%) 1fr;align-items:start;gap:24px}
+.label {font-size:14px;color:var(--dim);padding:6px 0 15px}
+#choices {border-top:1px solid var(--line)}
+button {background:none;border:0}
+#choices button {display:grid;grid-template-columns:33px 1fr 16px;align-items:center;width:100%;text-align:left;padding:12px 15px;border-bottom:1px solid var(--line);color:var(--ink)}
+#choices button:hover {background:#193841}
+#choices button[aria-pressed=true] {background:#1b3740;box-shadow:inset 3px 0 var(--accent);color:var(--accent)}
+#choices b {font-weight:600;display:block}
+#choices small,#choices i,#choices em {display:block;font:13px/1.35 Consolas,monospace;color:var(--dim)}
+#choices [aria-pressed=true] em {font-size:20px;color:var(--accent)}
+.compact {display:none}
+article {border:1px solid var(--line);background:#0d202a;min-width:0}
+figure {position:relative;background:#0a1a21}
+figure img {display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain}
+figcaption {background:#07161eeb;position:absolute;left:12px;top:12px;padding:7px 10px;font-size:10px}
+figcaption span {color:var(--accent);margin-right:9px}
+.brief {padding:21px 24px 24px}
+.brief-title {flex-wrap:wrap;gap:4px 16px;justify-content:start}
+h2 {font-size:23px}
+#mission {color:var(--cyan);font-size:14px}
+#tip {margin-top:9px}
+#hint {font-size:14px;color:var(--dim);margin-top:5px}
+.actions {justify-content:start;margin-top:19px;flex-wrap:wrap}
+.actions>* {font-size:15px;font-weight:650;padding:12px 19px;min-height:48px}
+.primary {background:var(--accent);color:#0b1921}
+.primary span {margin-left:13px}
+.primary:hover {background:#ffda95}
+#copy {border:1px solid #55707c}
+#copy:hover {border-color:var(--accent)}
+#message:not(:empty) {margin-top:12px;color:var(--cyan);font-size:14px}
+#manual {width:100%;margin-top:5px;padding:9px;font:14px Consolas,monospace}
+footer {padding:20px 0 36px;color:var(--dim);font-size:13px}
+footer span {display:block}
+@media(min-width:781px) and (max-height:840px) {
+  header {padding:12px 0}.title {margin:16px 0}h1 {font-size:32px}
+  .brief {padding:15px 19px}.actions {margin-top:14px}main {max-width:1190px}
+}
+@media(max-width:780px){
+  header {padding:16px 0}.brand span,.title small,.label,#choices {display:none}
+  .title {align-items:start;flex-direction:column;gap:8px;margin:24px 0 16px}
+  .layout {grid-template-columns:1fr;gap:16px}.compact {display:flex;align-items:center;gap:12px;font-size:14px;color:var(--dim)}
+  select {flex:1;min-width:0;height:44px;padding:5px;background:#14323d;border:1px solid #4d727f;color:var(--ink);font-size:16px}
+  .brief {padding:17px}.brief-title{display:grid}h2 {font-size:20px}#tip {font-size:15px}
+  .actions{gap:10px}.actions>*{padding:12px;font-size:14px;text-align:center;flex:auto}
+  .primary span {margin-left:4px}figcaption{font-size:9px;padding:5px;top:6px;left:6px}
+}
