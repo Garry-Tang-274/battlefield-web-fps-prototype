@@ -2,13 +2,26 @@ import {
   box,
   indexWalls,
   rng,
-  clamp,
   terrainHeight,
   circleFree,
-} from "./core.js?rev=20261216-r8";
-import { model, srgb, canvasMap, tile } from "./art.js?rev=20261216-r8";
-import { grassCover, paved, noise } from "./ground.js?rev=20261216-r8";
-import { place, batchScenery } from "./scenery.js?rev=20261216-r8";
+} from "./core.js?rev=20261220-r1";
+import {
+  palm,
+  frond,
+  palmMaterials,
+  palmDetail,
+} from "./palms.js?rev=20261220-r1";
+import { model, srgb, tile } from "./art.js?rev=20261220-r1";
+import {
+  grassCover,
+  paved,
+  noise,
+  groundMeshHeight,
+  trackCover,
+} from "./ground.js?rev=20261220-r1";
+import { saltgrass } from "./saltgrass.js?rev=20261220-r1";
+import { twilight } from "./daylight.js?rev=20261220-r1";
+import { place, batchScenery } from "./scenery.js?rev=20261220-r1";
 
 const T = window.THREE,
   turn = Math.PI * 2;
@@ -30,91 +43,6 @@ function makeMesh(root, { p, uv, idx, rgb }, mat, shadow = false) {
   root.add(mesh);
   return mesh;
 }
-function wind(material, clock, amp) {
-  material.customProgramCacheKey = () => "wind" + amp;
-  material.onBeforeCompile = (s) => {
-    s.uniforms.time = clock;
-    s.vertexShader =
-      "uniform float time;\n" +
-      s.vertexShader.replace(
-        "#include <begin_vertex>",
-        `
-      vec3 transformed=position;
-      float t=time*1.75+position.x*.38+position.z*.28;
-      transformed.xz+=vec2(1.,.42)*(sin(t)+.56*sin(t*1.73))*
-        uv.y*uv.y*${amp.toFixed(3)};
-    `,
-      );
-  };
-}
-
-// Four split-leaf silhouettes share a single atlas and draw. Longitudinal
-// UVs run from stem to tip on every strip, including the wind depth pass.
-function frond() {
-  const random = rng(54);
-  const map = canvasMap(2048, 1024, (c) => {
-    c.lineCap = "round";
-    for (let strip = 0; strip < 4; strip++) {
-      const bend = 8 + random() * 18,
-        phase = strip * 1.56;
-      const mid = (y) =>
-        256 + bend * sin((y - 1024) * 0.0037 + phase) - bend * sin(phase);
-      for (const side of [-1, 1]) {
-        const pitch = 9.4 + random() * 2.1;
-        let torn = 0;
-        for (let y = 14; y < 971; y += pitch) {
-          const t = y / 1024;
-          if (random() < 0.032) torn = 2 + Math.floor(random() * 4);
-          const damage = torn > 0 ? 0.28 + random() * 0.47 : 1;
-          torn--;
-          if (random() < 0.064) continue;
-          const reach =
-            damage *
-            (0.72 + random() * 0.28) *
-            211 *
-            Math.pow(sin(t * Math.PI), 0.61);
-          const x = mid(y),
-            curl = sin(Math.PI * t) * (86 + strip * 15) + 19 + random() * 41;
-          const end = x + reach * side,
-            ey = Math.max(1, y - curl * damage);
-          const u = x + side * reach * 0.47,
-            v = (y + ey) * 0.5 + sin(y * 0.07 + phase) * 5;
-          const tone = 125 + Math.floor(random() * 118);
-          const gold = damage < 1 || random() < 0.074;
-          const base = gold
-            ? [248, tone * 0.82, tone * 0.51]
-            : [tone * 0.91, tone, tone * 0.77];
-          const spread = (0.91 + random() * 0.63) * pitch;
-          c.fillStyle = "rgb(" + base.map(Math.round).join(",") + ")";
-          c.beginPath();
-          c.moveTo(x, y + 6);
-          c.quadraticCurveTo(u, v + spread, end, ey);
-          c.quadraticCurveTo(u, v - spread * 0.57, x, y - 6);
-          c.fill();
-          // Fine ribs pick up transmitted light without a continuous white rim.
-          c.strokeStyle = random() < 0.67 ? "#fffbd454" : "#3e481c99";
-          c.lineWidth = 0.85 + random() * 1.3;
-          c.beginPath();
-          c.moveTo(x, y);
-          c.quadraticCurveTo(u, v, end, ey);
-          c.stroke();
-        }
-      }
-      for (let i = 0; i < 1024; i += 4) {
-        c.strokeStyle = "#bbb57d";
-        c.lineWidth = 1 + i * 0.012;
-        c.beginPath();
-        c.moveTo(mid(i), i);
-        c.lineTo(mid(i + 4), i + 4);
-        c.stroke();
-      }
-      c.translate(512, 0);
-    }
-  });
-  map.encoding = T.sRGBEncoding;
-  return map;
-}
-
 // The squall strands leaf litter in the gutters and breaks a few of the
 // large fronds. Slight folds catch the raking light without an alpha card.
 function windfall(root, map, trees) {
@@ -212,161 +140,6 @@ function windfall(root, map, trees) {
   makeMesh(root, fans, fallenLeaf(map));
 }
 
-function palm(trunks, leaves, x, z, h, r, simple = false) {
-  const ground = terrainHeight(x, z) - 0.15;
-  const dx = (r() - 0.5) * h * 0.3,
-    dz = (r() - 0.5) * h * 0.22;
-  const n = simple ? 6 : 10,
-    k = Math.floor(h * (simple ? 0.7 : 1.76)),
-    salt = r();
-  for (let j = 0; j <= k; j++) {
-    const t = j / k,
-      rad =
-        (0.254 - t * 0.107) * (1 + 0.054 * sin(j * 3.4) + 0.39 * (1 - t) ** 10);
-    for (let i = 0; i <= n; i++) {
-      const a = (i / n) * turn,
-        index = trunks.p.length / 3;
-      trunks.p.push(
-        x + cos(a) * rad + dx * t * t,
-        ground + t * h,
-        z + sin(a) * rad + dz * t * t,
-      );
-      trunks.uv.push(i / n, (t * h) / 1.54 + salt);
-      const c = (j % 2 ? 0.75 : 0.96) * (1 - 0.48 * t ** 9);
-      trunks.rgb.push(c, c * 0.855, c * 0.68);
-      if (i < n && j)
-        trunks.idx.push(
-          index - n - 1,
-          index,
-          index - n,
-          index - n,
-          index,
-          index + 1,
-        );
-    }
-  }
-  const count = (simple ? 13 : 19) + Math.round(r() * 4),
-    steps = simple ? 5 : 10;
-  for (let i = 0; i < count; i++) {
-    const a = salt * turn + i * 2.39996,
-      tier = i / count;
-    const reach = (2.81 + r() * 1.75) * (0.64 + h * 0.037);
-    const lift = -0.43 + tier * 1.77 + r() * 0.25;
-    const fall = 0.45 + r() * 0.34;
-    const width = 0.51 + r() * 0.38,
-      twist = (r() - 0.5) * 0.81;
-    const base = leaves.p.length / 3,
-      green =
-        tier < 0.15 ? srgb(0xb89a62) : srgb(tier < 0.42 ? 0x829754 : 0xb2c774);
-    const strip = (i + Math.floor(salt * 11)) % 4;
-    for (let j = 0; j <= steps; j++) {
-      const t = j / steps,
-        u = t * reach * (1 - 0.35 * tier ** 5),
-        y = ground + h + reach * (lift * t - fall * t * t);
-      const bend = twist * reach * t * t * 0.29,
-        roll = twist * (t * 2.1 - 0.51);
-      for (let side = -1; side <= 1; side++) {
-        const across = side * width;
-        const droop =
-          side * side * (0.09 + 0.25 * t + 0.056 * sin(a + t * 8.6));
-        leaves.p.push(
-          x + dx + u * cos(a) - (across + bend) * sin(a),
-          y + roll * across - droop,
-          z + dz + u * sin(a) + (across + bend) * cos(a),
-        );
-        leaves.uv.push((strip + 0.5 + side * 0.5) * 0.25, t);
-        const f =
-          (0.28 + 1.02 * t) * (0.86 + tier * 0.38) * (1 - 0.39 * side * side);
-        leaves.rgb.push(green.r * f, green.g * f, green.b * f);
-      }
-      if (j < steps)
-        for (let s = 0; s < 2; s++) {
-          const p = base + j * 3 + s;
-          leaves.idx.push(p, p + 1, p + 3, p + 3, p + 1, p + 4);
-        }
-    }
-  }
-}
-
-function grass(root, r, colliders, clock) {
-  const material = new T.MeshLambertMaterial({
-    vertexColors: true,
-    side: T.DoubleSide,
-    emissive: srgb(0x252312),
-  });
-  wind(material, clock, 0.044);
-  const chunks = [];
-  const max = 21;
-  for (let cx = -4; cx <= 4; cx++)
-    for (let cz = -4; cz <= 4; cz++) {
-      const blades = buffer();
-      for (let i = 0; i < 364; i++) {
-        const x = (cx + r() - 0.5) * max,
-          z = (cz + r() - 0.5) * max;
-        const cover = grassCover(x, z);
-        if (
-          cover < 0.18 ||
-          r() > cover + 0.25 ||
-          paved(x, z) ||
-          !circleFree(x, z, 0.66, colliders)
-        )
-          continue;
-        const scale = (0.48 + r() * 0.71) * (0.62 + cover * 0.73),
-          yellow = r() > 0.76;
-        const color = srgb(
-          yellow
-            ? 0xccaa69
-            : noise(x * 0.3, z * 0.3) > 0.47
-              ? 0x7c8d3c
-              : 0x949352,
-        );
-        const amount = 8 + Math.floor(r() * 17);
-        for (let k = 0; k < amount; k++) {
-          const a = r() * turn,
-            dist = r() * 0.86;
-          const sx = x + dist * cos(a),
-            sz = z + dist * sin(a),
-            y = terrainHeight(sx, sz) - 0.026;
-          const h = (0.147 + r() * 0.34) * scale * (1 - 0.54 * dist),
-            dx = h * (0.43 * cos(a) + 0.31),
-            dz = 0.55 * h * sin(a);
-          const w = (0.006 + r() * 0.014) * scale,
-            f = 0.71 + r() * 0.85;
-          const j = blades.p.length / 3;
-          for (const [side, t] of [
-            [-1, 0],
-            [1, 0],
-            [-0.58, 0.58],
-            [0.58, 0.58],
-            [0, 1],
-          ]) {
-            blades.p.push(
-              sx + side * w * sin(a) + dx * t * t,
-              y + h * t,
-              sz - side * w * cos(a) + dz * t * t,
-            );
-            blades.uv.push(0.5 + 0.5 * side, t);
-            const c = f * (0.21 + 1.53 * t);
-            blades.rgb.push(color.r * c, color.g * c, color.b * c);
-          }
-          blades.idx.push(
-            j,
-            j + 1,
-            j + 2,
-            j + 1,
-            j + 3,
-            j + 2,
-            j + 2,
-            j + 3,
-            j + 4,
-          );
-        }
-      }
-      if (blades.idx.length) chunks.push(makeMesh(root, blades, material));
-    }
-  return chunks;
-}
-
 // Whole clumps use the same transforms in the shadow and colour passes. Each
 // plant in a scan sheet has its own pivot, not the sheet's authoring location.
 function variants(key, selection) {
@@ -444,10 +217,15 @@ function scatter(root, colliders, groves, rooms) {
     weeds = variants("weeds"),
     grasses = variants("tufts", [3, 5, 6, 7, 9, 11, 15, 17, 18, 20]);
   function sprout(set, x, z, s, angle) {
-    const plant = set[Math.floor(r() * set.length)].clone();
-    plant.position.set(x, terrainHeight(x, z) - 0.013, z);
+    const stem = set[Math.floor(r() * set.length)];
+    // Draw from the original stream before trimming a service lane, so
+    // the positions of other plants and all collision volumes stay fixed.
+    const cover = trackCover(x, z);
+    if (cover < 0.18) return;
+    const plant = stem.clone();
+    plant.position.set(x, groundMeshHeight(x, z) - 0.013, z);
     plant.rotation.y = angle;
-    plant.scale.setScalar(s);
+    plant.scale.setScalar(s * cover);
     root.add(plant);
   }
   for (let i = 0; i < 400; i++) {
@@ -545,6 +323,41 @@ function scatter(root, colliders, groves, rooms) {
   }
 }
 
+// Worn shingle at the tide line. These are low surface details, not new
+// obstacles. Give them their own seed so trees and cover never move.
+function strand(root) {
+  const random = rng(9143);
+  for (const side of [-1, 1])
+    for (const shore of [-1, 1]) {
+      for (let i = 0; i < 128; i++) {
+        const z = (random() - 0.5) * 573;
+        const x =
+          side *
+          (134 + 2.4 * Math.sin(0.073 * z) + shore * (24.3 + random() * 5.47));
+        const h = groundMeshHeight(x, z);
+        if (h > -0.14 || h < -1.82) continue;
+        const run = 0.78 + random() * 2.32;
+        const bed = place(
+          root,
+          "shingle",
+          x,
+          h - 0.068,
+          z,
+          0.55 + random() * 0.54,
+          0.12 + random() * 0.13,
+          run,
+        );
+        // Follow both the slope and the winding inlet, not a flat sea plane.
+        bed.rotation.z = Math.atan(
+          groundMeshHeight(x + 0.5, z) - groundMeshHeight(x - 0.5, z),
+        );
+        bed.rotation.x = -Math.atan(
+          groundMeshHeight(x, z + 0.5) - groundMeshHeight(x, z - 0.5),
+        );
+      }
+    }
+}
+
 export function vegetation(scene, colliders, rooms, aprons = []) {
   const root = new T.Group();
   scene.add(root);
@@ -632,39 +445,18 @@ export function vegetation(scene, colliders, rooms, aprons = []) {
   }
   const bark = tile("bark", 0xb1a697, 0.98, 0, 0.76);
   bark.vertexColors = true;
-  makeMesh(root, trunks, bark, true);
   const map = frond();
   windfall(root, map, at);
-  const leafMat = new T.MeshLambertMaterial({
-    map,
-    vertexColors: true,
-    alphaTest: 0.18,
-    alphaToCoverage: true,
-    side: T.DoubleSide,
-    emissive: srgb(0x303316),
-  });
-  wind(leafMat, clock, 0.129);
-  // Translucent leaflets catch some of the reverse side's direct sunlight.
-  const flutter = leafMat.onBeforeCompile;
-  leafMat.onBeforeCompile = (s) => {
-    flutter(s);
-    s.fragmentShader = s.fragmentShader.replace(
-      "#include <aomap_fragment>",
-      `
-      vec3 transmitted = gl_FrontFacing ? vLightBack : vLightFront;
-      reflectedLight.directDiffuse+=diffuseColor.rgb * transmitted * vec3(.123,.105,.052)*getShadowMask();
-      #include <aomap_fragment>`,
-    );
-  };
-  const crown = makeMesh(root, leaves, leafMat, true);
-  const depth = new T.MeshDepthMaterial({
-    depthPacking: T.RGBADepthPacking,
-    map,
-    alphaTest: 0.43,
-    side: T.DoubleSide,
-  });
-  wind(depth, clock, 0.129);
-  crown.customDepthMaterial = depth;
+  const { surface, depth } = palmMaterials(map, clock);
+  const groves = [];
+  function addGrove(stem, blades) {
+    makeMesh(root, stem, bark, true);
+    const tips = makeMesh(root, blades, surface, true);
+    tips.geometry.boundingSphere.radius += 1.18;
+    tips.customDepthMaterial = depth;
+    groves.push(palmDetail(tips, blades.trees));
+  }
+  addGrove(trunks, leaves);
 
   // Sector meshes keep the far groves out of both the colour and shadow passes.
   const distant = rng(15861);
@@ -691,11 +483,7 @@ export function vegetation(scene, colliders, rooms, aprons = []) {
       }),
     );
   }
-  for (const [stem, blades] of blocks.values()) {
-    makeMesh(root, stem, bark, true);
-    const tips = makeMesh(root, blades, leafMat, true);
-    tips.customDepthMaterial = depth;
-  }
+  for (const [stem, blades] of blocks.values()) addGrove(stem, blades);
   const props = new T.Group();
   root.add(props);
   for (let i = 0; i < 100; i++) {
@@ -732,25 +520,42 @@ export function vegetation(scene, colliders, rooms, aprons = []) {
     );
   }
   scatter(props, colliders, at, rooms);
+  strand(props);
   // Mow the relay pads without disturbing seeded trees or their collisions.
-  const foliage = grass(
-    root,
-    r,
-    indexWalls([...colliders, ...rooms, ...aprons]),
-    clock,
+  // Cells are planted on first approach. Snapshot the original reservations
+  // so a breached gate or a broken crate cannot seed grass in its footprint.
+  const reservations = [...colliders, ...rooms, ...aprons].map(
+    ({ minX, minY, minZ, maxX, maxY, maxZ }) => ({
+      minX,
+      minY,
+      minZ,
+      maxX,
+      maxY,
+      maxZ,
+    }),
   );
+  const foliage = saltgrass(root, indexWalls(reservations), clock);
   const selectDetail = batchScenery(props, null, true);
+  // The leaf scans use a small baked-through fill in daylight; leaving
+  // this at full power makes the foliage glow green in blue hour.
+  const leavesPaint = new Set();
+  root.traverse((m) => {
+    if (m.material?.isMeshLambertMaterial) leavesPaint.add(m.material);
+  });
+  let lastLight;
   return {
-    update(time, camera, high, view) {
-      clock.value = time;
-      selectDetail(camera, high, 0, view);
-      const px = camera.position.x,
-        pz = camera.position.z;
-      for (const patch of foliage) {
-        const c = patch.geometry.boundingSphere.center;
-        patch.visible =
-          (px - c.x) ** 2 + (pz - c.z) ** 2 < (high ? 57 : 33) ** 2;
+    update(time, camera, high, view, fleet) {
+      if (lastLight !== twilight.value) {
+        lastLight = twilight.value;
+        for (const mat of leavesPaint) {
+          mat.emissiveIntensity = lastLight ? 0.32 : 1;
+          mat.color.setHex(lastLight ? 0x817bb4 : 0xffffff);
+        }
       }
+      clock.value = time;
+      for (const select of groves) select(camera, high, view);
+      selectDetail(camera, high, 0, view);
+      foliage(camera, high, fleet);
     },
   };
 }

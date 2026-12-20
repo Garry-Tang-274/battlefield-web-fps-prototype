@@ -17,6 +17,8 @@ import {
   refillPower,
 } from "../src/drive-powers.js";
 import { pulseField } from "../src/pulse-field.js";
+import { changeShell } from "../src/ordnance.js";
+import { selectAux, fireAux, gunReadyIn } from "../src/coaxial.js";
 
 function vehicle(id, team = 1) {
   return {
@@ -267,6 +269,93 @@ test("a sustained multi-beat hit earns one accuracy event and respects cover, mo
   );
 });
 
+test("switching the loader keeps both the firing deadline and the in-flight shell", () => {
+  for (const id of ["orca", "bison"]) {
+    const v = vehicle(id);
+    const { g, field, advance, log } = arena(v);
+    assert.ok(changeShell(v));
+    assert.ok(!changeShell(v));
+    assert.ok(!spendPower(v, false));
+    assert.ok(selectAux(v));
+    advance(0.12);
+    assert.ok(fireAux(v));
+    assert.ok(selectAux(v));
+    advance(0.64);
+    const target = vehicle("orca", -1);
+    target.z = -80;
+    target.dummy = true;
+    g.world.fleet.push(target);
+    v.obstacles.push(box(0, -80, 3.5, 2.69, 6.7, 0, { vehicle: target }));
+    g.bots.push(soldier(1.86, -77));
+    assert.ok(field.launch(v, start, { ...start, z: -78 }, north));
+    const deadline = gunReadyIn(v, actionsOf(v));
+    assert.ok(changeShell(v));
+    assert.equal(gunReadyIn(v, actionsOf(v)), deadline);
+    g.player.ride = null;
+    advance(0.06);
+    assert.equal(log.hulls.length, 0);
+    advance(0.06);
+    assert.equal(log.hulls.length, 1);
+    const [hit, amount, actor, kind, cast] = log.hulls[0];
+    assert.equal(hit, target);
+    assert.equal(amount, id === "orca" ? 354 : 192);
+    assert.equal(actor, g.player);
+    assert.equal(kind, "siege");
+    assert.ok(cast.ap);
+    assert.equal(log.units.length, 0);
+    assert.deepEqual(
+      [g.stats.shots, g.stats.hits, g.stats.vehicleHits],
+      [1, 1, 1],
+    );
+  }
+  for (const id of ["mako", "scout", "kite", "marlin"])
+    assert.ok(!changeShell(vehicle(id)));
+});
+test("AP does not snap to a departing target; a crossing unit can intercept a shell", () => {
+  for (const ap of [true, false]) {
+    const v = vehicle("orca");
+    const { g, log, field, advance } = arena(v);
+    v.power.ap = ap;
+    const far = soldier(0, -80),
+      near = soldier(6, -58);
+    g.bots.push(near, far);
+    const launch = () =>
+      field.launch(v, start, { x: 0, y: 1.21, z: -80 }, north);
+    assert.ok(launch());
+    advance(0.025);
+    far.x = 4;
+    advance(0.2);
+    assert.equal(log.units.length, ap ? 0 : 1);
+    if (!ap) assert.equal(log.units[0][0], far);
+    advance(2);
+    assert.ok(launch());
+    advance(0.036);
+    near.x = 0;
+    advance(0.11);
+    assert.equal(log.units.at(-1)[0], near);
+    assert.equal(field.shells.length, 0);
+    advance(2);
+    assert.ok(launch());
+    field.reset();
+    assert.equal(field.shells.length, 0);
+  }
+});
+test("a barrier closing during flight intercepts both rounds and shields the unit behind it", () => {
+  for (const ap of [false, true]) {
+    const v = vehicle("bison");
+    const walls = [],
+      { g, field, advance, log } = arena(v, walls);
+    v.power.ap = ap;
+    g.bots.push(soldier(0, -70));
+    field.launch(v, start, { x: 0, y: 1.3, z: -70 }, north);
+    advance(0.04);
+    walls.push(box(0, -66, 3, 3, 1));
+    advance(0.19);
+    assert.equal(field.shells.length, 0);
+    assert.equal(log.units.length, 0);
+    assert.equal(g.stats.hits, 0);
+  }
+});
 test("Bastion's completed brace mitigates incoming energy, not collisions, and unlocks a second pulse", () => {
   const v = vehicle("bastion"),
     foe = { team: -1 };

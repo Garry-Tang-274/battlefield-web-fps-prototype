@@ -1,7 +1,7 @@
 // Detail and distant rigs share world-facing aim and rotor phase. The only
 // camera-facing surfaces are the instrument panels in the occupied station.
-import { canvasMap, glowMap, srgb } from "./art.js?rev=20261216-r8";
-import { clamp, damp } from "./core.js?rev=20261216-r8";
+import { canvasMap, glowMap, srgb } from "./art.js?rev=20261220-r1";
+import { clamp, damp } from "./core.js?rev=20261220-r1";
 import {
   cube,
   group,
@@ -9,10 +9,22 @@ import {
   sign,
   sides,
   half,
-} from "./scenery.js?rev=20261216-r8";
-import { crawler } from "./running-gear.js?rev=20261216-r8";
-import { windscreen } from "./windscreen.js?rev=20261216-r8";
-import { padPose } from "./walker.js?rev=20261216-r8";
+} from "./scenery.js?rev=20261220-r1";
+import { crawler } from "./running-gear.js?rev=20261220-r1";
+import { windscreen } from "./windscreen.js?rev=20261220-r1";
+import { padPose } from "./walker.js?rev=20261220-r1";
+import { mountAngles } from "./vehicle-pose.js?rev=20261220-r1";
+import {
+  GUNS,
+  turretAngles,
+  recoilTravel,
+} from "./ordnance.js?rev=20261220-r1";
+import {
+  repeater,
+  shellBadge,
+  sightCradle,
+} from "./console-rig.js?rev=20261220-r1";
+import { treadSpeeds } from "./station-data.js?rev=20261220-r1";
 
 const T = window.THREE;
 const deckHeight = {
@@ -21,6 +33,26 @@ const deckHeight = {
   jetDeck: -0.326,
   scopeDeck: -0.407,
 };
+function driveMode(j, observer) {
+  if (observer) return "OBS";
+  if (j.chassis.walker) {
+    if (j.brace === 1) return "LOCK";
+    if (j.braking) return "SET";
+    return Math.hypot(j.speed, j.drift) > 0.15 ? "STEP" : "IDLE";
+  }
+  if (j.braking) return "BRK";
+  if (j.speed < -0.15) return "REV";
+  if (j.chassis.foil && j.afloat) return j.foil > 0.5 ? "FOIL" : "SEA";
+  if (j.speed > 0.15) return "FWD";
+  return Math.abs(j.yawRate) > 0.1 ? "PVT" : "P";
+}
+function flightMode(j) {
+  if (j.blocked) return "CHECK";
+  if (j.flare) return "FLARE";
+  if (j.autoLand) return "LAND";
+  if (j.altitude < 0.1) return "PAD";
+  return Math.hypot(j.speed, j.airDrift) < 1 ? "HOVER" : "FLIGHT";
+}
 function instruments(parent) {
   const jet = parent.name === "jetDeck",
     air = jet || parent.name === "flightDeck",
@@ -74,7 +106,7 @@ function instruments(parent) {
     last = t;
     ctx.fillStyle = "#0c1e25";
     ctx.fillRect(0, 0, 1024, 208);
-    const { walker, foil } = j.chassis;
+    const { walker, foil, tracked } = j.chassis;
     const velocity = walker ? Math.hypot(j.speed, j.drift) : Math.abs(j.speed);
     const speed = Math.round(velocity * 3.6);
     const energy = j.power?.energy ?? 1;
@@ -124,6 +156,7 @@ function instruments(parent) {
         energy,
         j.power?.locked ? amber : ice,
       );
+    if (tracked) shellBadge(ctx, j.power, 916, 10);
     ctx.save();
     ctx.beginPath();
     ctx.rect(344, 0, 336, 208);
@@ -144,11 +177,11 @@ function instruments(parent) {
       ctx.fillRect(417, 101, 53, 6);
       ctx.fillRect(555, 101, 53, 6);
       ctx.fillRect(507, 98, 10, 12);
+      ctx.fillStyle = "#0c1e25";
+      ctx.fillRect(346, 1, 332, 40);
+      ctx.font = "bold 30px monospace";
       if (jet) {
-        ctx.fillStyle = "#0c1e25";
-        ctx.fillRect(346, 1, 332, 35);
         ctx.fillStyle = j.jetTurn || j.sport ? amber : ice;
-        ctx.font = "bold 27px monospace";
         const phase = j.jetTurn
           ? "TURN"
           : j.sport
@@ -158,22 +191,55 @@ function instruments(parent) {
         ctx.fillStyle = j.altitude < 3 ? ice : "#ecf2ed";
         ctx.fillText(
           j.altitude < 3 ? "DOWN" : j.altitude < 9 ? "GEAR" : "UP",
-          594,
+          590,
           29,
         );
+      } else {
+        ctx.fillStyle = j.blocked || j.flare > 0 ? amber : ice;
+        ctx.fillText(flightMode(j), 357, 31);
+        ctx.fillStyle = "#ecf2ed";
+        const rate = Math.abs(j.vertical) < 0.05 ? 0 : j.vertical;
+        ctx.fillText((rate > 0 ? "+" : "") + rate.toFixed(1) + " M/S", 507, 31);
+        // The slip ball follows the horizontal velocity, not the rudder.
+        ctx.fillStyle = "#0c1e25";
+        ctx.fillRect(391, 165, 242, 34);
+        const slip = clamp((j.airDrift / j.chassis.top) * 3.6, -1, 1);
+        ctx.fillStyle = "#aec9c6";
+        ctx.fillRect(405, 180, 214, 4);
+        for (const s of sides) ctx.fillRect(510 + s * 20, 170, 4, 24);
+        ctx.fillStyle = Math.abs(slip) > 0.55 ? amber : ice;
+        ctx.beginPath();
+        ctx.arc(512 + slip * 101, 182, 11, 0, Math.PI * 2);
+        ctx.fill();
       }
     } else {
-      const angle = j.aimYaw - j.yaw;
+      const angle = turretAngles(j).yaw;
       ctx.strokeStyle = ice;
-      ctx.lineWidth = 3;
-      for (const r of [36, 85]) {
-        ctx.beginPath();
-        ctx.arc(0, 0, r, 0, Math.PI * 2);
-        ctx.stroke();
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(0, 0, 84, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.fillStyle = ice;
+      for (let i = 0; i < 12; i++) {
+        ctx.fillRect(-2, -95, 4, i % 3 === 0 ? 20 : 10);
+        ctx.rotate(Math.PI / 6);
       }
       ctx.fillStyle = "#649da3";
       ctx.fillRect(-14, -27, 28, 54);
-      if (walker) {
+      if (tracked) {
+        // Differential drive: the inner track can reverse in a pivot.
+        const tracks = treadSpeeds(j);
+        for (const [i, s] of sides.entries()) {
+          const rate = tracks[i];
+          const height = 54 * Math.sqrt(Math.abs(rate));
+          ctx.fillStyle = "#33545f";
+          ctx.fillRect(s * 122 - 10, -56, 20, 112);
+          ctx.fillStyle = rate < 0 ? amber : ice;
+          ctx.fillRect(s * 122 - 10, rate < 0 ? 0 : -height, 20, height);
+          ctx.fillRect(s * 122 - 17, -2, 34, 4);
+          ctx.fillRect(s * 27 - 7, -40, 14, 80);
+        }
+      } else if (walker) {
         // Each square follows one foot. All four turn amber when anchored.
         for (const s of sides)
           for (const d of sides) {
@@ -200,19 +266,29 @@ function instruments(parent) {
       ctx.save();
       ctx.rotate(-angle);
       ctx.fillStyle = amber;
-      ctx.fillRect(-5, -80, 10, 83);
+      ctx.fillRect(-5, -71, 10, 77);
+      ctx.beginPath();
+      ctx.moveTo(0, -88);
+      ctx.lineTo(-15, -61);
+      ctx.lineTo(15, -61);
+      ctx.fill();
       ctx.restore();
+      if (j.jolt && t - j.jolt.time < 0.36) {
+        const sector = Math.atan2(j.jolt.side, j.jolt.forward) - Math.PI / 2;
+        ctx.strokeStyle = "#ff7650";
+        ctx.lineWidth = 12;
+        ctx.beginPath();
+        ctx.arc(0, 0, 91, sector - 0.62, sector + 0.62);
+        ctx.stroke();
+      }
+      ctx.fillStyle = j.braking ? amber : ice;
+      ctx.font = "bold 31px monospace";
+      ctx.fillText(driveMode(j, observer), -159, -64);
       ctx.fillStyle = ice;
-      ctx.font = "bold 23px monospace";
-      ctx.fillText(
-        observer ? "OBS" : walker ? "BS-44" : foil ? "ML-18" : "DRV",
-        -159,
-        -61,
-      );
       ctx.fillText(
         num(Math.round((((-angle * 180) / Math.PI) % 360) + 360) % 360),
-        98,
-        79,
+        97,
+        89,
       );
       ctx.restore();
     }
@@ -240,35 +316,30 @@ export function cockpit(root, station, chassis, team) {
     helmet.name = "forwardCrew";
     helmet.position.set(
       0,
-      chassis.crewEye - chassis.eye + 0.058,
+      chassis.crewEye - chassis.eye,
       chassis.crewEyeZ - chassis.eyeZ,
     );
     node.add(helmet);
   }
   const sweep = windscreen(node, station);
   const display = instruments(node);
+  const panel =
+    chassis.id === "orca" || chassis.id === "kite"
+      ? repeater(node, chassis.id, deckHeight[station] + 0.012)
+      : null;
   const response = sides.map((s) =>
     flash(node, s * 0.368, deckHeight[station] - 0.031, -0.655, 0x7cecff, 0.44),
   );
-  const view = new T.Quaternion(),
-    angles = new T.Euler();
+  const follow = sightCradle(root, node, eye, front ? 0.209 : 0.162);
   return (j, t, p, inside) => {
     node.visible = inside;
     if (!inside) return;
     if (helmet) helmet.quaternion.copy(crew.quaternion);
-    // A small amount of relative motion keeps the structure visible when
-    // banking. A free look to either side cannot bury the eye in the hull.
-    angles.set(p.pitch + j.pitch * 0.5, p.yaw, j.roll * 0.74, "YXZ");
-    view.setFromEuler(angles);
-    node.quaternion.copy(root.quaternion).invert().multiply(view);
-    eye.y = p.eye;
-    node.position
-      .set(0, 0, front ? -0.209 : -0.162)
-      .applyQuaternion(node.quaternion)
-      .add(eye);
+    follow(j, p);
     const energy = Math.max(j.power?.flash ?? 0, j.power?.specialFlash ?? 0);
     for (const glow of response) glow(0.68 * energy);
     display(j, t);
+    panel?.(j, t);
     sweep(t, j.speed);
   };
 }
@@ -293,32 +364,51 @@ export function flash(parent, x, y, z, tint, size = 2.29) {
     light.material.opacity = Math.min(1, power * 1.48);
   };
 }
-function orca(outer, far, code, base) {
-  const crown = outer.getObjectByName("crown"),
-    prism = outer.getObjectByName("prism");
-  const farCrown = far.getObjectByName("distant_crown");
-  crown.attach(prism);
+function orca(outer, far, code, base, team) {
   const tracks = crawler(outer, true);
-  const core = flash(prism, 0, 0, -3.82, 0x9feaff);
-  const side = sides.map((s) => {
-    sign(crown, code, s * 1.416, 0.064, 0.873, 0.597, 0.151, s * half, base);
-    lamp(outer, s * 1.303, 1.123, -3.394, 0xffe5bc, 0.428);
-    return flash(crown, s * 1.032, 0.114, -1.441, 0xffbe64);
-  });
+  function turret(root, prefix) {
+    const crown = root.getObjectByName(prefix + "crown"),
+      prism = root.getObjectByName(prefix + "prism");
+    crown.attach(prism);
+    const spec = GUNS.orca;
+    const core = flash(prism, 0, 0, -spec.barrel, 0xffc475, 2.84);
+    const sight =
+      team === -1 ? flash(crown, 0.79, 0.31, -1.59, 0xffb05f, 3.75) : null;
+    const side = sides.map((s) => {
+      if (!prefix) {
+        sign(
+          crown,
+          code,
+          s * 1.416,
+          0.064,
+          0.873,
+          0.597,
+          0.151,
+          s * half,
+          base,
+        );
+        lamp(outer, s * 1.303, 1.123, -3.394, 0xffe5bc, 0.428);
+      }
+      return flash(crown, s * 1.032, 0.114, -1.441, 0xffbe64);
+    });
+    return (j, time) => {
+      const mount = turretAngles(j);
+      crown.rotation.y = mount.yaw;
+      prism.rotation.x = clamp(mount.pitch, spec.low, spec.high);
+      prism.position.z =
+        -spec.pivot + 0.278 * recoilTravel(time - (j.power?.firedAt ?? -1));
+      core(j.power?.flash ?? 0);
+      sight?.(j.watch?.glint ?? 0);
+      for (const f of side) f(j.power?.specialFlash ?? 0);
+    };
+  }
+  const aim = turret(outer, "");
   sign(outer, code, 0, 0.761, 3.3, 0.691, 0.182, 0, base);
-  const farFlash = flash(farCrown, 0, 0, -4.939, 0xabfcff);
   return {
     contactPatch: tracks.contactPatch,
-    far(j) {
-      farCrown.rotation.y = j.aimYaw - j.yaw;
-      farFlash(j.power?.flash ?? 0);
-    },
-    near(j, t, dt, main, special) {
-      crown.rotation.y = j.aimYaw - j.yaw;
-      prism.rotation.x = clamp(j.aimPitch - j.pitch, -0.087, 0.663);
-      prism.position.z = -1.158 + 0.172 * main;
-      core(main);
-      for (const f of side) f(special);
+    far: turret(far, "distant_"),
+    near(j, t, dt) {
+      aim(j, t);
       tracks.animate(j, dt);
     },
   };
@@ -338,41 +428,48 @@ export function tintCanopy(crystal, opacity = 0.22) {
 function kite(outer, far, code, base, rotorDisc) {
   const pilot = outer.getObjectByName("pilot"),
     observer = outer.getObjectByName("observer");
-  const iris = outer.getObjectByName("iris");
   tintCanopy(outer.getObjectByName("crystal"));
-  const farRotor = far.getObjectByName("distant_rotor");
-  const shafts = sides.map((s) => {
-    const hub = outer.getObjectByName(s < 0 ? "lowerRotor" : "upperRotor");
-    const blades = outer.getObjectByName(s < 0 ? "lowerSweep" : "upperSweep");
-    hub.attach(blades);
-    const disc = rotorDisc(hub, 5.52, 3, true);
-    disc.rotation.z = s * 0.349;
-    disc.scale.y = s;
-    sign(outer, code, 1.067 * s, 2.142, 0.727, 0.674, 0.159, s * half, base);
-    lamp(outer, 0.966 * s, 2.894, 5.136, s < 0 ? 0xff4325 : 0x7bffeb, 0.638);
-    return {
-      s,
-      hub,
-      blades,
-      disc,
-      effect: flash(outer, s * 2.374, 1.016, -0.793, 0xffb966),
-    };
-  });
-  const core = flash(iris, 0, 0, -0.795, 0x8aedff);
-  const farFlash = flash(far, 0, 0.702, -3.957, 0x8aedff);
+  // A single phase survives both hand-offs. Each pair counter-rotates and
+  // becomes a pair of blurred discs at flight speed, including on the proxy.
   let spin = 0;
-  const rotate = (j, dt) => {
-    spin = dt ? (spin + j.rpm * dt * 23) % (Math.PI * 2) : 0;
-  };
-  return {
-    contactPatch: [],
-    far(j, t, dt) {
-      rotate(j, dt);
-      farRotor.rotation.y = spin;
-      farFlash(j.power?.flash ?? 0);
-    },
-    near(j, t, dt, main, special) {
-      rotate(j, dt);
+  function airframe(root, remote) {
+    const iris = root.getObjectByName(remote ? "distant_iris" : "iris");
+    const shafts = sides.map((s) => {
+      const blades = root.getObjectByName(
+        remote
+          ? s < 0
+            ? "distant_rotor"
+            : "distant_counter"
+          : s < 0
+            ? "lowerSweep"
+            : "upperSweep",
+      );
+      const hub = remote
+        ? group(root)
+        : root.getObjectByName(s < 0 ? "lowerRotor" : "upperRotor");
+      if (remote) hub.position.copy(blades.position);
+      hub.attach(blades);
+      const disc = rotorDisc(hub, 5.52, 3, true);
+      disc.rotation.z = s * 0.349;
+      disc.scale.y = s;
+      if (!remote) {
+        sign(root, code, 1.067 * s, 2.142, 0.727, 0.674, 0.159, s * half, base);
+        lamp(root, 0.966 * s, 2.894, 5.136, s < 0 ? 0xff4325 : 0x7bffeb, 0.638);
+      }
+      return {
+        s,
+        hub,
+        blades,
+        disc,
+        effect: flash(root, s * 2.374, 1.016, -0.793, 0xffb966),
+      };
+    });
+    const core = flash(iris, 0, 0, -0.795, 0x8aedff);
+    const ranging = flash(iris, 0, 0.068, -0.76, 0xffad52, 2.56);
+    return (j, t, dt) => {
+      spin = dt ? (spin + j.rpm * dt * 23) % (Math.PI * 2) : 0;
+      const main = j.power?.flash ?? 0,
+        special = j.power?.specialFlash ?? 0;
       const flying = !j.ai && !j.crewSeat;
       const bearing = flying && j.power?.crewAim;
       const age = bearing ? t - bearing.time : Infinity;
@@ -385,19 +482,19 @@ function kite(outer, far, code, base, rotorDisc) {
         const firing = flying && (j.power?.casts % 2 ? 1 : -1) === s;
         effect(Math.max(special, firing ? main : 0));
       }
+      ranging(j.watch?.glint ?? 0);
+      const { yaw: azimuth, pitch } =
+        j.ai && j.laid
+          ? j.laid
+          : tracking
+            ? mountAngles(j, bearing.yaw, bearing.pitch)
+            : flying
+              ? { yaw: 0, pitch: 0 }
+              : mountAngles(j);
+      iris.rotation.set(clamp(pitch, -1.36, 0.446), azimuth, 0, "YXZ");
+      core(flying ? arc : main);
+      if (remote) return;
       pilot.rotation.y = flying ? 0.24 * Math.sin(j.aimYaw - j.yaw) : 0;
-      const azimuth = tracking
-        ? bearing.yaw - j.yaw
-        : flying
-          ? 0
-          : j.aimYaw - j.yaw;
-      const pitch = tracking ? bearing.pitch : flying ? j.pitch : j.aimPitch;
-      iris.rotation.set(
-        clamp(pitch - j.pitch, -1.36, 0.446),
-        azimuth,
-        0,
-        "YXZ",
-      );
       const glance = clamp(
         Math.atan2(Math.sin(azimuth), Math.cos(azimuth)),
         -1.038,
@@ -407,16 +504,20 @@ function kite(outer, far, code, base, rotorDisc) {
         ? damp(observer.rotation.y, glance, 12, dt)
         : glance;
       observer.rotation.x = clamp(pitch, -0.47, 0.296);
-      core(flying ? arc : main);
-    },
+    };
+  }
+  return {
+    contactPatch: [],
+    far: airframe(far, true),
+    near: airframe(outer, false),
   };
 }
 export function commandView(root, far, chassis, team, rotorDisc) {
   const air = chassis.air;
-  const alternate = root.getObjectByName(
-    air ? "distant_rotor" : "distant_crown",
-  );
-  far.add(alternate);
+  // Exported sockets all use the hull's origin. Keep every proxy pivot
+  // with its hull; a locker clone of the near model must not contain it.
+  for (const part of [...root.children])
+    if (part.name.startsWith("distant_")) far.add(part);
   const out = group(root);
   const decks = (air ? ["flightDeck", "scopeDeck"] : ["commandDeck"]).map(
     (station) => cockpit(root, station, chassis, team),
@@ -424,14 +525,16 @@ export function commandView(root, far, chassis, team, rotorDisc) {
   for (const part of [...root.children])
     if (part !== out && !Object.hasOwn(deckHeight, part.name)) out.add(part);
   const base = team ? (team === 1 ? "#087777" : "#a63d27") : "#19262d";
-  const rig = (air ? kite : orca)(out, far, chassis.code, base, rotorDisc);
+  const rig = air
+    ? kite(out, far, chassis.code, base, rotorDisc)
+    : orca(out, far, chassis.code, base, team);
   return {
     contactPatch: rig.contactPatch,
     far: rig.far,
     draw(j, t, dt, p, exterior) {
       const inside = p?.ride === j && !exterior;
       out.visible = !inside;
-      rig.near(j, t, dt, j.power?.flash ?? 0, j.power?.specialFlash ?? 0);
+      rig.near(j, t, dt);
       for (let i = 0; i < decks.length; i++)
         decks[i]?.(j, t, p, inside && j.crewSeat === i);
     },

@@ -2,7 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { box, surfaceHeight } from "../src/core.js";
 import { motionState, stance, moveFoot } from "../src/movement.js";
-import { DROP_HEIGHT, openCanopy, landingPreview } from "../src/canopy.js";
+import {
+  DROP_HEIGHT,
+  openCanopy,
+  landingPreview,
+  setReef,
+  flareWarning,
+  approachRun,
+} from "../src/canopy.js";
 
 function sortie(keys = [], at = {}, walls = [], rain = 0) {
   const p = {
@@ -42,6 +49,83 @@ function sortie(keys = [], at = {}, walls = [], rain = 0) {
   };
   return { p, input, tick, events, finish };
 }
+
+test("the opening assault glide ends short of the flag in either direction, even at full W", () => {
+  for (const side of [-1, 1])
+    for (const wet of [0, 1]) {
+      const post = Object.freeze({
+        x: 0,
+        z: side * 53,
+        yaw: side > 0 ? 0 : Math.PI,
+      });
+      const goal = { x: 0, z: 0 };
+      const from = approachRun(post, goal, [], wet, 320);
+      assert.equal(from.yaw, post.yaw);
+      const a = sortie(["KeyW"], { ...from, y: DROP_HEIGHT }, [], wet);
+      a.finish();
+      assert.ok(a.p.z * side > 12 && a.p.z * side < 24);
+      assert.ok(Math.abs(a.p.x) < 1);
+      assert.equal(a.p.yaw, post.yaw);
+    }
+});
+
+test("a late push clears a wall along the launch strip; release never exceeds the theatre", () => {
+  const post = { x: 0, z: 53, yaw: 0 },
+    goal = { x: 0, z: 0 };
+  const walls = [box(0, 24, 7, 3, 1.5)];
+  const from = approachRun(post, goal, walls, 0, 320);
+  assert.ok(Math.abs(from.yaw) > 0.05 && Math.abs(from.yaw) < 0.21);
+  const a = sortie([], { ...from, y: DROP_HEIGHT }, walls);
+  for (let n = 0; n < 360; n++) a.tick();
+  a.input.keys.add("KeyW");
+  a.finish();
+  assert.ok(Math.abs(a.p.x) > 4 && a.p.y === 0);
+  assert.equal(approachRun(post, goal, walls, 0, 83), post);
+});
+
+test("a full glide in each convoy lane lands on our side, clear of the traffic and approach mast", () => {
+  for (const lane of [-1, 0, 1])
+    for (const wet of [0, 1]) {
+      const x = lane * 220;
+      const walls = [box(x - 7, 45, 1, 14, 1)];
+      const spot = { x, z: 51, yaw: 0 };
+      const run = approachRun(spot, { x, z: 0 }, walls, wet, 320, lane);
+      const a = sortie(
+        ["KeyW"],
+        { ...run, y: run.y + DROP_HEIGHT },
+        walls,
+        wet,
+      );
+      a.finish();
+      assert.ok(a.p.x - x > 4.7 && a.p.x - x < 12);
+      assert.ok(a.p.z > 12 && a.p.z < 24);
+      assert.equal(a.p.yaw, run.yaw);
+      assert.equal(spot.z, 51);
+    }
+});
+
+test("an idle air drop settles toward the horizon without moving an aircraft exit or a manual look", () => {
+  const a = sortie(["ShiftLeft"], { yaw: 0.9 });
+  openCanopy(a.p, true);
+  assert.equal(a.p.pitch, -0.48);
+  while (a.p.para) {
+    const initial = a.p.pitch;
+    a.tick();
+    assert.ok(a.p.pitch >= initial && a.p.pitch - initial <= 0.38 / 120 + 1e-9);
+  }
+  assert.equal(a.p.yaw, 0.9);
+  assert.ok(Math.abs(a.p.pitch) < 0.05);
+  const b = sortie([], { pitch: -0.22 });
+  b.finish();
+  assert.equal(b.p.pitch, -0.22);
+  const c = sortie([], { pitch: 0.08 });
+  openCanopy(c.p, true);
+  while (c.p.canopyHeight > 12) c.tick();
+  c.p.dropView = false;
+  c.p.pitch = -0.61;
+  c.finish();
+  assert.equal(c.p.pitch, -0.61);
+});
 
 test("descending, braking and gliding have different airtime and reach; touchdown does not buffer other moves", () => {
   const coast = sortie(),
@@ -85,6 +169,62 @@ test("the projected footprint is read-only and follows the same controls as live
     assert.ok(Math.abs(p.canopyAge - mark.eta) < 0.21);
     assert.equal(p.yaw, 1.12);
   }
+});
+
+test("the vertical chute control trades glide distance for speed, not an instant landing", () => {
+  const drop = sortie(["KeyW"]),
+    dive = sortie(["KeyW", "ShiftLeft"]);
+  const { p, input, finish } = drop;
+  assert.ok(setReef(p, true));
+  const mark = landingPreview(p, input.keys, [], 0);
+  assert.ok(mark.speed > 21 && mark.eta > 2);
+  assert.equal(p.canopyFold, 0);
+  finish();
+  dive.finish();
+  assert.ok(p.canopyAge < 3 && p.canopyAge > 2);
+  assert.ok(p.z > dive.p.z + 24 && Math.abs(p.z - mark.z) < 0.5);
+  assert.ok(p.stamina < 70);
+  assert.equal(p.reefing, false);
+  assert.equal(p.flareCue, false);
+  assert.equal(setReef(p, true), false);
+});
+
+test("an on-time flare protects the player in the rain, at a roof, and in a steep running dive", () => {
+  for (const [keys, walls, rain] of [
+    [[], [], 0],
+    [["KeyD"], [box(0, 35, 100, 7, 70)], 1],
+    [["KeyW", "ShiftRight"], [], 1],
+  ]) {
+    const a = sortie(keys, {}, walls, rain);
+    assert.ok(setReef(a.p, true));
+    while (a.p.para && !flareWarning(a.p)) a.tick();
+    assert.ok(a.p.para && a.p.canopyHeight > 14);
+    for (let n = 0; n < 74; n++) a.tick(); // 617 ms to notice and release Space
+    assert.ok(a.p.para);
+    assert.ok(setReef(a.p, false));
+    assert.ok(a.p.flareCue);
+    assert.equal(a.p.canopyLanding, null);
+    assert.ok(!flareWarning(a.p));
+    a.finish();
+    assert.equal(a.p.stamina, 100);
+    assert.ok(a.p.y >= (walls[0]?.maxY ?? -0.05));
+  }
+});
+
+test("aircraft thrust and a late Space press are not a request to collapse the canopy", () => {
+  const a = sortie(["Space"], { y: 7.8 });
+  assert.equal(setReef(a.p, true), false);
+  a.tick();
+  assert.equal(a.p.canopyFold, 0);
+  a.finish();
+  assert.equal(a.p.stamina, 100);
+  a.p.y = 40;
+  openCanopy(a.p);
+  setReef(a.p, true);
+  for (let n = 0; n < 120; n++) a.tick();
+  openCanopy(a.p);
+  assert.equal(a.p.canopyFold, 0);
+  assert.equal(a.p.reefing, false);
 });
 
 test("bank release eases through neutral; water and a second exit reset the canopy", () => {

@@ -1,8 +1,8 @@
-import { canvasMap } from "./art.js?rev=20261216-r8";
-import { WATER } from "./theatre.js?rev=20261216-r8";
-import { swellShader } from "./swell.js?rev=20261216-r8";
-import { rng, surfaceHeight } from "./core.js?rev=20261216-r8";
-import { footprint } from "./walker.js?rev=20261216-r8";
+import { stencilMap } from "./art.js?rev=20261220-r1";
+import { WATER } from "./theatre.js?rev=20261220-r1";
+import { swellShader } from "./swell.js?rev=20261220-r1";
+import { rng, surfaceHeight } from "./core.js?rev=20261220-r1";
+import { footprint } from "./walker.js?rev=20261220-r1";
 
 const T = window.THREE;
 
@@ -12,7 +12,7 @@ const BOOT = 0,
   TREAD = 2,
   FOAM = 3;
 function impressions() {
-  return canvasMap(1024, 384, (c) => {
+  return stencilMap("track-stencil", 1024, 384, (c) => {
     c.fillStyle = "#fff";
     c.save();
     c.translate(128, 192);

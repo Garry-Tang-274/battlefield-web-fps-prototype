@@ -1,7 +1,7 @@
 // One event per confirmed elimination, not per pellet or vehicle pulse.
 // Symbols match the original Breaking Tide in-engine trailer's helmet mark.
-import { clamp } from "./core.js?rev=20261216-r8";
-import { CHAIN_SECONDS } from "./commendations.js?rev=20261216-r8";
+import { clamp } from "./core.js?rev=20261220-r1";
+import { CHAIN_SECONDS } from "./commendations.js?rev=20261220-r1";
 const node = (id) => document.getElementById(id);
 const helmet =
   "M2 9 4.4 4.7 9 2h6l4.6 2.7L22 9v5l-3.5 2.5-.9 4-4.6 1.7V19h-2v3.2l-4.6-1.7-.9-4L2 14ZM3 8l6-1h6l6 1-1-1.4L15 5.5H9L4 6.6ZM4 10l5 1 3 1.5 3-1.5 5-1-1 3-3 1.5-4-1-4 1L5 13Zm6.6 7.6h2.8L12 15Z";
@@ -57,7 +57,7 @@ export class Feedback {
     // Alternating contacts can share a frame. Count each target separately
     // even while its number gives way to a more important confirmation.
     let total = null;
-    if (unit && amount > 0 && kind !== "plate") {
+    if (unit && amount > 0 && (kind !== "plate" || !kill)) {
       const previous = this.totals.get(unit);
       total = amount + (previous?.until > this.elapsed ? previous.damage : 0);
       if (kill) this.totals.delete(unit);
@@ -77,10 +77,12 @@ export class Feedback {
       this.tallyLife = 0;
       node("damageTally").textContent = "";
     }
+    if (kill && unit) this.totals.delete(unit);
     this.flash = this.full = kill ? 0.32 : 0.18;
     marker.classList.toggle("kill", kill);
     marker.classList.toggle("precision", head);
     marker.classList.toggle("armor", hull);
+    marker.classList.toggle("plate", kind === "plate");
     marker.style.opacity = "1";
   }
   award({
@@ -109,18 +111,25 @@ export class Feedback {
     ]
       .filter(Boolean)
       .join("　·　");
-    this.life = this.duration = list.length > 1 ? 2.2 : 1.7;
+    this.life = this.duration =
+      kind === "plate" ? 1.16 : list.length > 1 ? 2.2 : 1.7;
     root.hidden = false;
     root.style.opacity = 1;
   }
-  incoming(azimuth) {
+  graze(azimuth) {
+    this.incoming(azimuth, true);
+  }
+  incoming(azimuth, near = false) {
     // Store bearings in the world frame. Turning the camera keeps them
     // attached to the source, and three distinct directions can coexist.
     const arc =
       this.arcs.find((a) => a.time > 0 && Math.cos(azimuth - a.angle) > 0.9) ??
       this.arcs.reduce((old, a) => (a.time < old.time ? a : old));
+    if (near && arc.time > 0 && !arc.near) return;
+    arc.near = near;
+    arc.el.classList.toggle("near", near);
     arc.angle = azimuth;
-    arc.time = 0.84;
+    arc.time = near ? 0.43 : 0.84;
     arc.el.hidden = false;
   }
   project(yaw, offset) {
@@ -139,7 +148,7 @@ export class Feedback {
     const remaining = 1 - (g.time - g.combat.last) / CHAIN_SECONDS;
     const count = g.combat.chain;
     const live =
-      g.phase === "active" && !g.player.dead && count > 0 && remaining > 0;
+      g.phase === "active" && !g.player.dead && count >= 2 && remaining > 0;
     if (this.chain.hidden === live) this.chain.hidden = !live;
     if (live) {
       const text = "×" + count;
@@ -163,7 +172,11 @@ export class Feedback {
     }
     if (this.tallyLife > 0) {
       this.tallyLife = Math.max(0, this.tallyLife - dt);
-      node("damageTally").style.opacity = clamp(this.tallyLife * 6, 0, 1);
+      const tally = node("damageTally");
+      tally.style.opacity = clamp(this.tallyLife * 6, 0, 1);
+      tally.style.scale =
+        1 +
+        this.settings.shake * 0.27 * Math.exp(-(0.58 - this.tallyLife) * 28);
     }
     if (this.life > 0) {
       this.life = Math.max(0, this.life - dt);

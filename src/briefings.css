@@ -1,0 +1,1008 @@
+/* The deployment screen uses the current theatre as its headline. */
+#opName {
+  letter-spacing: 0.18em;
+}
+#opTitle {
+  letter-spacing: 0.055em;
+  text-shadow: 0 5px 40px #07172358;
+  line-height: 1.12;
+}
+#opMotto {
+  color: #f3f0e8;
+  letter-spacing: 0.2em;
+  font-weight: 500;
+  font-size: clamp(14px, 1.62vw, 25px);
+}
+#opBrief {
+  margin: 0 0 17px;
+  line-height: 1.55;
+  font-size: 14px;
+  color: #fcf9ee;
+  overflow-wrap: break-word;
+}
+#opBrief span {
+  font-size: 12px;
+  letter-spacing: 0;
+  color: #cedeeb;
+}
+#featuredButton {
+  display: flex;
+  align-items: center;
+  width: var(--theatre-width);
+  padding: 12px 14px;
+  gap: 10px;
+  pointer-events: auto;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  margin: 12px 0 16px;
+  background: linear-gradient(95deg, #0d343dd9, #12323998);
+  border: 1px solid #77d7dc7a;
+  border-left: 3px solid #8ce8db;
+  color: #b4f7ef;
+  transition:
+    color 0.16s,
+    background-color 0.16s;
+}
+#featuredButton:hover {
+  background-color: #247577;
+  color: white;
+}
+#featuredButton small {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  font-weight: 500;
+}
+#featuredButton svg {
+  width: 21px;
+  height: 21px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.5;
+}
+#featuredButton i {
+  font:
+    400 18px/1 Arial,
+    sans-serif;
+  margin-left: auto;
+  transition: translate 0.18s;
+}
+#featuredButton:hover i {
+  translate: 2px -2px;
+}
+#missionPanel .mode {
+  display: grid;
+  grid-template-columns: 23px auto;
+  grid-template-rows: 1fr auto;
+  justify-content: center;
+  align-items: center;
+  padding: 9px 3px;
+  gap: 3px 6px;
+  text-align: left;
+}
+#missionPanel .mode b {
+  font-size: 14px;
+  letter-spacing: 0.03em;
+  line-height: 1.32;
+  white-space: nowrap;
+}
+#missionPanel .mode small {
+  display: block;
+  font-size: 10px;
+  letter-spacing: 0.045em;
+  margin: 0;
+  line-height: 1.12;
+  text-align: left;
+  white-space: nowrap;
+}
+#missionPanel .mode svg {
+  display: block;
+  grid-row: 1 / span 2;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+}
+#missionPanel .mode[data-rule="blackout"]:not(.active) svg {
+  color: #ffbd78;
+}
+#missionPanel .mode.active {
+  background: linear-gradient(118deg, #503d2add, #46352a70);
+  border-color: #eecc91;
+  color: #ffe2af;
+}
+#missionPanel .mode:hover {
+  border-color: #a3d7d7;
+}
+#missionPanel .mode-copy {
+  font-size: 13.5px;
+}
+#missionPanel .mode-copy span {
+  font-size: 12px;
+}
+#missionPanel .section-label,
+#missionPanel .overline,
+#missionPanel #loadoutType {
+  font-size: 12px;
+}
+#missionPanel .live-dot {
+  color: #b9e6de;
+  font-size: 12px;
+}
+#frontRole button,
+#drillToggle {
+  font-size: 12px;
+}
+#missionPanel #startButton {
+  font-size: 16px;
+}
+#menu .build-label {
+  font-variant-numeric: tabular-nums;
+}
+@media (min-width: 1050px) and (min-height: 848px) {
+  .menu-intro:has(#fieldSelect:not(.hidden)) #opBrief {
+    display: block;
+  }
+  .menu-intro {
+    --theatre-width: clamp(308px, 24.2vw, 390px);
+  }
+  #missionPanel {
+    width: clamp(407px, 29.7vw, 488px);
+    padding-inline: 22px;
+  }
+  #missionPanel .mode {
+    padding: 10px 4px;
+    gap: 4px 9px;
+  }
+  #missionPanel .mode b {
+    font-size: 15px;
+  }
+  #missionPanel .mode small {
+    font-size: 10.5px;
+  }
+  #missionPanel .mode svg {
+    width: 21px;
+    height: 21px;
+  }
+  #missionPanel .mode-copy {
+    font-size: 14px;
+  }
+  #missionPanel .mode-copy span,
+  #missionPanel .loadout-description span {
+    font-size: 12.5px;
+  }
+  #missionPanel .loadout-description {
+    font-size: 13px;
+  }
+  .menu-intro .map-tabs button {
+    font-size: 11px;
+  }
+  .menu-intro .map-tabs button b {
+    font-size: 16px;
+  }
+  #fieldHint {
+    font-size: 13px;
+  }
+  #fieldHint span {
+    font-size: 12px;
+  }
+}
+@media (min-width: 1161px) and (max-height: 847px) {
+  #missionPanel {
+    width: 380px;
+    padding-inline: 18px;
+  }
+  .menu-intro {
+    --theatre-width: clamp(304px, 25vw, 366px);
+  }
+}
+@media (max-height: 847px), (max-width: 1049px) {
+  #featuredButton {
+    margin: 12px 0;
+    padding: 9px 11px;
+    font-size: 13px;
+  }
+  #opBrief {
+    display: none;
+  }
+  #missionPanel .mode {
+    padding: 7px 2px;
+    column-gap: 5px;
+    grid-template-columns: 19px auto;
+  }
+  #missionPanel .mode b {
+    font-size: 13px;
+  }
+  #missionPanel .mode small {
+    letter-spacing: 0;
+  }
+  #missionPanel .mode svg {
+    width: 17px;
+    height: 17px;
+  }
+  #missionPanel .mode-copy {
+    font-size: 13px;
+    line-height: 1.58;
+  }
+  #missionPanel .mode-copy span {
+    font-size: 11.5px;
+  }
+}
+@media (max-height: 744px) {
+  #missionPanel .mode {
+    padding-block: 5px;
+    row-gap: 1px;
+  }
+  #missionPanel .mode-copy {
+    margin-block: 7px;
+  }
+  #opTitle {
+    margin: 4px 0;
+  }
+  #opMotto {
+    margin-bottom: 10px;
+  }
+  #featuredButton {
+    margin: 8px 0 10px;
+  }
+}
+@media (max-height: 784px) and (min-height: 745px) and (min-width: 721px) {
+  #missionPanel .deploy-hint {
+    display: none;
+  }
+  #missionPanel .mode {
+    padding-block: 6px;
+  }
+}
+@media (min-height: 848px) and (max-height: 885px) and (min-width: 721px) {
+  #menu .masthead {
+    margin-block: 7px 1px;
+  }
+  #menu .menu-content {
+    padding-block: 2px;
+  }
+  #menu .menu-footer {
+    margin-block: 2px 4px;
+  }
+  #missionPanel .mode {
+    padding-block: 8px;
+  }
+}
+@media (max-height: 657px) and (min-width: 721px) {
+  #missionPanel .mode-switch {
+    gap: 4px;
+  }
+  #missionPanel .mode {
+    padding-block: 4px;
+  }
+  #missionPanel .mode-copy {
+    margin: 5px 0;
+    min-height: auto;
+    line-height: 1.42;
+  }
+  #featuredButton {
+    margin: 7px 0;
+    padding: 6px 11px;
+  }
+  #opTitle {
+    font-size: clamp(28px, 6.7vh, 44px);
+  }
+  #missionPanel .weapon-brief {
+    margin-block: 5px;
+  }
+  #missionPanel .mode small {
+    font-size: 10px;
+  }
+  #missionPanel .primary {
+    line-height: 1.25;
+  }
+  #missionPanel .section-label {
+    margin-bottom: 6px;
+  }
+}
+@media (max-width: 950px) {
+  #missionPanel .mode {
+    grid-template-columns: 16px auto;
+    column-gap: 4px;
+  }
+  #missionPanel .mode b {
+    font-size: 12px;
+  }
+  #missionPanel .mode svg {
+    width: 15px;
+    height: 15px;
+  }
+  #missionPanel .overline {
+    letter-spacing: 0.02em;
+    font-size: 11px;
+  }
+  #frontRole button,
+  #drillToggle {
+    padding: 4px 5px;
+    font-size: 11px;
+  }
+  #featuredButton {
+    padding-inline: 7px;
+    gap: 6px;
+  }
+  #featuredButton small {
+    letter-spacing: 0.02em;
+    font-size: 10px;
+  }
+  .menu-intro .weather {
+    flex-direction: row;
+  }
+}
+@media (max-width: 490px) {
+  #featuredButton svg {
+    display: none;
+  }
+  #featuredButton {
+    gap: 4px;
+    padding: 7px 5px;
+    font-size: 11px;
+  }
+  #missionPanel .mode small {
+    font-size: 9px;
+  }
+}
+@media (max-height: 624px) and (min-width: 721px) {
+  #menu .masthead {
+    margin: 4px 3.5vw 2px;
+  }
+  #menu .brand-symbol {
+    font-size: 26px;
+    line-height: 1.18;
+  }
+  #menu .brand-symbol span {
+    font-size: 18px;
+    margin-top: 5px;
+  }
+  #menu .brand small {
+    display: inline;
+    margin-left: 7px;
+  }
+  #menu .menu-content {
+    padding-block: 3px;
+  }
+  #menu .menu-footer {
+    margin-block: 2px;
+    padding-top: 3px;
+  }
+  #menu .menu-intro {
+    padding: 0;
+  }
+  #menu .menu-intro .theatre {
+    display: none;
+  }
+  #menu .menu-intro .map-tabs button {
+    padding-top: 8px;
+  }
+  #menu .menu-intro h1 {
+    margin: 0 0 3px;
+  }
+  #missionPanel {
+    padding: 8px 14px;
+  }
+  #missionPanel .panel-heading {
+    margin-bottom: 5px;
+  }
+  #missionPanel .loadout {
+    height: 34px;
+  }
+  #missionPanel .kit-links {
+    margin-top: 4px;
+  }
+  #missionPanel .kit-links button {
+    padding: 5px 7px;
+  }
+  #missionPanel .weapon-brief {
+    margin: 4px 0;
+  }
+  #missionPanel .weapon-brief h2 {
+    font-size: 24px;
+    line-height: 1.15;
+    margin: 0;
+  }
+  #missionPanel .weapon-bars {
+    width: 125px;
+  }
+  #missionPanel .weapon-bars div {
+    margin: 2px 0;
+  }
+  #missionPanel #loadoutType {
+    font-size: 11px;
+    letter-spacing: 0;
+  }
+  #missionPanel .deployment-bottom {
+    margin: 1px 0 4px;
+  }
+  #missionPanel .primary {
+    padding: 8px 14px;
+  }
+  #missionPanel #frontRole button,
+  #drillToggle {
+    padding: 4px 5px;
+  }
+  #missionPanel .mode-copy {
+    margin: 4px 0;
+  }
+}
+
+/* Four self-contained operation briefings. Their artwork is captured from
+   the actual game; the cards and their controls work before images load. */
+#featuredMenu {
+  background: radial-gradient(ellipse at top right, #263d47c9, #061921f7 78%);
+  overflow: auto;
+  padding: 4vh 5vw;
+  display: grid;
+  place-items: center;
+  backdrop-filter: blur(17px);
+}
+.sortie-sheet {
+  width: min(1320px, 100%);
+}
+.sortie-sheet header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.sortie-sheet header p {
+  margin-bottom: 10px;
+}
+.sortie-sheet h2 {
+  font-size: clamp(24px, 3.2vw, 47px);
+  letter-spacing: 0.025em;
+  margin: 0;
+}
+.sortie-sheet h2 span {
+  display: inline-block;
+  font-size: 0.51em;
+  margin: 0 0 0 0.54em;
+  letter-spacing: 0.11em;
+}
+.sortie-sheet header button {
+  border: 1px solid #b0c6c67d;
+  font-size: 14px;
+  color: #e8f4f1;
+  background: #0f2128b3;
+  white-space: nowrap;
+  padding: 12px 17px;
+}
+.sortie-sheet header button:hover {
+  border-color: var(--sand);
+  color: var(--sand);
+}
+#sortieGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: minmax(220px, min(34vh, 350px));
+  gap: clamp(10px, 1.36vw, 25px);
+  margin: clamp(15px, 3vh, 32px) 0 clamp(10px, 2vh, 24px);
+}
+#sortieGrid button {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: end;
+  align-items: start;
+  text-align: left;
+  padding: clamp(16px, 2vw, 34px);
+  background: #142f39;
+  color: #f7f7f1;
+  border: 1px solid #a1c3bb77;
+  text-shadow: 0 2px 9px #071117;
+}
+#sortieGrid button::before,
+#sortieGrid button::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+}
+#sortieGrid button::before {
+  background: var(--scene) center 68% / cover no-repeat;
+  transition: transform 0.36s ease-out;
+}
+#sortieGrid button::after {
+  background:
+    linear-gradient(5deg, #020e16f5, #071722bb 26%, transparent 62%),
+    linear-gradient(112deg, #04131dc9, #08181d59 37%, transparent 73%);
+}
+#sortieGrid button:is(:hover, :focus-visible) {
+  border-color: #ffdda1;
+}
+#sortieGrid button:is(:hover, :focus-visible) .sortie-name {
+  color: #ffdda1;
+}
+#sortieGrid button:is(:hover, :focus-visible)::before {
+  transform: scale(1.041);
+}
+.sortie-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff4e2;
+  margin-bottom: auto;
+}
+.sortie-top i {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  background: #091e26cc;
+  font-style: normal;
+  font-size: 24px;
+}
+.sortie-name {
+  font-size: clamp(22px, 2.3vw, 34px);
+  font-weight: 700;
+  line-height: 1.38;
+}
+#sortieGrid small {
+  display: inline-block;
+  margin-left: 10px;
+  font-size: 0.6em;
+  letter-spacing: 0.085em;
+  font-weight: 500;
+}
+#sortieGrid strong {
+  color: var(--blue);
+  font-size: clamp(14px, 1.2vw, 19px);
+  line-height: 1.7;
+}
+#sortieGrid strong small {
+  font-size: 12px;
+}
+.sortie-tip {
+  font-size: clamp(14px, 1.09vw, 17px);
+  margin-top: 12px;
+  line-height: 1.56;
+}
+#sortieGrid .sortie-tip small {
+  display: block;
+  font-size: max(0.87em, 12px);
+  letter-spacing: 0;
+  color: #c6d9dc;
+  margin: 0;
+}
+.sortie-sheet > p {
+  color: #e6f4ef;
+  font-size: 14px;
+  line-height: 1.5;
+  margin: 0;
+}
+.sortie-sheet > p span {
+  color: #adc8ce;
+  margin-left: 4px;
+}
+@media (max-height: 660px) and (min-width: 721px) {
+  #featuredMenu {
+    padding-block: 18px;
+  }
+  #sortieGrid {
+    grid-auto-rows: minmax(184px, 36vh);
+    margin-block: 11px;
+  }
+  #sortieGrid button {
+    padding: 10px 16px 14px;
+  }
+  .sortie-top i {
+    height: 27px;
+    width: 27px;
+    font-size: 18px;
+  }
+  .sortie-tip {
+    margin-top: 6px;
+  }
+  .sortie-sheet header p {
+    display: none;
+  }
+  .sortie-sheet > p {
+    font-size: 12px;
+  }
+}
+@media (max-width: 910px) {
+  #sortieGrid strong small {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  #sortieGrid {
+    grid-template-columns: 1fr;
+  }
+  .sortie-sheet h2 span {
+    display: block;
+    margin: 4px 0 0;
+  }
+  .sortie-sheet header p {
+    display: none;
+  }
+  .sortie-sheet header button {
+    padding: 9px;
+    font-size: 12px;
+  }
+  .sortie-sheet > p span {
+    display: block;
+    margin: 2px 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #sortieGrid button:is(:hover, :focus-visible)::before,
+  #featuredButton:hover i {
+    transform: none;
+    translate: none;
+  }
+}
+
+/* Optional range course. Keep the reticle, the tactical map and loadout clear. */
+#rangeCourse {
+  position: absolute;
+  left: clamp(14px, 2.1vw, 40px);
+  top: clamp(26px, 10vh, 110px);
+  width: clamp(245px, 23vw, 360px);
+  padding: 16px 18px;
+  background: linear-gradient(117deg, #071d26e8, #091d23b8);
+  border-top: 1px solid #8bd5cc59;
+  font-size: clamp(13px, 1.13em, 17px);
+  line-height: 1.52;
+  color: #f4f8f5;
+  box-shadow: 0 9px 25px #07121e18;
+}
+#rangeCourse::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 3px;
+  background: #78e5d8;
+  width: var(--course);
+  transition: width 0.21s ease-out;
+}
+#rangeCourse strong {
+  display: block;
+  font-size: 1.03em;
+  color: #f5d59a;
+  margin-bottom: 0.66em;
+}
+#rangeCourse.cleared strong {
+  color: var(--blue);
+}
+#rangeCourse small {
+  display: block;
+  margin-top: 0.22em;
+  color: #c6dbdb;
+  line-height: 1.44;
+  font-size: max(0.89em, 12px);
+}
+#rangeCourse span {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  bottom: 13px;
+  right: 17px;
+  color: #ffe0a4;
+  font-size: 0.96em;
+  font-variant-numeric: tabular-nums;
+}
+#rangeCourse span i {
+  font:
+    600 22px/1 Arial,
+    sans-serif;
+}
+#rangeCourse footer {
+  font-size: 12px;
+  margin-top: 1.1em;
+  color: #c3d8df;
+}
+#rangeCourse kbd {
+  display: inline-block;
+  border: 1px solid #cce5e798;
+  padding: 1px 5px;
+  margin-right: 5px;
+  font:
+    600 12px/1.25 Arial,
+    sans-serif;
+  color: white;
+}
+#practiceTarget {
+  position: absolute;
+  left: calc(50% - 7px);
+  top: calc(50% - 20px);
+  width: 14px;
+  height: 14px;
+  rotate: 45deg;
+  box-shadow: 2px 2px 3px #02162adc;
+  border-right: 3px solid #ffce83;
+  border-bottom: 3px solid #ffce83;
+}
+#hud:has(:is(.minimap-frame.expanded, #scoreboard:not(.hidden)))
+  :is(#rangeCourse, #practiceTarget),
+#hud.showcase :is(#rangeCourse, #practiceTarget) {
+  display: none;
+}
+@media (max-height: 700px), (max-width: 1000px) {
+  #rangeCourse {
+    top: 20px;
+    left: 15px;
+    padding: 10px 13px;
+    width: min(242px, 29vw);
+    line-height: 1.42;
+  }
+  #rangeCourse footer {
+    margin-top: 0.66em;
+  }
+  #rangeCourse span {
+    bottom: 9px;
+    right: 13px;
+  }
+}
+
+/* On a pause, replace the blurred fight with the actual sector, clock,
+   next move and the few merit routes that exist in this operation. */
+#pauseMenu {
+  background: #05151cc2;
+  backdrop-filter: blur(7px);
+}
+.pause-dialog {
+  --gutter: clamp(20px, 2.45vw, 36px);
+  width: min(950px, 96vw);
+  max-height: calc(100vh - 30px);
+  display: grid;
+  padding: 0;
+  grid-template-columns: 0.56fr 1fr;
+  overflow: auto;
+  background: linear-gradient(128deg, #173337, #12222a 80%);
+}
+.pause-actions {
+  padding: var(--gutter);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: #0d2327aa;
+  border-right: 1px solid #9ac2c138;
+}
+.pause-dialog .overline {
+  font-size: 10px;
+  letter-spacing: 0.12em;
+  margin: 0 0 4px;
+}
+.pause-dialog h2 {
+  font-size: clamp(26px, 2.4vw, 36px);
+  letter-spacing: 0.083em;
+  font-weight: 700;
+  margin-bottom: 6px;
+}
+.pause-dialog h2 > span {
+  display: inline;
+  font-size: 11px;
+  margin-left: 12px;
+}
+#pauseHint {
+  font-size: 12px;
+  line-height: 1.57;
+  margin: 11px 0 2px;
+  color: #f0dfc1;
+}
+#pauseHint:empty {
+  display: none;
+}
+.pause-actions button {
+  text-align: left;
+  font-size: 12px;
+}
+.pause-actions .primary {
+  padding: 15px;
+  margin-top: 24px;
+}
+.pause-actions .secondary {
+  margin-top: 9px;
+  padding: 13px 15px;
+}
+.pause-actions .text-button {
+  padding: 8px 2px;
+  margin-top: 5px;
+}
+#restartButton {
+  margin-top: 16px;
+}
+#windowedButton {
+  background: #265453;
+  color: #d5fbec;
+  border: 1px solid #7accc4b8;
+}
+#windowedButton:hover {
+  background: #2d6764;
+}
+.field-report {
+  min-width: 0;
+  align-self: stretch;
+  padding: 0 var(--gutter) var(--gutter);
+}
+.field-report header {
+  margin-inline: calc(0px - var(--gutter));
+  padding: var(--gutter);
+  background:
+    linear-gradient(110deg, #0f2229df, #0a161e55),
+    linear-gradient(0deg, #142b31, transparent 80%),
+    var(--view) center 49% / cover;
+  text-shadow: 0 1px 5px #06181c;
+}
+.field-report header > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  color: #d7eeec;
+}
+#pauseClock {
+  font:
+    600 17px/1.2 Consolas,
+    monospace;
+  color: var(--sand);
+}
+#pauseOperation {
+  font-size: clamp(18px, 1.7vw, 24px);
+  letter-spacing: 0.04em;
+  margin: 22px 0 8px;
+}
+#pausePlan {
+  font-size: 15px;
+  line-height: 1.53;
+  color: #f5f7ef;
+  margin: 0;
+}
+#pausePlan span {
+  font-size: 13px;
+  display: block;
+  color: #ceddde;
+}
+#pauseTotals,
+.practice#pauseDetails {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 15px;
+  padding-block: 18px;
+  border-bottom: 1px solid #cedbd832;
+}
+#pauseDetails.practice {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  padding: 0;
+  border: none;
+}
+.field-report :is(#pauseTotals, .practice) > div {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-variant-numeric: tabular-nums;
+}
+.field-report :is(#pauseTotals, .practice) span {
+  font-size: 11px;
+  letter-spacing: 0.045em;
+  color: #b9cfce;
+}
+.field-report :is(#pauseTotals, .practice) b {
+  font-size: 20px;
+  letter-spacing: 0.035em;
+  color: #eaf3ee;
+  font-weight: 500;
+}
+.field-report .practice b {
+  font-size: 16px;
+  color: var(--sand);
+}
+#pauseTopic {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--sand);
+  margin: 21px 0 13px;
+}
+#pauseDetails {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 20px;
+}
+#pauseDetails article {
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  font-size: 12px;
+}
+#pauseDetails canvas {
+  width: 44px;
+  height: 46px;
+  clip-path: polygon(0 0, 100% 0, 100% 84%, 50% 100%, 0 84%);
+}
+#pauseDetails article > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  flex: 1;
+  gap: 4px 6px;
+}
+#pauseDetails article b {
+  color: var(--blue);
+  letter-spacing: 0.06em;
+}
+#pauseDetails article span,
+#pauseDetails article i {
+  grid-column: 1/-1;
+}
+#pauseDetails article span {
+  font-size: 11px;
+  color: #c0d2d2;
+}
+#pauseDetails article i {
+  height: 2px;
+  background: linear-gradient(
+    90deg,
+    var(--blue) var(--progress),
+    #bdcece29 var(--progress)
+  );
+}
+#pauseDetails article.complete strong,
+#pauseDetails article.complete span {
+  color: var(--sand);
+}
+#pauseDetails article.owned {
+  opacity: 0.69;
+}
+@media (max-height: 685px), (max-width: 1000px) {
+  #pauseMenu {
+    padding: 12px;
+  }
+  .pause-dialog {
+    --gutter: 20px;
+  }
+  #pauseTotals {
+    padding-block: 12px;
+  }
+  #pauseTopic {
+    margin: 15px 0 10px;
+  }
+  #pauseDetails {
+    gap: 10px 16px;
+  }
+  #pauseOperation {
+    margin: 16px 0 7px;
+  }
+  #pauseDetails canvas {
+    width: 38px;
+    height: 39px;
+  }
+  #pauseDetails article {
+    gap: 8px;
+  }
+  .pause-actions .primary {
+    margin-top: 14px;
+    padding: 12px 14px;
+  }
+  .pause-actions .secondary {
+    padding: 10px 14px;
+  }
+}
+@media (max-width: 795px) {
+  .pause-dialog {
+    grid-template-columns: 1fr;
+  }
+  .pause-actions button {
+    text-align: center;
+  }
+  .pause-dialog .overline {
+    text-align: left;
+  }
+  #pauseDetails {
+    grid-template-columns: repeat(auto-fit, minmax(207px, 1fr));
+  }
+  #pauseTotals {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}

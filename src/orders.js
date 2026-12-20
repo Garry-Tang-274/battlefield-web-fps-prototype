@@ -1,10 +1,10 @@
 // Ground orders affect only the player's own squad. An order carries
 // coordinates, never a live actor reference; ordinary nav, aid and evasion
 // remain in charge of actually getting each teammate there.
-import { clamp, distance } from "./core.js?rev=20261216-r8";
-import { activePoint, carries, home } from "./modes.js?rev=20261216-r8";
-import { salvageTarget } from "./salvage.js?rev=20261216-r8";
-import { flooded } from "./theatre.js?rev=20261216-r8";
+import { clamp, distance } from "./core.js?rev=20261220-r1";
+import { activePoint, carries, home } from "./modes.js?rev=20261220-r1";
+import { salvageTarget } from "./salvage.js?rev=20261220-r1";
+import { flooded } from "./theatre.js?rev=20261220-r1";
 
 export const orderNames = {
   rally: "集结 / RALLY",
@@ -52,6 +52,17 @@ function task(g) {
   if (g.salvage) return salvageTarget(g);
   if (g.signal) return carries(g, p) ? home(1) : g.signal;
   const flags = g.world.points.filter((q) => activePoint(g, q));
+  if (g.blackout) {
+    const panels = flags.map((q) => q.panel).filter((t) => t.state !== "off");
+    // Cover or clear the closest live breach. Don't march back to a
+    // cabinet that has already gone dark on an otherwise active line.
+    return (
+      nearest(
+        panels.filter((t) => t.state === "armed"),
+        p,
+      ) || nearest(panels, p)
+    );
+  }
   return (
     nearest(
       flags.filter((q) => q.owner !== 1 || q.contested),

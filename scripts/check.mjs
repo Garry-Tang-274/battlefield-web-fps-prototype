@@ -16,9 +16,8 @@ if (
   failed = true;
   console.error("Check the r128 staging hooks in vendor/three.min.js");
 }
-for (const file of fs
-  .readdirSync(path.join(root, "src"))
-  .filter((n) => n.endsWith(".js"))) {
+const sources = fs.readdirSync(path.join(root, "src"));
+for (const file of sources.filter((n) => n.endsWith(".js"))) {
   const full = path.join(root, "src", file),
     result = spawnSync(process.execPath, ["--check", full], {
       encoding: "utf8",
@@ -28,7 +27,9 @@ for (const file of fs
     console.error(result.stderr);
   }
   const source = fs.readFileSync(full, "utf8");
-  for (const match of source.matchAll(/from\s+['"](\.\.?\/[^'"]+)['"]/g)) {
+  for (const match of source.matchAll(
+    /(?:from\s+|\bimport\s*\(?\s*)['"](\.\.?\/[^'"]+)['"]/g,
+  )) {
     if (
       !fs.existsSync(path.resolve(path.dirname(full), match[1].split("?")[0]))
     ) {
@@ -38,6 +39,16 @@ for (const file of fs
     if (!match[1].endsWith(`?rev=${build}`)) {
       failed = true;
       console.error("Stale module revision:", file, match[1]);
+    }
+  }
+  // Module workers inherit the current query via import.meta.url. Check
+  // the target itself without pinning a second, independent revision.
+  for (const [, ref] of source.matchAll(
+    /new URL\(\s*["'](\.\.?\/[^'"]+\.js)["']\s*,\s*import\.meta\.url/g,
+  )) {
+    if (!fs.existsSync(path.resolve(path.dirname(full), ref))) {
+      failed = true;
+      console.error("Missing module URL:", file, ref);
     }
   }
 }
@@ -79,15 +90,21 @@ if (/https?:\/\//.test(html.match(/<script[\s\S]*$/)?.[0] || "")) {
   failed = true;
   console.error("Runtime scripts must be local");
 }
-const css = fs.readFileSync(path.join(root, "src/style.css"), "utf8");
-for (const [, url] of css.matchAll(/url\(["']?([^"')]+)["']?\)/g)) {
-  if (/^(data:|#|%23)/.test(url)) continue;
-  if (
-    !url.endsWith(`?rev=${build}`) ||
-    !fs.existsSync(path.resolve(root, "src", url.split("?")[0]))
-  ) {
+for (const file of sources.filter((n) => n.endsWith(".css"))) {
+  if (!html.includes(`href="src/${file}?rev=${build}"`)) {
     failed = true;
-    console.error("Missing or stale CSS asset:", url);
+    console.error("Missing or stale stylesheet:", file);
+  }
+  const css = fs.readFileSync(path.join(root, "src", file), "utf8");
+  for (const [, url] of css.matchAll(/url\(["']?([^"')]+)["']?\)/g)) {
+    if (/^(data:|#|%23)/.test(url)) continue;
+    if (
+      !url.endsWith(`?rev=${build}`) ||
+      !fs.existsSync(path.resolve(root, "src", url.split("?")[0]))
+    ) {
+      failed = true;
+      console.error("Missing or stale CSS asset:", file, url);
+    }
   }
 }
 checkArt(root);

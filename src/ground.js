@@ -1,50 +1,21 @@
-import { highway } from "./theatre.js?rev=20261216-r8";
-import { maps, canvasMap, srgb } from "./art.js?rev=20261216-r8";
-import { rng, clamp, lerp, terrainHeight } from "./core.js?rev=20261216-r8";
+import { highway, WATER } from "./theatre.js?rev=20261220-r1";
+import { bedrock } from "./bedrock.js?rev=20261220-r1";
+import { maps, canvasMap, srgb, tile } from "./art.js?rev=20261220-r1";
+import { rng, clamp, terrainHeight } from "./core.js?rev=20261220-r1";
+import {
+  extent,
+  smooth,
+  terrainFields,
+  biomeSize,
+} from "./terrain-fields.js?rev=20261220-r1";
+export {
+  noise,
+  grassCover,
+  soilPatch,
+} from "./terrain-fields.js?rev=20261220-r1";
 const T = window.THREE;
-const W = 704,
-  D = 704;
-// One deterministic biome function for grass placement, bare routes and ground colour.
-const random = rng(1704),
-  lattice = Float32Array.from({ length: 256 * 256 }, () => random());
-function cell(x, y) {
-  return lattice[(x & 255) + (y & 255) * 256];
-}
-function smooth(f) {
-  return f * f * (3 - 2 * f);
-}
-export function noise(x, z) {
-  const a = Math.floor(x),
-    b = Math.floor(z),
-    u = smooth(x - a),
-    v = smooth(z - b);
-  return lerp(
-    lerp(cell(a, b), cell(a + 1, b), u),
-    lerp(cell(a, b + 1), cell(a + 1, b + 1), u),
-    v,
-  );
-}
-export function grassCover(x, z) {
-  const patches =
-    noise(x * 0.071, z * 0.071) * 0.5 +
-    noise(x * 0.22, z * 0.22) * 0.3 +
-    noise(x * 0.63, z * 0.63) * 0.2;
-  const edge = Math.hypot(x / 106, z / 114);
-  if (edge > 0.9) {
-    const coast = clamp(1 + terrainHeight(x, z) * 1.15, 0, 1);
-    const patch = clamp(
-      (patches - 0.33) * 3.51 + noise(x * 0.026, z * 0.033) * 0.62,
-      0,
-      1,
-    );
-    return patch * coast;
-  }
-  const wild = clamp((edge - 0.46) * 1.95, 0, 1);
-  return (
-    clamp((patches - 0.421) * 3.9 + wild * 0.52, 0, 1) *
-    clamp((1.09 - edge) * 12, 0, 1)
-  );
-}
+const W = extent,
+  D = extent;
 export function paved(x, z) {
   return (
     highway(x, z) ||
@@ -53,17 +24,12 @@ export function paved(x, z) {
   );
 }
 function blendField() {
-  const n = 1024,
-    a = new Uint8Array(n * n * 4);
-  for (let i = 0; i < n * n; i++) {
-    const x = ((i % n) / n - 0.5) * W,
-      z = (0.5 - Math.floor(i / n) / n) * D;
-    a[i * 4] = grassCover(x, z) * 255;
-    a[i * 4 + 1] = noise(x * 0.24 + 71, z * 0.24 + 28) * 255;
-    a[i * 4 + 2] = noise(x * 0.045 + 9, z * 0.052 + 81) * 255;
-    a[i * 4 + 3] = 255;
-  }
-  const t = new T.DataTexture(a, n, n, T.RGBAFormat);
+  const t = new T.DataTexture(
+    terrainFields().biome,
+    biomeSize,
+    biomeSize,
+    T.RGBAFormat,
+  );
   t.magFilter = t.minFilter = T.LinearFilter;
   t.needsUpdate = true;
   return t;
@@ -76,14 +42,22 @@ function contacts(boxes) {
     c.fillRect(0, 0, w, h);
     c.translate(w / 2, h / 2);
     c.scale(w / W, h / D);
-    for (const box of boxes) {
-      if (box.minY > 0.15 || box.barrel || box.crate) continue;
-      const bw = box.maxX - box.minX,
-        bd = box.maxZ - box.minZ;
-      const r = Math.min(1.25, 0.28 + box.maxY * 0.12);
-      for (let i = 0; i <= 8; i++) {
-        const pad = (r * i) / 8;
-        c.fillStyle = "rgba(0,0,0," + 0.22 * (1 - i / 9) + ")";
+    const fixed = boxes.filter(
+      (b) => b.minY <= 0.15 && !b.barrel && !b.crate && !b.barricade,
+    );
+    // Paint dust first (G), then the darker footprint (R). A later
+    // dust ring can never lighten a neighbouring shadow. Batch each
+    // band so the canvas changes colour eleven times per map, not prop.
+    for (let i = 10; i >= 0; i--) {
+      const spread = i < 8 ? i / 7 : 1.04 + (i - 8) * 0.43;
+      c.fillStyle =
+        i < 8
+          ? "rgba(0,0,0," + 0.25 * (1 - i / 9) + ")"
+          : "rgba(255,0,255," + (11 - i) * 0.086 + ")";
+      for (const box of fixed) {
+        const pad = spread * Math.min(1.28, 0.29 + box.maxY * 0.14);
+        const bw = box.maxX - box.minX,
+          bd = box.maxZ - box.minZ;
         c.fillRect(box.minX - pad, box.minZ - pad, bw + 2 * pad, bd + 2 * pad);
       }
     }
@@ -218,8 +192,9 @@ function roadWear() {
 }
 
 const glsl = `
-uniform sampler2D stone,stoneNR,field,fieldNR,biome,occlusion,weathering;
+uniform sampler2D stone,stoneNR,field,fieldNR,biome,occlusion,weathering,bed;
 uniform float rain,clock;
+varying float elevation,slope;
 vec2 ripples(vec2 pos){
   vec2 cell=floor(pos);
   float random=fract(52.982*fract(dot(cell,vec2(.06711,.00583))));
@@ -242,16 +217,37 @@ float extent(vec2 local,vec2 span){
 
 const colour = `
   vec2 p=vec2(vUv.x-.5,.5-vUv.y)*vec2(704.);
-  vec3 biomeData=texture2D(biome,vUv).rgb;
-  vec2 roadUV=vec2(p.x,-p.y)/6.7;
-  vec2 rockUV=vec2(p.x,-p.y)/3.5;
-  vec2 grassUV=vec2(p.x,-p.y)/4.8;
+  vec4 biomeData=texture2D(biome,vUv);
+  vec2 contact=texture2D(occlusion,vUv).rg;
+  vec2 metres=vec2(p.x,-p.y);
+  // Vary the phase of the scans with the soil beneath them. Move the
+  // matching normals with the same UVs; leave survey markings stationary.
+  vec2 drift=biomeData.ag-vec2(.5);
+  vec2 roadUV=(metres+drift*.32)/6.7;
+  vec2 rockUV=(metres+drift*.71)/3.5;
+  vec2 grassUV=(metres+drift*1.21)/4.8;
   vec3 aggregate=texture2D(stone,rockUV).rgb;
   vec3 grass=texture2D(field,grassUV).rgb;
   vec3 road=texture2D(map,roadUV).rgb;
-  float debris=aggregate.g-.47;
+  // Cross the metre-scale scans with a rotated fine gravel layer. The
+  // coarse sand, grass and dust share a broken edge without matching tiles.
+  vec3 gritMap=texture2D(stone,mat2(.97,.24,-.24,.97)*rockUV*2.53).rgb;
+  float chips=gritMap.g-.47;
+  float debris=aggregate.g-.47+chips*.43;
   float fade=biomeData.g-.5;
-  float scrub=smoothstep(.17,.79,biomeData.r+debris*1.32+fade*.12);
+  float stain=biomeData.a-.5;
+  vec2 strata=metres*vec2(.027,.041)+vec2(.008,.016)*elevation;
+  vec4 plate=texture2D(bed,strata+drift*vec2(.043,.059));
+  vec4 fragments=texture2D(bed,mat2(.77,.64,-.64,.77)*metres*.098+drift*.091);
+  float fault=plate.b*.75+fragments.b*.36;
+  float tint=plate.a-.5;
+  float bank=smoothstep(.09,.44,slope)*smoothstep(.04,1.6,elevation);
+  float crest=smoothstep(1.1,5.2,elevation);
+  float ledge=smoothstep(.28,.79,.49*bank+.18*crest+.64*stain+.35*tint+.49*fade+.61*chips);
+  ledge*=smoothstep(.0,.98,elevation);
+  float dust=clamp(1.-contact.g,0.,1.)*smoothstep(-.36,.23,debris*1.4+.5*stain+.08);
+  float scrub=smoothstep(.18,.74,biomeData.r+debris*1.39+fade*.17+stain*.41);
+  scrub*=(1.-.93*ledge)*(1.-dust*.94);
   vec2 local=p;
   if(abs(p.x)>110.)local.x-=sign(p.x)*220.;
   local.y+=12.;
@@ -259,13 +255,29 @@ const colour = `
   float lineX=extent(vec2(local.x,p.y),vec2(5.5,abs(p.x)<110.?288.:274.));
   float lineZ=extent(vec2(p.x,local.y),vec2(264.,4.5));
   float apron=min(lineX,lineZ);
-  float paving=1.-smoothstep(-.86,.56,apron+debris*1.54+fade*.88);
-  float shoulder=smoothstep(-.51,2.4,apron+debris*1.2);
+  float paving=1.-smoothstep(-.68,.18,apron+debris*2.18+fade*.95+stain*.36+fault*.32);
+  float shoulder=smoothstep(-.51,2.4,apron+debris*1.72+fade*.73);
   scrub*=shoulder;
-  vec3 base=mix(pow(aggregate,vec3(2.2))*vec3(.84,.79,.72),
-                pow(grass,vec3(2.18))*vec3(.63,1.04,.64),scrub);
+  vec3 soil=pow(aggregate,vec3(2.2))*vec3(.89,.79,.69);
+  vec3 turf=pow(grass,vec3(2.18))*mix(vec3(.43,.82,.69),vec3(.87,1.08,.66),biomeData.b);
+  float tuft=fragments.a-.5;
+  turf*=1.+.65*tuft+vec3(.17,.33,.19)*fade-.29*fragments.b;
+  vec3 base=mix(soil,turf,scrub);
   float dry=clamp((biomeData.b-.38)*1.3+biomeData.g*.52,0.,1.);
-  base*=mix(.46,1.21,dry);
+  base*=mix(.45,1.14,dry)*(1.+chips*(.94-.38*scrub)+stain*.29+scrub*tint*.15);
+  // Project folded bands of weathered basalt through the *actual* grade.
+  // Lower benches collect ochre grit; the high, fractured faces dry grey.
+  vec3 basalt=soil*mix(vec3(.42,.44,.46),vec3(.55,.67,.81),biomeData.b);
+  basalt*=clamp(.92+tint*.57+tuft*.32+stain*.51+chips*1.14-fault*.62,.16,1.57);
+  base=mix(base,basalt,ledge);
+  base=mix(base,soil*vec3(.59,.57,.52)*(1.+chips*1.76),dust*.65);
+  // The intertidal strip follows the actual displaced mesh. A rolling dark
+  // wash below the pale, saline high-water mark joins land to breaking surf.
+  float sand=elevation-(${WATER})+.24*fade+.41*debris;
+  float beach=1.-smoothstep(.79,1.75,sand);
+  float flood=1.-smoothstep(.16,.89,sand+.072*sin(p.x*.34+p.y*.59+clock*1.43));
+  base=mix(base,soil*vec3(1.19,1.07,.91)*(1.05+chips+fade*.29),beach);
+  base*=1.-flood*.32;
   base*=1.-.18*smoothstep(.49,1.91,apron)*(1.-smoothstep(1.5,3.7,apron));
   // Ruts continue from the asphalt into the two unpaved service lanes.
   float wheelA=abs(p.x-12.3+1.49*sin(p.y*.071)+fade*.21);
@@ -274,17 +286,19 @@ const colour = `
   float ruts=(1.-smoothstep(.064,.334,wheel))*smoothstep(.06,.72,biomeData.g+debris*1.38);
   base=mix(base,base*.32+vec3(.034,.022,.014),ruts*.71);
   vec3 tar=pow(road,vec3(2.2))*vec3(.71,.80,.89);
-  tar*=.71+dry*.53;
+  tar*=(.67+dry*.53)*(1.+chips*.57+stain*.2);
   float north=step(0.,-lineX)*smoothstep(4.6,5.4,abs(local.y));
   float east=step(0.,-lineZ)*smoothstep(5.5,6.1,abs(local.x));
-  float s=mix(local.x,local.y,east);
-  float t=mix(p.y,p.x,east);
-  float edge=5.04-east;
+  // Fade the paint at junctions, not its coordinate frame: interpolating
+  // the axes sweeps a second, curved "stripe" across the entire lane.
+  float pick=step(5.5,abs(local.x))*step(lineZ,0.);
+  float s=mix(local.x,local.y,pick);
+  float t=mix(p.y,p.x,pick);
+  float edge=5.04-pick;
   float dashes=band(mod(t+1.5,7.5)-3.75,1.55);
   float paint=band(abs(s)-edge,.085)+dashes*band(s,.081);
   float warm=band(abs(s)-edge+.23,.043);
   float tread=band(abs(abs(s)-2.47)-.86,.23)*(.17+fade*.17);
-  float pick=step(5.5,abs(local.x))*step(lineZ,0.);
   vec2 stripeUV=vec2(.25+pick*.5+clamp(mix(local.x,local.y,pick),-5.99,5.99)/24.,fract(.5-mix(p.y,-p.x,pick)/160.));
   vec3 history=texture2D(weathering,stripeUV).rgb;
   tar*=1.-tread-.42*history.b;
@@ -294,24 +308,77 @@ const colour = `
   tar=mix(tar,vec3(.72,.63,.46),wear*clamp(paint,0.,1.)*.82);
   tar=mix(tar,vec3(.82,.42,.065),wear*warm*.98);
   tar*=1.-.71*history.r*clamp(.81+debris*2.7,.2,1.);
-  float trail=abs(p.x-55.*sign(p.x)-sin(p.y*.071)*8.);
-  float grit=(1.-smoothstep(1.84,3.4,trail+fade*.49))*smoothstep(78.,98.,abs(p.y));
-  base=mix(base,pow(aggregate,vec3(2.13))*vec3(.47,.409,.31),grit*.92);
-  base*=1.-grit*band(abs(trail)-1.23,.24)*.21;
+  float trail=abs(p.x-(p.x<0.?-55.:55.)-sin(p.y*.071)*8.);
+  float grit=(1.-smoothstep(1.58,3.22,trail+fade*.72+stain*.47+debris*1.39))*smoothstep(78.,98.,abs(p.y));
+  float lanes=band(abs(trail)-1.23+fade*.17+chips*.33,.235);
+  vec3 gravel=soil*vec3(.82,.68,.56)*(.87+.37*fade+.61*stain+.98*chips);
+  base=mix(base,gravel,grit*.84);
+  base*=1.-grit*lanes*(.29+.28*fade);
+  scrub*=1.-grit;
+  ledge*=1.-grit*.84;
   vec3 albedo=mix(base,tar,paving);
+  // The parking aprons are part of the wet terrain, not a flat box
+  // covering the water layer. Wheel scuffs cross the expansion joints.
+  vec2 parking=abs(p)-vec2(29.,248.);
+  float ramp=extent(parking,vec2(18.5,12.5));
+  if(ramp<.34){
+    float hard=1.-smoothstep(-.116,.084,ramp+.17*chips);
+    vec2 seams=abs(mod(parking,vec2(3.655,4.16))-vec2(1.8275,2.08));
+    float cracks=1.-smoothstep(.007,.044,min(seams.x,seams.y));
+    vec2 bay=vec2(abs(mod(parking.x+3.655,7.31)-3.655),abs(parking.y));
+    float tread=abs(bay.x-2.51+chips*.19+fade*.26);
+    float tyres=1.-smoothstep(.09,.31,tread);
+    vec3 concrete=mix(soil,tar,.44)*vec3(.97,1.11,1.23);
+    concrete*=(.91+.36*fade)*(1.-.44*cracks)*(1.-tyres*(.17+.51*fade));
+    float marking=1.-smoothstep(.05,.079,max(bay.x,bay.y-9.95));
+    float cap=1.-smoothstep(.05,.089,max(bay.x-.66,abs(bay.y-9.95)));
+    float paint=clamp(.89+chips*.46+debris*.79,.23,1.)*(1.-.37*cracks);
+    concrete=mix(concrete,vec3(.758,.417,.082),max(marking,cap)*paint);
+    albedo=mix(albedo,concrete,hard);
+    paving=max(paving,hard);
+  }
   vec3 nr=mix(mix(texture2D(stoneNR,rockUV).rgb,texture2D(fieldNR,grassUV).rgb,scrub),
               texture2D(normalMap,roadUV).rgb,paving);
   float wet=1.-smoothstep(.243,.406,biomeData.g*.66+biomeData.b*.34+debris*.39+(nr.b-.55)*.26);
   wet=mix(wet,min(1.,.215+wet+(.42-biomeData.g)*.3),rain);
-  wet*=.4+.6*paving;
+  // Moist earth darkens but cannot be a mirror on a sloping face.
+  wet*=mix(.21+.18*rain,1.,paving)*(1.-.84*bank);
+  wet=max(wet,.55*flood);
   wet*=1.-.48*history.b*paving;
   albedo*=1.-rain*.21;
-  float ao=pow(texture2D(occlusion,vUv).r,1.37);
+  float ao=pow(contact.r,1.39);
   diffuseColor.rgb=albedo*mix(1.,.48,wet)*ao;
   // The opaque colour pass doesn't need coverage, so put the puddle
   // mask in spare alpha. The post pass always writes opaque output.
   diffuseColor.a=1.-wet*paving;
 `;
+
+// Match the two-metre triangles at the waterline and on steep headlands.
+export function groundMeshHeight(x, z, grade) {
+  const a = Math.floor(x * 0.5) * 2,
+    b = Math.floor(z * 0.5) * 2;
+  const u = 0.5 * (x - a),
+    v = 0.5 * (z - b);
+  const dx = terrainHeight(a + 2, b),
+    dz = terrainHeight(a, b + 2);
+  if (u + v < 1) {
+    const h = terrainHeight(a, b);
+    if (grade) grade.set((dx - h) * 0.5, (dz - h) * 0.5);
+    return h * (1 - u - v) + dx * u + dz * v;
+  }
+  const h = terrainHeight(a + 2, b + 2);
+  if (grade) grade.set((h - dz) * 0.5, (h - dx) * 0.5);
+  return h * (u + v - 1) + dx * (1 - v) + dz * (1 - u);
+}
+
+// Same two off-road tracks as the ground shader. This affects only
+// non-solid grass, not the biome used by footstep audio or the traffic AI.
+export function trackCover(x, z) {
+  if (Math.abs(z) < 78) return 1;
+  const dist = Math.abs(x - (x < 0 ? -55 : 55) - 8 * Math.sin(z * 0.071));
+  const bare = 1 - smooth(clamp((dist - 1.58) / 1.64, 0, 1));
+  return 1 - bare * smooth(clamp((Math.abs(z) - 78) / 20, 0, 1));
+}
 
 // All theatres share the same coastline, but not their contact shadows.
 // Keep the 2 m grid on slopes. Flat blocks can use a fan, retaining every
@@ -357,6 +424,68 @@ function islandMesh() {
   return g;
 }
 let terrain, wear, vegetation;
+
+// The range sits on a concrete slab above the sand. Keep the surveyed
+// 10 m stripes, crate shadows and targets separate from its weathering.
+export function rangePaving(rain) {
+  const mat = tile("slab", 0xe4e0d3, 0.91, 0, 0.93);
+  mat.userData.metres = 5;
+  const base = mat.onBeforeCompile;
+  mat.customProgramCacheKey = () => "range-slab";
+  mat.onBeforeCompile = (shader) => {
+    base(shader);
+    Object.assign(shader.uniforms, {
+      aggregate: { value: maps.get("shale") },
+      scars: { value: (wear ??= roadWear()) },
+      biome: { value: (vegetation ??= blendField()) },
+      rain,
+    });
+    shader.fragmentShader = `
+      uniform sampler2D aggregate, scars, biome;
+      uniform float rain;
+      ${shader.fragmentShader}
+    `
+      .replace(
+        "#include <lights_physical_fragment>",
+        `
+      vec2 pos = vUv * 5.;
+      vec3 grit = texture2D(aggregate,vUv*1.68).rgb;
+      vec2 sampleUV = vec2(.026+pos.x*.028, .17+pos.y/160.);
+      vec3 wear = texture2D(scars,sampleUV).rgb;
+      vec2 cell = pos / vec2(3.2,3.65);
+      float tint = fract(dot(floor(cell),vec2(.382,.7147)));
+      vec2 cut = (1.-abs(fract(cell)*2.-1.))*vec2(1.6,1.825);
+      float dist = min(cut.x,cut.y);
+      float pixel = max(.005, fwidth(dist));
+      float seam = 1.-smoothstep(.005,.015+pixel,dist+grit.r*.009-.006);
+      float stain = 1.-smoothstep(.02,.16,dist);
+      float edge = min(min(pos.x,16.-pos.x),min(pos.y,73.-pos.y));
+      float sand = 1.-smoothstep(.02,.59,edge+(.49-grit.g)*1.12);
+      float scuff = texture2D(map,vUv*.43+vec2(.36,.48)).g;
+      vec3 concrete = diffuseColor.rgb * (.78 + tint*.25 + .61*scuff + .36*grit.g);
+      concrete *= (1.-.23*wear.b)*(1.-.72*wear.r)*(1.-.13*stain);
+      concrete = mix(concrete,pow(grit,vec3(2.2))*vec3(.79,.72,.62),sand*.79);
+      concrete *= 1.-.78*seam*min(1.,.042/pixel);
+      vec4 pools = texture2D(biome,vec2(.395,.43)+pos/704.);
+      float sheen = rain*smoothstep(.26,.72,.55*pools.g+.41*pools.a+
+        .42*(scuff-.41)+.23*wear.b+.08*stain);
+      diffuseColor.rgb = concrete*(1.-.19*rain-.37*sheen);
+      roughnessFactor = mix(roughnessFactor,.34,sheen);
+      #include <lights_physical_fragment>
+    `,
+      )
+      .replace(
+        "#include <aomap_fragment>",
+        `
+      // Match the clouded sun on the runway, not a bright solar disc
+      // reflected by every wet joint on the training pad.
+      reflectedLight.directSpecular *= 1.-.985*rain;
+    `,
+      );
+  };
+  return mat;
+}
+
 export function makeGround(scene, boxes, rain, clock) {
   const g = (terrain ??= islandMesh());
   const mat = new T.MeshStandardMaterial({
@@ -374,12 +503,19 @@ export function makeGround(scene, boxes, rain, clock) {
       stoneNR: { value: maps.get("shale-nr") },
       field: { value: maps.get("scrub") },
       fieldNR: { value: maps.get("scrub-nr") },
+      bed: { value: bedrock() },
       biome: { value: biome },
       weathering: { value: weathering },
       occlusion: { value: occlusion },
       rain,
       clock,
     });
+    s.vertexShader =
+      "varying float elevation,slope;\n" +
+      s.vertexShader.replace(
+        "#include <begin_vertex>",
+        "#include <begin_vertex>\nelevation=position.y; slope=length(normal.xz);",
+      );
     s.fragmentShader =
       glsl +
       "\n" +
@@ -387,12 +523,14 @@ export function makeGround(scene, boxes, rain, clock) {
         .replace("#include <map_fragment>", colour)
         .replace(
           "#include <roughnessmap_fragment>",
-          "float roughnessFactor=mix(clamp(.38+.56*nr.b,.5,1.),.145,wet);",
+          "float roughnessFactor=mix(clamp(.38+.56*nr.b+.16*scrub,.5,1.),.145,wet);",
         )
         .replace(
           "#include <normal_fragment_maps>",
           `
         vec2 xy=(nr.rg*2.-1.)*mix(.94,.056,wet);
+        xy+=(plate.rg*2.-1.)*(.49*ledge+.066*bank+.054*dust);
+        xy+=(fragments.rg*2.-1.)*(.24*ledge+.23*scrub+.083*grit);
         if(rain>0. && wet>.15){
           float reach=1.-smoothstep(6.,19.,length(vViewPosition));
           xy+=rain*reach*wet*(ripples(p*2.7)+ripples(p*3.756+vec2(15.12)))*.15;
@@ -402,7 +540,15 @@ export function makeGround(scene, boxes, rain, clock) {
         )
         .replace(
           "#include <aomap_fragment>",
-          "reflectedLight.indirectSpecular*=ao;",
+          `
+          reflectedLight.indirectSpecular*=ao;
+          // Keep the sky in puddles, but not a bright solar disc when
+          // a storm has completely covered it.
+          reflectedLight.directSpecular*=(1.-.985*rain)*mix(.43,1.,max(paving,wet));
+          #ifndef USE_SHADOWMAP
+            reflectedLight.directSpecular*=.42;
+          #endif
+          `,
         );
   };
   const ground = new T.Mesh(g, mat);

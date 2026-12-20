@@ -1,8 +1,14 @@
-import { beforeTime, readTrace } from "./battle-trace.js?rev=20261216-r8";
-import { chartSpan } from "./theatre.js?rev=20261216-r8";
-import { clamp } from "./core.js?rev=20261216-r8";
-import { MODES } from "./modes.js?rev=20261216-r8";
-import { formatTime } from "./match-ui.js?rev=20261216-r8";
+import {
+  beforeTime,
+  readTrace,
+  continuous,
+  featuredMoments,
+} from "./battle-trace.js?rev=20261220-r1";
+import { chartSpan } from "./theatre.js?rev=20261220-r1";
+import { clamp } from "./core.js?rev=20261220-r1";
+import { MODES } from "./modes.js?rev=20261220-r1";
+import { BLACKOUT } from "./blackout.js?rev=20261220-r1";
+import { formatTime } from "./match-ui.js?rev=20261220-r1";
 
 const $ = (id) => document.getElementById(id);
 const gold = "#ffdb96",
@@ -10,7 +16,17 @@ const gold = "#ffdb96",
 const color = (team) => (team > 0 ? "#82f5e3" : team < 0 ? "#ff896c" : gold);
 const elapsed = (t) => formatTime(Math.floor(t + 1e-5));
 
-function draw(c, chart, tape, state, follow, moment, time, paused) {
+function draw(
+  c,
+  chart,
+  tape,
+  state,
+  follow,
+  moment,
+  time,
+  paused,
+  fullRoute = false,
+) {
   const { frame: f, positions, index } = state,
     me = positions[0];
   const age = time - moment.time;
@@ -24,7 +40,12 @@ function draw(c, chart, tape, state, follow, moment, time, paused) {
           span,
           Math.max(
             42,
-            Math.hypot(me.x - moment.x, me.z - moment.z) * 0.63 + 12,
+            Math.hypot(
+              moment.personal.x - moment.x,
+              moment.personal.z - moment.z,
+            ) *
+              0.63 +
+              12,
           ),
         )
       : tape.size > 6
@@ -32,8 +53,12 @@ function draw(c, chart, tape, state, follow, moment, time, paused) {
         : 47;
   const edge = span - reach,
     scale = 320 / reach;
-  const cx = clamp(pair ? (me.x + moment.x) / 2 : me.x, -edge, edge),
-    cz = clamp(pair ? (me.z + moment.z) / 2 : me.z, -edge, edge);
+  const cx = clamp(
+      pair ? (moment.personal.x + moment.x) / 2 : me.x,
+      -edge,
+      edge,
+    ),
+    cz = clamp(pair ? (moment.personal.z + moment.z) / 2 : me.z, -edge, edge);
   const x = (u) => 320 + (u.x - cx) * scale,
     z = (u) => 320 + (u.z - cz) * scale;
   const density = chart.width / (2 * span);
@@ -105,19 +130,28 @@ function draw(c, chart, tape, state, follow, moment, time, paused) {
     c.fillRect(x(gate) - 6, z(gate) - 1.5, 12, 3);
   }
   if (f.kit) marker(f.kit, "+", 1);
-  // A short breadcrumb tail, never a line across a respawn.
+  // The summary shows all deployments up to this event; in motion show
+  // just the latest eighteen seconds so the routes never bury the action.
   c.beginPath();
   c.moveTo(x(me), z(me));
-  let last = me;
-  for (let k = index; k >= 0 && time - tape.frames[k].time < 18; k--) {
-    const a = tape.frames[k].positions;
-    if (!a[2] || !me.type) break;
+  let next = f;
+  for (let i = index; i >= 0; i--) {
+    const item = tape.frames[i],
+      a = item.positions;
+    if (!fullRoute && time - item.time > 18) break;
     const q = { x: a[0] / 10, z: a[1] / 10 };
-    if (Math.hypot(q.x - last.x, q.z - last.z) > 45) break;
-    c.lineTo(x(q), z(q));
-    last = q;
+    if (!continuous(a, next.positions, 0, next.time - item.time)) {
+      if (!fullRoute) break;
+      c.moveTo(x(q), z(q));
+    } else c.lineTo(x(q), z(q));
+    next = item;
   }
-  c.strokeStyle = "#ffddaaba";
+  if (fullRoute) {
+    c.strokeStyle = "#281c13aa";
+    c.lineWidth = 6;
+    c.stroke();
+  }
+  c.strokeStyle = fullRoute ? "#ffd581" : "#ffddaaba";
   c.lineWidth = 3;
   c.stroke();
   for (let i = 1; i < positions.length; i++) {
@@ -153,7 +187,13 @@ function draw(c, chart, tape, state, follow, moment, time, paused) {
     }
   }
   for (const q of f.flags) {
-    marker(q, q.locked ? "✓" : q.id, q.owner);
+    marker(q, q.locked || q.state === "off" ? "✓" : q.id, q.owner);
+    if (q.state === "armed") {
+      disk(x(q), z(q), 18, null, gold, 3);
+      c.fillStyle = gold;
+      c.font = "bold 13px Arial";
+      c.fillText(Math.ceil(q.left) + " s", x(q), z(q) - 23);
+    }
     if (q.contested) disk(x(q), z(q), 18, null, gold, 1.5);
   }
   if (f.signal) marker(f.signal, "◆", f.signal.team);
@@ -245,7 +285,12 @@ export function createDebrief() {
     draw(c, chart, tape, state, follow, tape.events[selected], time, !playing);
     const total =
       tape.mode === "breakthrough"
-        ? "已突破 / LINES　" + f.stage + " / 3"
+        ? (tape.attack === 1
+            ? "我方突破 / OUR LINES　"
+            : "敌方突破 / THEIR LINES　") +
+          f.stage +
+          " / " +
+          tape.lines
         : f.sprint && f.blue === f.red
           ? Math.floor(f.sprint.blue) +
             " m　:　" +
@@ -280,31 +325,36 @@ export function createDebrief() {
     if (time >= tape.duration) render(0);
     pause(playing);
   }
+  let returnTo = open;
   function close() {
     pause();
     root.classList.add("hidden");
     report.classList.remove("hidden");
-    open.focus();
+    returnTo.focus({ preventScroll: true });
   }
   function zoom(value) {
     follow = value;
     focus.setAttribute("aria-pressed", String(follow));
     focus.textContent = follow ? "⊞　全图 / OVERVIEW" : "◎　跟随我 / FOLLOW";
   }
-  function prepare() {
+  function eventRow(m) {
+    const row = document.createElement("button"),
+      when = document.createElement("time"),
+      title = document.createElement("span"),
+      detail = document.createElement("b");
+    when.textContent = elapsed(m.time);
+    title.textContent = m.label;
+    detail.textContent = m.detail;
+    row.style.setProperty("--team", color(m.team));
+    row.append(when, title, detail);
+    return row;
+  }
+  function prepare(index) {
     const bar = $("traceMarks").getContext("2d");
     bar.clearRect(0, 0, 1600, 16);
     list.replaceChildren(
       ...tape.events.map((m, i) => {
-        const row = document.createElement("button"),
-          when = document.createElement("time"),
-          title = document.createElement("span"),
-          detail = document.createElement("b");
-        when.textContent = elapsed(m.time);
-        title.textContent = m.label;
-        detail.textContent = m.detail;
-        row.style.setProperty("--team", color(m.team));
-        row.append(when, title, detail);
+        const row = eventRow(m);
         row.onclick = () => choose(m.time, i);
         bar.fillStyle = color(m.team);
         bar.fillRect(
@@ -319,7 +369,7 @@ export function createDebrief() {
     $("traceMatch").textContent =
       tape.map +
       "　·　" +
-      MODES[tape.mode].title +
+      (tape.blackout ? BLACKOUT : MODES[tape.mode].title) +
       "　·　" +
       tape.size +
       " v " +
@@ -328,16 +378,53 @@ export function createDebrief() {
     selected = -1;
     rate = 8;
     speed.textContent = "8×";
-    zoom(false);
-    render(0);
-    pause(false);
+    if (index == null) {
+      zoom(false);
+      render(0);
+      pause(false);
+    } else {
+      const moment = tape.events[index];
+      zoom(!!moment.personal || ["rescue", "down"].includes(moment.cue));
+      choose(moment.time, index);
+    }
   }
-  open.onclick = () => {
+  function show(button, index) {
+    returnTo = button;
     report.classList.add("hidden");
     root.classList.remove("hidden");
-    prepare();
+    prepare(index);
     play.focus({ preventScroll: true });
-  };
+  }
+  open.onclick = () => show(open);
+
+  const stamps = $("resultMoments");
+  let lastPreview;
+  function preview(index) {
+    if (!tape || lastPreview === index) return;
+    lastPreview = index;
+    const map = $("resultChart").getContext("2d");
+    map.setTransform(1.5, 0, 0, 1.5, 0, 0);
+    const event = tape.events[index ?? tape.events.length - 1];
+    const t = event.time;
+    $("resultClock").textContent =
+      (index == null ? "终局 / END　" : "") + elapsed(t);
+    draw(map, chart, tape, readTrace(tape, t), false, event, t, true, true);
+  }
+  function summary() {
+    lastPreview = null;
+    stamps.replaceChildren();
+    $("resultReel").hidden = $("resultMap").hidden = !tape;
+    if (!tape) return;
+    $("resultArea").textContent = tape.map;
+    for (const index of featuredMoments(tape.events)) {
+      const row = eventRow(tape.events[index]);
+      row.onclick = () => show(row, index);
+      row.onfocus = row.onmousemove = () => preview(index);
+      row.onblur = row.onmouseleave = () => preview();
+      stamps.append(row);
+    }
+    preview();
+  }
   $("traceClose").onclick = $("traceBack").onclick = close;
   seek.oninput = () => choose(Number(seek.value));
   focus.onclick = () => {
@@ -358,6 +445,8 @@ export function createDebrief() {
       chart = survey;
       open.hidden = !record;
       list.replaceChildren();
+      returnTo = open;
+      summary();
     },
     key(e) {
       if (e.code === "Escape" || e.code === "KeyP") close();

@@ -1,12 +1,12 @@
 # 群岛前线 · Archipelago Frontline
 
-**v0.6.1 · 逆潮行动 / Countercurrent** · [伞降试玩 / Play now](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261216-r8&map=floodgate&operation=escort&insertion=air) · [下载 / Download](https://github.com/Garry-Tang-274/battlefield-web-fps-prototype/releases/tag/v0.6.1) · [操作 / Controls](#操作--controls) · [实测 / Playtest](docs/PLAYTEST.md) · [更新 / Changelog](CHANGELOG.md)
+**v0.7.0 · 余烬海岸 / Ember Coast** · [伞降试玩 / Play now](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261220-r1&sortie=ember) · [下载 / Download](https://github.com/Garry-Tang-274/battlefield-web-fps-prototype/releases/tag/v0.7.0) · [操作 / Controls](#操作--controls) · [实测 / Playtest](docs/PLAYTEST.md) · [更新 / Changelog](CHANGELOG.md)
 
-从 42 米高处和两名队友一起滑向潮门电站。三座岛各有一台移动航标：跟随小队把它送到终点，或转向侧翼，抢先接通供能站。
+暮色下，从 42 米高空跟两名队友滑向潮门电站。你可以投烟接近东路终端，按住 **E** 入侵，也可以留在外围，守住队友刚接通的线路。坚持 **18 秒**，附近的楼宇就会逐片熄灯。
 
-Glide into Floodgate with two squadmates from 42 metres up. Three islands, three moving drones. Stay with the squad to bring a drone home, or peel off and power up the lane at a side relay.
+Glide into Floodgate at dusk with two squadmates from 42 m up. Throw smoke and hold **E** at the east terminal, or watch the approach while a teammate hacks it. Hold out for **18 seconds** and nearby buildings go dark, block by block.
 
-![穿过运输机的航线，三人伞降潮门电站 / A three-person drop above Floodgate](assets/screenshots/airborne.jpg)
+![暮海下的潮门电站，腕表显示离地 41 米 / Dropping into Floodgate at dusk, 41 metres above the coast](assets/screenshots/ember-coast.jpg)
 
 **[出击手册 · 选一种开局 / Choose a start](https://garry-tang-274.github.io/battlefield-web-fps-prototype/sortie/)**
 
@@ -20,16 +20,28 @@ Browse seven starts with gameplay stills and the first controls to try. Pick one
 
 **Use desktop Chrome or Edge with hardware acceleration.** This is a single-player mouse-and-keyboard game. In 32v32, you and 31 AI allies face 32 AI opponents. The links below preselect a sortie without overwriting your saved defaults. Click **Air Drop** or **Deploy** to start, or try **Free Range → Full** for an untimed drive.
 
+| 推荐出击 / Featured sorties                                                                                                            | 第一件事 / First move                                                                                                       |
+| -------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| [余烬海岸 · 32 对 32 / Ember Coast](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261220-r1&sortie=ember)    | W 滑翔，S 减速。落地后按 Y 投烟，掩护终端。 / W to glide, S to brake. On landing, press Y to smoke the terminal.            |
+| [铁轨突围 · 32 对 32 / Steel Crossing](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261220-r1&sortie=steel) | 岩鲸用高爆弹打开缺口，按 N 切机枪，R 换穿甲弹。 / Open a gap with Orca’s HE, press N for the coax or R for AP.              |
+| [掠海双翼 · 16 对 16 / Crosswind](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261220-r1&sortie=wind)       | 按住空格升空，Z 换到赤鸢火控席，T 指定盘旋点。 / Hold Space to lift off, Z for Kite’s gunner seat, T to orbit a point.      |
+| [初次上岛 · 靶场演练 / First Landing](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261220-r1&sortie=first)  | 六项演练，从打靶到驾驶坦克；K 跳过当前项。 / Six drills from hitting a plate to fighting in a tank. Press K to skip a step. |
+
+<details>
+<summary>其他开局与往期实机 / More starts and earlier gameplay</summary>
+
 | 快速出击 / Quick start                                                                                                                                                       | 第一件事 / First move                                                                                                                            |
 | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [小队伞降 · 航标护送 / Air Drop · Escort](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261216-r8&map=floodgate&operation=escort&insertion=air)    | W 滑翔，A/D 侧移，S 减速，Shift 俯冲。留意预计落点。 / W glide, A/D bank, S brake, Shift dive. Watch the landing marker.                         |
-| [鱼鹰接驳 · 航标护送 / Osprey · Escort](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261216-r8&map=floodgate&operation=escort&assault=osprey)     | 按住空格升至 14 米以上，I 看后舱，出现 GO 时按 Z 空投队员。 / Hold Space to reach 14 m. Press I for the ramp view and Z on GO to drop the squad. |
-| [潮门电站 · 航标护送 / Floodgate · Escort](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261216-r8&map=floodgate&operation=escort)                 | 徒步长按 T 选「任务」，松开让队友支援航标。按 B 放支援站。 / On foot, hold T, choose Objective and release. B places your field kit.             |
-| [磐蟹机甲 · 航标护送 / Bastion · Escort](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261216-r8&map=floodgate&operation=escort&assault=bastion)   | WASD 平移，按住空格锚定，G 释放环震。 / Strafe with WASD, hold Space to brace, press G for Ringquake.                                            |
-| [旗鱼双体艇 · 黑匣回收 / Marlin · Salvage](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261216-r8&map=floodgate&operation=salvage&assault=marlin) | 在西航道按 W + Shift 起翼，登岸下车回收黑匣。 / Foil across the west channel with W + Shift. Go ashore and dismount to collect cases.            |
-| [赤鸢双座武直 · 前线推进 / Kite · Breakthrough](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261216-r8&assault=kite)                              | 按住空格升空，Z 与 AI 换座，V 切换视角。 / Hold Space to climb, Z to swap seats with AI, V to switch views.                                      |
+| [小队伞降 · 航标护送 / Air Drop · Escort](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261220-r1&map=floodgate&operation=escort&insertion=air)    | W 滑翔，A/D 侧移，S 减速，Shift 俯冲。留意预计落点。 / W glide, A/D bank, S brake, Shift dive. Watch the landing marker.                         |
+| [鱼鹰接驳 · 航标护送 / Osprey · Escort](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261220-r1&map=floodgate&operation=escort&assault=osprey)     | 按住空格升至 14 米以上，I 看后舱，出现 GO 时按 Z 空投队员。 / Hold Space to reach 14 m. Press I for the ramp view and Z on GO to drop the squad. |
+| [潮门电站 · 航标护送 / Floodgate · Escort](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261220-r1&map=floodgate&operation=escort)                 | 徒步长按 T 选「任务」，松开让队友支援航标。按 B 放支援站。 / On foot, hold T, choose Objective and release. B places your field kit.             |
+| [磐蟹机甲 · 航标护送 / Bastion · Escort](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261220-r1&map=floodgate&operation=escort&assault=bastion)   | WASD 平移，按住空格锚定，G 释放环震。 / Strafe with WASD, hold Space to brace, press G for Ringquake.                                            |
+| [旗鱼双体艇 · 黑匣回收 / Marlin · Salvage](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261220-r1&map=floodgate&operation=salvage&assault=marlin) | 在西航道按 W + Shift 起翼，登岸下车回收黑匣。 / Foil across the west channel with W + Shift. Go ashore and dismount to collect cases.            |
+| [赤鸢双座武直 · 前线推进 / Kite · Breakthrough](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261220-r1&assault=kite)                              | 按住空格升空，Z 与 AI 换座，V 切换视角。 / Hold Space to climb, Z to swap seats with AI, V to switch views.                                      |
 
-[岩鲸坦克 / Orca](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261216-r8&assault=orca) · [游隼战机 / Peregrine](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261216-r8&assault=peregrine) · [v0.5.0 一分钟宣传片 / Previous trailer](https://github.com/Garry-Tang-274/battlefield-web-fps-prototype/releases/download/v0.5.0/Archipelago-Frontline-Breaking-Tide-Trailer.mp4) · [v0.5.0 实机 / Gameplay](https://github.com/Garry-Tang-274/battlefield-web-fps-prototype/releases/download/v0.5.0/Archipelago-Frontline-v0.5.0.mp4)
+[岩鲸坦克 / Orca](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261220-r1&assault=orca) · [游隼战机 / Peregrine](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261220-r1&assault=peregrine) · [v0.5.0 一分钟宣传片 / Previous trailer](https://github.com/Garry-Tang-274/battlefield-web-fps-prototype/releases/download/v0.5.0/Archipelago-Frontline-Breaking-Tide-Trailer.mp4) · [v0.5.0 实机 / Gameplay](https://github.com/Garry-Tang-274/battlefield-web-fps-prototype/releases/download/v0.5.0/Archipelago-Frontline-v0.5.0.mp4)
+
+</details>
 
 ### 本地运行 / Run locally
 
@@ -57,34 +69,41 @@ The launcher opens the local URL automatically. Do not open `index.html` through
 
 **Breakwater** centres on the relay and hangar. **Railhead** has three tracks flanked by tank cars, platforms and a transfer shed. At **Floodgate**, press **E** at either control box to move a side gate. Occupied gates refuse to close and reopen if obstructed on the way down. All three full maps span three islands, two channels and six bridges. Dimensions include water. The two full sizes share a footprint; 32v32 doubles the roster.
 
-## 三路推进 / Three-lane Breakthrough
+## 三路推进与断电 / Breakthrough and Blackout
 
-全域推进依次开放 **A/B/C → D/E/F → G/H/I**。攻方同时控制任意两点满 **12 秒** 即可突破；不足两点，计时归零。前两次突破各增加 90 秒。新防线开放后，存活的步兵和载具从当前位置继续推进。
+**断电奇袭**靠操作终端推进。攻方徒步按住 **E 2 秒**，随后守住终端 **18 秒**；守军能在断电前按住 **E 3 秒**排除入侵。松手、受伤或换人都会打断操作。已切断的终端不会复原。全域每线切断三处中的任意两处，近距按 A → B → C 逐一切断。倒计时结束时，只有正在入侵的终端足以突破当前防线，才有最后一次加时。
+
+In **Blackout**, go on foot and hold **E for 2 s** to start a hack. Guard it for **18 s**. Defenders need **3 s** on E before power fails. Letting go, getting hit or changing operators resets the interaction. Cut terminals stay dark. Disable two out of three per full line, or A → B → C on close maps. Overtime only applies if the active hacks can break the line.
+
+**前线推进**看据点控制权。全域推进依次开放 **A/B/C → D/E/F → G/H/I**。攻方同时控制任意两点满 **12 秒** 即可突破；不足两点，计时归零。前两次突破各增加 90 秒。新防线开放后，存活的步兵和载具从当前位置继续推进。
 
 Full Breakthrough opens **A/B/C → D/E/F → G/H/I** in sequence. Attackers must hold any two flags for **12 consecutive seconds**. Dropping below two resets the timer. The first two advances add 90 seconds each. Surviving squads and vehicles continue from their current positions.
 
-在全域推进、争夺和护送中，按 **M** 查看全图与各路人数。地图展开时按 **1 / 2 / 3**，调一支小队支援西路、中路或东路。每次调动后需等 32 秒。收起地图后，数字键恢复切换装备。
+在全域推进、断电、争夺和护送中，按 **M** 查看全图与各路人数。地图展开时按 **1 / 2 / 3**，调一支小队支援西路、中路或东路。每次调动后需等 32 秒。收起地图后，数字键恢复切换装备。
 
-In full Breakthrough, Conquest and Escort, press **M** to check each lane. With the map open, press **1 / 2 / 3** to send a squad west, centre or east. Orders have a 32-second cooldown. Close the map to use the number keys for gear again.
+In full Breakthrough, Blackout, Conquest and Escort, press **M** to check each lane. With the map open, press **1 / 2 / 3** to send a squad west, centre or east. Orders have a 32-second cooldown. Close the map to use the number keys for gear again.
 
 **私人导航和小队指令相互独立。** 在地图上用鼠标或方向键移动光标，左键或回车标记，右键、Delete 或退格清除。可选一处空地、据点、供能站或移动航标。步兵路线会绕过障碍；徒步时按 **T** 才会让小队前往光标处。
 
 **Your route is separate from squad orders.** Move the map cursor with the mouse or arrows. Click or press Enter to pin open ground, a flag, relay or moving drone. Right-click, Delete or Backspace clears the pin. Foot routes avoid obstacles. On foot, press **T** to send your squad to the cursor.
 
-![赤鸢火控席调动西路增援 / Reinforcing the west from the Kite gunner seat](assets/screenshots/breakthrough.jpg)
+**需要开路时**，按 **M** 选位置，再按 **4** 请求补给、**5** 铺设烟幕或 **6** 呼叫破障机。按 **R** 旋转烟幕或破障航线，左键或回车确认。破障机 6 秒后掠过，炸开路障并短暂压制露天敌军，不直接扣血。趁这个空档带队通过。
 
-## 八种玩法 / Eight modes
+**To open a route**, press **M**, pick a spot and choose **4** for supply, **5** for smoke or **6** for a breach run. Press **R** to rotate a screen or pass. Click or press Enter to confirm. The aircraft arrives in 6 s, breaking barricades and suppressing exposed enemies without dealing direct damage. Move your squad through the gap.
+
+## 九种玩法 / Nine modes
 
 | 玩法 / Mode             | 目标 / Objective                                                                                                                                                       |
 | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 据点争夺 / Conquest     | 控制更多据点消耗对方增援。大图看圈内人数差，小图双方在场则冻结 / Hold more flags to drain tickets. Numbers decide full-map contests; close-map contests freeze.        |
+| 断电奇袭 / Blackout     | 侵入并保护终端。全域三线，每线切断两处；近距依次切断 A、B、C / Hack and defend. Cut two terminals per full line or A → B → C on close maps.                            |
 | 前线推进 / Breakthrough | 自选攻守。全域每线三取二；6 对 6 按 A → B → C 推进 / Attack or defend. Hold two of three on each full line; take A → B → C in 6v6.                                     |
 | 航标护送 / Escort       | 靠人数优势推进，平手悬停。近距送达一台，全域三台先送达两台 / Outnumber rivals at the drone. Ties stall it. Deliver one on close maps or two of three on full maps.     |
 | 黑匣回收 / Salvage      | 最多携带四件，在蓝色回收站内停留 1.25 秒入库。目标为 18、48、84 件 / Carry up to four cases. Hold a blue bank for 1.25 s. The three scales require 18, 48 or 84 cases. |
 | 信标夺运 / Signal Run   | 徒步拿取信标，在己方接收区停留 1.5 秒，先送达 3 次获胜 / Carry the beacon home on foot and stay for 1.5 s. First to three wins.                                        |
 | 团队交锋 / Skirmish     | 团队目标随人数增至 36、88、144 / Reach 36, 88 or 144 eliminations depending on team size.                                                                              |
 | 限时挑战 / Time Trial   | 60 秒移动靶，连中加分 / Hit moving targets for 60 seconds. Chain hits for a bonus.                                                                                     |
-| 自由靶场 / Free Range   | 自选近距或全域，不限时 / Explore either extent without a timer.                                                                                                        |
+| 自由靶场 / Free Range   | 自由探索或开启演练，近距三项、全域六项 / Roam freely or follow three drills on close maps and six on full maps.                                                        |
 
 全域护送中，独占光圈 3 秒就会加速。每路还有一座**供能站**：独占中立站 2.5 秒，接下来 30 秒本路推进加快，对方反推减慢。没有人护送，航标仍会悬停。双方各送达一台后，最后一台先累计推进 100 米或直接送达就赢。
 
@@ -96,11 +115,19 @@ In Salvage, carrying another case raises the stakes: you can’t board while car
 
 ## 十三款载具 / Thirteen vehicles
 
-全域推进、争夺、交锋、护送和回收有 **13 辆玩家载具 + 4 辆 AI 接驳车 + 双方各一辆 AI 坦克、一架 AI 武直**。乘客来自现有队伍。小图只有三个车位，可从整备间调入其他车型，游隼除外。
+全域推进、断电、争夺、交锋、护送和回收有 **13 辆玩家载具 + 4 辆 AI 接驳车 + 双方各一辆 AI 坦克、一架 AI 武直**。乘客来自现有队伍。小图只有三个车位，可从整备间调入其他车型，游隼除外。
 
-Full Breakthrough, Conquest, Skirmish, Escort and Salvage field **13 player vehicles, 4 AI shuttles and an AI tank and gunship per side**. Passengers come from the existing roster. Compact maps swap the selected vehicle into one of three bays. The jet needs a full map.
+Full Breakthrough, Blackout, Conquest, Skirmish, Escort and Salvage field **13 player vehicles, 4 AI shuttles and an AI tank and gunship per side**. Passengers come from the existing roster. Compact maps swap the selected vehicle into one of three bays. The jet needs a full map.
 
-![磐蟹机甲支援潮门电站中路 / Bastion joins the middle lane at Floodgate](assets/screenshots/bastion.jpg)
+![岩鲸驶出岬角货场的机库区 / Orca rolling out at Railhead](assets/screenshots/steel-run.jpg)
+
+**火控。** 瞄准时用滚轮或 **+ / −** 切换 2×、4×，看测距和横向提前量。岩鲸和野牛用 **R** 在高爆弹和穿甲弹之间切换，打履带车时车尾比正面脆弱。两车及赤鸢、磐蟹按 **N** 切并列机枪；机枪会过热，切枪不会跳过主炮装填。
+
+**Fire control.** Zoom between 2× and 4× with the wheel or **+ / −** while aiming. Read range and lead marks. On Orca and Bison, **R** switches between high-explosive and armor-piercing shells. Tracked hulls take more damage from the rear. On both vehicles, Kite and Bastion, **N** switches to the coax. It can overheat, and switching never skips a main-gun reload.
+
+**反制。** 岩鲸、野牛、磐蟹和旗鱼按 **Y** 放烟。警报响起时烟幕会朝威胁方向展开，遮挡双方视线，但挡不住炮弹。飞行器离地达到 4 米后，按 **Y** 放干扰弹，打断裂甲锁定 2.4 秒，冷却 23 秒。
+
+**Countermeasures.** Press **Y** in Orca, Bison, Bastion or Marlin for smoke. During an alarm the launchers face the threat. Smoke blinds both sides but stops no rounds. In aircraft at 4 m or higher, **Y** fires flares that deny Rift locks for 2.4 s, with a 23 s cooldown.
 
 ![旗鱼在西侧航道起翼 / Marlin foiling across the west channel](assets/screenshots/marlin.jpg)
 
@@ -145,17 +172,21 @@ Park with an empty bay and press **Z** to call available riders within 64 m. Tap
 
 Kite’s AI gunner looks and fires independently. Confirmed crew hits appear above the minimap. Hold **Tab** or check the debrief for vehicles destroyed, mounted hits, Rift hits and crew hits. The gunner’s hits do not inflate your accuracy.
 
-![赤鸢双座武直飞越潮线港 / A tandem Kite over Breakwater](assets/screenshots/kite.jpg)
+![日落时在潮线港掩护航标的赤鸢 / Kite covering a drone over Breakwater at sunset](assets/screenshots/crosswind.jpg)
 
 ## 步兵与小队 / Infantry and squad
 
-**伞降 / Air Drop**　全域分路战选徒步和路线，打开「伞降」从 42 米高处滑翔。开局最多两名队员同行，阵亡后在部署地图选路线伞降只部署自己。用鼠标转向，腕表显示离地高度，预计落点会随操控和风向变化。全域自由靶场也可练习。
+**伞降 / Air Drop**　全域分路战选徒步和路线，打开「伞降」从 42 米高处滑翔。开局最多两名队员同行，阵亡后在部署地图选路线伞降只部署自己。用鼠标转向，腕表显示离地高度，预计落点会随操控和风向变化。离地 8 米以上可按住空格收翼速降，警告亮起立即松手，重着陆会受伤。全域自由靶场也可练习。
 
-Select a lane on foot and toggle **Air Drop** for a 42 m glide. Up to two squadmates join the first drop. Lane redeployments are solo. Steer with the mouse, read height on your watch and watch the landing marker respond to your controls and the wind. Practise in Full Free Range.
+Select a lane on foot and toggle **Air Drop** for a 42 m glide. Up to two squadmates join the first drop. Lane redeployments are solo. Steer with the mouse, read height on your watch and watch the landing marker respond to your controls and the wind. Above 8 m, hold Space for a fast descent. Release at the warning to avoid a hard landing. Practise in Full Free Range.
 
-**6 号位 · 裂甲 / Rift**：普通枪击不会削减岩鲸、野牛、赤鸢、游隼、磐蟹和旗鱼的耐久。徒步按 **6** 切换；只对有效敌方载具消耗充能。它是独立的反装甲装备，不替换首发武器，限时挑战保留五个原有装备位。
+**枪械。** 部署时可给五把枪分别选标准、轻捷、稳固或潜行改装。AR-4 和 VX-9 按 **N** 切自动、三连发、半自动；S-82 用 **N** 切 4× / 7×。依托矮墙或探身开镜能减轻后坐。留一发再换匣比打空更快；M12 逐发装填，有弹时可打断开火。团队战和自由靶场有弹速与下坠，限时挑战固定标准配置、即时判靶。
 
-Small arms cannot wear down Orca, Bison, Kite, Peregrine, Bastion or Marlin. Press **6** on foot for Rift. It spends ammo only on valid hostile vehicles. This is a separate slot, not a starting weapon. Time Trial keeps its original five slots.
+**Weapons.** Save Standard, Rush, Anchor or Hush per gun. Press **N** on the AR-4 or VX-9 for auto, burst or semi; on the S-82 it swaps 4× / 7×. Brace against a ledge or corner to reduce kick. Reload before empty for a faster change. Interrupt an M12 reload to fire a loaded shell. Team modes and Free Range use flight time and drop. Time Trial keeps Standard and instant hits.
+
+**6 号位 · 裂甲 / Rift**：普通枪击不会削减岩鲸、野牛、赤鸢、游隼、磐蟹和旗鱼的耐久。徒步按 **6** 切换；准星变橙后再开火，绕至履带车侧后方能打出更高伤害。它是独立的反装甲装备，不替换首发武器，限时挑战保留五个原有装备位。
+
+Small arms cannot wear down Orca, Bison, Kite, Peregrine, Bastion or Marlin. Press **6** on foot for Rift. Fire on an orange lock. A flank or rear hit on tracked armor beats a frontal one. This is a separate slot, not a starting weapon. Time Trial keeps its original five slots.
 
 **指令轮盘 / Squad wheel**　徒步轻按 **T** 集结；长按 **T** 后用鼠标、滚轮或方向键选择，松开下令。上方集结，右侧支援任务，向下随行 60 秒，向左驻守 45 秒。交锋模式的右侧为自由行动。**X** 撤令。
 
@@ -163,38 +194,48 @@ Tap **T** on foot to rally. Hold **T**, select with mouse, wheel or arrows and r
 
 ![小队指令轮盘：随行 / Squad wheel: Follow](assets/screenshots/orders.jpg)
 
-**战地支援 / Field kit**　徒步按 **B** 布设医疗站加快救援、维修站修复友车并补给，或侦察台标记可见敌人。阵亡后可换型，冷却不重置。全域战可在重部署地图选路、选车或加入脱离战斗的队友。若队友已将你救起，按 **E** 原地起身，保留原库存。
+**过街与救援。** 轻按中键或 **J** 标记敌人最后出现的位置，长按约 0.4 秒让最多两名队员交替掩护这个位置。按 **X** 停火，原有的 T 指令保留。正对倒地队友按住 **E + S** 拖回掩体，松开 S、继续按 E 救起。
 
-Press **B** on foot for a medic station that speeds rescues, a repair and resupply station or a scanner for visible contacts. Changing kits after a down preserves the cooldown. On full maps, select a route or vehicle, or rejoin an available squadmate. Once revived, **E** gets you up with your existing inventory.
+**Crossing and rescue.** Tap middle mouse or **J** to mark a last known position. Hold for 0.4 s to have up to two squadmates cover the spot in turns. Press **X** to stop cover without losing your T order. Face a downed ally, hold **E + S** to drag them back, then release S and hold E to revive.
+
+**战地支援 / Field kit**　徒步按 **B** 布设医疗站加快救援、维修站修复友车并补给，或侦察台标记可见敌人。选择「前哨」可在目标区外布设重部署点，3 秒后上线，60 秒内自己和两名队员可各返回一次，敌军靠近会干扰。阵亡后可换型，冷却不重置。全域战可在重部署地图选路、选车或加入脱离战斗的队友。若队友已将你救起，按 **E** 原地起身，保留原库存。
+
+Press **B** on foot for a medic station that speeds rescues, a repair and resupply station or a scanner for visible contacts. Alternatively, place a Post outside the objective. It comes online after 3 s and lasts 60 s. You and two squadmates can each return once. Nearby enemies jam it. Changing kits after a down preserves the cooldown. On full maps, select a route or vehicle, or rejoin an available squadmate. Once revived, **E** gets you up with your existing inventory.
 
 ### 操作 / Controls
 
-| 动作 / Action                                                                    | 按键 / Key         |
-| -------------------------------------------------------------------------------- | ------------------ |
-| 移动、游泳 / Move, swim                                                          | W A S D            |
-| 冲刺 / Sprint                                                                    | Shift              |
-| 跳跃、前进翻越 / Jump, vault                                                     | Space              |
-| 按住蹲伏 / Hold crouch                                                           | C / Ctrl           |
-| 冲刺中滑铲 / Slide while sprinting                                               | Shift + C          |
-| 冲刺中飞扑，落地卧倒 / Sprint dive to prone                                      | Shift + W + Z      |
-| 部署支援站 / Deploy field kit                                                    | B                  |
-| 卧倒或起身 / Toggle prone                                                        | Z                  |
-| 探身 / Lean                                                                      | F + A / D          |
-| 静止专注 / Focus when stationary                                                 | Shift + RMB        |
-| 按住救援 / Hold to revive                                                        | E                  |
-| 集结队友、取消 / Rally (3 full, 2 close), dismiss                                | T · X              |
-| 射击 / Fire                                                                      | 鼠标左键 / LMB     |
-| 按住瞄准 / Hold ADS                                                              | 鼠标右键 / RMB     |
-| 换弹 / Reload                                                                    | R                  |
-| 切换武器 / Switch weapon                                                         | 1–6 / 滚轮 / Wheel |
-| 徒步按住检视，载具切换跟拍 / Inspect on foot (hold), toggle tracking in vehicles | I                  |
-| 隐藏或恢复界面 / Toggle HUD                                                      | H                  |
-| 投掷手雷 / Throw grenade                                                         | G                  |
-| 近战 / Melee                                                                     | V                  |
-| 载具、补给、侧闸 / Vehicle, supply, gate                                         | E                  |
-| 战术地图 / Tactical map                                                          | M                  |
-| 按住查看战况 / Hold scoreboard                                                   | Tab                |
-| 暂停 / Pause                                                                     | Esc / P            |
+| 动作 / Action                                                                    | 按键 / Key                       |
+| -------------------------------------------------------------------------------- | -------------------------------- |
+| 移动、游泳 / Move, swim                                                          | W A S D                          |
+| 冲刺 / Sprint                                                                    | Shift                            |
+| 跳跃、前进翻越 / Jump, vault                                                     | Space                            |
+| 按住蹲伏 / Hold crouch                                                           | C / Ctrl                         |
+| 冲刺中滑铲 / Slide while sprinting                                               | Shift + C                        |
+| 冲刺中飞扑，落地卧倒 / Sprint dive to prone                                      | Shift + W + Z                    |
+| 部署支援站 / Deploy field kit                                                    | B                                |
+| 卧倒或起身 / Toggle prone                                                        | Z                                |
+| 探身 / Lean                                                                      | F + A / D                        |
+| 静止专注 / Focus when stationary                                                 | Shift + RMB                      |
+| 标记、长按呼叫掩护 / Spot, hold for covering fire                                | 中键 / MMB · J                   |
+| 向后拖动伤员 / Drag an ally                                                      | E + S                            |
+| 按住救援 / Hold to revive                                                        | E                                |
+| 集结队友、取消 / Rally (3 full, 2 close), dismiss                                | T · X                            |
+| 射击 / Fire                                                                      | 鼠标左键 / LMB                   |
+| 按住瞄准 / Hold ADS                                                              | 鼠标右键 / RMB                   |
+| 返回上件装备 / Last weapon                                                       | &#96; · Q（锁定鼠标 / captured） |
+| 射击模式、狙击镜倍率 / Fire mode, scope zoom                                     | N                                |
+| 换弹 / Reload                                                                    | R                                |
+| 切换武器 / Switch weapon                                                         | 1–6 / 滚轮 / Wheel               |
+| 徒步按住检视，载具切换跟拍 / Inspect on foot (hold), toggle tracking in vehicles | I                                |
+| 隐藏或恢复界面 / Toggle HUD                                                      | H                                |
+| 手雷、烟幕，长按预览弹道 / Frag, smoke (hold for arc)                            | G · Y                            |
+| 取消投掷、击回附近手雷 / Cancel throw, return nearby frag                        | X · V                            |
+| 近战 / Melee                                                                     | V                                |
+| 载具、补给、侧闸 / Vehicle, supply, gate                                         | E                                |
+| 入侵或修复终端 / Hack or clear a terminal                                        | 按住 / Hold E                    |
+| 战术地图 / Tactical map                                                          | M                                |
+| 按住查看战况 / Hold scoreboard                                                   | Tab                              |
+| 暂停 / Pause                                                                     | Esc / P                          |
 
 ### 窗口操作 / Windowed controls
 
@@ -204,9 +245,11 @@ If an embedded browser cannot capture the pointer, the pause screen offers **win
 
 ## 击杀、战报与回放 / Feedback and replay
 
-同一目标的短时伤害会合计显示。相邻击杀间隔不超过 4 秒可累积连杀，右上角显示剩余时间。结算后点「战局回放」可跟随玩家或查看全图，点事件跳转，拖动时间线或按左右键跳 5 秒，最高 16 倍速。回放限六种团队玩法，开新局或回主菜单即清除。
+同一目标的短时伤害会合计显示。相邻击杀间隔不超过 4 秒可累积连杀，右上角显示剩余时间。结算后点「战局回放」可跟随玩家或查看全图，点事件跳转，拖动时间线或按左右键跳 5 秒，最高 16 倍速。回放限七种团队玩法，开新局或回主菜单即清除。
 
-Damage numbers combine successive hits on the same target. Chain eliminations within 4 s of each other; the upper-right bar shows the remaining window. After any of the six team modes, open **Tactical Replay** to follow the player or see the full map, jump to an event, scrub or skip 5 s with the arrow keys, at up to 16× speed. Starting another round or returning to the menu clears the replay.
+Damage numbers combine successive hits on the same target. Chain eliminations within 4 s of each other; the upper-right bar shows the remaining window. After any of the seven team modes, open **Tactical Replay** to follow the player or see the full map, jump to an event, scrub or skip 5 s with the arrow keys, at up to 16× speed. Starting another round or returning to the menu clears the replay.
+
+![在中继塔下用 AR-4 点射，左下角显示争夺人数 / AR-4 burst at the relay with local capture counts above the map](assets/screenshots/relay.jpg)
 
 ## 整备与设置 / Locker and settings
 
@@ -214,9 +257,13 @@ Damage numbers combine successive hits on the same target. Chain eliminations wi
 
 Unlock **Riptide** by escorting 20 m or banking 3 cases, **Dawn** by reviving an ally or earning 30 support points, **Ember** by chaining 3 eliminations or destroying 2 vehicles. Meet either goal in one team match. Preview any finish before earning it.
 
-整备间可旋转、缩放预览角色、六套装备和载具，分别保存涂装。原创配乐《北行》可在部署页试听。平常移动、交火、飞行和自由靶场只有环境声与音效；临近突破、推进受挫、决胜和结算时才会响起短乐句。音乐音量可单独设置。
+亲手断电或修复一次解锁「极光」，干扰载具部件两次或用裂甲命中四次解锁「碎浪」，两次侦察助攻或三次压制助攻解锁「夜巡」。暂停时可查看本局进度。
 
-Rotate and zoom the character, six pieces of gear and vehicles in the locker. Save a finish per item. Preview _Northbound_ on the deployment screen. Ordinary movement, contact, flight and Free Range use ambience and effects. Short cues mark breakthroughs, reversals, closing moments and results. Music has its own volume control.
+Earn **Aurora** by cutting power or clearing a hack, **Shatter** with two vehicle disruptions or four Rift hits, and **Nightjar** with two spotting assists or three suppression assists. Pause to check this round’s progress.
+
+整备间可旋转、缩放预览角色、六套装备和载具，分别保存涂装。25 句普通话通报由电台开关控制。原创配乐《北行》可在部署页试听。平常移动、交火、飞行和自由靶场只有环境声与音效；临近突破、推进受挫、决胜和结算时才会响起短乐句。音乐音量可单独设置。
+
+Rotate and zoom the character, six pieces of gear and vehicles in the locker. Save a finish per item. Toggle 25 Mandarin calls with the radio switch. Preview _Northbound_ on the deployment screen. Ordinary movement, contact, flight and Free Range use ambience and effects. Short cues mark breakthroughs, reversals, closing moments and results. Music has its own volume control.
 
 出击前选「动态」，雨带会从西边移来，路面变滑，海浪变大，远雷过后天空逐渐放晴。暂停时天气停在当前阶段。
 
@@ -248,9 +295,9 @@ npm run check
 python -m py_compile scripts/start_server.py
 ```
 
-测试覆盖地形通行、AI 接驳、驾驶、角色移动、对局规则和快速转向。资源检查包括 43 个 GLB、地图卡片和[配乐](tools/music/)。在地址后加 `?debug=1` 或从控制台读取 `window.frontline.snapshot()` 可查看本地诊断。
+测试覆盖地形通行、AI 接驳、驾驶、角色移动、对局规则和快速转向。资源检查包括 43 个 GLB、地图和出击卡片、[配乐](tools/music/)与[普通话电台](tools/radio/)。在地址后加 `?debug=1` 或从控制台读取 `window.frontline.snapshot()` 可查看本地诊断。
 
-Tests cover terrain, shuttles, vehicles, movement, rules and fast turns. Checks include 43 GLBs, map previews and the [score](tools/music/). Use `?debug=1` or `window.frontline.snapshot()` in the console for local diagnostics.
+Tests cover terrain, shuttles, vehicles, movement, rules and fast turns. Checks include 43 GLBs, map and sortie previews, the [score](tools/music/) and [radio](tools/radio/). Use `?debug=1` or `window.frontline.snapshot()` in the console for local diagnostics.
 
 ## 实现边界 / Implementation scope
 

@@ -1,8 +1,9 @@
-import { COLLECTION, STANDARD_COUNT } from "./finishes.js?rev=20261216-r8";
-import { MERITS, meritHint } from "./merits.js?rev=20261216-r8";
-import { fieldGear, loadout } from "./art.js?rev=20261216-r8";
-import { FLEET } from "./vehicles.js?rev=20261216-r8";
-import { GEAR, RIFT } from "./config.js?rev=20261216-r8";
+import { COLLECTION, STANDARD_COUNT } from "./finishes.js?rev=20261220-r1";
+import { MERITS, meritHint } from "./merits.js?rev=20261220-r1";
+import { fieldGear, loadout } from "./art.js?rev=20261220-r1";
+import { FLEET } from "./vehicles.js?rev=20261220-r1";
+import { GEAR, RIFT } from "./config.js?rev=20261220-r1";
+import { BUILDS, profile } from "./gunplay.js?rev=20261220-r1";
 
 const $ = (id) => document.getElementById(id);
 const caption = {
@@ -50,8 +51,8 @@ const icons = {
 };
 const hints = {
   bastion: [
-    "WASD 平移。按住空格锚定，减伤并强化主攻。G 环震。",
-    "Strafe · Hold Space for armor and twin pulses · G Ringquake.",
+    "WASD 平移，空格锚定强化火力。N 机枪，G 环震。",
+    "Space to brace · N coax · G Ringquake.",
   ],
   marlin: [
     "水陆两栖。水上 W + ⇧ 加速，主攻变双脉冲。G 合潮。",
@@ -66,12 +67,12 @@ const hints = {
     "Space to launch · W recharges faster · G hits up to 4 marks.",
   ],
   orca: [
-    "重甲免疫枪击。鼠标转动炮塔，左键范围重击，G 持续震荡。",
-    "Heavy armor · Free turret · LMB Thunder · G Meltdown.",
+    "R 换穿甲弹打装甲，高爆弹破掩体。N 机枪，G 持续震荡。",
+    "R AP / HE · N coax · G Meltdown · Y smoke.",
   ],
   kite: [
-    "空格升空。Z 换座：你开飞机时 AI 参战，接管火控后由 AI 驾驶。",
-    "Space to lift · Z swaps pilot and gunner with AI.",
+    "空格升空。Z 与 AI 交换驾驶和火控，N 切共享机枪。",
+    "Space to lift · Z swap with AI · N shared coax.",
   ],
   operator: [
     "更换作战服、背心和第一人称袖口。",
@@ -102,8 +103,8 @@ const hints = {
     "LMB double pulse · G arcs between nearby rivals.",
   ],
   bison: [
-    "左键范围重击，G 让地面连续震荡。停车可部署。",
-    "LMB heavy pulse · G ground wave · Park to deploy.",
+    "R 切换穿甲弹与高爆弹，N 机枪，G 裂地。停车可部署。",
+    "R AP / HE · N coax · G Quake · Park to deploy.",
   ],
   atlas: [
     "左键命中修复车体，G 冲击敌人并恢复周围友军。",
@@ -130,11 +131,18 @@ export function locker(ui, portrait, view, finishes, getWorld) {
     slot,
     invoker;
   const samples = view.models.map((model) => model.group.clone());
+  const bench = $("workbench");
+  const tabBuild = document.querySelector('[data-category="build"]');
   let preferred = "foot";
   try {
     const stored = JSON.parse(localStorage.getItem("frontline.garage.v1"));
     if (stored) {
       if (Object.hasOwn(FLEET, stored.ride)) preferred = stored.ride;
+      if (Array.isArray(stored.builds))
+        ui.builds = ui.builds.map((_, i) => {
+          const value = stored.builds[i];
+          return Number.isInteger(value) && BUILDS[value] ? value : 0;
+        });
       if (loadout.includes(stored.gear))
         ui.selectWeapon(loadout.indexOf(stored.gear));
     }
@@ -147,16 +155,76 @@ export function locker(ui, portrait, view, finishes, getWorld) {
     try {
       localStorage.setItem(
         "frontline.garage.v1",
-        JSON.stringify({ ride: preferred, gear: loadout[ui.weapon] }),
+        JSON.stringify({
+          ride: preferred,
+          gear: loadout[ui.weapon],
+          builds: ui.builds,
+        }),
       );
       return true;
     } catch {
       return false;
     }
   };
-  ui.onWeaponChanged = save;
+  const tuneName = () => {
+    const choice = ui.mode === "challenge" ? 0 : ui.builds[ui.weapon];
+    $("tuneButton").textContent = choice
+      ? BUILDS[choice].name + " ↗"
+      : "改装 / TUNE ↗";
+  };
+  ui.onWeaponChanged = () => {
+    tuneName();
+    save();
+  };
+  function configure() {
+    const fits = ui.mode === "challenge" ? [] : ui.builds;
+    portrait.configure(fits);
+    view.setBuilds(fits);
+    tuneName();
+  }
+  function paintBench() {
+    const i = ui.weapon,
+      id = ui.builds[i];
+    const w = profile(i, id),
+      base = profile(i);
+    for (const b of $("setups").children)
+      active(b, Number(b.dataset.buildId) === id);
+    const stat = (label, unit, value, normal, lower = true) => {
+      const delta = Math.round((100 * value) / normal) - 100;
+      return `<div><dt>${label}</dt><dd>${Math.round(value)} <small>${unit}</small><em class="${!delta ? "" : delta < 0 === lower ? "gain" : "cost"}">${!delta ? "—" : (delta > 0 ? "+" : "") + delta + "%"}</em></dd></div>`;
+    };
+    $("tuneStats").innerHTML = [
+      stat("举镜 / AIM", "ms", w.raise * 1000, base.raise * 1000),
+      stat("切入 / DRAW", "ms", w.draw * 1000, base.draw * 1000),
+      stat("后坐 / KICK", "%", (100 * w.recoil) / base.recoil, 100),
+      stat("腰射散布 / HIP", "%", (100 * w.spread) / base.spread, 100),
+      stat("瞄准散布 / ADS", "%", (100 * w.adsSpread) / base.adsSpread, 100),
+      stat("移速 / MOVE", "%", (100 * w.mobility) / base.mobility, 100, false),
+    ].join("");
+    const [zh, en] = BUILDS[id].hint.split(" / ");
+    const detail = document.createElement("span");
+    detail.textContent = en;
+    $("tuneHint").replaceChildren(zh, detail);
+  }
+  $("setups").innerHTML = buttons(BUILDS, ({ name, color }, i) => {
+    const [zh, en] = name.split(" / ");
+    return `<button type="button" data-build-id="${i}" style="--chip:#${color.toString(16)}">${zh}<small>${en}</small></button>`;
+  });
+  for (const b of $("setups").children)
+    b.onclick = () => {
+      ui.builds[ui.weapon] = Number(b.dataset.buildId);
+      paintBench();
+      configure();
+      $("kitStatus").textContent = save()
+        ? "已保存 / SAVED"
+        : "仅本次 / SESSION ONLY";
+      sound();
+    };
   ui.refreshRide = () => {
     const trial = ui.mode === "challenge";
+    $("tuneButton").hidden = trial;
+    $("tuneButton").disabled = tabBuild.disabled = trial;
+    configure();
     const compact = ui.fieldSize === 6;
     const ride = ui.assaultRide ?? preferred;
     ui.startVehicle =
@@ -300,14 +368,18 @@ export function locker(ui, portrait, view, finishes, getWorld) {
   function choose(tab, item = ui.weapon) {
     clearPreview();
     category = tab;
-    const gear = category === "equipment",
+    const tuning = category === "build";
+    const gear = category === "equipment" || tuning,
       ride = category === "vehicle",
       car = ui.startVehicle;
     for (const b of document.querySelectorAll("[data-category]"))
       active(b, b.dataset.category === tab);
     for (const b of document.querySelectorAll("[data-gear]")) {
       const index = Number(b.dataset.gear);
-      b.classList.toggle("hidden", index === RIFT && ui.mode === "challenge");
+      b.classList.toggle(
+        "hidden",
+        index === RIFT && (ui.mode === "challenge" || tuning),
+      );
       const on = index === item;
       b.classList.toggle("active", on);
       active(b, on);
@@ -317,6 +389,8 @@ export function locker(ui, portrait, view, finishes, getWorld) {
     $("kitWeapons").classList.toggle("hidden", !gear);
     $("kitVehicles").classList.toggle("hidden", !ride);
     $("lockerPanel").classList.toggle("garage", ride);
+    $("lockerPanel").classList.toggle("tuning", tuning);
+    bench.hidden = !tuning;
     $("kitStatus").textContent = "";
     const w = GEAR[item];
     const [name, code] = gear
@@ -332,8 +406,12 @@ export function locker(ui, portrait, view, finishes, getWorld) {
     $("kitName").textContent = name;
     $("kitCall").textContent = code;
     const vehicleHint = car === "marlin" && ui.fieldSize === 6 ? "shore" : car;
-    const [zh, en] =
-      hints[ride ? vehicleHint : gear && item === RIFT ? "rift" : tab];
+    const [zh, en] = tuning
+      ? [
+          "每件装备独立保存。百分比以标准配置为基准。",
+          "Saved per weapon. Compared with Standard.",
+        ]
+      : hints[ride ? vehicleHint : gear && item === RIFT ? "rift" : tab];
     const sub = document.createElement("span");
     sub.textContent = en;
     $("kitHelp").replaceChildren(zh, sub);
@@ -346,11 +424,18 @@ export function locker(ui, portrait, view, finishes, getWorld) {
         ? samples[item]
         : null;
     portrait.display(slot, source, drive);
+    if (gear) configure();
+    if (tuning) paintBench();
     equipped();
     sound();
   }
   function open(tab) {
-    invoker = tab === "vehicle" ? "rideButton" : "skinButton";
+    invoker =
+      tab === "vehicle"
+        ? "rideButton"
+        : tab === "build"
+          ? "tuneButton"
+          : "skinButton";
     $("menu").classList.add("outfitting");
     $("missionPanel").classList.add("hidden");
     $("lockerPanel").classList.remove("hidden");
@@ -375,7 +460,7 @@ export function locker(ui, portrait, view, finishes, getWorld) {
     b.onclick = () => {
       const item = Number(b.dataset.gear);
       if (item !== RIFT) ui.selectWeapon(item);
-      choose("equipment", item);
+      choose(category === "build" ? "build" : "equipment", item);
     };
   for (const b of document.querySelectorAll("[data-ride]"))
     b.onclick = () => {
@@ -390,6 +475,7 @@ export function locker(ui, portrait, view, finishes, getWorld) {
     };
   $("matchKit").onclick = () => paint("all", finishes.picks[slot]);
   $("skinButton").onclick = () => open("operator");
+  $("tuneButton").onclick = () => open("build");
   $("rideButton").onclick = () => open("vehicle");
   $("kitDone").onclick = $("kitBack").onclick = close;
   return {

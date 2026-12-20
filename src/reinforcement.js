@@ -1,6 +1,7 @@
-import { circleFree, distance, surfaceHeight } from "./core.js?rev=20261216-r8";
-import { carries, isRange } from "./modes.js?rev=20261216-r8";
-import { flooded } from "./theatre.js?rev=20261216-r8";
+import { circleFree, distance, surfaceHeight } from "./core.js?rev=20261220-r1";
+import { carries, isRange } from "./modes.js?rev=20261220-r1";
+import { flooded } from "./theatre.js?rev=20261220-r1";
+import { insideObjective, unsafe } from "./forward-post.js?rev=20261220-r1";
 
 // A rejoin is a new infantry life, never a move command. Probe the short
 // walk out from a squadmate so a nearby wall cannot put the two apart.
@@ -12,8 +13,10 @@ function nearby(g, mate) {
       dz = 4 * Math.cos(a);
     const x = mate.x + dx,
       z = mate.z + dz;
-    if (Math.max(Math.abs(x), Math.abs(z)) > 296) continue;
+    if (Math.max(Math.abs(x), Math.abs(z)) > (g.teamSize > 6 ? 296 : 76))
+      continue;
     const at = { x, z, yaw: mate.yaw };
+    if (!g.player.dead && distance(g.player, at) < 2.6) continue;
     if (g.bots.some((b) => b.alive && distance(b, at) < 2.6)) continue;
     if (
       g.world.fleet.some(
@@ -41,6 +44,36 @@ function nearby(g, mate) {
     if (pass) return at;
   }
   return null;
+}
+
+export function radioPost(g, member = null) {
+  const at = g.field.station;
+  if (
+    at?.id !== "post" ||
+    at.end <= g.time ||
+    isRange(g.mode) ||
+    (g.mode === "breakthrough" && g.stage !== at.stage)
+  )
+    return null;
+  if (member) {
+    if (
+      member.team !== 1 ||
+      member.id > 2 ||
+      member.alive ||
+      member.passenger ||
+      member.respawn > 0 ||
+      at.users & (1 << member.id) ||
+      !at.squad ||
+      (g.columns && member.lane !== at.lane)
+    )
+      return null;
+  } else if (!at.personal || !g.player.dead) return null;
+  if (at.nextLink > g.time)
+    return { status: Math.ceil(at.nextLink - g.time) + " s" };
+  if (insideObjective(g, at) || unsafe(g, at))
+    return { status: "受扰 / JAMMED" };
+  const spot = nearby(g, at);
+  return spot ? { status: "就绪 / RDY", spot } : { status: "受阻 / BLOCKED" };
 }
 
 // The interface periodically refreshes these candidates. The authoritative

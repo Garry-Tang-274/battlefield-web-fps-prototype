@@ -4,9 +4,9 @@ import {
   distance,
   circleFree,
   surfaceHeight,
-} from "./core.js?rev=20261216-r8";
-import { clearJet, stepJet } from "./jet-flight.js?rev=20261216-r8";
-import { WATER, flooded } from "./theatre.js?rev=20261216-r8";
+} from "./core.js?rev=20261220-r1";
+import { clearJet, stepJet } from "./jet-flight.js?rev=20261220-r1";
+import { WATER, flooded } from "./theatre.js?rev=20261220-r1";
 
 // Reject overhangs separately at skid, cabin and blade heights. A low wall
 // may sit under the tip of a rotor but must never cut through the cabin.
@@ -191,10 +191,11 @@ function returnOrders(j, large) {
 
 // The front seat delegates only flight. The pilot stays level without
 // a marker; with a marker, approach it and circle while facing inward.
-// Independent altitude bands separate the two squadrons and the player.
+// AI formations reserve their own altitude only for a crossing or a break.
 function crewOrders(j, focus, large) {
   const { chassis } = j;
-  const cruise = large ? (j.ai ? (j.team > 0 ? 46 : 60) : 53) : 31;
+  const cruise = large ? (j.ai ? (j.route?.level ?? 46) : 53) : 31;
+  const breaking = j.ai && j.route?.breaking;
   if (!focus) {
     j.holdHeight ??= j.y + Math.max(0, 6 - j.altitude);
     return {
@@ -219,11 +220,16 @@ function crewOrders(j, focus, large) {
   const error = range - radius;
   const angle = range > 1 ? Math.atan2(dx, dz) - j.yaw : 0;
   const delta = Math.atan2(Math.sin(angle), Math.cos(angle));
-  const clear = clamp((j.y - cruise + 7) / 5, 0, 1);
+  // Do not brake to a hover merely because the escape calls for a climb.
+  const clearance = j.ai ? Math.min(46, cruise) : cruise;
+  const clear = clamp((j.y - clearance + 7) / 5, 0, 1);
   const ready = clear * clamp(1.6 - Math.abs(delta) * 1.45, 0, 1);
   const drift =
     (j.ai && j.team < 0 ? -1 : 1) *
-    Math.min(large ? 8.4 : 5.3, radius * 0.23) *
+    Math.min(
+      large ? (breaking ? 15 : 8.4) : 5.3,
+      radius * (breaking ? 0.36 : 0.23),
+    ) *
     clamp(1.5 - error / 34, 0, 1) *
     ready;
   const rate = delta * 2.6 + drift / Math.max(10, range);
@@ -260,6 +266,18 @@ export function stepAir(j, keys, dt, wet, time, crowd = [], focus = null) {
   const climb = keys.has("Space"),
     descend =
       keys.has("KeyC") || keys.has("ControlLeft") || keys.has("ControlRight");
+  const manual = !auto && !j.ai && !landing;
+  // Descend over a clear pad to flare. Over water, a crowd or an obstacle
+  // preserve horizontal control so the pilot can fly clear at low level.
+  j.flare =
+    manual &&
+    descend &&
+    !climb &&
+    j.altitude > 0 &&
+    j.altitude < 8 &&
+    landable(j, crowd)
+      ? clamp((8 - j.altitude) / 6, 0, 1)
+      : 0;
   const turn = auto
     ? auto.turn
     : Number(keys.has("KeyA")) - Number(keys.has("KeyD"));
@@ -279,32 +297,57 @@ export function stepAir(j, keys, dt, wet, time, crowd = [], focus = null) {
   );
   j.steering = damp(j.steering, turn, 6, dt);
   j.rpm = Math.min(1, j.rpm + dt * (chassis.tilt ? 0.48 : 0.59));
-  j.throttle = damp(j.throttle, j.altitude > 0.48 ? throttle : 0, 5, dt);
+  j.throttle = damp(
+    j.throttle,
+    j.altitude > 0.48 ? throttle * (1 - j.flare) : 0,
+    5 + 6 * j.flare,
+    dt,
+  );
   const fast = chassis.tilt ? (chassis.sprint - chassis.top) * j.cruise : 0;
   const targetSpeed =
     j.throttle * (j.throttle > 0 ? chassis.top + fast : chassis.reverse);
-  j.speed = damp(j.speed, targetSpeed, landing || auto ? 4 : 2.27, dt);
+  j.speed = damp(
+    j.speed,
+    targetSpeed,
+    landing || auto ? 4 : 2.27 + 4 * j.flare,
+    dt,
+  );
   // Pause descent while converting back to hover or braking for touchdown.
-  const desired = landing
-    ? Math.abs(j.speed) < 3 && j.cruise < 0.2
-      ? -5.2
-      : 0
-    : auto
-      ? auto.climb
-      : climb
-        ? chassis.lift
-        : descend
-          ? -6
-          : 0;
+  let desired = 0;
+  if (landing) {
+    if (Math.abs(j.speed) < 3 && j.cruise < 0.2) desired = -5.2;
+  } else if (auto) desired = auto.climb;
+  else if (climb) desired = chassis.lift;
+  else if (descend)
+    desired = j.flare ? -Math.min(6, 0.95 + j.altitude * 1.35) : -6;
   j.vertical = damp(j.vertical, j.rpm < 0.64 ? 0 : desired, 4.5, dt);
   const crosswind = auto
     ? 0
     : wet * 0.54 * Math.sin(time * 0.71) * clamp(j.altitude * 0.15, 0, 1);
-  j.airDrift = damp(j.airDrift ?? 0, auto?.drift ?? 0, 3.2, dt);
-  if (crew)
-    j.speed = Math.min(j.speed, Math.sqrt(chassis.top ** 2 - j.airDrift ** 2));
   const old = j.yaw,
     yaw = old + j.steering * chassis.turn * (1 - 0.42 * j.cruise) * dt;
+  if (manual) {
+    // Heading changes sooner than the flight path. Rotate momentum into
+    // the new body frame; a tilted wing resists sideslip more than a rotor.
+    const s = Math.sin(yaw - old),
+      c = Math.cos(yaw - old);
+    const side = j.speed * s + j.airDrift * c;
+    j.speed = j.speed * c - j.airDrift * s;
+    j.airDrift = side * Math.exp(-dt * (4.1 + 3.2 * j.cruise + 3 * j.flare));
+    const ratio = Math.max(
+      1,
+      Math.hypot(j.speed, j.airDrift) / (chassis.sprint ?? chassis.top),
+    );
+    j.speed /= ratio;
+    j.airDrift /= ratio;
+  } else {
+    j.airDrift = damp(j.airDrift ?? 0, auto?.drift ?? 0, 3.2, dt);
+    if (crew)
+      j.speed = Math.min(
+        j.speed,
+        Math.sqrt(chassis.top ** 2 - j.airDrift ** 2),
+      );
+  }
   const x = j.escape
     ? j.x + clamp(j.escape.x - j.x, -4 * dt, 4 * dt)
     : clamp(
@@ -334,8 +377,27 @@ export function stepAir(j, keys, dt, wet, time, crowd = [], focus = null) {
     j.yaw = yaw;
   } else {
     if (clearAir(j, j.x, j.y, j.z, yaw)) j.yaw = yaw;
-    j.speed *= 0.19;
-    j.airDrift *= 0.19;
+    if (manual) {
+      // Test each escape path with the whole aircraft (tail, pods and
+      // blades). Keep the longer legal motion rather than gluing the
+      // aircraft to a wall on first contact.
+      const free = (a, b) =>
+        Math.max(WATER, surfaceHeight(a, b)) <= j.y + 0.001 &&
+        clearAir(j, a, j.y, b, j.yaw);
+      const alongX = x !== j.x && free(x, j.z);
+      const alongZ = z !== j.z && free(j.x, z);
+      const slideX =
+        alongX && (!alongZ || Math.abs(x - j.x) > Math.abs(z - j.z));
+      const dx = slideX ? (x - j.x) / dt - crosswind : 0,
+        dz = !slideX && alongZ ? (z - j.z) / dt : 0;
+      if (slideX) j.x = x;
+      else if (alongZ) j.z = z;
+      j.speed = -dx * Math.sin(j.yaw) - dz * Math.cos(j.yaw);
+      j.airDrift = dx * Math.cos(j.yaw) - dz * Math.sin(j.yaw);
+    } else {
+      j.speed *= 0.19;
+      j.airDrift *= 0.19;
+    }
     j.escape = null;
     j.blocked = true;
   }
@@ -358,6 +420,10 @@ export function stepAir(j, keys, dt, wet, time, crowd = [], focus = null) {
   j.y = next;
   j.altitude = next - floor;
   if (j.altitude <= 0.001) {
+    if (!auto && !j.ai) {
+      j.y = floor;
+      j.altitude = j.speed = j.airDrift = j.throttle = j.flare = 0;
+    }
     if (auto && j.returning) {
       j.yaw = j.base?.yaw ?? 0;
       j.steering = 0;
@@ -368,20 +434,26 @@ export function stepAir(j, keys, dt, wet, time, crowd = [], focus = null) {
     j.returning = false;
   }
   if (j.y >= ceiling) j.vertical = 0;
+  const bank = manual
+    ? j.steering *
+        (0.036 +
+          0.142 * clamp(j.speed / chassis.top, -1, 1) +
+          0.21 * j.cruise) +
+      0.009 * j.airDrift
+    : j.steering * (0.19 + 0.23 * j.cruise) - j.airDrift * 0.009;
+  const nose = manual
+    ? (clamp(((j.speed - targetSpeed) / chassis.top) * 0.38, -0.105, 0.205) -
+        j.throttle * (0.138 - 0.111 * j.cruise) +
+        0.005 * j.vertical) *
+      clamp(j.altitude * 0.65, 0, 1)
+    : -j.throttle * (0.185 - 0.158 * j.cruise) + (0.041 * j.vertical) / 8;
   j.roll = damp(
     j.roll,
-    j.steering * (0.19 + 0.23 * j.cruise) * clamp(j.altitude, 0, 1) +
-      crosswind * 0.041 -
-      j.airDrift * 0.009,
+    bank * clamp(j.altitude, 0, 1) + crosswind * 0.041,
     4,
     dt,
   );
-  j.pitch = damp(
-    j.pitch,
-    -j.throttle * (0.185 - 0.158 * j.cruise) + (0.041 * j.vertical) / 8,
-    4,
-    dt,
-  );
+  j.pitch = damp(j.pitch, nose, 4, dt);
   j.bump = j.altitude > 0.1 ? 0.023 * Math.sin(time * 2.13) : 0;
   j.warning = j.blocked ? 0.78 : Math.max(0, j.warning - dt);
   j.blocked = j.warning > 0;

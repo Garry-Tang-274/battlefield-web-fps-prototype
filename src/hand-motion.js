@@ -1,14 +1,137 @@
 // The foreground rig is a child of the camera carrier. An unoccupied hand can
 // move in camera space while the carried item settles independently. No pose
 // writes to the action timers, simulation, view direction or collision tests.
-import { canvasMap, srgb } from "./art.js?rev=20261216-r8";
-import { clamp, damp } from "./core.js?rev=20261216-r8";
-import { DIVE_SECONDS } from "./movement.js?rev=20261216-r8";
-import { AID_SECONDS } from "./rescue.js?rev=20261216-r8";
+import { canvasMap, srgb } from "./art.js?rev=20261220-r1";
+import { clamp, damp } from "./core.js?rev=20261220-r1";
+import { DIVE_SECONDS } from "./movement.js?rev=20261220-r1";
+import { AID_SECONDS } from "./rescue.js?rev=20261220-r1";
 
 const T = window.THREE;
 const smooth = T.MathUtils.smoothstep;
 const tau = Math.PI * 2;
+
+function handMorph(mesh, geometry, positions, normals) {
+  geometry.morphTargetsRelative = true;
+  geometry.morphAttributes.position = positions;
+  geometry.morphAttributes.normal = normals;
+  mesh.geometry = geometry;
+  const source = mesh.material;
+  mesh.material = source.clone();
+  mesh.material.onBeforeCompile = source.onBeforeCompile;
+  mesh.material.customProgramCacheKey = source.customProgramCacheKey;
+  mesh.material.morphTargets = mesh.material.morphNormals = true;
+  mesh.updateMorphTargets();
+}
+
+// Fingertips, piping and the fabric between the joints overlap the thumb
+// and middle finger in this baked mesh. Select complete connected pieces,
+// never a slice through the glove. Work only on the firing hand: the
+// canopy's copy retains its uninterrupted four-finger grip.
+function indexPieces(g, shell) {
+  const { position } = g.attributes;
+  const parent = Uint32Array.from({ length: position.count }, (_, i) => i);
+  function root(i) {
+    while (parent[i] !== i) i = parent[i];
+    return i;
+  }
+  const triangles = g.index.array;
+  for (let i = 0; i < triangles.length; i += 3) {
+    const group = root(triangles[i]);
+    parent[root(triangles[i + 1])] = parent[root(triangles[i + 2])] = group;
+  }
+  const scale = shell.scale.x / (position.normalized ? 32767 : 1);
+  const bounds = new Map(),
+    p = new T.Vector3();
+  for (let i = 0; i < parent.length; i++) {
+    const j = root(i);
+    parent[i] = j;
+    if (!bounds.has(j)) bounds.set(j, new T.Box3());
+    p.fromBufferAttribute(position, i)
+      .multiplyScalar(scale)
+      .add(shell.position);
+    bounds.get(j).expandByPoint(p);
+  }
+  for (const [j, box] of bounds) {
+    box.getCenter(p);
+    if (Math.abs(p.y + 0.066) > 0.002 || p.z > 0.1 || p.z < 0.059)
+      bounds.delete(j);
+  }
+  return (i) => bounds.has(parent[i]);
+}
+
+export function triggerGrip(right) {
+  const shell = right.getObjectByName("grip_shell");
+  const pieces = [];
+  shell.traverse((mesh) => {
+    if (!mesh.isMesh || !["rubber", "canvas"].includes(mesh.material.name))
+      return;
+    const g = mesh.geometry.clone();
+    const chosen = indexPieces(g, shell);
+    const { position, normal } = g.attributes;
+    const size = shell.scale.x;
+    const unit = size / (position.normalized ? 32767 : 1);
+    const n = normal.normalized
+      ? normal.array.BYTES_PER_ELEMENT === 1
+        ? 127
+        : 32767
+      : 1;
+    const delta = () =>
+      new T.BufferAttribute(new Float32Array(position.count * 3), 3);
+    const place = delta(),
+      twist = delta(),
+      squeeze = delta();
+    const clear = delta(),
+      turn = delta();
+    const c = Math.cos(0.86),
+      s = Math.sin(0.86);
+    const a = Math.cos(1.43),
+      b = Math.sin(1.43);
+    for (let i = 0; i < position.count; i++) {
+      if (!chosen(i)) continue;
+      const x = shell.position.x + position.getX(i) * unit - 0.047;
+      const z = shell.position.z + position.getZ(i) * unit - 0.096;
+      const tip = smooth(-x, 0, 0.075);
+      place.setXYZ(
+        i,
+        ((c - 1) * x - s * z - 0.005) / size,
+        (0.012 + tip * 0.005) / size,
+        (s * x + (c - 1) * z - 0.018) / size,
+      );
+      const nx = normal.getX(i) / n,
+        nz = normal.getZ(i) / n;
+      twist.setXYZ(i, (c - 1) * nx - s * nz, 0, s * nx + (c - 1) * nz);
+      squeeze.setXYZ(
+        i,
+        (-0.003 * tip) / size,
+        (-0.002 * tip) / size,
+        (0.012 * tip) / size,
+      );
+      // Lay the index along the outside of the receiver during a reload,
+      // inspection or sprint, rather than leaving it inside the guard.
+      clear.setXYZ(
+        i,
+        ((a - 1) * x - b * z - 0.004) / size,
+        (0.012 + tip * 0.025) / size,
+        (b * x + (a - 1) * z - 0.008) / size,
+      );
+      turn.setXYZ(i, (a - 1) * nx - b * nz, 0, b * nx + (a - 1) * nz);
+    }
+    handMorph(mesh, g, [place, squeeze, clear], [twist, delta(), turn]);
+    pieces.push(mesh);
+  });
+  return function grip(index, age, handling) {
+    // P17 has a shorter trigger guard. RIFT retains the closed grip.
+    const pull = 1 - smooth(age, 0.018, 0.098);
+    const free = index === 5 ? 0 : clamp(handling, 0, 1);
+    const ready = index === 5 ? 0 : 1 - free;
+    for (const part of pieces) {
+      part.morphTargetInfluences[0] = ready;
+      part.morphTargetInfluences[1] =
+        ready * ((index === 4 ? 0.43 : 0) + 0.58 * pull);
+      part.morphTargetInfluences[2] = free;
+    }
+  };
+}
 
 // The support glove is modelled around a grip. Unroll the four padded
 // fingertips once, in their local space, retaining the thumb and wrist.
@@ -76,16 +199,7 @@ function freeFingers(left) {
       );
       turn.setXYZ(i, direction.x - nx, direction.y - ny, direction.z - nz);
     }
-    geometry.morphTargetsRelative = true;
-    geometry.morphAttributes.position = [extension];
-    geometry.morphAttributes.normal = [turn];
-    mesh.geometry = geometry;
-    const source = mesh.material;
-    mesh.material = source.clone();
-    mesh.material.onBeforeCompile = source.onBeforeCompile;
-    mesh.material.customProgramCacheKey = source.customProgramCacheKey;
-    mesh.material.morphTargets = mesh.material.morphNormals = true;
-    mesh.updateMorphTargets();
+    handMorph(mesh, geometry, [extension], [turn]);
     parts.push(mesh);
   });
   return (amount) => {
@@ -93,7 +207,7 @@ function freeFingers(left) {
   };
 }
 
-// Keep the watch readable at oblique angles. Three static dials share one
+// Keep the watch readable at oblique angles. Static dials share one
 // progress ring: only its draw range changes, not a texture every frame.
 function indicator(wrist, pivot, normal) {
   const dial = new T.Group();
@@ -105,6 +219,8 @@ function indicator(wrist, pivot, normal) {
     ["medic", 0x73ffce],
     ["tech", 0xffc469],
     ["recon", 0x6adfff],
+    ["post", 0xcebeff],
+    ["grid", 0xffcf73],
   ]) {
     const map = canvasMap(256, 256, (ctx) => {
       ctx.translate(128, 128);
@@ -122,9 +238,35 @@ function indicator(wrist, pivot, normal) {
       ctx.globalAlpha = 1;
       ctx.lineWidth = 13;
       ctx.lineCap = "round";
-      if (id === "medic") {
+      if (id === "grid") {
+        ctx.beginPath();
+        ctx.moveTo(13, -67);
+        for (const [x, y] of [
+          [-48, 9],
+          [-9, 9],
+          [-23, 63],
+          [46, -13],
+          [8, -13],
+        ])
+          ctx.lineTo(x, y);
+        ctx.fill();
+      } else if (id === "medic") {
         ctx.fillRect(-19, -55, 38, 110);
         ctx.fillRect(-55, -19, 110, 38);
+      } else if (id === "post") {
+        // A pennant and two splayed mast feet, distinct from recon waves.
+        ctx.beginPath();
+        ctx.moveTo(-8, -64);
+        ctx.lineTo(-8, 9);
+        ctx.lineTo(-51, 55);
+        ctx.moveTo(-8, 9);
+        ctx.lineTo(35, 55);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(-8, -56);
+        ctx.lineTo(58, -34);
+        ctx.lineTo(-8, -14);
+        ctx.fill();
       } else if (id === "tech") {
         for (let j = 0; j < 8; j++) {
           ctx.fillRect(-10, 39, 20, 19);
@@ -171,8 +313,85 @@ function indicator(wrist, pivot, normal) {
   };
 }
 
+// The grasp is rendered with the weapon, the vest with the world. Project
+// the moving chest attachment into hand space rather than drawing a strap
+// to a fixed point below the camera. The two cameras have different FOVs.
+function rescueLoop(carrier) {
+  const weave = canvasMap(64, 128, (c) => {
+    c.fillStyle = "#493f2a";
+    c.fillRect(0, 0, 64, 128);
+    c.fillStyle = "#827154";
+    c.fillRect(5, 0, 54, 128);
+    for (let i = 0; i < 128; i += 4) {
+      c.fillStyle = "#493c264a";
+      c.fillRect(5, i, 54, 2);
+      if (i % 12 === 0) {
+        c.fillStyle = "#efd3a2";
+        c.fillRect(9, i, 3, 6);
+        c.fillRect(52, i, 3, 6);
+      }
+    }
+    c.fillStyle = "#342f25";
+    c.fillRect(21, 0, 22, 128);
+    c.fillStyle = "#cc7438";
+    c.fillRect(27, 0, 10, 128);
+  });
+  weave.encoding = T.sRGBEncoding;
+  weave.wrapT = T.RepeatWrapping;
+  const strap = new T.Mesh(
+    new T.BoxGeometry(1, 1, 1),
+    new T.MeshStandardMaterial({ map: weave, roughness: 0.91 }),
+  );
+  const ring = new T.Mesh(
+    new T.TorusGeometry(0.024, 0.0045, 6, 16),
+    new T.MeshStandardMaterial({
+      color: 0x595750,
+      metalness: 0.73,
+      roughness: 0.55,
+    }),
+  );
+  carrier.add(strap, ring);
+  strap.visible = ring.visible = false;
+  const buckle = new T.Vector3(),
+    hold = new T.Vector3(),
+    inverse = new T.Quaternion();
+  return (root, left, p, view) => {
+    strap.visible = ring.visible = false;
+    if (!p?.towing || !view) return;
+    p.rescuing.model.harnessAt(buckle);
+    buckle.y += 0.19;
+    buckle.x -= 0.172 * Math.cos(p.yaw);
+    buckle.z += 0.172 * Math.sin(p.yaw);
+    buckle
+      .sub(view.position)
+      .applyQuaternion(inverse.copy(view.quaternion).invert());
+    if (buckle.z > -0.12) return;
+    const ratio =
+      Math.tan((59 * Math.PI) / 360) * view.projectionMatrix.elements[5];
+    buckle.x *= ratio;
+    buckle.y *= ratio;
+    hold
+      .set(-0.004, -0.05, -0.022)
+      .applyQuaternion(left.quaternion)
+      .add(left.position)
+      .applyQuaternion(root.quaternion)
+      .add(root.position);
+    ring.position.copy(buckle);
+    ring.rotation.set(-0.31, 0.29, -0.19);
+    strap.position.lerpVectors(hold, buckle, 0.5);
+    strap.scale.set(0.031, 0.004, hold.distanceTo(buckle));
+    strap.quaternion.setFromUnitVectors(
+      inverseAxis,
+      buckle.sub(hold).normalize(),
+    );
+    strap.visible = ring.visible = true;
+  };
+}
+const inverseAxis = new T.Vector3(0, 0, 1);
+
 export function handMotion(root, left, pivot, normal) {
   const face = indicator(left, pivot, normal);
+  const strap = rescueLoop(root.parent);
   const open = freeFingers(left);
   const target = new T.Vector3(),
     angle = new T.Euler(),
@@ -188,21 +407,36 @@ export function handMotion(root, left, pivot, normal) {
   let side = 0,
     airborne = 0,
     rescue = 0,
+    towing = 0,
     water = 0,
     crawl = 0,
-    assisted = 0;
-  function reset() {
-    side = airborne = rescue = water = crawl = assisted = 0;
-    open(0);
+    preparing = 0,
+    assisted = 0,
+    job = "medic";
+  function reset(release = 0) {
+    side =
+      airborne =
+      rescue =
+      water =
+      crawl =
+      assisted =
+      preparing =
+      towing =
+        0;
+    strap();
+    open(release);
     face(null);
   }
-  function apply(dt, p, shake, weight) {
+  function apply(dt, p, shake, weight, view, releaseGrip = 0) {
     const gait = p.gait,
       hip = 1 - p.ads,
       phase = p.dive ? 1 - p.dive / DIVE_SECONDS : 0,
       dive = smooth(phase, 0, 0.31) - smooth(phase, 0.62, 1),
       lift = p.vault ? p.vault.age / p.vault.duration : 0,
-      vault = smooth(lift, 0, 0.26) - smooth(lift, 0.54, 0.96),
+      mantle = p.vault?.mantle,
+      vault = mantle
+        ? smooth(lift, 0, 0.14) - smooth(lift, 0.68, 0.96)
+        : smooth(lift, 0, 0.26) - smooth(lift, 0.54, 0.96),
       put = p.fieldTime > 0 ? 1 - p.fieldTime / 0.52 : 0,
       field = smooth(put, 0, 0.22) - smooth(put, 0.44, 0.69),
       release = p.grenadeTime > 0 ? 1 - p.grenadeTime / 0.7 : 0,
@@ -213,7 +447,9 @@ export function handMotion(root, left, pivot, normal) {
       p.switchTime ||
       p.meleeTime ||
       p.grenadeTime ||
+      p.prepare ||
       p.rescuing ||
+      p.operating ||
       p.vault ||
       p.fieldTime > 0.16 ||
       p.dive
@@ -234,8 +470,13 @@ export function handMotion(root, left, pivot, normal) {
       free ? 12 : 26,
       dt,
     );
-    rescue = damp(rescue, p.rescuing ? 1 : 0, p.rescuing ? 13 : 24, dt);
-    if (p.rescuing) assisted = p.aid / AID_SECONDS;
+    const working = p.rescuing || p.operating;
+    towing = damp(towing, p.towing ? 1 : 0, 18, dt);
+    rescue = damp(rescue, working ? 1 : 0, working ? 13 : 24, dt);
+    if (working) {
+      assisted = p.operating ? p.work : p.aid / AID_SECONDS;
+      job = p.operating ? "grid" : "medic";
+    }
 
     // A turn leans the arms, never the camera. Gait is measured in ground
     // distance so planting a foot, its sound and the shoulder swing agree.
@@ -253,7 +494,10 @@ export function handMotion(root, left, pivot, normal) {
       run * 0.061 * Math.cos(gait) - side * spring * 0.12 + air * 0.18;
 
     // The right arm folds out of the sightline as the left hand comes free.
-    const action = Math.max(vault, rescue, dive, field, toss);
+    preparing = p.prepare
+      ? smooth(p.prepare.weight, 0, 1)
+      : damp(preparing, 0, p.grenadeTime ? 19 : 25, dt);
+    const action = Math.max(vault, rescue, dive, field, toss, preparing);
     const handFree = hip * (1 - p.inspect) * (1 - action);
     const swim = water * handFree;
     const pull = crawl * handFree;
@@ -262,7 +506,14 @@ export function handMotion(root, left, pivot, normal) {
     root.rotation.x += 0.073 * swim - 0.2 * action;
     root.rotation.y -= 0.19 * action + 0.12 * swim;
     root.rotation.z += 0.43 * action - 0.31 * swim;
-    open(Math.max(action, swim, pull));
+    open(
+      Math.max(
+        action * (1 - preparing * 0.9) * (1 - towing),
+        swim,
+        pull,
+        releaseGrip,
+      ),
+    );
     face(null);
     if (swim > 0.01) {
       reach(
@@ -299,11 +550,36 @@ export function handMotion(root, left, pivot, normal) {
         0.43,
         -0.61,
       );
-      if (strength > 0.18)
-        face(
-          field ? p.fieldKit || "tech" : "medic",
-          field ? put * 2.35 : assisted,
-        );
+      if (strength > 0.18 && towing < 0.3)
+        face(field ? p.fieldKit || "tech" : job, field ? put * 2.35 : assisted);
+    } else if (mantle) {
+      const draw = smooth(lift, 0.085, 0.58),
+        knee = smooth(lift, 0.52, 0.77);
+      root.position.y -= 0.097 * vault;
+      root.rotation.z += 0.39 * vault;
+      // Pin the palm to the actual edge while the player pulls up.
+      // Convert from the world field of view into the 59° hand camera.
+      target
+        .copy(p.vault.hand)
+        .sub(view.position)
+        .applyQuaternion(inverse.copy(view.quaternion).invert());
+      const depth = 0.712 - 0.139 * knee;
+      const scale =
+        (depth *
+          Math.tan((59 * Math.PI) / 360) *
+          view.projectionMatrix.elements[5]) /
+        Math.max(0.16, -target.z);
+      const x = clamp(target.x * scale, -0.65, -0.08);
+      const y = clamp(target.y * scale, -0.53, 0.35);
+      reach(
+        vault,
+        x,
+        y,
+        -depth,
+        0.61 + 0.45 * draw,
+        -0.49 - 0.32 * knee,
+        -1.04 - 0.29 * draw,
+      );
     } else if (vault > 0) {
       reach(
         vault,
@@ -324,6 +600,8 @@ export function handMotion(root, left, pivot, normal) {
         -0.13,
         -1.22,
       );
+    } else if (preparing > 0.01 && !toss) {
+      reach(preparing, -0.183, -0.122, -0.445, 0.02, 0.15, -0.23);
     } else if (toss > 0) {
       reach(
         toss,
@@ -335,6 +613,19 @@ export function handMotion(root, left, pivot, normal) {
         0.91 - 3.42 * release,
       );
     }
+    if (towing > 0.002) {
+      const heave = Math.sin(gait * 2) * shake;
+      reach(
+        towing,
+        -0.131 - 0.014 * heave,
+        -0.158 + 0.017 * heave,
+        -0.541 - 0.02 * heave,
+        -0.48 + 0.13 * heave,
+        -0.23,
+        -0.75,
+      );
+    }
+    strap(root, left, p, view);
   }
   return { apply, reset };
 }

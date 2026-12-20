@@ -12,17 +12,19 @@ import {
   material,
   finish,
   batchScenery,
-} from "./scenery.js?rev=20261216-r8";
-import { KITS } from "./field-kit.js?rev=20261216-r8";
-import { relayView } from "./relay-view.js?rev=20261216-r8";
-import { SIZES } from "./theatre.js?rev=20261216-r8";
-import { DOCK_HEIGHT, SURGE_SPEED, flightX } from "./escort.js?rev=20261216-r8";
+} from "./scenery.js?rev=20261220-r1";
+import { KITS } from "./field-kit.js?rev=20261220-r1";
+import { RADIO } from "./radio-support.js?rev=20261220-r1";
+import { runView } from "./run-view.js?rev=20261220-r1";
+import { relayView } from "./relay-view.js?rev=20261220-r1";
+import { SIZES } from "./theatre.js?rev=20261220-r1";
+import { DOCK_HEIGHT, SURGE_SPEED, flightX } from "./escort.js?rev=20261220-r1";
 import {
   surfaceHeight,
   clamp,
   distance,
   damp,
-} from "./core.js?rev=20261216-r8";
+} from "./core.js?rev=20261220-r1";
 
 const T = window.THREE;
 const blue = 0x49efda,
@@ -456,7 +458,7 @@ function buildStation(root, id, color) {
     cube(box, s * 0.28, 0.31, 0, 0.077, 0.044, 0.57, led, false);
     sign(
       box,
-      { recon: "SCAN", medic: "AID", tech: "TECH" }[id],
+      { recon: "SCAN", medic: "AID", tech: "TECH", post: "FWD" }[id],
       0,
       0.2,
       0.27 * s,
@@ -477,7 +479,33 @@ function buildStation(root, id, color) {
     }
   }
   tube(box, 0, 0.39, 0, 0.23, 0.063, alloy, 12);
-  if (id === "tech") {
+  if (id === "post") {
+    // Telescopic link mast and directional aerial. The two struts fold
+    // out with the case, leaving the ground passable.
+    for (const s of sides) {
+      beam(box, [s * 0.25, 0.39, -0.02], [0, 0.96, 0], 0.023, shell);
+      cube(box, 0.205 * s, 0.496, 0, 0.111, 0.191, 0.294, rubber);
+      for (let i = 0; i < 5; i++)
+        cube(
+          box,
+          0.205 * s,
+          0.436 + i * 0.032,
+          0.147,
+          0.09,
+          0.019,
+          0.021,
+          alloy,
+        );
+      tube(box, 0.213 * s, 0.714, -0.124, 0.013, 0.36, shell, 7);
+      tube(box, 0.213 * s, 0.95, -0.124, 0.007, 0.18, alloy, 7);
+    }
+    tube(box, 0, 0.686, 0, 0.065, 0.574, alloy, 10);
+    for (let i = 0; i < 3; i++) {
+      tube(box, 0, 0.995 + i * 0.226, 0, 0.05 - i * 0.01, 0.248, shell, 9);
+      tube(box, 0, 1.078 + i * 0.226, 0, 0.06 - i * 0.01, 0.041, rubber, 9);
+    }
+    tube(box, 0, 1.563, 0, 0.044, 0.048, led, 9);
+  } else if (id === "tech") {
     for (const s of sides) {
       tube(box, 0.153 * s, 0.61, 0, 0.103, 0.41, yellow, 12);
       for (const y of [0.46, 0.57, 0.68, 0.79])
@@ -497,7 +525,20 @@ function buildStation(root, id, color) {
   }
   batchScenery(box);
   const spinner = group(root, 0, 1.6);
-  if (id === "recon") {
+  if (id === "post") {
+    beam(spinner, [0, 0, 0.29], [0, 0, -0.31], 0.021, alloy);
+    for (let i = 0; i < 5; i++) {
+      const length = 0.34 - 0.049 * i;
+      beam(
+        spinner,
+        [-length, 0, 0.245 - i * 0.123],
+        [length, 0, 0.245 - i * 0.123],
+        0.014,
+        i ? alloy : led,
+      );
+    }
+    batchScenery(spinner);
+  } else if (id === "recon") {
     cube(spinner, 0, 0, 0, 0.68, 0.14, 0.11, alloy);
     cube(spinner, 0, 0, -0.064, 0.62, 0.056, 0.021, led, false);
     cube(spinner, 0, 0, 0.064, 0.62, 0.056, 0.021, led, false);
@@ -505,7 +546,7 @@ function buildStation(root, id, color) {
   const flare = lamp(
     root,
     0,
-    id === "recon" ? 1.74 : id === "tech" ? 0.83 : 0.716,
+    id === "recon" ? 1.74 : id === "post" ? 1.56 : id === "tech" ? 0.83 : 0.716,
     0,
     color,
     0.74,
@@ -515,7 +556,7 @@ function buildStation(root, id, color) {
 
 function field(parent) {
   const root = group(parent);
-  const colors = { medic: blue, tech: amber, recon: cobalt };
+  const colors = { medic: blue, tech: amber, recon: cobalt, post: 0xcebeff };
   const models = Object.fromEntries(
     Object.entries(colors).map(([id, color]) => {
       const base = group(root);
@@ -529,15 +570,19 @@ function field(parent) {
     if (!at) return;
     const def = KITS[at.id];
     const t = g.time - at.placed;
-    const f = clamp((g.time - at.last) / def.interval, 0, 1);
-    const color = colors[at.id];
+    const post = at.id === "post";
+    const f = post
+      ? (t % 2.6) / 2.6
+      : clamp((g.time - at.last) / def.interval, 0, 1);
+    const color = at.jammed ? red : colors[at.id];
     root.position.set(at.x, at.y, at.z);
     for (const [id, model] of Object.entries(models))
       model.base.visible = id === at.id;
     const model = models[at.id];
     model.base.scale.y = 0.24 + 0.76 * clamp(t * 4.8, 0, 1);
-    model.spinner.rotation.y = t * 3.7;
+    model.spinner.rotation.y = post ? at.yaw : t * 3.7;
     model.flare.scale.setScalar(0.72 + 0.57 * (1 - f));
+    model.flare.visible = !at.jammed;
     radius.visible = at.id !== "recon";
     radius.scale.setScalar(def.radius);
     radius.material.color.setHex(color);
@@ -546,6 +591,109 @@ function field(parent) {
     wave.material.color.setHex(color);
     wave.material.opacity = (1 - f) * 0.46;
     wave.scale.setScalar(0.45 + f * def.radius);
+  };
+}
+
+function courier(scene, frame, fan) {
+  const root = group(scene);
+  const ship = group(root),
+    body = group(ship);
+  metal(body, frame);
+  const cargo = group(body);
+  cube(cargo, 0, -0.51, 0, 0.9, 0.28, 1.21, 0x2f544f);
+  for (const k of sides) {
+    cube(cargo, 0.32 * k, -0.522, 0, 0.083, 0.33, 1.24, 0xcea85d);
+    cube(cargo, 0, -0.56, 0.627 * k, 0.47, 0.038, 0.027, 0x76fff5, false);
+    sign(
+      cargo,
+      "S-07",
+      0,
+      -0.45,
+      0.631 * k,
+      0.38,
+      0.107,
+      k === 1 ? 0 : Math.PI,
+      "#143e42",
+      "#92f2d1",
+    );
+  }
+  batchScenery(cargo, null, true);
+  const wheels = [];
+  for (const k of sides)
+    for (const j of sides) {
+      const rotor = metal(body, fan);
+      rotor.position.set(k * 0.84, 0.249, j * 0.635);
+      rotor.castShadow = false;
+      wheels.push(rotor);
+    }
+  const lens = lamp(ship, 0, -0.71, 0, 0x69ffe0, 0.9);
+  const disc = ring(root, RADIO.supply.radius, 0.115, blue, 0.065, 0.7);
+  const ping = ring(root, 0.85, 0.036, cobalt, 0.081, 0.6);
+  const cone = new T.Mesh(
+    new T.CylinderGeometry(0.3, 1.75, 3.38, 24, 1, true),
+    basic(blue, 0.077),
+  );
+  cone.position.y = 1.72;
+  root.add(cone);
+  const trail = new T.Mesh(
+    new T.CylinderGeometry(0.044, 0.068, 2.8, 8),
+    basic(0xffce7a, 0.8),
+  );
+  return { root, trail, ship, body, wheels, lens, disc, ping, cone };
+}
+
+function dispatchView(scene, frame, fan) {
+  const smoke = group(scene);
+  const { root, trail, ship, body, wheels, lens, disc, ping, cone } = courier(
+    scene,
+    frame,
+    fan,
+  );
+  const signals = Array.from({ length: 5 }, () => {
+    const flare = group(smoke);
+    flare.add(trail.clone());
+    lamp(flare, 0, -1.31, 0, 0xffc98c, 0.71);
+    return flare;
+  });
+  return (g) => {
+    const f = g.phase === "active" && g.radio?.flight;
+    smoke.visible = f?.kind === "screen";
+    root.visible = f?.kind === "supply";
+    if (!root.visible && !smoke.visible) return;
+    const t = g.time - f.arrival;
+    if (smoke.visible) {
+      for (let i = 0; i < signals.length; i++) {
+        const m = signals[i],
+          site = f.sites[i],
+          left = i * 0.21 - t;
+        m.visible = !!site && left >= 0 && left < 1.45;
+        if (m.visible)
+          m.position.set(site.x, site.y + 1.32 + left * 29, site.z);
+      }
+      return;
+    }
+    const leaving = Math.max(0, g.time - f.end);
+    const descent = Math.max(0, -t);
+    const service = f.arrived && !leaving;
+    root.position.set(f.x, f.y, f.z);
+    ship.position.y =
+      4.12 +
+      descent * descent * 1.53 +
+      leaving * leaving * 11.1 +
+      0.074 * Math.sin(g.time * 2.03);
+    body.rotation.set(
+      0.038 * Math.sin(t * 1.8),
+      0.15 * t,
+      0.032 * Math.cos(t * 2.5),
+    );
+    for (let i = 0; i < wheels.length; i++)
+      wheels[i].rotation.y = (i % 2 === 0 ? 1 : -1) * g.time * 48;
+    disc.visible = cone.visible = service;
+    disc.material.opacity = 0.55 + 0.18 * Math.cos(3 * t);
+    ping.visible = !leaving;
+    ping.scale.setScalar(service ? 1 + 2 * ((t % 2) / 2) : 0.85 + descent);
+    ping.material.opacity = service ? 0.8 - 0.4 * (t % 2) : 0.72;
+    lens.scale.setScalar(service ? 0.8 + 0.34 * Math.sin(t * 7) : 1.4);
   };
 }
 
@@ -565,9 +713,13 @@ export function operationView(scene) {
   );
   const updateCases = cases(cargo);
   const updateField = field(kits);
+  const dispatch = dispatchView(scene, frame, fan);
+  const run = runView(scene);
   flights.visible = cargo.visible = ports.visible = kits.visible = false;
   return (g) => {
     const active = g.phase === "active";
+    dispatch(g);
+    run(g);
     flights.visible = active && !!g.escort;
     cargo.visible = active && !!g.salvage;
     ports.visible = flights.visible || cargo.visible;

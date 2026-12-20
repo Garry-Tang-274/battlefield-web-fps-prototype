@@ -607,10 +607,30 @@ function crown(root) {
 function distant(root) {
   const d = stage("distant_orca", root);
   side(d, hull, 0, 2.315, slate, 0, "paint");
+  drum(d, 0, 1.551, 0, 1.074, 0.16, ink, "y", 12, "paint");
   const c = stage("distant_crown", root, 0, 1.987, 0);
   side(c, top, 0, 2.595, slate, 0, "paint");
-  block(c, 0, 0, -2.993, 0.456, 0.287, 3.8, deep, 0, [], "paint");
+  block(c, 0, -0.295, 0.085, 2.331, 0.131, 2.536, seal, 0, [], "paint");
+  // Keep the trunnion separate: the bore can climb above the turret roof
+  // and recoil while a distant observer changes magnification.
+  const tube = stage("distant_prism", root, 0, 1.987, -1.158);
+  block(tube, 0, 0, -0.34, 0.814, 0.483, 1.2, slate, 0, [], "paint");
+  drum(tube, 0, 0, -1.99, 0.081, 2.69, cel, "z", 6, "paint");
   for (const s of both) {
+    side(tube, jaw, s * 0.177, 0.157, deep, 0, "paint");
+    block(
+      tube,
+      s * 0.261,
+      0,
+      -3.277,
+      0.051,
+      0.251,
+      0.319,
+      slate,
+      0,
+      [],
+      "paint",
+    );
     side(d, skirt, 1.37 * s, 0.731, deep, 0, "paint");
     side(
       d,

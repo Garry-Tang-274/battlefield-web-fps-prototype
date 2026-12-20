@@ -9,13 +9,35 @@ import {
   castWorld,
   local,
   surfaceHeight,
-} from "./core.js?rev=20261216-r8";
+} from "./core.js?rev=20261220-r1";
 
-import { glide, canopyState } from "./canopy.js?rev=20261216-r8";
+import { glide, canopyState } from "./canopy.js?rev=20261220-r1";
+import { ledge, climbStep } from "./mantle.js?rev=20261220-r1";
 
 // The first part of a dive is ballistic, the rest lets the forearms take
 // the landing. The arc is not a teleport or an alternative collision path.
 export const DIVE_SECONDS = 0.54;
+
+// Latches belong to infantry intent, never to the key set. Vehicles, the
+// canopy and steady aim still consume the physical keys even in toggle mode.
+export function postureKey(input, p, code) {
+  if (p.vehicle || p.para || p.dead || p.vault || p.dive) return;
+  if (code === "KeyC" || code === "ControlLeft" || code === "ControlRight") {
+    if (p.swimming || p.prone) return;
+    if (input.prefs?.toggleCrouch) input.crouchLatch = !input.crouchLatch;
+    input.slideRequest = true;
+  }
+  if (
+    code === "KeyZ" ||
+    (code === "KeyW" &&
+      (input.keys.has("ShiftLeft") || input.keys.has("ShiftRight")))
+  )
+    input.crouchLatch = false;
+  if ((code === "ShiftLeft" || code === "ShiftRight") && !input.aim) {
+    if (input.prefs?.toggleSprint) input.runLatch = !input.runLatch;
+    if (input.keys.has("KeyW")) input.crouchLatch = false;
+  }
+}
 
 export function motionState() {
   return {
@@ -31,6 +53,7 @@ export function motionState() {
     slideLock: 0,
     exhausted: false,
     vault: null,
+    catching: false,
     climb: 0,
     lean: 0,
     offsetX: 0,
@@ -42,7 +65,7 @@ export function motionState() {
 export function stance(p) {
   if (p.para) return "canopy";
   if (p.swimming) return "swim";
-  if (p.vault) return "vault";
+  if (p.vault) return p.vault.mantle ? "mantle" : "vault";
   if (p.dive > 0) return "dive";
   if (p.slide > 0) return "slide";
   if (p.prone) return "prone";
@@ -91,7 +114,24 @@ export function vaultPath(p, obstacles) {
     Math.abs(dz) < 1e-6
       ? Infinity
       : ((dz > 0 ? wall.maxZ : wall.minZ) - p.z) / dz;
-  const exit = Math.min(edgeX, edgeZ);
+  // A blast can split a long barricade into several physical sections.
+  // Crossing an intact seam is not yet an exit. Retain a short diagonal
+  // landing at the actual end of a row or through a newly opened gap.
+  let exit = Math.min(edgeX, edgeZ);
+  if (wall.barricade) {
+    const { row } = wall.barricade;
+    const across = row.along ? edgeX : edgeZ;
+    if (across > exit && across - hit.distance <= 1.84) {
+      const seam = along(p, dx, dz, exit + 0.002);
+      const beyond = castWorld(
+        { ...seam, y: p.y + 0.36 },
+        { x: dx, y: 0, z: dz },
+        obstacles,
+        0.001,
+      );
+      if (beyond?.collider.barricade?.row === row) exit = across;
+    }
+  }
   if (exit - hit.distance > 1.84) return null;
   const length = exit + 0.86;
   const end = along(p, dx, dz, length);
@@ -204,8 +244,23 @@ export function moveFoot(
   const forward = Number(k.has("KeyW")) - Number(k.has("KeyS"));
   let strafe = Number(k.has("KeyD")) - Number(k.has("KeyA"));
   const holdShift = k.has("ShiftLeft") || k.has("ShiftRight");
+  if (
+    input.aim ||
+    input.fire ||
+    input.queued ||
+    p.prepare ||
+    p.reloadTime ||
+    p.meleeTime ||
+    p.rescuing ||
+    p.operating ||
+    p.exhausted ||
+    (forward <= 0 && !holdShift)
+  )
+    input.runLatch = false;
+  const runningKey = input.prefs?.toggleSprint ? !!input.runLatch : holdShift;
   p.swimming = surface === "water" && p.y < -1.61;
   if (p.swimming) {
+    input.crouchLatch = false;
     p.prone = p.proneLatch = false;
     p.slide = p.dive = 0;
     input.jumpBuffer = 0;
@@ -213,18 +268,53 @@ export function moveFoot(
   }
   const crouch =
     !p.swimming &&
-    (k.has("KeyC") || k.has("ControlLeft") || k.has("ControlRight"));
+    (input.prefs?.toggleCrouch
+      ? !!input.crouchLatch
+      : k.has("KeyC") || k.has("ControlLeft") || k.has("ControlRight"));
   if (p.vault) {
     input.jumpBuffer = 0;
     input.toggleProne = input.slideRequest = false;
-    vaultStep(p, dt, obstacles, notify);
+    if (p.vault.mantle) climbStep(p, dt, obstacles, notify);
+    else vaultStep(p, dt, obstacles, notify);
     return;
   }
   p.stanceTime = Math.max(0, p.stanceTime - dt);
   p.slideLock = Math.max(0, p.slideLock - dt);
   p.dive = Math.max(0, p.dive - dt);
-  const deploying = p.fieldTime > 0.16;
-  if (!holdShift || forward <= 0) p.proneLatch = false;
+  const deploying = p.fieldTime > 0.16 || !!p.prepare || !!p.operating;
+  if (
+    !k.has("Space") ||
+    p.grounded ||
+    p.vy < -3.8 ||
+    p.swimming ||
+    p.dive ||
+    p.prone ||
+    p.rescuing ||
+    deploying ||
+    p.grenadeTime ||
+    p.meleeTime ||
+    input.aim ||
+    input.fire
+  )
+    p.catching = false;
+  if (
+    p.catching &&
+    forward > 0 &&
+    !crouch &&
+    p.stamina >= 17 &&
+    (p.vault = ledge(p, obstacles))
+  ) {
+    p.catching = false;
+    p.stamina -= 17;
+    p.staminaDelay = 1;
+    p.sprint = p.ads = p.focus = p.lean = p.offsetX = p.offsetZ = 0;
+    p.reloadTime = p.coyote = 0;
+    input.jumpBuffer = 0;
+    notify("mantle");
+    climbStep(p, dt, obstacles, notify);
+    return;
+  }
+  if (!runningKey || forward <= 0) p.proneLatch = false;
   const running =
     p.grounded &&
     !p.swimming &&
@@ -238,7 +328,7 @@ export function moveFoot(
   if (
     input.toggleProne &&
     running &&
-    holdShift &&
+    runningKey &&
     forward > 0 &&
     !p.crouched &&
     !input.aim &&
@@ -272,7 +362,7 @@ export function moveFoot(
   if (input.toggleProne && p.grounded && !p.slide && !p.stanceTime) {
     if (!p.prone || circleFree(p.x, p.z, 0.4, obstacles, p.y, 1.26)) {
       p.prone = !p.prone;
-      p.proneLatch = p.prone && holdShift && forward > 0;
+      p.proneLatch = p.prone && runningKey && forward > 0;
       p.stanceTime = 0.35;
       p.sprint = 0;
       notify("cloth");
@@ -283,7 +373,7 @@ export function moveFoot(
     p.prone &&
     !p.dive &&
     (input.jumpBuffer > 0 ||
-      (!p.proneLatch && holdShift && forward > 0 && !input.aim)) &&
+      (!p.proneLatch && runningKey && forward > 0 && !input.aim)) &&
     circleFree(p.x, p.z, 0.4, obstacles, p.y, 1.26)
   ) {
     p.prone = false;
@@ -306,6 +396,7 @@ export function moveFoot(
   p.crouched =
     p.prone ||
     p.slide > 0 ||
+    (p.rescuing && p.rescuing.pullTime > 0) ||
     crouch ||
     !circleFree(p.x, p.z, 0.4, obstacles, p.y, 1.85);
   const targetEye = p.prone ? 0.46 : p.slide ? 0.81 : p.crouched ? 1.08 : 1.7;
@@ -331,22 +422,36 @@ export function moveFoot(
     !deploying &&
     !p.rescuing &&
     !p.stanceTime;
-  p.ads = damp(p.ads, aim ? 1 : 0, 14, dt);
+  p.ads = damp(p.ads, aim ? 1 : 0, aim ? (p.aimSpeed ?? 14) : 19, dt);
   if (p.stamina < 0.1) p.exhausted = true;
   if (p.stamina >= 21) p.exhausted = false;
-  const canPush = holdShift && !p.exhausted && !p.rescuing;
+  if (p.crouched || p.slide || lean || p.dive) input.runLatch = false;
+  const canPush = !p.exhausted && !p.rescuing && !p.operating;
   const sprint =
+    runningKey &&
     canPush &&
     forward > 0 &&
     !input.aim &&
+    !deploying &&
+    !p.grenadeTime &&
+    !p.meleeTime &&
     !p.crouched &&
     !input.fire &&
+    !(input.queued > 0) &&
+    !(p.salvo > 0) &&
     !p.reloadTime &&
     !lean &&
     !p.stanceTime;
-  const steady = canPush && aim && p.grounded && !forward && !strafe;
+  const steady =
+    holdShift && canPush && aim && p.grounded && !forward && !strafe;
   p.focus = damp(p.focus, steady ? 1 : 0, 9, dt);
-  p.sprint = damp(p.sprint, sprint ? 1 : 0, 9, dt);
+  const ready = input.fire || input.queued > 0 || input.aim;
+  p.sprint = damp(
+    p.sprint,
+    sprint ? 1 : 0,
+    ready ? Math.max(11, p.aimSpeed ?? 14) : 9,
+    dt,
+  );
   if (sprint || steady) {
     p.stamina = Math.max(0, p.stamina - dt * (sprint ? 19 : 14));
     p.staminaDelay = 0.8;
@@ -358,15 +463,17 @@ export function moveFoot(
   const speed =
     (p.swimming
       ? 2.6 + p.sprint * 1.25
-      : p.rescuing
-        ? 0.72
-        : p.prone
-          ? 1.29
-          : p.crouched
-            ? 2.45
-            : aim
-              ? 3.25
-              : 4.9 + p.sprint * 3.8) * mobility;
+      : p.towing
+        ? 2.38
+        : p.rescuing || p.operating
+          ? 0.72
+          : p.prone
+            ? 1.29
+            : p.crouched
+              ? 2.45
+              : aim
+                ? 3.25
+                : 4.9 + p.sprint * 3.8) * mobility;
   const norm = Math.hypot(forward, strafe) || 1,
     s = Math.sin(p.yaw),
     c = Math.cos(p.yaw);
@@ -447,6 +554,7 @@ export function moveFoot(
     !p.rescuing
   ) {
     p.vy = 7;
+    p.catching = k.has("Space") && !p.crouched;
     p.grounded = false;
     p.coyote = 0;
     input.jumpBuffer = 0;

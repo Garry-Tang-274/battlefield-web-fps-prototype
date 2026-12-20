@@ -5,14 +5,15 @@ import {
   moveScout,
   yieldToPlayer,
   surfaceHeight,
-} from "./core.js?rev=20261216-r8";
+} from "./core.js?rev=20261220-r1";
 import {
   combatPost,
   formationStep,
   prepareRoad,
-} from "./formation-drive.js?rev=20261216-r8";
-import { landable } from "./aviation.js?rev=20261216-r8";
-import { fieldLimit, STRIP, WATER } from "./theatre.js?rev=20261216-r8";
+} from "./formation-drive.js?rev=20261220-r1";
+import { landable } from "./aviation.js?rev=20261220-r1";
+import { driveScale } from "./hull-fault.js?rev=20261220-r1";
+import { fieldLimit, STRIP, WATER } from "./theatre.js?rev=20261220-r1";
 
 // During a full assault the hangars and runway switch ends with the player.
 // Other modes keep their forward bays and compact substitutes.
@@ -50,7 +51,14 @@ function resetRoute(v, wait) {
   v.route.stop = null;
 }
 
-export function positionFleet(fleet, size, mode, selected, attack = 1) {
+export function positionFleet(
+  fleet,
+  size,
+  mode,
+  selected,
+  attack = 1,
+  firstPost,
+) {
   const large = size > 6,
     push = large && mode === "breakthrough";
   const substitute =
@@ -86,6 +94,7 @@ export function positionFleet(fleet, size, mode, selected, attack = 1) {
       v.lane = 0;
       v.route = {
         direction: push ? attack * v.team : v.team,
+        west: firstPost?.x < 0,
         goal: null,
         next: 0,
         blocked: 0,
@@ -531,9 +540,10 @@ function routeStep(g, v, dt, front, deploy) {
   const room = gap(v, p, v.x, v.z, r.heading, 39);
   const blocked = room < remaining + 1.4;
   const stop = swivel ? 0 : blocked ? Math.max(0, room - 11) : remaining;
-  const ideal = Math.min(v.chassis.top * 0.96, Math.sqrt(stop * 14));
+  const thrust = driveScale(v);
+  const ideal = Math.min(v.chassis.top * 0.96 * thrust, Math.sqrt(stop * 14));
   v.braking = ideal < v.speed - 0.12;
-  v.speed += clamp(ideal - v.speed, -dt * 11, dt * 5.6);
+  v.speed += clamp(ideal - v.speed, -dt * 11, dt * 5.6 * thrust);
   let step = swivel ? v.speed * dt : Math.min(remaining, v.speed * dt);
   if (step > 0 && !move(v, p, v.x, v.z - r.heading * step, v.yaw)) {
     v.speed = step = 0;
@@ -623,12 +633,14 @@ export function supportStep(g, dt, inventory) {
   if (
     g.time < p.resupplyAt ||
     (p.grenades >= 2 &&
+      (p.smokes ?? 2) >= 2 &&
       p.inventory.every((a, i) => a.reserve >= inventory[i].reserve))
   )
     return false;
   for (const [i, a] of p.inventory.entries())
     a.reserve = Math.max(a.reserve, inventory[i].reserve);
   p.grenades = Math.max(p.grenades, 2);
+  p.smokes = Math.max(p.smokes ?? 0, 2);
   p.resupplyAt = g.time + 12;
   return true;
 }

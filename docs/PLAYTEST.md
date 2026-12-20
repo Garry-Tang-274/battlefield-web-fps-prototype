@@ -1,5 +1,60 @@
 # 验证记录 / Playtest record
 
+## v0.7.0 · 余烬海岸 / Ember Coast
+
+`20261220-r1` · Windows · Chrome（无头 / headless）· ANGLE / Direct3D 11
+
+本地候选版通过 661 项自动测试，以及 84 项资源和源码入口检查。1920 × 1080 下从精选行动进入全部四个方案，检查伞降、岩鲸主副武器、赤鸢换座和靶场检视。下文的前后对照来自开发过程中各自的固定场景。
+
+The local release candidate passed 661 tests plus checks on 84 assets, code and entry points. All four featured starts ran at 1920 × 1080, including the drop, Orca’s primary and coax, changing seats in Kite and inspecting a weapon at the range. Paired comparisons below use the respective development builds for each change.
+
+浏览器交互使用自动化键鼠和窗口操作（右键拖动、Q 瞄准）。本轮没有重测实体鼠标锁定，之前的玩家反馈见 v0.2。若快速转向时出现跳动，请记下部署页版本、地图和画质；在游戏中用 `window.frontline.snapshot()` 查看 `inputMode` 与 `graphics.frameP95Ms`，后者取最近最多 120 帧的第 95 百分位帧耗时。
+
+Browser runs used automated input in windowed mode (RMB drag, Q to aim). Physical pointer capture was not retested; see v0.2 for the player's earlier check. If a fast turn jumps, note the menu build, map and quality setting. In play, `window.frontline.snapshot()` reports `inputMode` and `graphics.frameP95Ms`, the 95th-percentile frame time over up to 120 recent frames.
+
+### 从演练到攻防 / From drills to the front
+
+- **初次上岛。** 从 `?sortie=first` 出击，依次击倒靶牌、用裂甲摧毁装甲靶、投烟、滑铲、登上岩鲸，再按 N 切换到并列机枪点射。全域完成 6/6；近距用 K 跳过三项，关闭演练后重开为自由练习。
+- **First Landing.** Deployed from `?sortie=first`, dropped a plate, destroyed the armored target with Rift, threw smoke, slid, boarded Orca and used N to fire a coaxial burst. Completed 6/6 on the full map. Skipped all three compact drills with K and restarted with drills disabled.
+- **断电奇袭。** 在预设场景的终端旁按住 E，松手后进度归零。连续操作 2 秒启动 18 秒倒计时；测试中缩短剩余时间检查断电。另在防守局按住 E 约 3 秒排除入侵，进入回放，再切回普通推进，终端不再出现。
+- **Blackout.** At a staged terminal, releasing E reset progress. A two-second hold started the 18-second countdown; the fixture shortened the remaining time to check the cut. In a separate defence, cleared an intrusion with a three-second hold, opened the replay and switched back to standard Breakthrough. The terminals were gone.
+- **小队协作。** 长按 J 呼叫掩护，按 X 停火后原来的 T 集结点仍在。另在预设伤员旁按住 E + S 向后拖动，松开 S 继续救援，两次均救起队员；第三次拖动中救援者受伤，动作中断。
+- **Squad support.** Held J for covering fire and cancelled with X without losing the T rally. With staged casualties, dragged twice using E + S and completed both revives by releasing S while holding E. Taking damage interrupted the third drag.
+- **战术地图。** 预设开阔航线上依次按 M、6、R、回车，看到破障预览旋转，支援点扣除一次。6 秒后开始分批投放，五处落点依次完成。缩至 960 × 540，在终端入侵后再次请求，界面提示剩余冷却时间。
+- **Tactical map.** Pressed M, 6, R and Enter over an open test corridor. The preview rotated and the request spent one charge. Five impacts began after 6 s in sequence. At 960 × 540, a repeat request after hacking a terminal showed the remaining cooldown.
+
+### 固定场景对照 / Controlled encounters
+
+- **弹道和换弹。** 自由靶场的五种枪对 50 米靶均在子弹飞抵后才计命中；AR-4 开火后移走靶牌，该发落空。限时挑战仍即时判定。AR-4 弹匣有余弹时换弹约 1.68 秒，打空后为 2.05 秒。
+- **Ballistics and reloads.** All five guns registered hits only after flight to a 50 m target in Free Range. Moving the plate after the AR-4 fired made that shot miss. Time Trial retained instant hits. An AR-4 reload took about 1.68 s with rounds left versus 2.05 s from empty.
+- **装甲与反制。** 团队交锋中固定一辆敌方岩鲸，每轮恢复到 680 点耐久。用另一辆岩鲸发射穿甲弹，正面、侧面和车尾各测一发，敌车分别剩下 375.56、290.60 和 233.96 点。步兵从车尾用裂甲两发击毁满耐久敌车；自由靶场的装甲靶固定需三发。另一次驾驶赤鸢时，按 Y 放干扰弹打断裂甲锁定，保住 360 点耐久；干扰结束后被命中，降至 286。
+- **Armor and countermeasures.** In Skirmish, held an enemy Orca stationary and reset it to 680 HP before each test. Fired one armor-piercing round from another Orca. A frontal hit left 375.56 HP, a side hit 290.60 and a rear hit 233.96. Two rear Rift hits destroyed a fresh enemy tank; the Free Range dummy takes three. In a separate flight, pressing Y released flares, broke a Rift lock and kept Kite at 360 HP. A hit after the flares expired reduced it to 286.
+
+### 小队行为对照 / Squad comparisons
+
+本地固定步长模拟（每秒 120 步），每项单独比较改动前后，使用相同的起始随机种子。同一局会反复取样，以下比例不是玩家胜率。
+
+Local simulations used 120 steps per second and matched starting seeds for each separate comparison. Repeated observations describe formations and firing lanes, not independent matches or player win rates.
+
+- **开局伞降。** 争夺、护送、回收和交锋各测三图、三路、两组条件（32 对 32 晴天、16 对 16 雨天）。一直按 W，观察至落地两秒后。调整出发位置前后，空中受伤从 16/72 次降至 2/72 次，观察结束前阵亡从 32/72 次降至 1/72 次。新航路另加两组种子及断电奇袭，共 180 次，其中 1 次落地后阵亡，另 1 次被障碍挡住。没有延长无敌时间。
+- **Opening drops.** In Conquest, Escort, Salvage and Skirmish, tested three maps, three lanes and two conditions (dry 32v32, wet 16v16). Held W until two seconds after landing. Changing release positions reduced airborne hits from 16/72 to 2/72 and deaths by the cutoff from 32/72 to 1/72. Including two further seeds and Blackout gave 180 starts on the revised routes. One player died just after landing and another ran into an obstacle. Invulnerability was unchanged.
+- **友军避让火线。** 岬角货场 32 对 32 推进，用六组独立种子分别测试默认行动和随行，每次最多 32 秒。脚本控制玩家前进、瞄准和射击。近处友军横穿火线时压低身体，仍会挡住打向低处的子弹。12 组对照中，改动前 1,708 发里有 64 发被友军挡住，改动后 1,652 发里有 24 发。其中 14 米内从 47 发降至 4 发。
+- **Clearing the firing lane.** In 32v32 Railhead Breakthrough, a scripted player advanced, aimed and fired for up to 32 s. Six new seeds were run both with and without a Follow order. Allies dipped when crossing the line of fire but still blocked low shots. Across 12 pairs, shots blocked by teammates fell from 64 of 1,708 shots to 24 of 1,652; those within 14 m fell from 47 to four.
+- **终端周边。** 32 对 32 断电奇袭，玩家不移动的六组对照。第二、三道防线按阵营每秒取样一次。以任一步兵为中心，10 米内聚集至少六名己方步兵（含本人）的样本占比从 21.1% 降至 6.7%。按未断电的终端统计，双方同时在场的比例从 37.0% 变为 37.2%。
+- **Terminal spacing.** Six paired 32v32 Blackout runs with the player idle. Sampled each side once a second on lines two and three. Samples with six or more allied infantry within 10 m of one member, including that member, fell from 21.1% to 6.7%. The share of active terminal samples with both sides present went from 37.0% to 37.2%.
+- **信标夺运。** 三图各测 16 对 16 和 32 对 32，每种组合三组种子，玩家不移动。持有者越过中线向己方推进 13 米后，每半秒取样。12 米内有队友的样本占比从 78.8% 升至 88.1%，被敌军瞄准的占比从 39.2% 升至 49.0%。改动前后各有 17 次后程掉落。
+- **Signal Run.** Three maps, 16v16 and 32v32, three seeds per combination, player idle. Sampled every half-second once the carrier was 13 m past midfield toward home. A teammate was within 12 m in 88.1% of samples, up from 78.8%. Enemies targeted the carrier in 49.0%, up from 39.2%. Late drops stayed at 17 per version.
+
+### 画面与声音 / Rendering and sound
+
+三张地图共 18 个固定机位，含白昼和暮海。1440 × 900、RTX 5070 Ti Laptop 下，静态场景优化前后绘制调用合计从 13,441 降至 10,558（减少 21.4%）。这是相同机位的绘制工作量，不是整局帧率增幅。
+
+Across 18 matched views on three maps, including daylight and dusk, changes to static scenery reduced total draw calls from 13,441 to 10,558 (21.4%) at 1440 × 900 on an RTX 5070 Ti Laptop. This measures rendering work at those viewpoints, not a match-wide FPS gain.
+
+靶场射击、M12 退壳与逐发装填时有动作音效，配乐保持静默。在断电奇袭中模拟临近突破又失手，配乐从静默转为起势，接上受挫乐句后恢复静默。另测最后一道防线，胜利乐句结束后音乐声源归零。
+
+In Free Range, gunfire, M12 shell ejection and individual shell loads were audible without music. A staged Blackout push that nearly succeeded and then failed went from silence to surge to setback and back to silence. In a separate final-line sequence, no music sources remained after the victory cue.
+
 ## v0.6.1 · 出击准备 / Faster starts
 
 `20261216-r8` · Windows · Chrome 160.0.8195.19（无头 / headless）· 1440 × 900

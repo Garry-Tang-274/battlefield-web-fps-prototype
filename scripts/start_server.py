@@ -10,8 +10,23 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
+class GameServer(http.server.ThreadingHTTPServer):
+    # The first frame pulls many ES modules and models at once. Older
+    # Python builds default to a backlog of five, below Chrome's six sockets.
+    request_queue_size = 128
+
+
 class GameHandler(http.server.SimpleHTTPRequestHandler):
     """Always revalidate development files after an update."""
+
+    protocol_version = "HTTP/1.1"
+    extensions_map = {
+        **http.server.SimpleHTTPRequestHandler.extensions_map,
+        ".js": "text/javascript",
+        ".glb": "model/gltf-binary",
+        ".ogg": "audio/ogg",
+        ".webp": "image/webp",
+    }
 
     def end_headers(self) -> None:
         self.send_header("Cache-Control", "no-cache, must-revalidate")
@@ -39,8 +54,8 @@ def main() -> None:
     url = f"http://127.0.0.1:{port}/"
     print(f"游戏地址 / Game URL: {url}")
     print("按 Ctrl+C 停止服务器。 / Press Ctrl+C to stop the server.")
-    threading.Timer(0.7, lambda: webbrowser.open(url)).start()
-    with http.server.ThreadingHTTPServer(("127.0.0.1", port), handler) as server:
+    with GameServer(("127.0.0.1", port), handler) as server:
+        threading.Timer(0.7, lambda: webbrowser.open(url)).start()
         try:
             server.serve_forever()
         except KeyboardInterrupt:

@@ -1,8 +1,9 @@
-import { clamp, surfaceHeight } from "./core.js?rev=20261216-r8";
-import { stationHeight } from "./vehicles.js?rev=20261216-r8";
-import { kneeAngles, padPose } from "./walker.js?rev=20261216-r8";
-import { cockpit, flash } from "./command-view.js?rev=20261216-r8";
-import { group, sign, sides, half } from "./scenery.js?rev=20261216-r8";
+import { clamp, surfaceHeight } from "./core.js?rev=20261220-r1";
+import { stationHeight } from "./vehicles.js?rev=20261220-r1";
+import { kneeAngles, padPose } from "./walker.js?rev=20261220-r1";
+import { cockpit, flash } from "./command-view.js?rev=20261220-r1";
+import { mountAngles } from "./vehicle-pose.js?rev=20261220-r1";
+import { group, sign, sides, half } from "./scenery.js?rev=20261220-r1";
 
 // Bake one leg, wheel or hydrofoil, then share its materials and geometry
 // across the rig. Close-up parts and their proxies use the same paint slot.
@@ -103,9 +104,10 @@ function walker(outer, chassis) {
     base.position.y = 1.59 - 0.36 * j.brace - bob - 0.13 * special;
     walk(j, base.position.y);
     head.position.y = base.position.y + 0.316;
-    head.rotation.y = j.aimYaw - j.yaw;
+    const mount = mountAngles(j);
+    head.rotation.y = mount.yaw;
     head.rotation.z = Math.sin(j.stride * Math.PI) * 0.023 * load;
-    arms.rotation.x = clamp(j.aimPitch - j.pitch, -0.287, 0.62);
+    arms.rotation.x = clamp(mount.pitch, -0.287, 0.62);
     arms.position.z = -0.106 + main * 0.128;
     for (const { s, wing, light, anchor, stomp } of panels) {
       wing.rotation.z = -s * (0.133 + 1.068 * j.brace);
@@ -159,8 +161,9 @@ function cutter(outer, chassis) {
   });
   return (j, t, dt, main, special) => {
     outer.position.y = stationHeight(j) - j.chassis.eye;
-    helm.rotation.y = j.aimYaw - j.yaw;
-    scan.rotation.x = clamp(j.aimPitch - j.pitch, -0.22, 0.65);
+    const mount = mountAngles(j);
+    helm.rotation.y = mount.yaw;
+    scan.rotation.x = clamp(mount.pitch, -0.22, 0.65);
     glow(main);
     for (const { tyre, d } of wheels) {
       tyre.visible = j.draft < 0.96;

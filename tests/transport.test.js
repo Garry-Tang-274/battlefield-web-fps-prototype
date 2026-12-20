@@ -16,6 +16,7 @@ import {
   FLEET,
   landable,
   drivetrain,
+  stepRoad,
   availableRide,
   safeExit,
 } from "../src/vehicles.js";
@@ -79,14 +80,15 @@ function operation(map = MAPS.breakwater, attack = 1, size = 32, walls = []) {
     const mobile = fleet.filter((b) => b !== v).map((b) => b.collider);
     v.obstacles = indexWalls([...walls, ...mobile], walls, mobile);
   }
-  positionFleet(fleet, size, "breakthrough", "petrel", attack);
+  const points = assaultPoints(map);
+  positionFleet(fleet, size, "breakthrough", "petrel", attack, points[0]);
   return {
     mode: "breakthrough",
     teamSize: size,
     attack,
     stage: 0,
     time: 0,
-    world: { map, points: assaultPoints(map), fleet },
+    world: { map, points, fleet },
     player: { x: 0, z: 68, y: 0, dead: false },
     bots: [],
   };
@@ -125,6 +127,109 @@ function run(g, seconds, deploy, step = 1 / 60, observe = () => {}) {
     }
   }
 }
+
+test("crossing gunships split levels before their rotor discs meet, with no permanent high team", () => {
+  for (const direction of [1, -1])
+    for (const reserved of [null, 46, 60]) {
+      const g = operation();
+      const pair = g.world.fleet.filter((v) => v.ai && v.chassis.air);
+      if (reserved)
+        g.player.ride = { id: "kite", crewSeat: 1, x: 0, z: 0, y: 53 };
+      for (const v of pair) {
+        const side = direction * v.team;
+        Object.assign(v, {
+          x: 0,
+          z: side * 75,
+          y: reserved ?? 46,
+          altitude: reserved ?? 46,
+          rpm: 1,
+          yaw: side > 0 ? 0 : Math.PI,
+          speed: 28,
+          throttle: 1,
+        });
+        Object.assign(v.route, {
+          next: 1000,
+          band: 0,
+          goal: { x: 0, z: -side * 180 },
+        });
+        v.sync();
+      }
+      let passed = false;
+      for (let i = 0; i < 120 * 6; i++) {
+        g.time += 1 / 120;
+        for (const v of pair) convoyStep(g, v, 1 / 120);
+        if (distance(...pair) < 12) {
+          passed = true;
+          assert.ok(Math.abs(pair[0].y - pair[1].y) > 5.5);
+          assert.ok((pair[0].y - pair[1].y) * direction > 0);
+          if (reserved)
+            assert.ok(
+              pair.every((v) => (v.y - 53) * Math.sign(reserved - 53) > 6),
+            );
+        }
+      }
+      assert.ok(passed);
+      assert.ok(pair.every((v) => v.route.level === 46));
+    }
+});
+
+test("a flare break builds lateral speed and height before returning to the infantry", () => {
+  for (const side of [-1, 1]) {
+    const g = operation();
+    const v = g.world.fleet.find(
+      (v) => v.ai && v.id === "kite" && v.team === side,
+    );
+    Object.assign(v, { x: 0, z: 48, y: 46, altitude: 46, rpm: 1, yaw: 0 });
+    Object.assign(v.route, { next: 1000, band: 0, goal: { x: 0, z: 0 } });
+    v.sync();
+    function fly(seconds) {
+      for (let i = 0; i < seconds * 120; i++) {
+        g.time += 1 / 120;
+        convoyStep(g, v, 1 / 120);
+      }
+    }
+    fly(2);
+    assert.ok(Math.abs(v.y - 46) < 0.01 && Math.abs(v.airDrift) < 9);
+    v.power = { decoys: { at: g.time } };
+    fly(2);
+    assert.ok(v.y > 58 && Math.abs(v.airDrift) > 13);
+    fly(7);
+    assert.ok(Math.abs(v.y - 46) < 0.1 && Math.abs(v.airDrift) < 9);
+  }
+});
+
+test("both armoured lanes clear the hangar and the two active patrols on either approach to A", () => {
+  const dt = 1 / 60,
+    keys = new Set(["KeyW"]);
+  for (const map of [MAPS.breakwater, MAPS.railhead])
+    for (const attack of [1, -1])
+      for (const id of ["orca", "bastion"]) {
+        const flank = map === MAPS.railhead ? -1 : 1;
+        const walls = [
+          box(20.3 * flank, 209.75, 18.4, 6.4, 16.5),
+          box(-7.8, 165, 0.4, 7.9, 0.4),
+        ];
+        const g = operation(map, attack, 32, walls);
+        const v = g.world.fleet.find((v) => v.id === id && !v.ai);
+        const patrols = g.world.fleet.filter((v) => v.id === "orca" && v.ai);
+        Object.assign(g.player, { vehicle: true, ride: v });
+        v.aimYaw = v.yaw;
+        const start = v.z;
+        for (let i = 0; i < 9 / dt; i++) {
+          g.time += dt;
+          const { wall } = stepRoad(v, keys, dt, "pavement", 0, g.time);
+          assert.ok(!wall, map.id + " / " + id + " blocked at " + v.z);
+          v.sync();
+          for (const j of patrols) convoyStep(g, j, dt, () => assert.fail());
+        }
+        assert.ok((start - v.z) * attack > (id === "orca" ? 99 : 76));
+        assert.ok(
+          patrols.every(
+            (j) => Math.sign(j.x) === flank && distance(j, j.route.goal) < 41,
+          ),
+        );
+      }
+});
 
 test("thirteen player bays face the active line; all four aircraft have clean approaches", () => {
   for (const attack of [1, -1]) {

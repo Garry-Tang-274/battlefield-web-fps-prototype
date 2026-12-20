@@ -10,30 +10,37 @@ import {
   FRONT_BONUS,
   HOLD_SECONDS,
   LINES,
-} from "./modes.js?rev=20261216-r8";
-import { clamp, distance } from "./core.js?rev=20261216-r8";
-import { fieldLimit } from "./theatre.js?rev=20261216-r8";
+} from "./modes.js?rev=20261220-r1";
+import { clamp, distance } from "./core.js?rev=20261220-r1";
+import {
+  BLACKOUT,
+  ARM_SECONDS,
+  CLEAR_SECONDS,
+  CUT_SECONDS,
+} from "./blackout.js?rev=20261220-r1";
+import { fieldLimit } from "./theatre.js?rev=20261220-r1";
 import {
   salvageTarget,
   BANK_TIME,
   PACK_LIMIT,
-} from "./salvage.js?rev=20261216-r8";
+} from "./salvage.js?rev=20261220-r1";
 import {
   SPRINT_METRES,
   SURGE_SPEED,
   RELAY_SECONDS,
-} from "./escort.js?rev=20261216-r8";
-import { orderName } from "./orders.js?rev=20261216-r8";
+} from "./escort.js?rev=20261220-r1";
+import { orderName } from "./orders.js?rev=20261220-r1";
+import { radioPost } from "./reinforcement.js?rev=20261220-r1";
 import {
   playerBase,
   mobilePost,
   combatBay,
-} from "./transport.js?rev=20261216-r8";
+} from "./transport.js?rev=20261220-r1";
 import {
   linePoint,
   laneObjective,
   commandPoint,
-} from "./squads.js?rev=20261216-r8";
+} from "./squads.js?rev=20261220-r1";
 
 const $ = (id) => document.getElementById(id);
 const visible = (id, v) => $(id).classList.toggle("hidden", !v);
@@ -42,6 +49,7 @@ const write = (id, v) => {
   if (el.textContent !== String(v)) el.textContent = v;
 };
 const symbols = {
+  blackout: '<path d="m14 2-10 12h7l-1 8 10-13h-7ZM4 5l2 1M20 19l-2-1"/>',
   conquest: '<path d="M5 22V3m0 1h13l-3 4 3 4H5M2 22h7"/>',
   breakthrough: '<path d="m3 10 9-6 9 6M3 17l9-6 9 6m-13 3 4-2.5 4 2.5"/>',
   escort:
@@ -67,13 +75,32 @@ const airfield = (g) =>
 export function modePicker(ui) {
   const root = document.querySelector(".mode-switch");
   const sizes = document.querySelector(".size-options");
-  ui.attack = 1;
-  ui.axis = ui.assaultRide === "marlin" ? -1 : 0;
-  root.innerHTML = Object.entries(MODES)
-    .map(([key, m]) => {
-      const [zh, en] = m.title.split(" / ");
-      const short = key === "breakthrough" ? "BREAKTHRU" : en;
-      return `<button type="button" class="mode" data-mode="${key}" aria-label="${m.title}"><svg viewBox="0 0 24 24" aria-hidden="true">${symbols[key]}</svg><b>${zh}</b><small>${short}</small></button>`;
+  ui.attack ??= 1;
+  ui.axis ??= ui.assaultRide === "marlin" ? -1 : 0;
+  // Hold and Blackout share the moving front but have different objectives.
+  // Expose both before deployment, rather than hiding one behind a toggle.
+  const choices = [
+    "conquest",
+    "breakthrough",
+    "blackout",
+    "escort",
+    "salvage",
+    "signal",
+    "skirmish",
+    "challenge",
+    "training",
+  ];
+  root.innerHTML = choices
+    .map((key) => {
+      const title = key === "blackout" ? BLACKOUT : MODES[key].title;
+      const [zh, en] = title.split(" / ");
+      const rule =
+        key === "blackout"
+          ? 'data-rule="blackout"'
+          : key === "breakthrough"
+            ? 'data-rule="hold"'
+            : "";
+      return `<button type="button" class="mode" data-mode="${key}" ${rule} aria-label="${title}"><svg viewBox="0 0 24 24" aria-hidden="true">${symbols[key]}</svg><b>${zh}</b><small>${key === "breakthrough" ? "PUSH" : en}</small></button>`;
     })
     .join("");
   function syncAxis() {
@@ -125,7 +152,7 @@ export function modePicker(ui) {
   $("airStart").onclick = () => {
     ui.requestDrop = !ui.airborne;
     ui.callbacks.uiSound();
-    syncAxis();
+    refresh();
   };
   $("airReturn").onclick = () => {
     const el = $("airReturn");
@@ -135,7 +162,16 @@ export function modePicker(ui) {
     );
     ui.callbacks.uiSound();
   };
-  $("kitVehicles").addEventListener("click", syncAxis);
+  $("kitVehicles").addEventListener("click", refresh);
+  $("drillToggle").onclick = () => {
+    ui.drill = !ui.drill;
+    if (ui.drill) {
+      ui.requestDrop = false;
+      ui.assaultRide = "foot";
+    }
+    ui.callbacks.uiSound();
+    refresh();
+  };
   function refresh() {
     const id = ui.mode,
       m = MODES[id];
@@ -165,7 +201,9 @@ export function modePicker(ui) {
       );
     }
     for (const b of root.querySelectorAll("[data-mode]")) {
-      const active = b.dataset.mode === id;
+      const active =
+        b.dataset.mode ===
+        (id === "breakthrough" && ui.blackout ? "blackout" : id);
       b.classList.toggle("active", active);
       b.setAttribute("aria-pressed", String(active));
     }
@@ -174,8 +212,17 @@ export function modePicker(ui) {
         "aria-pressed",
         String((b.dataset.role === "attack") === (ui.attack === 1)),
       );
-    visible("matchSize", id !== "breakthrough");
+    visible("matchSize", id !== "breakthrough" && id !== "training");
     visible("frontRole", id === "breakthrough");
+    visible("drillToggle", id === "training");
+    write(
+      "sortieTitle",
+      id === "breakthrough"
+        ? ui.blackout
+          ? BLACKOUT
+          : m.title
+        : "作战部署 / DEPLOYMENT",
+    );
     write(
       "matchSize",
       solo ? "单人 / SOLO" : ui.teamSize + " vs " + ui.teamSize + " · AI",
@@ -183,8 +230,22 @@ export function modePicker(ui) {
     $("difficulty").disabled = solo;
     ui.refreshRide?.();
     syncAxis();
+    if (
+      id === "training" &&
+      (ui.airborne || (ui.startVehicle && ui.startVehicle !== "foot"))
+    )
+      ui.drill = false;
+    $("drillToggle").setAttribute("aria-pressed", String(!!ui.drill));
+    write("drillToggle", ui.drill ? "✓  演练 / DRILLS" : "+  演练 / DRILLS");
     let [zh, en] = ui.attack === -1 && m.defend ? m.defend : m.copy;
-    if (id === "conquest") {
+    if (id === "training" && ui.drill) {
+      zh = large
+        ? "跟随提示练习瞄准、投烟和反甲。"
+        : "练习瞄准和投烟。全域另有反甲靶。";
+      en = large
+        ? "Follow the range course. Free play afterwards."
+        : "Learn aiming and smoke. Full range adds armor.";
+    } else if (id === "conquest") {
       const count = large ? 7 : 3;
       zh = "争夺 " + count + " 个据点，以占点优势消耗敌方增援。";
       en =
@@ -214,6 +275,25 @@ export function modePicker(ui) {
         round.goal +
         " · " +
         formatTime(round.remaining);
+    } else if (id === "breakthrough" && ui.blackout) {
+      const attack = ui.attack === 1;
+      zh = attack
+        ? "按住 E 入侵 " +
+          ARM_SECONDS +
+          " 秒，掩护 " +
+          CUT_SECONDS +
+          " 秒。" +
+          (large ? "每线断两处。" : "逐点断电。")
+        : "终端遇袭后 " +
+          CUT_SECONDS +
+          " 秒内，按住 E 修复 " +
+          CLEAR_SECONDS +
+          " 秒。";
+      en = attack
+        ? large
+          ? "Hack and guard 2 of 3 terminals per line."
+          : "Hack and guard A → B → C."
+        : "Stop the hack on foot before power is cut.";
     } else if (id === "breakthrough" && large) {
       const attack = ui.attack === 1;
       zh = attack
@@ -230,15 +310,18 @@ export function modePicker(ui) {
     const span = document.createElement("span");
     span.textContent = en;
     $("modeDescription").replaceChildren(zh, span);
-    return [m.title, zh, en];
+    return [id === "breakthrough" && ui.blackout ? BLACKOUT : m.title, zh, en];
   }
   for (const b of document.querySelectorAll(
-    "[data-mode],[data-role],[data-size],[data-axis]",
+    "[data-mode],[data-role],[data-size],[data-axis],[data-rule]",
   ))
     b.onclick = () => {
       if ($("startButton").disabled) return;
       const previous = ui.fieldSize;
-      if (b.dataset.mode) ui.mode = b.dataset.mode;
+      if (b.dataset.rule) {
+        ui.mode = "breakthrough";
+        ui.blackout = b.dataset.rule === "blackout";
+      } else if (b.dataset.mode) ui.mode = b.dataset.mode;
       else if (b.dataset.axis) ui.axis = Number(b.dataset.axis);
       else if (b.dataset.size) {
         if (b.getAttribute("aria-pressed") === "true") return;
@@ -275,6 +358,8 @@ export function missionTarget(g) {
     if (g.signal.delay <= 0 || g.signal.resetIn > 0) return g.signal;
   }
   if (mark) return mark;
+  if (g.blackout)
+    return (g.front ? laneObjective(g) : g.world.points[g.stage])?.panel;
   if (g.mode === "breakthrough" && !g.front) return g.world.points[g.stage];
   return laneObjective(g);
 }
@@ -318,13 +403,16 @@ export function updateArrow(g) {
                         : "空投区 / DROP"
                     : g.escort
                       ? q.id + " · 航标 / DRONE"
-                      : hasLanes(g.mode, g.teamSize)
-                        ? lanes[g.axis + 1] + " · " + q.id
-                        : q.id) +
+                      : g.blackout
+                        ? "终端 / LINK " + q.id
+                        : hasLanes(g.mode, g.teamSize)
+                          ? lanes[g.axis + 1] + " · " + q.id
+                          : q.id) +
       " · " +
       Math.round(d) +
       " m";
   }
+  return q && !p.dead && d > (turn ? 0.3 : (q.radius ?? 4)) ? angle : null;
 }
 
 const lineCount = (g) => (g.front ? LINES : g.world.points.length);
@@ -361,15 +449,75 @@ function holdLabel(g, state) {
   );
 }
 
-function captureText(g, q) {
-  if (q.contested) return "争夺中 / CONTESTED";
-  if (g.mode === "conquest")
-    return q.owner === 1 && q.progress >= 0.99
-      ? "已控制 / SECURED"
-      : "占领中 / CAPTURE";
-  if (g.front && q.owner === 1) return "坚守 / HOLD";
-  if (g.attack === 1) return "推进 / ADVANCE";
-  return g.front ? "夺回 / RETAKE" : "防守 / HOLD";
+// The ratio describes the local fight; the tickets and line timer above
+// remain the strategic picture. A defender reads friendly control from
+// left to right too, even on a single reversible pressure bar.
+export function flagReading(g, q) {
+  const front = g.mode === "breakthrough";
+  const lead = q.blue - q.red;
+  const tied = q.contested && (!lead || (!front && g.teamSize <= 6));
+  const progress = front
+    ? g.attack === 1
+      ? q.pressure
+      : 1 - q.pressure
+    : (q.progress + 1) / 2;
+  const tone = tied ? "alert" : lead < 0 ? "danger" : "ally";
+  const label = tied
+    ? "争夺 / TIED"
+    : lead < 0
+      ? "失势 / LOSING"
+      : q.owner === 1 && progress >= 0.9999
+        ? "控制 / HELD"
+        : q.contested
+          ? "压制 / GAINING"
+          : !front
+            ? "占领 / CAPTURE"
+            : g.attack === 1
+              ? "推进 / ADVANCE"
+              : "防守 / DEFEND";
+  return { label, progress, tone };
+}
+
+// The countdown belongs to the header. Locally, say what someone at
+// this console is doing and whether to protect them or interrupt them.
+export function terminalReading(g, t) {
+  if (t.state === "off" || t.worker === "player") return null;
+  const armed = t.state === "armed";
+  const hostile = armed === (g.attack === 1);
+  if (t.work) {
+    const action = hostile
+      ? armed
+        ? "阻止修复 / STOP REPAIR"
+        : "阻止入侵 / STOP HACK"
+      : armed
+        ? "掩护修复 / REPAIR"
+        : "掩护入侵 / HACK";
+    return {
+      label: action + " " + Math.floor(t.work * 100) + "%",
+      progress: t.work,
+      tone: hostile ? "danger" : "ally",
+    };
+  }
+  const near = Math.round(distance(g.player, t));
+  if (hostile || (near <= 3 && !g.player.vehicle)) return null;
+  const action = armed ? "修复 / CLEAR" : "入侵 / HACK";
+  return {
+    label: action + "　" + near + " m",
+    progress: null,
+    tone: armed ? "danger" : "ally",
+  };
+}
+
+function gridLabel(g) {
+  const atk = g.attack === 1,
+    armed = [];
+  for (const q of g.world.points)
+    if (q.panel.state === "armed")
+      armed.push(q.id + " " + Math.ceil(q.panel.left) + "s");
+  if (armed.length)
+    return (atk ? "掩护 / GUARD  " : "修复 / CLEAR  ") + armed.join("  ");
+  if (g.front) return atk ? "切断两处 / CUT 2" : "保住两处 / KEEP 2";
+  return atk ? "入侵 / HACK" : "守住 / DEFEND";
 }
 
 // A centre notch marks neutral ground. The moving pip is an absolute
@@ -410,7 +558,7 @@ export function missionHeader(g, state = {}) {
   const points = front || mode === "conquest";
   const seconds =
     front && g.overtime
-      ? g.front && g.grace >= 4
+      ? !g.blackout && g.front && g.grace >= 4
         ? g.front.extra
         : g.grace
       : g.remaining;
@@ -418,25 +566,28 @@ export function missionHeader(g, state = {}) {
   header.classList.toggle("range", mode === "training");
   header.classList.toggle("extra-time", g.overtime);
   header.classList.toggle("lines", !!g.front);
+  header.classList.toggle("emergency", !!g.blackout?.armed);
   write(
     "matchTime",
     mode === "training" ? "∞" : (g.overtime ? "OT " : "") + formatTime(seconds),
   );
   write(
     "modeLabel",
-    g.front
-      ? holdLabel(g, state)
-      : front
-        ? g.attack === 1
-          ? "进攻 / ATTACK"
-          : "防守 / DEFEND"
-        : g.escort?.sprint
-          ? "决胜 / SPRINT · " + SPRINT_METRES + " m"
-          : g.escort
-            ? "护送 / DELIVER · " + g.goal
-            : g.salvage
-              ? "回收 / FIRST TO " + g.goal
-              : m.title,
+    g.blackout
+      ? gridLabel(g)
+      : g.front
+        ? holdLabel(g, state)
+        : front
+          ? g.attack === 1
+            ? "进攻 / ATTACK"
+            : "防守 / DEFEND"
+          : g.escort?.sprint
+            ? "决胜 / SPRINT · " + SPRINT_METRES + " m"
+            : g.escort
+              ? "护送 / DELIVER · " + g.goal
+              : g.salvage
+                ? "回收 / FIRST TO " + g.goal
+                : m.title,
   );
   visible("pointBadges", points);
   visible("goalText", !points && !g.escort && mode !== "training");
@@ -484,11 +635,13 @@ export function missionHeader(g, state = {}) {
     right = attack ? "防线 / LEFT" : "突破 / TAKEN";
     if (g.front) {
       const held = g.front.held;
-      const offense = "进攻 / ATK　" + held + "/3";
+      const offense =
+        (g.blackout ? "断电 / OFF　" : "进攻 / ATK　") + held + "/3";
       const guarded = g.world.points.filter(
         (q) => activePoint(g, q) && q.owner === -g.attack,
       ).length;
-      const defense = "防守 / DEF　" + guarded + "/3";
+      const defense =
+        (g.blackout ? "供电 / ON　" : "防守 / DEF　") + guarded + "/3";
       write("blueHeld", attack ? offense : defense);
       write("redHeld", attack ? defense : offense);
     }
@@ -515,6 +668,9 @@ export function missionHeader(g, state = {}) {
       100 +
     "%";
   let label = "",
+    code = "",
+    tone = "ally",
+    presence = null,
     progress = 0;
   const focus = laneObjective(g);
   if (points)
@@ -529,20 +685,23 @@ export function missionHeader(g, state = {}) {
       else if (front && active && (!g.front || q === focus))
         classes += " current";
       else if (front && !g.front && i > g.stage) classes += " locked";
+      if (q.panel?.state === "armed") classes += " alarmed";
+      if (q.panel?.state === "off") classes += " offline";
       if (badge.className !== classes) badge.className = classes;
       const marker = $("marker" + q.id);
       marker.classList.toggle("owned", q.owner === 1);
       marker.classList.toggle("enemy", q.owner === -1);
       marker.classList.toggle("current", q === focus);
       const inZone = distance(p, q) < (q.radius ?? 8) && p.y < 3 && !p.para;
-      const singlePush = front && !g.front && q.pressure > 0;
+      const singlePush = front && !g.front && !g.blackout && q.pressure > 0;
       if (!active || (!inZone && !singlePush)) continue;
-      label = q.id + " · " + captureText(g, q) + "　" + q.blue + " : " + q.red;
-      progress = front
-        ? g.front && g.attack === -1
-          ? 1 - q.pressure
-          : q.pressure
-        : (q.progress + 1) * 0.5;
+      const local = g.blackout
+        ? terminalReading(g, q.panel)
+        : flagReading(g, q);
+      if (!local) continue;
+      code = q.id;
+      ({ label, progress, tone } = local);
+      if (!g.blackout) presence = q;
     }
   if (g.escort) {
     const q = g.escort.lanes.find((q) => q.present && !q.locked);
@@ -565,31 +724,24 @@ export function missionHeader(g, state = {}) {
       const left = g.escort.sprint
         ? Math.min(q.span + q.z, SPRINT_METRES - g.escort.sprint.blue)
         : q.span + q.z;
-      label =
-        q.id +
-        " · " +
-        state +
-        "　" +
-        q.blue +
-        " : " +
-        q.red +
-        "　" +
-        Math.ceil(left) +
-        " m";
+      code = q.id;
+      presence = q;
+      label = state + "　" + Math.ceil(left) + " m";
+      tone = q.owner < 0 ? "danger" : q.owner ? "ally" : "alert";
       progress = (1 + q.progress) / 2;
     } else if (spur) {
       const r = spur.relay,
         left = Math.ceil(r.until - g.time);
+      code = spur.id;
+      tone = r.team < 0 ? "danger" : r.contested ? "alert" : "ally";
       label =
-        spur.id +
-        " · " +
-        (r.team === 1
+        r.team === 1
           ? "已供能 · 返回航标 / ESCORT　" + left + " s"
           : r.team === -1
             ? "敌方供能 / RIVAL BOOST　" + left + " s"
             : r.contested
-              ? "中继争夺中 / CONTESTED"
-              : "接通中继 / LINKING　" + Math.floor(r.progress * 100) + "%");
+              ? "中继争夺 / CONTESTED"
+              : "接通中继 / LINK　" + Math.floor(r.progress * 100) + "%";
       progress = r.team
         ? (r.until - g.time) / RELAY_SECONDS
         : Math.abs(r.progress);
@@ -605,12 +757,38 @@ export function missionHeader(g, state = {}) {
   }
   visible("captureStatus", !!label && !p.dead);
   if (label) {
+    write("captureCode", code);
     write("captureLabel", label);
-    $("captureBar").style.width = clamp(progress, 0, 1) * 100 + "%";
+    const root = $("captureStatus");
+    if (root.dataset.tone !== tone) root.dataset.tone = tone;
+    const counts = $("presence");
+    if (counts.hidden === !!presence) counts.hidden = !presence;
+    if (presence) {
+      const a = counts.firstElementChild,
+        b = counts.lastElementChild;
+      if (a.textContent !== String(presence.blue))
+        a.textContent = presence.blue;
+      if (b.textContent !== String(presence.red)) b.textContent = presence.red;
+    }
+    const meter = $("captureBar");
+    meter.parentElement.hidden = progress == null;
+    if (progress != null) meter.style.width = clamp(progress, 0, 1) * 100 + "%";
   }
+  const cover = g.coverFire && !p.dead && !p.vehicle;
   const rally = !!g.order && !p.dead && !p.ride?.crewSeat;
-  visible("orderHint", rally);
-  if (rally)
+  visible("orderHint", !!cover || rally);
+  if (cover) {
+    const a = g.coverFire;
+    write(
+      "orderHint",
+      (a.shots ? "掩护中 / COVER" : "就位中 / SETTING UP") +
+        "  ×" +
+        a.shooters.length +
+        "　" +
+        (a.until - g.time).toFixed(1) +
+        " s　 X 停火 / STOP",
+    );
+  } else if (rally)
     write(
       "orderHint",
       "T　" +
@@ -659,6 +837,7 @@ export function deployment(g, opening = false, mates = []) {
       ? g.world.points.filter((q) => q.owner === 1 && !q.contested)
       : [];
   const select = $("spawnSelect");
+  const beacon = radioPost(g);
   const post = !isRange(g.mode) && mobilePost(g),
     front = g.teamSize > 6 && !isRange(g.mode),
     routes = hasLanes(g.mode, g.teamSize);
@@ -668,8 +847,9 @@ export function deployment(g, opening = false, mates = []) {
     (g.escort ? g.escort.lanes.map((q) => q.locked).join(":") : "") +
     (g.front ? ":" + g.stage : "") +
     (post ? "bison" : "") +
+    (beacon ? "post" : "") +
     available.map((q) => q.id).join("");
-  if (opening && routes) select.dataset.points = "";
+  if (opening) select.dataset.points = "";
   if (select.dataset.points !== signature) {
     const previous = select.dataset.points ? select.value : null;
     const label = isRange(g.mode)
@@ -692,6 +872,7 @@ export function deployment(g, opening = false, mates = []) {
       }
     } else if (front) choices.push(new Option("前线 / FORWARD POST", "front"));
     if (post) choices.push(new Option("野牛 · 机动部署 / BISON", "bison"));
+    if (beacon) choices.push(new Option("前哨 / POST", "post"));
     choices.push(
       new Option(label, "base"),
       ...available.map(
@@ -699,16 +880,33 @@ export function deployment(g, opening = false, mates = []) {
       ),
       ...mates.map((_, i) => new Option(g.bots[i].name, "squad:" + i)),
     );
-    select.replaceChildren(...choices);
     const preferred = routes ? "lane:" + g.axis : front ? "front" : "base";
-    select.value =
-      previous && choices.some((option) => option.value === previous)
-        ? previous
-        : choices.some((option) => option.value === preferred)
-          ? preferred
-          : choices[0].value;
+    // Losing a selected post while the map is open must not turn a
+    // pending click or Space press into an unrelated spawn.
+    if (previous !== null && !choices.some((o) => o.value === previous)) {
+      const gone = new Option("落点失效 · 请改选 / POST LOST", "");
+      gone.disabled = true;
+      choices.unshift(gone);
+    }
+    select.replaceChildren(...choices);
+    const wanted = previous ?? preferred;
+    select.value = choices.some((o) => o.value === wanted)
+      ? wanted
+      : choices[0].value;
     select.dataset.points = signature;
     select.disabled = choices.length === 1;
+  }
+  if (beacon) {
+    const opt = select.querySelector('option[value="post"]');
+    const text =
+      "前哨 / POST · " +
+      beacon.status +
+      " · " +
+      Math.ceil(g.field.station.end - g.time) +
+      " s";
+    if (opt.text !== text) opt.text = text;
+    opt.disabled = !beacon.spot;
+    if (pick === "foot" && opt.selected) ready = !!beacon.spot;
   }
   for (const [id, post] of mates.entries()) {
     const opt = select.options[select.options.length - mates.length + id];
@@ -717,6 +915,7 @@ export function deployment(g, opening = false, mates = []) {
     opt.disabled = !post.spot;
     if (pick === "foot" && opt.selected) ready = !!post.spot;
   }
+  if (pick === "foot" && !select.value) ready = false;
   const drop = $("airReturn");
   drop.hidden = pick !== "foot" || !routes || !select.value.startsWith("lane:");
   if (opening || (drop.hidden && drop.getAttribute("aria-pressed") === "true"))
@@ -731,6 +930,10 @@ export function redeployByAir() {
 
 export function scoreDetail(g) {
   const s = g.stats;
+  if (g.blackout)
+    return g.attack === 1
+      ? [s.hacks, "入侵 / HACKS"]
+      : [s.clears, "修复 / RESTORES"];
   if (g.escort) return [Math.floor(s.escorted) + " m", "护送 / ESCORT"];
   if (g.salvage) return [s.deliveries, "已入库 / BANKED"];
   if (g.mode === "signal") return [s.deliveries, "传输 / UPLINKS"];
@@ -748,6 +951,7 @@ export function vehicleReport(s) {
     [s.vehicles, "摧毁载具 / VEHICLES DOWN"],
     [s.vehicleHits, "车载命中 / MOUNTED HITS"],
     [s.armorHits, "裂甲命中 / RIFT HITS"],
+    [s.disruptions, "部件干扰 / DISRUPTIONS"],
     [s.crewHits, "副驾命中 / CREW HITS"],
     [s.airlifts, "空运 / AIRLIFTS"],
   ].filter(([value]) => value);
@@ -758,7 +962,11 @@ export function highlights(g) {
   return [
     [s.bestChain > 1 ? "×" + s.bestChain : 0, "连杀 / CHAIN"],
     [s.relays, "接通中继 / RELAYS"],
+    [s.cuts, "终端断电 / CUTS"],
     [s.revives, "救援 / REVIVES"],
+    [s.requests, "呼叫支援 / CALLS"],
+    [s.spotAssists, "侦察助攻 / SPOT ASSISTS"],
+    [s.suppressions, "压制 / SUPPRESSION"],
     [s.support, "支援分 / SUPPORT"],
     [s.headshots, "精准 / HEADSHOTS"],
     [s.bestStreak > 1 ? s.bestStreak : 0, "单次出击 / STREAK"],
@@ -768,6 +976,32 @@ export function highlights(g) {
     .filter(([n]) => n)
     .slice(0, 3);
 }
+// A range trial has no team trace. Show where the run improved or lost
+// pace without retaining or comparing the player's individual aim inputs.
+function trialChart(g) {
+  const bins = g.splits;
+  $("trialChart").hidden = !bins;
+  if (!bins) return;
+  const peak = Math.max(...bins.map((bin) => bin.targets));
+  const top = Math.max(...bins.map((bin) => bin.score));
+  const interval = (i) => formatTime(i * 10) + " – " + formatTime((i + 1) * 10);
+  $("trialSplits").innerHTML = bins
+    .map(
+      ({ score, targets }, i) =>
+        `<div class="trial-split${top && score === top ? " peak" : ""}">
+      <time>${interval(i)}</time>
+      <div><i style="width:${(targets * 100) / Math.max(1, peak)}%"></i></div>
+      <b>${targets}</b><span>${score} PT</span></div>`,
+    )
+    .join("");
+  write(
+    "trialBest",
+    top
+      ? "最高分段 / BEST SPLIT　" + top + " PT"
+      : "击中移动靶得分 / HIT THE MOVING TARGETS",
+  );
+}
+
 export function results(g) {
   const {
       stats,
@@ -775,11 +1009,24 @@ export function results(g) {
       outcome: { winner, reason },
     } = g,
     trial = mode === "challenge";
-  const title = MODES[mode].title;
+  const title = g.blackout ? BLACKOUT : MODES[mode].title;
+  $("endScreen").dataset.outcome = trial
+    ? "trial"
+    : winner > 0
+      ? "win"
+      : winner < 0
+        ? "loss"
+        : "draw";
+  trialChart(g);
   write(
     "resultOverline",
     title +
       (isRange(mode) ? "" : " · " + g.teamSize + " v " + g.teamSize) +
+      (mode === "breakthrough"
+        ? g.attack === 1
+          ? " · 进攻 / ATK"
+          : " · 防守 / DEF"
+        : "") +
       " · " +
       formatTime(Math.floor(g.time + 1e-5)),
   );
@@ -789,7 +1036,7 @@ export function results(g) {
       ? "战线僵持<span>STALEMATE</span>"
       : winner === 1
         ? "行动成功<span>VICTORY</span>"
-        : "整备，再战<span>DEFEAT</span>";
+        : "行动失利<span>DEFEAT</span>";
   const score =
     mode === "breakthrough"
       ? g.stage + " / " + lineCount(g)
@@ -805,7 +1052,16 @@ export function results(g) {
           : trial
             ? ""
             : Math.ceil(g.tickets.blue) + " : " + Math.ceil(g.tickets.red);
-  write("resultReason", reason + (score ? "　 ·　" + score : ""));
+  write("resultTally", score);
+  write(
+    "resultReason",
+    reason +
+      (mode === "breakthrough"
+        ? g.attack === 1
+          ? " · 我方突破 / OUR ADVANCE"
+          : " · 敌方突破 / THEIR ADVANCE"
+        : ""),
+  );
   const accuracy = stats.shots
     ? Math.round((stats.hits / stats.shots) * 100)
     : 0;
@@ -834,7 +1090,9 @@ export function results(g) {
     "frontline.record.v2" +
     (mode === "conquest"
       ? ""
-      : "." + mode + (mode === "breakthrough" ? "." + g.attack : "")) +
+      : "." +
+        (g.blackout ? "blackout" : mode) +
+        (mode === "breakthrough" ? "." + g.attack : "")) +
     (!isRange(mode) && g.teamSize > 6 ? ".v" + g.teamSize : "");
   let prev = {};
   try {
@@ -850,7 +1108,9 @@ export function results(g) {
     localStorage.setItem(key, JSON.stringify(record));
     write(
       "bestRecord",
-      "本机最佳 / PERSONAL BEST " +
+      (stats.score > field("bestScore") && field("matches") > 0
+        ? "刷新纪录 / NEW BEST "
+        : "本机最佳 / PERSONAL BEST ") +
         record.bestScore +
         (trial
           ? "　 ·　挑战 / RUNS " + record.matches

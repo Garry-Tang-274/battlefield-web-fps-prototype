@@ -5,6 +5,7 @@ import { newRound } from "../src/modes.js";
 import { chartSpan, channelBlocks, flooded } from "../src/theatre.js";
 import {
   newGuide,
+  chartLens,
   cursorPoint,
   pinAt,
   setPin,
@@ -26,6 +27,31 @@ function advance(g, nav, objective) {
   updateGuide(g, nav, objective);
   return g.guide.points;
 }
+test("map magnification keeps a marker or a supply request under the cursor and inside the survey", () => {
+  for (const full of [true, false]) {
+    const outer = chartSpan(full);
+    for (const [u, v] of [
+      [0, 0],
+      [0.7, 0.17],
+      [0.21, 0.9],
+      [1, 1],
+    ]) {
+      const target = cursorPoint(full, u, v);
+      const twice = chartLens(full, null, u, v, 1);
+      assert.equal(twice.zoom, 2);
+      const max = chartLens(full, twice, u, v, 1);
+      assert.equal(max.zoom, full ? 4 : 2);
+      assert.ok(distance(cursorPoint(full, u, v, max), target) < 1e-8);
+      const wide = chartLens(full, max, 1 - u, 1 - v, -1);
+      for (const at of [max, wide]) {
+        assert.ok(cursorPoint(full, 0, 0, at).x >= -outer - 1e-8);
+        assert.ok(cursorPoint(full, 1, 1, at).z <= outer + 1e-8);
+      }
+      assert.equal(chartLens(full, twice, u, v, -1), null);
+      assert.equal(cursorPoint(full, 1.4, 0.75, max), null);
+    }
+  }
+});
 
 test("both charts are north-up, reject the margins and keep clicks on dry land", () => {
   for (const full of [false, true]) {

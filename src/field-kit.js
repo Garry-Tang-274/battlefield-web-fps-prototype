@@ -3,8 +3,15 @@ import {
   distance,
   lineOfSight,
   surfaceHeight,
-} from "./core.js?rev=20261216-r8";
-import { flooded } from "./theatre.js?rev=20261216-r8";
+} from "./core.js?rev=20261220-r1";
+import { flooded } from "./theatre.js?rev=20261220-r1";
+import { screened } from "./smoke.js?rev=20261220-r1";
+import { repairSystem } from "./hull-fault.js?rev=20261220-r1";
+import {
+  linkPost,
+  updatePost,
+  insideObjective,
+} from "./forward-post.js?rev=20261220-r1";
 
 // A shared clock survives redeployment and a change of role. The current
 // beacon keeps its original job until it goes dark.
@@ -36,6 +43,15 @@ export const KITS = {
     interval: 2.5,
     cooldown: 28,
   },
+  post: {
+    name: "前哨 / POST",
+    label: "前哨 / POST",
+    hint: "远离目标布设。可增援自己一次、队友两次。 / One return for you, two for your squad.",
+    radius: 5,
+    life: 60,
+    interval: 0.25,
+    cooldown: 70,
+  },
 };
 
 export function newField() {
@@ -54,6 +70,9 @@ export function placeStation(g) {
     p.slide ||
     p.dive ||
     p.rescuing ||
+    p.prepare ||
+    p.operating ||
+    p.using ||
     p.meleeTime ||
     p.grenadeTime ||
     p.switchTime > 0 ||
@@ -85,6 +104,7 @@ export function placeStation(g) {
     break;
   }
   if (!spot) return "ground";
+  if (f.kit === "post" && insideObjective(g, spot)) return "zone";
   const def = KITS[f.kit];
   f.station = {
     ...spot,
@@ -97,6 +117,7 @@ export function placeStation(g) {
     count: 0,
     last: -10,
   };
+  if (f.kit === "post") linkPost(g, f.station);
   f.ready = g.time + def.cooldown;
   p.fieldTime = 0.52;
   g.stats.deployments++;
@@ -109,11 +130,14 @@ function inField(g, at, unit) {
   if (car && at.id !== "recon" && unit.altitude > 1) return false;
   const y =
     unit.y + (car ? car.roof * 0.5 : unit === g.player ? unit.eye : 1.1);
-  return lineOfSight(
-    { x: at.x, y: at.y + (at.id === "recon" ? 1.65 : 0.64), z: at.z },
-    { x: unit.x, y, z: unit.z },
-    unit.obstacles || g.world.obstacles,
-  );
+  const from = {
+    x: at.x,
+    y: at.y + (at.id === "recon" ? 1.65 : 0.64),
+    z: at.z,
+  };
+  const to = { x: unit.x, y, z: unit.z };
+  if (at.id === "recon" && screened(g, from, to)) return false;
+  return lineOfSight(from, to, unit.obstacles || g.world.obstacles);
 }
 
 export function medicalBoost(g) {
@@ -138,8 +162,9 @@ function resupply(g, unit, gear) {
     }
     return supplied;
   }
-  if (unit.mag >= 24 || unit.reloadTime > 0) return false;
-  unit.mag = 24;
+  const capacity = unit.gun?.mag ?? 24;
+  if (unit.mag >= capacity || unit.reloadTime > 0) return false;
+  unit.mag = capacity;
   return true;
 }
 
@@ -158,6 +183,14 @@ export function fieldStep(g, gear) {
     recon = at.id === "recon";
   at.last = g.time;
   at.next += def.interval;
+  if (at.id === "post") {
+    const lost = updatePost(g, at);
+    if (lost) {
+      f.station = null;
+      return { lost, at };
+    }
+    return null;
+  }
   at.count = 0;
   f.pings.length = 0;
   function service(u, team) {
@@ -171,7 +204,7 @@ export function fieldStep(g, gear) {
         hull: !!u.chassis,
         until: Math.min(at.end, g.time + 2),
       });
-      u.tagUntil = g.time + 2;
+      u.tagUntil = Math.max(u.tagUntil || 0, g.time + 2);
       at.count++;
       return;
     }
@@ -186,8 +219,10 @@ export function fieldStep(g, gear) {
     if (!amount) return;
     u.health += amount;
     if (u !== p) at.restored += amount;
-    if (u.chassis) g.stats.repaired += amount;
-    else g.stats.healed += amount;
+    if (u.chassis) {
+      repairSystem(u);
+      g.stats.repaired += amount;
+    } else g.stats.healed += amount;
     at.count++;
   }
   if (!p.dead && !p.vehicle) service(p, 1);

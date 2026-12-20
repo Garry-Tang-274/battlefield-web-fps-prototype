@@ -1,17 +1,30 @@
 import {
   castWorld,
-  clamp,
   lineOfSight,
   surfaceHeight,
-} from "./core.js?rev=20261216-r8";
-import { isRange } from "./modes.js?rev=20261216-r8";
-import { WATER } from "./theatre.js?rev=20261216-r8";
+} from "./core.js?rev=20261220-r1";
+import { isRange, carries } from "./modes.js?rev=20261220-r1";
+import { screened } from "./smoke.js?rev=20261220-r1";
+import { obstructed } from "./awareness.js?rev=20261220-r1";
+import { WATER } from "./theatre.js?rev=20261220-r1";
+import {
+  GUNS,
+  layGun,
+  podOrigin,
+  pulseTime,
+  loadShell,
+} from "./ordnance.js?rev=20261220-r1";
+import { identify, trackGun } from "./gunnery.js?rev=20261220-r1";
+import { flyRound } from "./ballistics.js?rev=20261220-r1";
+import { sightProbe } from "./hit-volume.js?rev=20261220-r1";
+import { exposure } from "./blast.js?rev=20261220-r1";
+import { gunReadyIn } from "./coaxial.js?rev=20261220-r1";
 import {
   actionsOf,
   pattern,
   spendPower,
   refillPower,
-} from "./drive-powers.js?rev=20261216-r8";
+} from "./drive-powers.js?rev=20261220-r1";
 
 const length = (a, b) => Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
 const pointOf = (u) => ({
@@ -52,6 +65,7 @@ function offset(origin, aim, dir, beat) {
 // a moving character can leave a later pulse, and cover stops splash.
 export function pulseField(g, io) {
   const pending = [];
+  const shells = [];
   const p = g.player;
 
   function targets(v, team) {
@@ -97,6 +111,7 @@ export function pulseField(g, io) {
     }
     const marks = [];
     for (const { u, pt } of picks.sort((a, b) => a.priority - b.priority)) {
+      if (screened(g, origin, pt)) continue;
       const { wall } = endpoint(origin, pt, v.obstacles);
       if (!wall || wall.collider.vehicle === u) marks.push(pt);
       if (marks.length === 4) break;
@@ -111,11 +126,14 @@ export function pulseField(g, io) {
     if (!v.ai && !crew && !spendPower(v, special)) return false;
     const s = v.power,
       spec = actionsOf(v);
+    const tracked = GUNS[v.id] && !special;
+    const ap = !!tracked && s.ap;
     if (nova) s.marks = [];
     const cast = {
       v,
       state: s,
       origin,
+      ap,
       special,
       hit: false,
       crew,
@@ -123,7 +141,13 @@ export function pulseField(g, io) {
       serial: s.casts,
       side: sides(v),
       actor: crew ? { ...crewMember, x: v.x, z: v.z } : v.ai ? v : p,
-      label: crew ? "副驾 / CREW" : special ? spec.skill : spec.primary,
+      label: crew
+        ? "副驾 / CREW"
+        : special
+          ? spec.skill
+          : ap
+            ? v.id.toUpperCase() + " · AP"
+            : spec.primary,
     };
     if (crew) {
       s.crewCasts++;
@@ -136,7 +160,15 @@ export function pulseField(g, io) {
       g.stats.shots++;
     }
     v.lastFired = g.time;
+    s.firedAt = g.time;
+    v.report = { x: v.x, y: v.y + v.chassis.roof * 0.87, z: v.z };
     for (const beat of pattern(v, special, crew, marks)) {
+      if (tracked) {
+        const shot = loadShell(cast, aim, beat);
+        shells.push(shot);
+        io.trail(cast, origin, aim, shot.gun.range / shot.gun.velocity, shot);
+        continue;
+      }
       if (beat.ring) cast.caught ??= new Set();
       let at = beat.ring
         ? { x: v.x, y: v.y + 0.63, z: v.z }
@@ -145,9 +177,7 @@ export function pulseField(g, io) {
       // below the channel. Never mutate the shared centre reticle point.
       if (v.chassis.foil && at.y < WATER + 0.32)
         at = { ...at, y: WATER + 0.32 };
-      const duration = beat.ride
-        ? 0
-        : clamp(length(origin, at) / 515, 0.05, 0.34);
+      const duration = beat.ride ? 0 : pulseTime(length(origin, at));
       pending.push({
         cast,
         beat,
@@ -161,18 +191,25 @@ export function pulseField(g, io) {
     return true;
   }
 
-  function hurt(cast, unit, amount, at) {
+  function hurt(cast, unit, amount, at, centre = false) {
     const { actor, v, state, label } = cast;
     if (unit.chassis) {
       if (unit.destroyed || !unit.enabled) return;
-      const siege = v.chassis.combat || (v.chassis.jet && cast.special);
+      const siege =
+        cast.ap || v.chassis.combat || (v.chassis.jet && cast.special);
       if (
-        io.hull(unit, amount * 1.24, actor, siege ? "siege" : "pulse") === false
+        io.hull(
+          unit,
+          cast.ap ? amount : amount * 1.24,
+          actor,
+          siege ? "siege" : "pulse",
+          centre ? cast : null,
+        ) === false
       )
         return;
     } else {
       if (unit === p ? p.dead || p.invulnerable > 0 : !unit.alive) return;
-      io.unit(unit, amount, actor, label);
+      io.unit(unit, amount, actor, label, false, cast.origin);
     }
     state.lastHit = g.time;
     if (cast.crew && !cast.hit) {
@@ -199,7 +236,6 @@ export function pulseField(g, io) {
       ...at,
       y: Math.max(at.y, surfaceHeight(at.x, at.z) + 0.45),
     };
-    io.impact(cast, sample, beat, wall);
     if (beat.heal) {
       for (const u of [v, ...targets(v, side)]) {
         if (
@@ -213,6 +249,12 @@ export function pulseField(g, io) {
     }
     const rivals = targets(v, -side),
       linked = beat.links ? new Set() : null;
+    // Resolve all sight lines before a wreck or a collapsing stack can
+    // change them. The firing hull is not a shield against its own ring.
+    const walls = beat.ride
+      ? v.obstacles
+      : (g.world.obstacles ?? g.world.colliders);
+    const affected = [];
     for (const unit of rivals) {
       if (cast.caught?.has(unit)) continue;
       const pt = pointOf(unit);
@@ -225,18 +267,24 @@ export function pulseField(g, io) {
             unit.chassis.roof * 0.65,
           );
       const d = direct ? 0 : length(sample, pt);
-      if (
-        d >= beat.radius ||
-        (!direct && !lineOfSight(sample, pt, g.world.colliders))
-      )
-        continue;
+      if (d >= beat.radius) continue;
+      const exposed =
+        direct || unit === event.contact
+          ? 1
+          : unit.chassis || unit.training
+            ? Number(lineOfSight(sample, pt, g.world.colliders))
+            : exposure(sample, unit, walls);
+      if (!exposed) continue;
       const strength = beat.ring
         ? beat.strength
         : beat.strength * (1 - 0.87 * Math.pow(d / beat.radius, 1.65));
-      hurt(cast, unit, strength, pt);
+      affected.push({ unit, pt, amount: strength * exposed, centre: d <= 1.5 });
       cast.caught?.add(unit);
       linked?.add(unit);
     }
+    io.impact(cast, sample, beat, wall);
+    for (const { unit, pt, amount, centre } of affected)
+      hurt(cast, unit, amount, pt, centre);
     if (!linked) return;
     let prev = sample;
     for (let i = 0; i < beat.links; i++) {
@@ -260,19 +308,13 @@ export function pulseField(g, io) {
     }
   }
 
-  // Shuttles remain transports first. Their low-frequency return pulses
-  // require a visible opposing unit; the vehicle cannot see through scenery.
-  function convoy(v, crew = false) {
-    const state = v.power;
-    if (
-      g.time < state.next ||
-      v.dummy ||
-      (!v.chassis.combat && v.wait > 0 && !v.inbound)
-    )
-      return;
-    state.next = g.time + 0.46;
-    if (v.chassis.air && (v.altitude < 3 || v.returning)) return;
+  // The same visibility, danger and friendly checks apply to the initial
+  // sighting and the release check. Never substitute a replacement target
+  // in the last check before firing.
+  function observe(v, current = null, confirm = false) {
     const from = { x: v.x, y: v.y + v.chassis.roof * 0.87, z: v.z };
+    const air = v.id === "kite";
+    const mount = air || GUNS[v.id];
     let pick = null,
       best = Infinity;
     const reach = v.chassis.combat
@@ -283,17 +325,75 @@ export function pulseField(g, io) {
         ? 56
         : 41;
     for (const unit of targets(v, -sides(v))) {
+      if (confirm && unit !== current) continue;
       const pt = pointOf(unit);
       const d = length(from, pt);
-      const priority = d * (unit.chassis && v.chassis.combat ? 0.53 : 1);
-      if (d > reach || priority >= best) continue;
-      const { wall } = endpoint(from, pt, v.obstacles);
+      // An unarmed jumper is a local threat, not a reason to abandon a
+      // firefight. An armed aircraft keeps the full anti-air engagement.
+      if (unit.para && d > (v.chassis.air ? 60 : 46)) continue;
+      const delay = mount ? identify(g, unit, d, air) : 0;
+      if (!Number.isFinite(delay)) continue;
+      const priority =
+        d *
+        (unit === current ? 0.78 : 1) *
+        (unit.para
+          ? 2.25
+          : unit.chassis && v.chassis.combat
+            ? 0.53
+            : unit.arc > 0 || carries(g, unit)
+              ? 0.72
+              : 1);
+      // Smoke breaks selection, not a projectile already on its way.
+      // An AI crew should also wait for a friendly crossing its muzzle.
+      if (
+        d > reach ||
+        priority >= best ||
+        screened(g, from, pt) ||
+        obstructed(g, v, unit, from, pt)
+      )
+        continue;
+      const bore = mount ? layGun(v, pt) : null;
+      const muzzle = bore?.origin ?? from;
+      if (
+        bore &&
+        (bore.limited ||
+          obstructed(g, v, unit, muzzle, pt) ||
+          screened(g, muzzle, pt) ||
+          !lineOfSight(from, pt, g.world.colliders))
+      )
+        continue;
+      const { wall } = endpoint(muzzle, pt, v.obstacles);
       if (!wall || wall.collider.vehicle === unit) {
-        pick = pt;
+        pick = { unit, point: pt, from, bore, delay };
         best = priority;
       }
     }
-    if (!pick) return;
+    return pick;
+  }
+
+  // Supply vehicles and the player's own observer use timed pulses.
+  function convoy(v, crew = false) {
+    const state = v.power;
+    if (
+      g.time < state.next ||
+      v.dummy ||
+      (!v.chassis.combat && v.wait > 0 && !v.inbound)
+    )
+      return;
+    state.cycling = false;
+    state.next = g.time + 0.46;
+    if (v.chassis.air && (v.altitude < 3 || v.returning)) return;
+    const scan = observe(v);
+    const glider = scan?.unit.para;
+    // A moving canopy needs two successive clear observations. Breaking
+    // sight or crossing an ally cancels the estimate, not damage on impact.
+    if (glider && !(state.canopyUntil >= g.time)) {
+      state.canopyUntil = g.time + 0.6;
+      return;
+    }
+    state.canopyUntil = -1;
+    if (!scan) return;
+    const { from, point: pick } = scan;
     const dx = from.x - pick.x,
       dz = from.z - pick.z;
     const yaw = Math.atan2(dx, dz);
@@ -305,7 +405,8 @@ export function pulseField(g, io) {
       v.aimYaw = yaw;
       v.aimPitch = pitch;
     }
-    launch(v, from, pick, null, false, crew);
+    launch(v, scan.bore?.origin ?? from, pick, null, false, crew);
+    state.cycling = true;
     state.next =
       g.time +
       (crew
@@ -319,16 +420,56 @@ export function pulseField(g, io) {
             : 3.55);
   }
 
+  function stepShells(dt) {
+    for (let i = shells.length - 1; i >= 0; i--) {
+      const shot = shells[i],
+        { cast, beat } = shot;
+      const result = flyRound(shot, dt, (at, d, n) =>
+        sightProbe(g, at, d, n, cast.actor, cast.v),
+      );
+      if (!result.done) continue;
+      shells.splice(i, 1);
+      shot.ended = true;
+      const { hit, dir } = result;
+      const wall = hit.target ? null : hit.env;
+      // Keep the blast on the near side of cover. The hull that fired is
+      // ignored, not whatever the player happens to be driving now.
+      const at = shot.at;
+      if (wall) {
+        const back = Math.min(0.085, shot.distance);
+        at.x -= dir.x * back;
+        at.y -= dir.y * back;
+        at.z -= dir.z * back;
+      }
+      if (shot.ap) {
+        if (!wall && !hit.target) continue;
+        io.impact(cast, at, beat, wall);
+        const unit = hit.target ?? wall?.collider?.vehicle;
+        if (unit && targets(cast.v, -cast.side).includes(unit))
+          hurt(cast, unit, unit.chassis ? shot.damage : 115, at, true);
+      } else {
+        resolve({ cast, beat, at, wall, contact: hit.target });
+        io.breach?.(at, beat.strength, beat.radius, cast, wall);
+      }
+    }
+  }
+
   function step(dt) {
     for (const v of g.world.fleet) {
       if (v.destroyed || !v.enabled) continue;
-      const ready = refillPower(v, dt);
-      if (v.ai) convoy(v);
+      const gun = p.ride === v && GUNS[v.id] && actionsOf(v);
+      const loading = gun && gunReadyIn(v, gun) > 0;
+      const ready = refillPower(v, dt, g.time);
+      if (v.ai && (GUNS[v.id] || v.id === "kite"))
+        trackGun(g, v, dt, observe, launch);
+      else if (v.ai) convoy(v);
       else if (p.ride === v) {
+        if (loading && !gunReadyIn(v, gun)) io.breech?.();
         if (ready) io.ready(v);
         if (v.id === "kite" && !v.crewSeat && !isRange(g.mode)) convoy(v, true);
       }
     }
+    stepShells(dt);
     for (let i = pending.length - 1; i >= 0; i--) {
       const event = pending[i];
       if (g.time < event.when) continue;
@@ -347,8 +488,13 @@ export function pulseField(g, io) {
         if (beat.ride) {
           if (!beat.ring) event.at = pointOf(v);
         } else {
-          Object.assign(event, endpoint(origin, event.at, v.obstacles));
-          io.trail(cast, origin, event.at, event.duration);
+          // Advance a moving pod for the second pulse, never the target.
+          // The first beam has its own origin and is already in flight.
+          const muzzle = cast.forwardSeat ? podOrigin(v) : origin;
+          Object.assign(event, endpoint(muzzle, event.at, v.obstacles));
+          if (cast.forwardSeat)
+            event.duration = pulseTime(length(muzzle, event.at));
+          io.trail(cast, muzzle, event.at, event.duration);
           event.flying = true;
           event.when += event.duration;
           continue;
@@ -356,14 +502,20 @@ export function pulseField(g, io) {
       }
       pending.splice(i, 1);
       resolve(event);
+      // Break the defense only after it has absorbed this pulse. Subsequent
+      // shots can use the new opening.
+      if (beat.strength > 0)
+        io.breach?.(event.at, beat.strength, beat.radius, cast, event.wall);
     }
   }
   return {
     launch,
+    shells,
     step,
     paint,
     reset() {
       pending.length = 0;
+      shells.length = 0;
     },
   };
 }

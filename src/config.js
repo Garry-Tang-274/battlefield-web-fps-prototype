@@ -1,13 +1,16 @@
 // Distances are metres, time seconds, and angles radians.
-export const VERSION = "0.6.1";
-export const BUILD = "20261216-r8";
+export const VERSION = "0.7.0";
+export const BUILD = "20261220-r1";
 export const FIXED_DT = 1 / 120;
+export const RECOVER_AFTER = 6;
 export const MATCH_SECONDS = 480;
 export const START_TICKETS = 180;
 export const MAP_LIMIT = 83;
 export const WEAPONS = [
   {
     id: "ar",
+    velocity: 760,
+    zero: 70,
     name: "AR-4",
     zh: "突击步枪",
     en: "ASSAULT RIFLE",
@@ -34,6 +37,8 @@ export const WEAPONS = [
   },
   {
     id: "smg",
+    velocity: 370,
+    zero: 35,
     name: "VX-9",
     zh: "冲锋枪",
     en: "SUBMACHINE GUN",
@@ -59,6 +64,8 @@ export const WEAPONS = [
   },
   {
     id: "sg",
+    velocity: 335,
+    zero: 25,
     name: "M12",
     zh: "泵动霰弹枪",
     en: "PUMP SHOTGUN",
@@ -85,6 +92,8 @@ export const WEAPONS = [
   },
   {
     id: "dmr",
+    velocity: 460,
+    zero: 100,
     name: "S-82",
     zh: "精确射手步枪",
     en: "MARKSMAN RIFLE",
@@ -99,17 +108,19 @@ export const WEAPONS = [
     spread: 0.033,
     adsSpread: 0.00045,
     recoil: 0.055,
-    range: 240,
-    falloff: 125,
+    range: 320,
+    falloff: 165,
     adsFov: 24,
     color: "#a9c9dc",
     sound: "sniper",
     mobility: 0.92,
     bars: [90, 25, 99],
-    description: "四倍瞄准，精准射击。 / A precision rifle with a 4× optic.",
+    description: "4× / 7× 测距瞄具，百米归零。 / Dual optic, 100 m zero.",
   },
   {
     id: "pistol",
+    velocity: 355,
+    zero: 28,
     name: "P-17",
     zh: "半自动手枪",
     en: "SIDEARM",
@@ -139,16 +150,31 @@ export const DEFAULT_SETTINGS = {
   volume: 0.65,
   music: 0.6,
   sensitivity: 1,
+  aimSensitivity: 1,
   fov: 78,
   quality: "high",
   rain: false,
+  dusk: false,
   dynamicWeather: false,
   shake: 0.65,
   invertY: false,
   rawInput: true,
+  toggleAim: false,
+  toggleSprint: false,
+  toggleCrouch: false,
   hitSound: true,
+  dispatchVoice: true,
   showFps: false,
+  hudStyle: "adaptive",
   hudScale: 1,
+  quickQ: "Backquote",
+  mouseBack: "KeyV",
+  mouseForward: "KeyY",
+  wheelCycle: "all",
+  sightShape: "dynamic",
+  sightTint: "issue",
+  sightSize: 1,
+  hitValues: true,
 };
 // RIFT is a dedicated vehicle-only action. Keep the five original starting
 // weapons and the time trial's inventory unchanged.
@@ -160,6 +186,7 @@ export const GEAR = [
     name: "RIFT",
     zh: "裂甲",
     en: "ANTI-ARMOR",
+    damage: 246,
     mag: 1,
     reserve: 3,
     reload: 2.6,

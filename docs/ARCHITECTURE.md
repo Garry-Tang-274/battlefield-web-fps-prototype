@@ -1,159 +1,195 @@
 # 架构说明 / Architecture
 
-## 从输入到命中 / From input to impact
+群岛前线 · v0.7.0 余烬海岸 / Archipelago Frontline · Ember Coast
 
-`index.html` 提供部署、HUD、暂停、设置、重部署和结算界面。`src/game.js` 拥有唯一的对局状态机、玩家状态与运行循环；没有服务端游戏逻辑。
+[index.html](../index.html) 负责部署、战场界面、暂停、重部署和结算。[主循环 `game.js`](../src/game.js) 持有唯一的对局状态。三张地图共用边长 166 米的近距战区和边长 640 米的全域战区。6 对 6、16 对 16 和 32 对 32 是本机编制，最大规模为一名玩家和 63 名 AI 士兵，自动驾驶与炮手另算。没有联机服务器。
 
-`index.html` contains deployment, HUD, pause, settings, redeployment and results. `src/game.js` owns the match state machine, player state and loop. There is no server-side game simulation.
+The page hosts deployment, the heads-up display (HUD), pause, re-entry and results. `game.js` owns the single match state. All three maps support 166 m and 640 m squares. The 6v6, 16v16 and 32v32 rosters run locally: at most one human and 63 AI soldiers, plus automated vehicle crews. There is no networked simulation.
 
-| 模块 / Module                                                                                       | 职责 / Responsibility                                                                                                 |
-| --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| `config.js`, `look-input.js`                                                                        | 发行标识、默认值、输入与视角 / Build ID, defaults, input and view angles                                              |
-| `core.js`                                                                                           | 可独立测试的碰撞、射线、导航、库存和占领规则 / Testable collision, ray, routing, inventory and capture rules          |
-| `world.js`, `scenery.js`, `outpost.js`, `interiors.js`                                              | 碰撞布局、静态合批、港区与室内陈设 / Colliders, batching, port and interiors                                          |
-| `ground.js`, `nature.js`, `atmosphere.js`, `horizon.js`, `sea.js`, `squall.js`                      | 地貌、植被、天空与照明、远景、海面和降雨 / Terrain, vegetation, sky and lighting, coastal landmarks, water and rain   |
-| `asset-stream.js`, `art.js`, `actors.js`, `weapon-view.js`                                          | GLB 与材质、角色骨架、部署特写、第一人称前景 / Asset loading and finishes, articulated rigs, portrait and view models |
-| `staging.js`, `cinema.js`                                                                           | 预热、地图测绘、景深和后处理 / Warm-up, map survey, focus and compositing                                             |
-| `flight.js`, `airdrop.js`                                                                           | 运输机航线、空投时序、伞面与落点 / Flight path, drop schedule, canopy and landing                                     |
-| `tracks.js`                                                                                         | 鞋印、轮胎压痕与淡出 / Footprint and tyre-track geometry and fading                                                   |
-| `effects.js`, `audio.js`                                                                            | 碎片、粒子、痕迹与空间声场 / Debris, particles, decals and spatial audio                                              |
-| `maps.js`, `theatre.js`, `districts.js`, `breakwater.js`, `railhead.js`, `floodgate.js`, `gates.js` | 三图布局、路桥、侧闸与外围地标 / Layouts, roads, bridges, side gates and outer districts                              |
-| `weather.js`, `swell.js`                                                                            | 雨带、风浪与船身共用的海面 / Squall timing and one wave field for the sea and hulls                                   |
-| `fleet.js`, `vehicles.js`, `aviation.js`, `running-gear.js`, `windscreen.js`                        | 车辆与飞行、运动部件与驾驶视野 / Driving, flight, animated parts and cockpit views                                    |
-| `command-view.js`, `peregrine-view.js`, `jet-flight.js`                                             | 双席视角、独立炮塔和战机飞行 / Tandem cockpits, independent turret and jet flight                                     |
-| `walker.js`, `littoral-view.js`, `vehicle-camera.js`                                                | 机甲步态、水翼和避障跟拍 / Walker gait, foils and obstruction-aware orbit                                             |
-| `canopy.js`, `air-section.js`, `airlift.js`                                                         | 滑翔、落点预测、编队进场与后舱接驳 / Glide, landing forecast, squad entry and ramp transfers                          |
-| `drive-powers.js`, `pulse-field.js`, `armor.js`                                                     | 充能、延时技能与装甲判定 / Charge, timed effects and armour rules                                                     |
-| `squads.js`, `awareness.js`, `steering.js`, `formation-drive.js`                                    | 分队调度、局部感知、步兵与载具路线 / Squad orders, local awareness, infantry and crew movement                        |
-| `headworks.js`, `objectives.js`                                                                     | 据点设施、边界与旗帜 / District landmarks, boundaries and flags                                                       |
-| `transport.js`, `tactics.js`, `modes.js`, `mission-props.js`                                        | 接驳、部署、战术、任务规则及道具 / Shuttles, spawns, tactics, rules and mission props                                 |
-| `escort.js`, `salvage.js`, `operation-view.js`, `relay-view.js`                                     | 移动航标、供能站与携带物 / Moving drones, relays and cargo                                                            |
-| `orders.js`, `order-wheel.js`, `route-guide.js`, `field-kit.js`                                     | 集结与任务、轮盘、个人路径和支援站 / Orders, command wheel, personal route and field kit                              |
-| `reinforcement.js`, `deploy-map.js`, `rescue.js`                                                    | 重部署条件、选点和救援 / Spawn eligibility, live map and revival                                                      |
-| `movement.js`, `body-motion.js`, `hand-motion.js`                                                   | 步兵移动、全身与手部姿态 / Locomotion, body and hand poses                                                            |
-| `commendations.js`, `feedback.js`, `merits.js`                                                      | 战绩计分、命中反馈与解锁条件 / Awards, hit feedback and finish unlocks                                                |
-| `battle-trace.js`, `debrief.js`                                                                     | 轨迹采样、事件索引与结算回放 / Tracks, event index and post-match replay                                              |
-| `music.js`, `motor-audio.js`, `foley.js`                                                            | 事件配乐、引擎与拟音 / Event score, engines and foley                                                                 |
-| `locker.js`, `finishes.js`, `ui.js`, `match-ui.js`, `tactical-map.js`                               | 整备、外观、HUD、战术地图、设置和成绩 / Locker, paints, HUD, map, settings and records                                |
+## 一帧如何运行 / Frame lifecycle
 
-## 120 Hz 模拟，按显示帧读取鼠标 / 120 Hz simulation, render-frame mouse input
+| 节奏 / Cadence                  | 职责 / Responsibility                                                                                                                                                                                      |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 显示帧开始 / Frame start        | `look-input.js` 汇总鼠标位移，`game.js` 分配本帧寻路预算。 / Consume mouse displacement and set the frame’s routing budget.                                                                                |
+| 固定步长 / Fixed tick           | `simulate` 每步 1/120 秒，依次处理时间与环境、玩家、AI、弹丸、投掷物、世界与载具、任务和特效。 / Advance time and environment, player, AI, rounds, grenades, world and vehicles, objectives, then effects. |
+| 显示帧结束 / Frame presentation | `foot-view.js` 插值步行位置；相机、准星投影、方位带、锁定告警与命中确认逐帧更新。 / Interpolate foot travel; update camera, projected sights, heading tape, lock warnings and hit confirmation.            |
+| 约 30 Hz / About 30 Hz          | `ui.js`、`match-ui.js`、`field-display.js` 更新弹药、状态和任务文字。 / Refresh ammunition, status and objective text.                                                                                     |
 
-物理以 `1/120 s` 固定步长运行，每个显示帧最多追赶 12 步。鼠标位移是距离，不乘帧时间、不按单个事件硬截断；显示帧在物理更新之前一次性消费全部输入。暂停、失焦和鼠标锁定切换会清除未消费的输入。
+每个显示帧最多累计 0.1 秒，补算不超过 12 步。鼠标位移只在物理更新前读取一次，不乘帧时间、不按单个事件硬截断。步行镜头沿已通过碰撞检测的路径插值，不预测穿墙位置，也不插值鼠标朝向。暂停冻结对局时间，失焦、暂停和鼠标锁定切换会清空积压输入。
 
-Physics runs at `1/120 s`, with at most twelve catch-up steps per display frame. Mouse input represents displacement: it is neither multiplied by frame time nor capped per event. Each display frame consumes the entire input batch before simulation. Pause, focus loss and lock transitions clear pending input.
+Each frame admits up to 0.1 s and runs at most 12 ticks. Mouse displacement is consumed once before physics, without delta-time scaling or a per-event cap. Foot interpolation follows the collision-resolved path, never extrapolating through a wall or smoothing mouse angles. Pausing freezes match time. Focus loss, pause and pointer-lock transitions clear pending input.
 
-桌面优先请求 `unadjustedMovement` 原始输入；仅在浏览器报告不支持该选项时改用标准输入并给出提示。拒绝锁定鼠标时显示可选的窗口操作，不自动改换控制方式。窗口拖动使用 `clientX/Y` 坐标差，避免相对位移的重定位跳变。镜头不随甩鼠额外侧倾。
+桌面优先请求 `unadjustedMovement`。只有浏览器明确报告不支持时才重试标准输入；锁定被拒时由玩家选择窗口操作，右键拖动按 `clientX/Y` 之差转向。地图、轮盘和独立跟拍分别处理输入。车外镜头遇墙缩短，跟拍空间不足时退回座舱。相机偏移、爆炸震动与枪械回弹都不会把视角拉回开火前的方向。
 
-Desktop input prefers `unadjustedMovement`. Only an unsupported-option error retries standard input, with a visible message. A denied lock offers explicit windowed controls rather than silently switching. Windowed dragging uses `clientX/Y` differences to avoid recenter deltas. Turning does not add camera roll.
+Desktop input requests `unadjustedMovement` first. Only an unsupported-option error retries standard input. If lock is denied, players may choose windowed right-drag using `clientX/Y` differences. The map, order wheel and orbit camera consume their own input. Exterior views retract at walls; the orbit camera falls back to the seat if enclosed. Camera offsets, blast shake and recoil recovery never restore a pre-shot heading.
 
-侦察车的车外镜头从车载视点向后做带半径的碰撞检测，遇墙立即缩短，离开后平滑回到跟随距离。相机偏移不写回鼠标方向。准星与命中反馈投影到车载视点的视线交点，车外镜头不改变判定起点。
+## 动作与射击 / Movement and gunplay
 
-The scout chase camera sweeps a padded segment behind the on-board viewpoint. It retracts at walls and eases back out without changing mouse angles. The reticle and hit feedback project the point traced from the on-board viewpoint, not from the exterior camera.
+`movement.js` 在模拟时钟上处理体力、站蹲卧、探身、滑铲、飞扑和游泳。窄掩体可翻越，`mantle.js` 允许攀上能承重的宽货台或箱垛；起身、越障与落地都检查净空。`gait.js`、`actors.js` 和 `body-motion.js` 将实际位移转成步幅、关节和投影。落脚与后轮采样写入 `tracks.js` 共用的 1,536 格印迹缓冲，深浅和淡出受地表、天气和对局时间影响。
 
-跟拍镜头单独保存水平角、仰角和变焦。遇阻先缩短距离，再提高机位，空间不足则暂时回到座舱。地图光标、轮盘和跟拍各自消费鼠标位移，退出后不把积累的位移加到玩家视角。
+The simulation owns stamina, stance, lean, slides, dives and swimming. Vaults cross narrow cover; mantles end on broad, load-bearing freight or stacks. Standing up, clearing an edge and landing require space. Actual displacement drives stride, joints and shadows. Boot contacts and rear tyre samples share a 1,536-entry ring buffer; surface, weather and match time control strength and fading.
 
-The tracking camera stores its own azimuth, elevation and zoom. It shortens the boom, then looks for a higher eye point, reverting to the seat when enclosed. The chart cursor, command wheel and tracking camera consume their own mouse deltas without passing them back to the player view.
+`gunplay.js` 管理扳机、射击模式、连发节奏、散布、后坐和弹药。五把常规武器各有标准、轻捷、稳固、潜行四种配置。潜行减弱枪声与火光，不会隐身。`close-quarters.js` 在墙前收枪，稳定瞄准时可把长枪架在窗沿或墙角。M12 逐发装填，可中途开火；其余四把枪的非空换弹耗时为空仓的 82%，结束时才转移库存。`handling-view.js` 从同一时序驱动弹匣与手套，不靠动画事件发放弹药。
 
-## 碰撞与战斗共用遮挡 / Collision and combat share occlusion
+`gunplay.js` owns trigger modes, cadence, spread, recoil and ammunition. Each of five standard weapons supports Standard, Rush, Anchor and Hush. Hush reduces report and flash, not visibility to an observer. Long guns retract near walls and can brace on sills or corners under steady aim. The M12 loads interruptible single shells. The other four reload in 82% of empty-magazine time when a round remains, transferring ammunition only at completion. Foreground hands and magazines follow that clock rather than granting ammunition.
 
-角色使用圆柱近似的水平圆形碰撞和垂直支撑检测；水平移动分段，避免高速穿过薄墙。建筑的墙与门楣分别建模，门洞是真正的通路。车身移动与旋转按朝向矩形的四条分离轴检测墙体；步兵与射线看到的是随车辆更新的轴对齐包围盒。地坪、停机坪和室内高度由 `surfaceHeight` 统一提供。
+### 弹道与命中 / Flight and contact
 
-Characters use horizontal circle collision with vertical support checks. Horizontal substeps prevent tunnelling through thin cover. Walls and lintels have separate colliders, leaving real doorways. Scout translation and rotation use a four-axis separating-axis test against the walls. Infantry and rays see an updated axis-aligned vehicle box. The range, helipad and interior elevations share `surfaceHeight`.
+1. **发射 / Launch.** [`ballistics.js`](../src/ballistics.js) 按初速、归零距离和重力（9.81 m/s²）生成弹丸。步兵枪弹从包含探身偏移的视点出发，不取前景模型的枪口位置。S-82 的 4× 和 7× 瞄具共用 460 m/s 初速和 100 米归零。 / Initial velocity, zero and gravity define the trajectory. Infantry fire starts at eye position including lean, not the cosmetic muzzle. Both S-82 magnifications use the same 460 m/s, 100 m zero.
+2. **飞行 / Flight.** 玩家五把枪、AI 步兵枪、侦察车重机枪及四种载具副机枪每步都检查整段飞行路径，目标能在弹丸到达前移开。自由靶场也用弹道；60 秒限时挑战为保留一击倒靶与连击节奏，使用即时判定。 / Player and AI small arms, Scout’s heavy machine gun and four auxiliary guns sweep each tick’s flight segment. Targets can move before impact. Free Range uses ballistics; Time Trial keeps instant one-hit plates for its timed chains.
+3. **命中 / Contact.** [`hit-volume.js`](../src/hit-volume.js) 的 `sightProbe` 先用地形和物体截短线段，再比较沿途士兵的头部球体和躯干、腿部胶囊体。姿态与步态改变命中体，显示精度不改变命中。友军挡弹；霰弹逐粒结算伤害，一次扣扳机至多记一次命中。 / Terrain and props bound the segment before head spheres and torso/leg capsules are tested. Posture and gait affect hits; visual detail does not. Allies stop rounds. Pellets deal separate damage but contribute at most one hit per trigger pull.
 
-射击先求最近环境交点，再比较头部和身体命中体，前方墙壁和友军会挡住射线。AI 的感知和射击也查询遮挡，不再用概率直接扣玩家生命。随机性用于枪口散布，而命中取决于实际射线。
+### 物理掩体与烟幕 / Solid cover and smoke
 
-Gunfire finds the nearest environment hit, then compares head/body hit volumes. Walls and friendly units stop the ray. AI perception and shooting also use occlusion; randomness changes aim spread rather than directly deducting player health.
+`core.js` 用 16 米分区索引静态碰撞体，另查动态载具。步兵水平分段移动，用圆形碰撞和垂直支撑检测；墙与门楣分开。车身移动、转向用朝向矩形与墙做四轴分离检测。步兵和带半径的扫掠使用车身轴对齐外框；无半径射线还会转到车身局部坐标复测，斜停时外框的空角不再挡弹或触发测距。
 
-手雷沿每个时间步的完整线段做带半径的碰撞检测，应用重力、法线反弹和地面摩擦。爆炸按距离与遮挡结算伤害，爆炸桶可连锁。视觉曳光不改变即时射线的命中规则。
+A 16 m spatial index narrows static queries; moving hulls are tested separately. Infantry use horizontal circle substeps and vertical support. Separate walls and lintels leave open doorways. Vehicle translation and yaw test an oriented footprint against walls on four separating axes. Pedestrians and padded sweeps use the axis-aligned hull envelope. Unpadded rays refine it in hull yaw space, so empty corners around a diagonal vehicle cannot absorb a shot or return a range.
 
-Grenades sweep their radius along each step's complete segment, with gravity, normal-based bounce and ground friction. Explosions apply distance falloff and occlusion; barrels can chain. Visual tracers do not alter hitscan resolution.
+`throw.js` 的预览与实投共用重力、扫掠、反弹和摩擦；预览期间引信不计时。`danger.js` 击回的是原手雷，剩余引信不变。`blast.js` 先按头、肩、腿三条视线计算暴露比例（20%、55%、25%），结合距离结算，再处理可破坏物。同一次爆炸不会穿过自己刚开的缺口。`cargo.js` 按排破坏箱垛，上层下落时射线可穿过空隙；`breach.js` 分段破坏路障，碎屑不阻塞寻路。
 
-## 载具状态与计分 / Vehicles and scoring
+Throw previews and live grenades share gravity, sweeps, rebounds and friction. Previewing does not start the fuse; batting a live grenade back does not reset it. Blast exposure samples head, shoulders and legs (20%, 55%, 25%) before destructible changes, so the same blast cannot pass through its own breach. Freight breaks by row, allowing rays through gaps as upper rows fall. Barricades break by section; fragments never become navigation blockers.
 
-每辆车只有一份耐久、主攻能量、技能充能和冷却。换座或重新上车不会刷新这些数值。赤鸢的驾驶席与火控席各有动作表，切换时由 AI 接管另一席。火控席的盘旋点保存在载具上，不覆盖步兵集结点。游隼的起飞、巡航、进场、降落与离机后的自动返航共用同一套飞行更新。
+`smoke.js` 与 `smoke-view.js` 共用随时间扩散、消散的烟团。烟幕干扰识别、测距和锁定，不挡弹、不隔绝爆炸，也不消除声音。
 
-A vehicle owns one health, energy, charge and cooldown state. Seat changes and re-entry retain it. Kite has two action sets and hands the other seat to AI. Its orbit marker belongs to the vehicle, separate from the infantry rally. Peregrine uses the same flight step for launch, cruise, approach, landing and unoccupied return.
+Simulation and rendering share evolving smoke volumes. Smoke interferes with identification, ranging and locks, but does not stop rounds, block blast damage or silence movement.
 
-玩家、队友和敌军的载具伤害统一经过 `hullLoss`。重甲忽略普通射击；裂甲需要有效的可见敌车。延时脉冲在生效时复核距离与遮挡。一次技能无论触发多少段，最多增加一次玩家命中；AI 副驾单独计数。载具被毁或重生时，已飞出的脉冲继续生效，该次技能余下未发出的脉冲取消。
+## 任务、指挥与 AI / Objectives, orders and AI
 
-All hull damage passes through `hullLoss`. Heavy armour ignores ordinary shots. Rift requires a valid, visible opponent. Delayed pulses resolve distance and cover when they arrive. A multi-beat ability contributes at most one player hit; AI crew hits are separate. Destroying or replacing a vehicle cancels the remaining beats but leaves pulses already in flight intact.
+[`modes.js`](../src/modes.js) 的 `newRound` 建立每局状态，`tickRound` 更新任务并返回事件，`game.js` 据此处理奖励、提示和声音。菜单九个入口对应八个基础模式：断电奇袭沿用推进的攻守、地图和防线，改用 [`blackout.js`](../src/blackout.js) 的终端规则。`sorties.js` 的 `sortie` 参数可选 `ember`、`steel`、`wind` 或 `first`，只预填部署选项，不自动开局或覆盖偏好。
 
-## AI 与据点 / AI and objectives
+`newRound` creates match state. `tickRound` returns objective events for scoring, UI and audio. Nine menu entries expose eight base modes: Blackout reuses Breakthrough’s teams, layout and lines but replaces capture with terminal work. Four sortie presets populate ordinary deployment controls without auto-starting or overwriting preferences.
 
-三张地图共用近距（边长 166 米）和全域（边长 640 米）边界。地形高度供渲染、移动和遮挡共用，16 米网格索引缩小碰撞查询范围。全域争夺、推进、护送、回收和交锋中，每方两辆接驳车、一辆坦克和一架武直。乘客来自步兵名单，在车上不参与占领与救援，卸载后才重新进入步兵模拟。
+| 任务 / Operation                                             | 决胜条件与状态 / Rules and state                                                                                                                                                                                                               |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 据点争夺 / Conquest                                          | 占领值从红 −1 经中立到蓝 +1。近距双方同在点内即停；全域七点按人数差推进，多控耗敌方增援。 / Progress passes through neutral. Contests freeze a close flag; the seven full-map flags move by local advantage. A flag lead drains enemy tickets. |
+| 前线推进 / Breakthrough                                      | 近距依次攻 A、B、C；全域三线九区，当前线三点中连续控制两点 12 秒，失去双控清零。 / Take close sectors in order. On the full map hold any two of three flags continuously for 12 s per line; losing the second resets the hold.                 |
+| 断电奇袭 / Blackout                                          | 徒步接入 2 秒，18 秒后断电；守方可用 3 秒排除。近距每区切一处，全域每线切两处。 / Arm in 2 s on foot, then wait 18 s for the cut. Defenders can clear in 3 s. Cut one per close sector or two per full line.                                   |
+| 航标护送 / Escort                                            | `escort.js` 按航标附近人数差推进，侧翼中继只加速，不替代护送者。 / Local numbers move the drone. A side relay accelerates an escorted push but cannot move it alone.                                                                           |
+| 黑匣回收、信标夺运、团队交锋 / Salvage, Signal Run, Skirmish | `salvage.js` 按入库黑匣计分；信标带回后上传 1.5 秒，先完成三次获胜；交锋累计全队击倒。 / Bank cases, complete three 1.5 s uplinks at home, or reach the team elimination target.                                                               |
+| 自由靶场、限时挑战 / Free Range, Time Trial                  | `range-course.js` 以实际动作和命中推进可选演练；限时挑战按 10 秒分段统计。 / Optional drills advance on real actions and hits. Time Trial records 10 s splits.                                                                                 |
 
-All three maps use a 166 m or 640 m square. Drawing, movement and occlusion share terrain heights. A 16 m spatial index narrows collision queries. Full Conquest, Breakthrough, Escort, Salvage and Skirmish run two shuttles, one tank and one gunship per side. Passengers belong to the infantry roster and rejoin infantry, capture and rescue logic only after disembarking.
+两种推进每转入下一线增加 90 秒，只改任务，不挪动存活单位。全域普通推进加时最多 60 秒，攻势中断有 4 秒宽限；断电加时仅在已开始的操作足以完成本线时成立，至多 20 秒。`terminal-tactics.js` 调度操作员和掩护者；被绕过的第三处终端不算断电。
 
-鱼鹰用同一角色依次表现上坡道、乘舱、出舱、空中和落地状态。出舱前重新检查该成员的通路。空降队员预留各自的落点，地面被占用时从当前位置重新规划。玩家的落点预报在运动状态副本上执行滑翔步进，不触发动作、声音或积分。
+Both Breakthrough variants add 90 s per non-final advance and retask survivors in place. Full-map flag overtime lasts at most 60 s, with a 4 s grace period after a push stops. Blackout grants at most 20 s only if attempts already under way can finish the line. AI assigns operators and cover; a bypassed third terminal is not credited as a cut.
 
-Osprey uses the same actor through boarding, transit, release, glide and touchdown. The departing member’s corridor is rechecked at release. Each gliding rider reserves a landing and can divert from the current position if it becomes occupied. The player landing forecast steps a copy of the glide state without triggering action, audio or score events.
+### 小队怎样作决定 / How squads decide
 
-全域步兵以四人小队分路。指挥逻辑分配路线与任务，近处的接敌信息只在队内短时共享。改路和增援只更新任务，不移动角色。前沿部署点跟随本路第二名抵达的地面成员逐步前移；落单的先行者或飞越据点的飞机不能把整队出生点直接带到前线。
+- **分路 / Lanes.** `squads.js` 将全域步兵分成四人小队。后续防线的进攻部署点按本路第二名地面成员的进度限速前移。`consolidation.js` 在全域争夺易手后可留下临时警戒组。 / Four-person squads take separate routes. On later lines, the attacking spawn advances at a bounded speed behind the second grounded arrival. Newly captured full-map Conquest flags can retain a rear guard.
+- **感知 / Perception.** [`awareness.js`](../src/awareness.js) 错峰搜索，以约 15 Hz 刷新目视追踪。连续目视才估算部分提前量，失去视线后只保留短时位置记忆。`hearing.js` 记录声源发生处的粗略方位；开阔地枪声的可闻半径为 38 米，潜行配置缩至 13 米。遮挡降低可闻范围，静音设置不影响 AI。 / Staggered searches feed roughly 15 Hz visual tracks. Partial lead requires consecutive observations. Lost contacts leave short-lived positions; sounds leave coarse locations, not moving targets. Cover muffles the 38 m standard and 13 m Hush reports. Muting playback does not deafen AI.
+- **交火 / Engagement.** `fireteams.js` 区分 AR-4、VX-9 和 S-82 的交战距离、连射与伤害。远距射手要停稳，受压或丢失目标会重新瞄准。定向射击前复核遮挡和友军。符合条件的近处队友在穿过玩家瞄准线前压低身体；头盔、枪口和命中体一起下降，仍有碰撞。 / Riflemen, close fighters and marksmen have distinct ranges, bursts and damage. Marksmen must settle at distance; pressure or lost sight interrupts aim. Directed fire rechecks cover and allies. Nearby allies can duck when crossing a clear player firing lane. Helmet, muzzle and hit volumes lower together; collision stays active.
+- **移动 / Routing.** `core.js` 的四邻接 A\* 在 2 米步兵网格上用二叉堆选点，检查完整连边。每显示帧近距最多处理一个步兵寻路任务，全域三个。障碍变化只刷新附近区域。`steering.js` 和 `maneuver.js` 负责让路、绕车与找掩体。 / Four-connected A\* uses a binary heap and checks whole edges on a 2 m infantry grid. Each frame budgets one close or three full-map infantry route jobs. Obstacle changes refresh nearby cells. Local steering handles yielding, vehicle avoidance and cover.
 
-Full-map infantry split into squads of four. Each squad receives a route and task and briefly shares nearby sightings. Route changes and relief orders change goals, never positions. An attacking forward post follows the second grounded arrival on its lane at a bounded speed, so a lone scout or flyover cannot move a whole spawn wave.
+### 指令、支援与重返战场 / Orders, support and re-entry
 
-AI 分批更新感知，使用四邻接 A\* 网格绕障碍。优先队列采用二叉堆；近距每个显示帧最多计算一条新路径，全域最多三条。双方会进攻据点、交火、换弹和重生；受压时可寻找附近能遮蔽来袭方向的掩体。
+`orders.js` 的小队任务、`route-guide.js` 的个人路线、载具盘旋点相互独立。点按标记报告最后观察位置，长按 0.4 秒可请求至多两人提供 4.5 秒火力掩护。`cover-fire.js` 让他们瞄准固定区域，检查射界并消耗弹药。`squad-screen.js` 与 `frag-tactics.js` 让双方步兵投掷烟幕或破片弹，动作可打断。
 
-AI staggers perception and navigates a four-connected A\* grid. A binary-heap queue limits path-selection cost; each display frame computes at most one new path in close play or three in full play. Both teams attack objectives, engage, reload and respawn. Under fire they can seek nearby cover that occludes the attacker.
+Squad tasks, personal routes and aircraft orbit points are independent. A tap marks the last observation. A 0.4 s hold can assign up to two soldiers to cover a fixed area for 4.5 s, checking lanes and spending ammunition. Both teams throw real smoke or fragmentation grenades through interruptible actions.
 
-据点进度为 `[-1, 1]`，分别对应红、蓝两方，翻转前先中立化。近距争夺中双方在场时暂停，全域争夺的七个据点则按人数差推进，平手暂停，控制更多据点会消耗对手增援。全域推进改用九区布局，每次只更新当前防线的三个据点。双控连续满 12 秒才进入下一线；失去双控清零。换线只更新任务和时间，不重置存活单位或在途载具。
+[`radio-support.js`](../src/radio-support.js) 在战术地图上预览与确认时都检查支援点数、冷却、空域和友军范围（玩家 130 米或存活友军步兵 32 米）。补给、烟幕带、破障航线分别消耗 60 / 75 / 100 点，延迟 5 / 3 / 6 秒，共用 28 秒冷却。`breach-run.js` 按固定航线跳过受阻投放点，破拆指定掩体并压制暴露的敌军步兵和地面车组，不追踪目标或直接扣血。
 
-Capture progress spans `[-1, 1]`, red to blue, passing through neutral. In close Conquest a contested point freezes; on the seven-flag full map the local lead drives progress and ties stall. Holding more flags drains enemy tickets. Full Breakthrough uses nine districts and updates only three flags at a time. Holding two continuously for 12 s advances the line; losing the second resets the hold. Advancing updates tasks and time without resetting survivors or vehicles in transit.
+Map support checks charge, cooldown, airspace and range both in preview and on confirmation (130 m from the player or 32 m from a live ally on foot). Supply, Screen and Breach cost 60/75/100 points, arrive after 5/3/6 s and share a 28 s cooldown. A breach run skips obstructed drops, opens designated cover and disrupts exposed enemy troops and ground crews without retargeting or direct damage.
 
-寻路检查整段通路，而不只看网格节点。移动侦察车参与当前查询。两次寻路之间，AI 根据车身朝向、前进或倒车速度提前侧移，贴身时沿较浅的接触面分离。木箱破碎、油桶消失、空投落地或领取时，只刷新附近的节点和连边。脚步声和两条腿的摆动根据实际位移同步。
+`field-kit.js` 的医疗、工程、侦察和前哨共用一个跨重部署的冷却。`forward-post.js` 的前哨用 3 秒接通，预留玩家一次、小队两次增援。附近威胁会干扰它，敌军可在无人防守时占领 2.5 秒拆除。`reinforcement.js` 在确认时重新检查落脚点，成功部署才扣次数；选点被堵时要求重新选择。
 
-Routes check whole edges, not just endpoints. The scout participates in the current route query. Between path updates, AI agents sidestep based on the car's orientation and signed speed, then separate along the shallowest contact face if needed. Broken crates, destroyed drums and landed or claimed supplies invalidate only nearby nodes and edges. Footsteps and leg cycles advance by actual distance travelled.
+Medic, Tech, Recon and Post share a cooldown across lives. A field post links in 3 s and reserves one return for the player and two for the squad. Nearby threats jam it; an uncontested 2.5 s overrun removes it. Re-entry rechecks space at confirmation, spends a use only on success and never silently substitutes another route.
 
-第一人称身体和全身投影使用同一套步态。脚落地时读取靴子的世界坐标，后轮则连接相邻两次采样的轮胎边缘。脚印和车辙共享一个最多容纳 1,536 处印迹的循环缓冲，按地表、天气和对局时间控制深浅与消退。
+`rescue.js` 在争夺、推进（含断电）、护送和夺运中开放救援。拖带逐步移动原伤员，不能穿墙；同一伤员只允许一人救治。队友到达并完成救援后，玩家可选择带着原有装备和弹药原地重返。`reentry.js` 展示过去 6 秒的实际损伤及受击时方向，不实时跟踪击倒者。
 
-The visible body and full shadow share a gait. Each step samples a boot transform at contact; each rear tyre joins successive tread edges. A single circular buffer stores up to 1,536 prints and tread segments. Surface, weather and match time control strength and fading.
+Conquest, both Breakthrough rules, Escort and Signal Run support rescue. Dragging moves the original casualty against cover; only one helper can treat them. Once a teammate reaches and revives the player, returning in place with the same inventory is optional. The damage recap uses the last 6 s of actual losses and bearings at impact, not a live killer camera.
 
-## 空投与重置 / Supply and reset
+## 载具、空降与补给 / Vehicles, insertion and supply
 
-运输机与补给箱共用对局时间和航线函数。每 65 秒换一次航向，在东侧停机坪和西侧潮汐站轮换投放。未领取时不在同一地点叠箱；有人或车辆占据落点时，暂不插入实体碰撞。重开时复原木箱、油桶和载具，清除空投、投掷物与碎片。
+[`vehicles.js`](../src/vehicles.js) 定义 13 种底盘，`transport.js` 按规模、玩法和部署选择启用车辆。全域争夺、推进、护送、回收和交锋中，每方有两辆 AI 接驳车、一辆坦克和一架武直。乘客来自步兵编制，乘车时不参与占点和救援。`formation-drive.js` 负责车组机动；`vehicle-pose.js` 与 `running-gear.js` 用车身姿态和履带接地点驱动车轮、履带和炮架。湿滑改变制动与侧滑，船身与海面共用 `swell.js` 的波场。
 
-The aircraft and cargo share match time and the same flight curve. Passes alternate every 65 seconds between the eastern helipad and the western tidal station. Unclaimed cargo does not stack; collision is deferred while a player, bot or vehicle occupies the site. Restart restores cover, drums and vehicles, and clears supplies dropped from the air, throwables and debris.
+`vehicles.js` defines 13 chassis. Mode, scale and deployment determine availability. Full Conquest, Breakthrough, Escort, Salvage and Skirmish run two AI shuttles, a tank and a gunship per side. Passengers leave the active infantry roster until disembarkation. Crew movement, suspension and running gear use hull orientation and track contacts. Wet surfaces affect braking and slip; hulls and water share a wave field.
 
-## 从模型到一帧画面 / From asset to frame
+每辆载具只有一份耐久、充能、热量和冷却状态。换座、重新上车、从车位重返都不刷新。赤鸢的驾驶席与火控席由玩家和 AI 分工；游隼的起飞、进场和离机返航共用 `jet-flight.js`。AI 炮手经 `gunnery.js` 分次观测、转动炮架，在发射时再检查射界。
 
-[离线工具](../tools/art/)把多角度遮蔽烘焙进顶点色，按转轴、材质合并后输出压缩 GLB。运行时共享已解码的网格和贴图。部署角色、近景士兵、远景士兵分用三套网格，各自 GLB 文件中的三角形数为 136,422、28,778 和 3,171，不含另挂的装备。树叶、草与扫描道具使用实例批次，细节切换只更新有效实例。
+Durability, charge, heat and cooldown belong to the hull and persist across seat changes, reboarding and bay re-entry. Kite hands the other seat to AI. Peregrine shares one flight model for take-off, approach and unoccupied return. AI gunners sample contacts, slew the mount and verify clearance at release.
 
-The [offline workshop](../tools/art/) bakes multi-view occlusion into vertex colours, merges by pivot and material and exports compressed GLBs. The game shares decoded meshes and textures. The deployment, near and distant character GLBs contain 136,422, 28,778 and 3,171 triangles respectively, excluding separately attached equipment. Instanced scans and foliage compact active transforms as detail changes.
+### 火控与装甲 / Fire control and armour
 
-入口预取四个依赖较深的模块，并以低优先级请求首批中的四个大模型。`asset-stream.js` 在 HTTP/2 和 HTTP/3 下最多并行处理 24 项，其他或未知协议为 6 项。下载完成就可排队解码，不等清单里排在前面的慢文件。最多同时解码 6 项；首个错误会取消其余未完成的下载。脚本下载失败时，入口本身仍能显示重试按钮。
+- [`ordnance.js`](../src/ordnance.js) 将岩鲸、野牛的发射起点设在炮管转轴，按底盘姿态、俯仰限位和近处遮挡修正视差。高爆弹在首次接触或预设距离爆炸，穿甲弹必须实际撞击。`fire-control.js` 的 2× / 4× 瞄具按可见距离与弹种计算 8、16 m/s 横移刻线，不读取目标速度。 / Orca and Bison fire from the gun pivot, respecting tilt, elevation limits and obstructions. HE bursts on contact or at the set range; AP requires impact. The 2×/4× sight computes 8 and 16 m/s crossing marks from visible range and ammunition, not target velocity.
+- `coaxial.js` 为岩鲸、野牛、赤鸢和磐蟹提供独立发热的副机枪。`pulse-field.js` 在延时脉冲抵达时复核距离和掩体。车毁后停止后续发射，已发射的弹药继续飞行。同一次多段技能至多记一次玩家命中，AI 机组另计。 / Four auxiliary guns have separate heat cycles. Delayed pulses resolve range and cover on arrival. Destruction cancels unlaunched beats, not shots already in flight. A multi-beat ability earns at most one player hit; AI crew credit is separate.
+- `armor.js` 的 `hullLoss` 排除友军伤害，重甲还会挡住普通枪弹。跳弹只产生声光。独立的 RIFT 裂甲仅对可见、有效的敌车耗弹；AI 专员需持续充能 1.18 秒。只有两款履带车按车身正、侧、后区修正穿甲弹与裂甲伤害，训练靶车除外。 / Friendly fire cannot damage hulls; small arms cannot chip heavy armour. Ricochets are cosmetic. RIFT spends a cell only on a valid visible hostile vehicle; AI specialists need a 1.18 s charge. Only the two tracked hulls apply front, side and rear modifiers to AP and RIFT, excluding the range dummy.
+- `hull-fault.js` 处理地面与水面装甲的暂时故障：特定武器直接命中正面可减慢主炮回充，命中侧后方可削弱动力。`shroud.js` 施放车载烟幕；`decoys.js` 允许四种飞行器在高度至少 4 米时释放干扰弹，阻断裂甲锁定 2.4 秒，不挡实体弹。`wreck-motion.js` 的残骸二次撞击不重复结算伤害和积分。 / On armoured land and water vehicles, qualifying frontal hits slow recharge; side and rear hits impair drive. Armour can deploy smoke. All four aircraft can release flares at 4 m or higher to interrupt RIFT for 2.4 s, not stop projectiles. Secondary wreck impacts do not repeat damage or score.
 
-The entry preloads four deep modules and gives four large first-batch models a low-priority head start. `asset-stream.js` handles up to 24 items over HTTP/2 or HTTP/3 and six on other or unknown transports. Completed responses enter the decode queue in arrival order. No more than six assets decode at once. The first failure aborts outstanding downloads. The page can offer a retry even when a script fails to load.
+### 航路与落点 / Routes and landings
 
-首局部署前分批预热材质、提交模型缓冲、正射测绘战术地图，并让浏览器先绘制一遍瞄准和受击图层。高与均衡档在 WebGL 2 上用多重采样颜色和深度，半分辨率计算环境遮蔽和光束，再合成路面积水倒影、调色及检视景深。近海反射只绘制远景图层，与主场景共用相同数量的灯光，避免第一次看向海面时编译新着色器；护目镜在部署菜单按天气捕获一次立方体反射。性能档跳过动态阴影和战场后处理。第一人称前景和部署特写各有独立相机，不回写玩家朝向。
+全域分路对局开局空降前，[`canopy.js`](../src/canopy.js) 的 `approachRun` 从所选路和目标反推离机点，考虑雨中偏移、自然滑翔至全速滑翔的落地区间和俯冲落点。候选航路会在实际地图上试飞，检查下降通路与落地后的行走空间。非推进模式还优先避开开局车道。起点在地面上方 42 米，离机后由玩家操纵。落点、剩余时间和松键展翼提示来自状态副本，预测不移动角色。高速接地消耗体力，非靶场还会受伤。
 
-Before deployment, the client warms materials in batches, uploads geometry, surveys a top-down tactical map and paints the aim and damage overlays. On WebGL 2, High and Balanced resolve multisampled colour and depth, compute ambient obscurance and light shafts at half resolution, then composite road reflections, grading and inspection focus. Coastal reflections draw only the horizon layer but keep the same light counts as the main scene, avoiding shader variants on the first turn toward the sea. The portrait visor uses a cube capture refreshed on weather changes. Performance bypasses dynamic shadows and battlefield post-processing. Independent foreground and portrait cameras never write to player aim.
+Before a full-map lane insertion, `approachRun` tests release positions against the selected objective, rain drift, the strip between idle and full glide, and the dive endpoint. Shortlisted runs test descent and walk-out clearance against the map. Outside Breakthrough, they also favour clearance from opening traffic. Players steer after release at 42 m above ground. A copy of the glide state predicts touchdown, time left and flare warnings. Hard landings cost stamina and, outside the range, health.
 
-## 反馈与回放 / Feedback and replay
+`air-section.js` 为随行队员单独预留落点，受阻时从当前位置改道。`airlift.js` 让鱼鹰乘客使用同一角色完成登机、乘舱、出舱和落地，离机前复查通路。另有独立的定时补给：`flight.js` 与 `airdrop.js` 每 65 秒交替飞向东、西投放点。未领补给不叠箱，落点有人或车辆时延后启用碰撞。
 
-计分以模拟事件为准。同一目标在 0.58 秒内的连续命中合计显示，目标之间互不累加。同一显示帧保留优先级较高的确认音。连杀计时与单次出击战绩分开，暂停不消耗计时。
+Squadmates reserve individual landings and can divert from their current position. Osprey keeps the same actor through boarding, transit, departure and touchdown, rechecking clearance at release. Scheduled supply flights are separate from radio calls: passes alternate east and west every 65 s. Unclaimed cargo never stacks; occupied landing sites defer collision.
 
-Simulation events award points. Successive hits within 0.58 s accumulate per target. One high-priority confirmation plays per rendered frame. The chain timer is independent of a life streak and freezes during pause.
+## 从资源到画面 / From assets to pixels
 
-战局轨迹每 0.5 秒及关键事件时采样，位置按分米存入定长整数数组。回放按时间查找相邻快照，不重跑 AI，也不录制屏幕。轨迹只存于内存；退出战报返回菜单或重新开始后清除。
+[`art.js`](../src/art.js) 的 `artFiles()` 列出 65 项战场资源：43 个 GLB（27 个工作间模型、16 个扫描模型）、两张天空全景和十组双贴图。[`check-art.mjs`](../scripts/check-art.mjs) 还检查界面预览、音乐和电台，合计 84 项；该数字不是首屏请求数。
 
-The tactical trace samples every 0.5 s and at key events, storing decimetre positions in typed arrays. Playback looks up nearby snapshots by time rather than rerunning AI or recording the screen. The trace stays in memory only until the next round or return to the menu.
+The battlefield manifest contains 65 assets: 43 GLBs (27 workshop models and 16 scans), two sky panoramas and ten texture pairs. The art checker also covers previews, music and radio. Its 84 entries are not a launch request count.
 
-## 资源、保存与发布 / Resources, persistence and publishing
+[模型工作间 / Model workshop](../tools/art/) 将遮蔽烘入顶点色，按关节与材质合并网格。`lead.glb`、`operator.glb`、`patrol.glb` 分别含 137,454、29,766、3,171 个三角形。这里按文件内每个网格图元计一次，不含外挂装备，也不是每帧绘制量。
 
-标牌共用图集，固定灯光、可破坏道具和士兵按材质或阵营合批。近景和远景角色保留各自的关节变换，手持裂甲的特殊姿态单独渲染。木箱和油桶的碰撞状态同时决定模型与投影是否进入批次。海面倒影只遍历远岸子场景，海面和陆地共用天气雾。特效池有固定容量。
+The offline workshop bakes occlusion into vertex colours and merges meshes by joint and material. The deployment, near and distant character files contain 137,454, 29,766 and 3,171 triangles respectively, counting mesh primitives once per file. These exclude separate equipment and are not per-frame draw totals.
 
-Signs use a shared atlas. Fixed lamps, breakable props and troops batch by material or side. Near and distant soldiers retain individual joint transforms, with a separate pose for Rift. The same collider state removes a crate or drum and its shadow from active batches. Sea reflections traverse only the coastal subscene. Water and terrain share weather fog. Effect pools have fixed capacities.
+### 加载与预热 / Loading and warm-up
 
-`frontline.settings.v2` 保存设置，`frontline.record.v2` 兼容原 6 对 6 据点战纪录，其余按玩法、攻守和规模追加后缀。地图、规模、车库和涂装分别使用 `frontline.region.v1`、`frontline.size.v1`、`frontline.garage.v1`、`frontline.skins.v1`。存储不可用时，设置或结算界面会提示。
+入口预载四个依赖较深的模块，低优先级预取四个大模型。`asset-stream.js` 在 HTTP/2 或 HTTP/3 下最多同时处理 24 项，其他或未知协议为 6 项；响应按完成顺序解码，最多同时解码 6 项。首个错误中止其余下载，入口可重试。`terrain-fields.js` 尝试在工作线程生成地表分布和降雨高度，来不及或不可用时用同一算法在本地生成。
 
-Settings use `frontline.settings.v2`. The unsuffixed `frontline.record.v2` retains old 6v6 Conquest records. Other records add mode, side or team size as applicable. Region, size, garage and skins use the four v1 keys above. Settings and results report unavailable storage.
+The page preloads four deep modules and starts four large models at low priority. The asset queue handles 24 jobs over HTTP/2 or HTTP/3, six otherwise, with at most six decodes in response-completion order. The first error aborts outstanding downloads; the page offers retry. Terrain and rain grids use a worker when ready, otherwise the same deterministic function on the main thread.
 
-支援类型与功勋单局最佳值分别保存到 `frontline.field.v1` 和 `frontline.merits.v1`。 / Field kit selection and single-match merit bests use `frontline.field.v1` and `frontline.merits.v1` respectively.
+[`staging.js`](../src/staging.js) 在部署前预热世界、第一人称武器和整备特写三套场景，期间准备声音与界面图层。随后正射测绘战术地图，提交几何缓冲，并在实际视角绘制合成帧。访问过的地图保留静态场景，按战区大小缓存导航与底图。首次切换到未预热的阴影组合时保留画面、显示进度，避免直接进入未编译的场景。
 
-音效在浏览器合成，室内环境会滤去部分雨声和室外声音。《北行》从六段本地 Ogg Opus 音轨解码。`CueDirector` 观察局势变化而非持续状态：普通乐句至少间隔 27 秒，反转可以打断前奏，结算优先。每次只创建一次性音源，播完即释放。用户操作后启用音频，暂停时挂起。运行时无需 CDN。
+Before deployment the client warms world, weapon and portrait scenes, prepares audio and HUD layers, surveys an orthographic map, uploads geometry and primes the composite at the spawn angle. Visited maps cache static layers, navigation and charts by extent. The first switch to an unwarmed shadow configuration keeps the last frame visible behind progress.
 
-Effects are synthesized in the browser. Indoor filtering changes rain and outdoor ambience. _Northbound_ decodes six bundled Ogg Opus tracks. `CueDirector` reacts to transitions, not sustained states. Routine cues have a 27 s spacing; a reversal can interrupt its own build-up and results take priority. Each source plays once and is released. Audio starts on a user gesture and suspends on pause. The game needs no runtime CDN.
+### 可见性、照明与天气 / Visibility, light and weather
 
-GitHub Pages 直接从 `main` 根目录发布，无构建步骤。入口与模块使用发行修订号防止旧缓存混入；修改发行版本时需同步 `BUILD`、入口和本地模块 URL 的 `rev`。Python 启动器要求本地文件重新验证缓存。
+`world.js` 按地图组织静态场景，植被与扫描道具按实例合批。裁剪静态物体、植被和载具时保留阴影可能进入画面的物体。`fleet-detail.js` 按车身投影、相机空间深度、焦距与雾估算画面占比；有远景替身的载具低于屏高 4.2% 时简化，回到 5% 才恢复。玩家座驾始终使用精细模型。显示裁剪不移除碰撞或 AI。海面镜像只遍历远岸子场景，近处反射另在屏幕空间补充。
 
-GitHub Pages serves the `main` root without building. Entry and module URLs carry a release revision to avoid stale cache mixtures. A release revision updates `BUILD`, entry URLs and local module `rev` values together. The Python launcher revalidates local file caches.
+Maps batch static geometry and instance foliage and scanned props. Visibility includes off-screen casters whose shadows can reach the view. Fleet detail uses projected hull bounds, view-space depth, focal length and fog. Vehicles with a proxy switch down below 4.2% of view height and back at 5%; the occupied rig stays detailed. Culling never removes simulation or collision. The sea mirror draws a coastal subscene, with nearby reflections added in screen space.
+
+`daylight.js` 提供午后、日落两套光照，不是连续昼夜循环。`weather.js` 可固定晴雨或以对局时间循环 165 秒雨带。天空、雾、海面、降雨和环境声共享天气。黄昏时 `line-power.js` 按最近供电终端让街灯和窗灯逐段熄灭，保留独立的跑道、应急和车载灯。
+
+Afternoon and sundown are selectable profiles, not a day-night cycle. Weather can stay clear or rainy, or run a 165 s front on match time. Sky, fog, sea, rain and ambience share weather state. At dusk, terminal cuts propagate to nearby mains-powered lights and windows while runway, emergency and vehicle lights remain independent.
+
+[`cinema.js`](../src/cinema.js) 在 WebGL 2 高与均衡档使用多重采样颜色和深度，半分辨率计算环境遮蔽与光束，再合成反射、辉光、调色与检视景深。高档像素倍率上限 1.5，均衡、性能档分别按 1920×1080、1366×768 的像素预算缩放三维画面，文字和输入仍用 CSS 像素。性能档跳过动态阴影与战场后处理。
+
+On WebGL 2, High and Balanced resolve multisampled colour and depth, compute ambient obscurance and shafts at half resolution, then composite reflections, glow, grading and inspection focus. High caps pixel ratio at 1.5. Balanced and Performance budget the 3D buffer at 1920×1080 and 1366×768 pixels, leaving text and input in CSS pixels. Performance bypasses dynamic shadows and battlefield post-processing.
+
+第一人称武器和整备特写使用独立相机。`optic.js` 只在镜片边缘模拟反光，保留中心瞄准图像。`impact-view.js` 按材质和入射角生成飞屑，`strike-marks.js` 将弹痕裁到实际表面，避免贴花越过墙边。
+
+Weapon and portrait views use separate cameras. Lens reflections stay clear of the optical centre. Surface and incidence angle shape impact debris; marks clip to the struck face instead of extending past wall edges.
+
+## 反馈、声音与战报 / Feedback, sound and debrief
+
+`field-display.js` 按装备和瞄准状态精简提示。准星指向 50 米内无遮挡的友军至少 0.1 秒后才显示身份。`feedback.js` 按目标分别合并 0.58 秒内的连续伤害，同时保留最多三个来袭方向，转身时方位仍指向原处。`commendations.js` 以实际事件计分，短时连杀和单次出击战绩分开；同一显示帧只播放优先级最高的确认音。
+
+The field display reduces prompts by equipment and aim state. Friendly identification requires 0.1 s of unobstructed aim within 50 m. Damage totals accumulate independently per target within 0.58 s. Up to three incoming bearings stay anchored in world space through turns. Awards distinguish timed chains from life streaks. Only the highest-priority confirmation sounds each frame.
+
+`audio.js` 使用 Web Audio，用户操作后启用，暂停时挂起。`combat-audio.js`、`foley.js` 和 `motor-audio.js` 合成枪械、接触与动力声；本地枪声按现场墙面和材质取至多两道早期反射。`coast-audio.js` 按海岸位置、天气和交火状态调节背景。`dispatch.js` 从一条本地录音截取 16 条战况和 9 条小队语音，按优先级和冷却播报，不排队补播；`reports.js` 提供中英字幕。
+
+Web Audio starts on a user gesture and suspends on pause. Combat, foley and motor modules synthesize effects. Local shots can produce two early reflections from nearby surfaces. Coastal ambience responds to location, weather and combat. Dispatch selects 16 operational and nine squad calls from one recording by priority and cooldown, never queueing stale reports. Captions are Chinese and English.
+
+[`music.js`](../src/music.js) 的 `CueDirector` 只在关键推进、受挫、逆转、收官与胜负等变化时触发《北行》，自由靶场不播放配乐。六段本地 Ogg Opus 乐句不循环，常规触发间隔至少 27 秒；逆转可打断本次铺垫，结算优先。全域推进或断电奇袭进入最后一线才按需加载 `crest` 声部，赶不上起拍就不插入。
+
+`CueDirector` reacts to pivotal pushes, setbacks, reversals, closing pressure and results. Free Range has no score. Six bundled _Northbound_ Ogg Opus phrases play once, with ordinary cues at least 27 s apart. A reversal can interrupt its build-up; results take priority. The optional `crest` layer loads only on the final line of full Breakthrough or Blackout and is skipped if late.
+
+`pause-report.js` 只读当前任务和个人统计。`battle-trace.js` 每 0.5 秒及关键事件采样，用整数数组按分米存储位置。`debrief.js` 按时间查找相邻快照，不在死亡、换乘和重部署之间连线。战报只在内存中保存至重开或返回菜单，不重跑 AI，也不录屏。
+
+Pause reads existing objectives and player counters. The tactical trace samples every 0.5 s and at key events, storing positions in decimetres in typed arrays. The debrief seeks neighbouring snapshots without interpolating through deaths, transfers or redeployments. It lasts in memory until restart or return to menu; playback neither records video nor reruns AI.
+
+## 重置、保存与发布 / Reset, persistence and delivery
+
+`startMatch` 重新布置车队并重置武器状态。`world.reset` 恢复闸门、箱垛、油桶和路障，清空空投、车辙和碎屑。弹丸、脉冲、手雷、烟幕和残骸不会跨局保留。
+
+`startMatch` repositions the fleet and resets weapons. `world.reset` restores gates, stacks, drums and barriers and clears air drops, tracks and debris. Rounds, pulses, grenades, smoke and wrecks never carry into a new round.
+
+`localStorage` 使用 `frontline.` 前缀。`settings.v2` 保存设置；`record.v2` 保留原 6 对 6 争夺纪录，其余按规则、攻守和规模追加适用后缀，例如 `record.v2.blackout.-1.v32`。`region.v1`、`size.v1`、`garage.v1`、`skins.v1`、`field.v1`、`merits.v1` 分别保存地图、规模、装备与配置、涂装、支援类型和单局功勋最佳值。存储不可用时，设置或结算界面会提示。
+
+Browser keys share the `frontline.` prefix. `settings.v2` stores preferences. The unsuffixed `record.v2` preserves 6v6 Conquest; other records add rule, side and size where applicable. The v1 keys above store region, scale, loadout and builds, finishes, field kit and single-round merit bests. Settings and results report unavailable storage.
+
+GitHub Pages 从 `main` 根目录提供静态文件，无需构建或运行时 CDN。发布时同步 `src/config.js` 的 `VERSION`、`BUILD` 与入口、本地模块和资源 URL 的修订号。[本地启动器](../scripts/start_server.py) 使用 HTTP/1.1，要求浏览器重新验证缓存。
+
+GitHub Pages serves the `main` root without a build or runtime CDN. Releases update `VERSION` and `BUILD` alongside revisions in entry, module and asset URLs. The local HTTP/1.1 launcher requests cache revalidation.

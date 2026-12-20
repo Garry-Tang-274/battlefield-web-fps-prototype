@@ -1,4 +1,4 @@
-import { relief, WATER } from "./theatre.js?rev=20261216-r8";
+import { relief, WATER } from "./theatre.js?rev=20261220-r1";
 // Engine-independent simulation primitives. Used by the live game and Node tests.
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const lerp = (a, b, t) => a + (b - a) * t;
@@ -276,9 +276,50 @@ export function rayBox(origin, dir, b, maxDistance = Infinity, padding = 0) {
     far = Math.min(far, c);
     if (near > far) return null;
   }
-  return far < 0 || near > maxDistance
-    ? null
-    : { distance: near, normal, collider: b };
+  if (far < 0 || near > maxDistance) return null;
+  // A broad vehicle box grows at a diagonal. It remains the safe extent
+  // for camera sweeps and movement, but a ray through its empty corners
+  // must not light the rangefinder or absorb a shell. Refine in yaw space.
+  const hull = b.vehicle;
+  if (hull?.chassis?.halfLength && !padding && Number.isFinite(hull.yaw)) {
+    const c = Math.cos(hull.yaw),
+      s = Math.sin(hull.yaw);
+    const x = origin.x - (b.minX + b.maxX) * 0.5,
+      z = origin.z - (b.minZ + b.maxZ) * 0.5;
+    const { halfWidth: w, halfLength: l } = hull.chassis;
+    const hit = rayBox(
+      { x: c * x - s * z, y: origin.y, z: s * x + c * z },
+      { x: c * dir.x - s * dir.z, y: dir.y, z: s * dir.x + c * dir.z },
+      { minX: -w, maxX: w, minZ: -l, maxZ: l, minY: b.minY, maxY: b.maxY },
+      maxDistance,
+    );
+    if (!hit) return null;
+    const n = hit.normal;
+    const nx = n.x;
+    n.x = c * nx + s * n.z;
+    n.z = c * n.z - s * nx;
+    hit.collider = b;
+    return hit;
+  }
+  // A collapsing stack keeps one broad-phase entry. A round can still
+  // pass through the momentary gap below a falling row.
+  if (b.pieces) {
+    let first = null;
+    for (const part of b.pieces) {
+      if (part.disabled) continue;
+      const hit = rayBox(
+        origin,
+        dir,
+        part,
+        first?.distance ?? maxDistance,
+        padding,
+      );
+      if (hit && (!first || hit.distance < first.distance)) first = hit;
+    }
+    if (first) first.collider = b;
+    return first;
+  }
+  return { distance: near, normal, collider: b };
 }
 export function raySphere(origin, dir, center, radius, maxDistance = Infinity) {
   const x = origin.x - center.x,
@@ -478,7 +519,9 @@ export function createNav(colliders, size = 83, cell = 2) {
     x: (i % n) * cell - size,
     z: Math.floor(i / n) * cell - size,
   }));
-  const edges = Array.from(cells, () => []);
+  // Keep the original up, left, right, down order for equal-cost routes.
+  const edges = new Uint8Array(cells.length);
+  const offsets = [-n, -1, 1, n];
   function clear(a, b, mobile, r = 0.56) {
     if (cutsLane(a, b, mobile, r)) return false;
     const nearby = local(
@@ -508,18 +551,18 @@ export function createNav(colliders, size = 83, cell = 2) {
       }
     for (let z = lo.z; z <= hi.z; z++)
       for (let x = lo.x; x <= hi.x; x++) {
-        const i = z * n + x,
-          links = edges[i];
-        links.length = 0;
+        const i = z * n + x;
+        edges[i] = 0;
         if (!cells[i]) continue;
-        for (const j of [i - n, i - 1, i + 1, i + n]) {
+        for (let k = 0; k < 4; k++) {
+          const j = i + offsets[k];
           if (
             !cells[j] ||
             (j === i - 1 && x === 0) ||
             (j === i + 1 && x === n - 1)
           )
             continue;
-          if (clear(nodes[i], nodes[j])) links.push(j);
+          if (clear(nodes[i], nodes[j])) edges[i] |= 1 << k;
         }
       }
   }
@@ -536,7 +579,7 @@ export function createNav(colliders, size = 83, cell = 2) {
             zz = q.z + z;
           if (xx < 0 || zz < 0 || xx >= n || zz >= n) continue;
           const i = zz * n + xx;
-          if (!cells[i] || !edges[i].length) continue;
+          if (!cells[i] || !edges[i]) continue;
           const at = nodes[i],
             d = (at.x - p.x) ** 2 + (at.z - p.z) ** 2;
           if (d >= bestD || cutsLane(at, at, mobile, 0.56)) continue;
@@ -572,7 +615,24 @@ export function createNav(colliders, size = 83, cell = 2) {
   // Searches are synchronous and budgeted by the caller. Reuse their scratch space.
   const parent = new Int32Array(n * n),
     g = new Float32Array(n * n),
-    closed = new Uint8Array(n * n);
+    closed = new Uint8Array(n * n),
+    nearMobile = new Uint8Array(n * n);
+  // Every edge is at most one cell long. Only a node inside these expanded
+  // bounds can start a step that touches a vehicle. Rebuild on every search:
+  // vehicles can move or disappear without a static map refresh.
+  const stepRadius = 0.5;
+  function markMobile(wall) {
+    if (Array.isArray(wall)) {
+      for (const item of wall) markMobile(item);
+      return;
+    }
+    if (!wall || wall.disabled || wall.minY >= 1.8 || wall.maxY < 0.02) return;
+    const pad = cell + stepRadius;
+    const lo = index({ x: wall.minX - pad, z: wall.minZ - pad });
+    const hi = index({ x: wall.maxX + pad, z: wall.maxZ + pad });
+    for (let row = lo.z * n; row <= hi.z * n; row += n)
+      nearMobile.fill(1, row + lo.x, row + hi.x + 1);
+  }
   return {
     cells,
     n,
@@ -605,6 +665,8 @@ export function createNav(colliders, size = 83, cell = 2) {
       parent.fill(-1);
       g.fill(Infinity);
       closed.fill(0);
+      nearMobile.fill(0);
+      markMobile(mobile);
       const heuristic = (i) =>
         Math.abs((i % n) - (end % n)) +
         Math.abs(Math.floor(i / n) - Math.floor(end / n));
@@ -660,11 +722,16 @@ export function createNav(colliders, size = 83, cell = 2) {
           return path;
         }
         closed[cur] = 1;
-        for (const next of edges[cur]) {
-          if (closed[next] || cutsLane(nodes[cur], nodes[next], mobile, 0.5))
+        const cost = g[cur] + 1;
+        for (let k = 0; k < 4; k++) {
+          if (!(edges[cur] & (1 << k))) continue;
+          const next = cur + offsets[k];
+          if (closed[next] || cost >= g[next]) continue;
+          if (
+            nearMobile[cur] &&
+            cutsLane(nodes[cur], nodes[next], mobile, stepRadius)
+          )
             continue;
-          const cost = g[cur] + 1;
-          if (cost >= g[next]) continue;
           parent[next] = cur;
           g[next] = cost;
           push(next, cost + heuristic(next) * (size > 100 ? 1.18 : 1));

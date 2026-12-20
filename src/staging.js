@@ -1,5 +1,5 @@
-import { chartSpan, CROSSINGS } from "./theatre.js?rev=20261216-r8";
-import { TRACKS } from "./maps.js?rev=20261216-r8";
+import { chartSpan, CROSSINGS } from "./theatre.js?rev=20261220-r1";
+import { TRACKS } from "./maps.js?rev=20261220-r1";
 // Finish initial shader compilation and static uploads while the progress
 // screen is still visible. Cold WebGL drivers may take several seconds here.
 const T = window.THREE;
@@ -14,8 +14,28 @@ export function skipHidden(group) {
 export const paint = () =>
   new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, 0)));
 
-const serialDrivers = new WeakSet();
-export async function warmUp(renderer, scene, camera, progress, exhibits = []) {
+// r128 normally waits for the driver after each link. Queue those queries
+// and the dependent uniform lookups in submission order instead. No hook
+// survives a yield. The owner must finish before drawing these materials.
+export function queuePrograms(renderer, compile, pending) {
+  const jobs = [];
+  renderer.debug.deferLink = (program, finish) => {
+    pending?.add(program);
+    jobs.push(finish);
+  };
+  try {
+    compile();
+  } finally {
+    delete renderer.debug.deferLink;
+  }
+  renderer.getContext().flush();
+  return () => {
+    for (const finish of jobs) finish();
+    jobs.length = 0;
+  };
+}
+
+function samples({ scene, camera, exhibits = [] }) {
   const preview = new T.Scene();
   preview.environment = scene.environment;
   preview.fog = scene.fog;
@@ -37,28 +57,64 @@ export async function warmUp(renderer, scene, camera, progress, exhibits = []) {
     exhibit.traverse((o) => {
       if (o.material?.isMeshStandardMaterial) collect(o);
     });
+  return { preview, camera, items };
+}
+
+export function warmUp(renderer, scene, camera, progress, exhibits = []) {
+  return warmScenes(renderer, [{ scene, camera, exhibits }], progress);
+}
+
+// Large shader submissions can fill the driver queue and block even with
+// parallel linking. Leave room to process input during a preset change;
+// startup can still submit a complete rig immediately behind its splash.
+function submissions(renderer, batches) {
+  const calls = [];
+  const size = batches.length === 1 ? Infinity : 8;
+  for (const { preview, items, camera } of batches) {
+    for (let i = 0; i < items.length; i += size) {
+      calls.push(() => {
+        const group = items.slice(i, i + size).map((o) => o.clone(false));
+        preview.add(...group);
+        renderer.compile(preview, camera);
+        preview.remove(...group);
+      });
+    }
+  }
+  return calls;
+}
+
+// Each rig needs its own lights but the program completion set is shared.
+const serialDrivers = new WeakSet();
+export async function warmScenes(renderer, rigs, progress) {
+  const batches = rigs.map(samples);
   // Compile against the real fog, reflection probe and light counts. Keep
   // the original objects in their scene; only the material cache is shared.
   const gl = renderer.getContext();
   const ext = gl.getExtension("KHR_parallel_shader_compile");
   if (ext && !serialDrivers.has(gl)) {
-    // The two small r128 hooks in vendor/three.min.js defer the queries
-    // that otherwise synchronously block the CPU once per linked program.
-    // Never leave the hook installed across a yield or a real draw.
+    const calls = submissions(renderer, batches);
     const pending = new Set(),
-      jobs = [];
-    for (const item of items) preview.add(item.clone(false));
-    renderer.debug.deferLink = (program, finish) => {
-      pending.add(program);
-      jobs.push(finish);
-    };
-    try {
-      renderer.compile(preview, camera);
-    } finally {
-      delete renderer.debug.deferLink;
+      finishes = [];
+    let next = 0;
+    while (next < calls.length) {
+      const start = performance.now();
+      finishes.push(
+        queuePrograms(
+          renderer,
+          () => {
+            do calls[next++]();
+            while (next < calls.length && performance.now() - start < 16);
+          },
+          pending,
+        ),
+      );
+      if (next < calls.length) {
+        progress((0.2 * next) / calls.length);
+        await paint();
+        if (gl.isContextLost()) throw new Error("Context lost while staging");
+      }
     }
     const total = pending.size;
-    gl.flush();
     // Some drivers never report completion. After a bounded poll, fall
     // through to the same blocking status checks used without the extension.
     let lastProgress = performance.now();
@@ -71,25 +127,31 @@ export async function warmUp(renderer, scene, camera, progress, exhibits = []) {
           pending.delete(program);
       if (before !== pending.size) {
         lastProgress = performance.now();
-        progress(1 - pending.size / total);
+        const remaining = finishes.length > 1 ? 0.8 : 1;
+        progress(1 - (remaining * pending.size) / total);
       } else if (performance.now() - lastProgress > 5000) {
         serialDrivers.add(gl);
         break;
       }
     }
-    for (const finish of jobs) finish();
+    for (const finish of finishes) finish();
     return;
   }
-  let start = performance.now();
-  for (let i = 0; i < items.length; i++) {
-    const sample = items[i].clone(false);
-    preview.add(sample);
-    renderer.compile(preview, camera);
-    preview.remove(sample);
-    if (performance.now() - start > 60) {
-      progress((i + 1) / items.length);
-      await paint();
-      start = performance.now();
+  const total = batches.reduce((sum, batch) => sum + batch.items.length, 0);
+  let done = 0,
+    start = performance.now();
+  for (const { preview, items, camera } of batches) {
+    for (const item of items) {
+      const sample = item.clone(false);
+      preview.add(sample);
+      renderer.compile(preview, camera);
+      preview.remove(sample);
+      done++;
+      if (performance.now() - start > 60) {
+        progress(done / total);
+        await paint();
+        start = performance.now();
+      }
     }
   }
 }

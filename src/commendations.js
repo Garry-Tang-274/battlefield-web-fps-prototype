@@ -1,8 +1,15 @@
 // Gameplay scores are credited once here. The short combo and the life
 // streak measure different things; no UI timer or audio callback changes XP.
-import { distance } from "./core.js?rev=20261216-r8";
+import { distance } from "./core.js?rev=20261220-r1";
 
 export const CHAIN_SECONDS = 4;
+// Routes and objective radii use ground distance. A hit from the air or
+// against a climbing aircraft needs the slant range from the shot, not
+// the distance between the two shadows (possibly even zero).
+export function strikeRange(origin, point) {
+  const rise = origin.y == null || point.y == null ? 0 : point.y - origin.y;
+  return Math.round(Math.hypot(point.x - origin.x, rise, point.z - origin.z));
+}
 export function combatLog() {
   return {
     last: -99,
@@ -53,6 +60,7 @@ function locationAward(g, u) {
 function style(g, unit, weapon, revenge, d) {
   const { player: p, combat: book } = g;
   if (revenge) return "复仇 / PAYBACK";
+  if (weapon.startsWith("击回")) return "反制 / COUNTER";
   if (weapon.startsWith("近战")) return "近战 / MELEE";
   if (!p.ride && !p.dead) {
     if (p.slide) return "滑铲 / SLIDE";
@@ -60,11 +68,19 @@ function style(g, unit, weapon, revenge, d) {
     if (p.health <= 20) return "绝境 / CLUTCH";
   }
   if (book.switched) return "切换 / SWAP";
+  if (weapon === "S-82" && d >= 100) return "百米狙击 / LONGSHOT";
   const where = locationAward(g, unit);
   return where || (d >= 60 && !p.ride ? "远距 / DISTANCE" : "");
 }
 
-export function elimination(g, unit, weapon, head) {
+export function elimination(
+  g,
+  unit,
+  weapon,
+  head,
+  shotFrom = null,
+  impact = unit,
+) {
   const book = g.combat,
     s = g.stats;
   const points = head ? 150 : 100;
@@ -82,7 +98,7 @@ export function elimination(g, unit, weapon, head) {
   book.last = g.player.dead ? -99 : g.time;
   const revenge = book.rival === unit.id;
   if (revenge) book.rival = null;
-  const metres = Math.round(distance(g.player, unit));
+  const metres = strikeRange(shotFrom ?? g.player, impact);
   s.kills++;
   if (!g.player.dead) s.streak++;
   if (head) s.headshots++;
@@ -137,6 +153,13 @@ export function alliedCredit(g, unit, source) {
     s.score += 30;
     s.support += 30;
     return { title: "侦察助攻 / SPOT ASSIST", points: 30 };
+  }
+  if (unit.pinnedUntil > g.time && source?.team === 1) {
+    s.suppressions++;
+    s.assists++;
+    s.score += 20;
+    s.support += 20;
+    return { title: "压制助攻 / SUPPRESSION", points: 20 };
   }
   return null;
 }

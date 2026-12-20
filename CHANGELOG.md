@@ -1,5 +1,20 @@
 # 更新记录 / Changelog
 
+## v0.7.0 · 余烬海岸 / Ember Coast
+
+- **断电奇袭。** 从暮色中的潮门电站东路伞降。攻方按住 E 入侵终端 2 秒，保护它 18 秒；守方需要 3 秒排除入侵。每道全域防线切断两处即可继续推进，区域照明会逐片熄灭。生还者直接赶往下一道防线。
+- **Blackout.** Glide down the east lane of Floodgate at dusk. Hack a terminal for 2 s and guard it for 18 s. Defenders can clear it in 3 s. Cut two terminals per full line. Local lights go dark and survivors push on from where they stand.
+- **步兵手感。** 子弹有飞行时间和下坠，命中按身体部位和遮挡判断。五把枪可单独改装。AR-4、VX-9 可选三种射击模式，S-82 有 4× / 7×，M12 逐发装填。新增依托稳枪、战术换弹、枪口受阻提示、投掷预览和手雷击回。
+- **Gunplay.** Rounds travel and drop, with hit zones and physical cover. Tune each of five firearms. Select fire on the AR-4 and VX-9, switch 4× / 7× on the S-82 or load the M12 shell by shell. Brace a weapon, reload early, check barrel clearance, preview a throw or knock back a grenade.
+- **小队与支援。** 队员分工入侵、警戒和救援，能借烟幕转移，近距离横穿射界会俯身。长按 J 呼叫掩护；E + S 拖回伤员；B 可架设前哨。按 M 呼叫补给、烟幕带或破障机。开局空降会按风向与障碍调整出发位置。
+- **Squads and support.** Bots split hacking, guard and rescue roles, screen movement with smoke and duck across nearby firing lanes. Hold J for cover, drag a casualty with E + S or place a Post with B. Open M to call supply, smoke or a breach run. Opening drops now account for wind and obstacles.
+- **装甲与航空。** 岩鲸、野牛按 R 换高爆弹或穿甲弹，命中角度影响伤害。四款载具可用 N 切机枪。新增 2× / 4× 火控镜、部件故障、来袭预警、车载烟幕、机载干扰弹。AI 炮手会转炮、测距、重新确认射界。残骸按速度撞地或落水。
+- **Armor and air.** Switch HE/AP on Orca or Bison with R. Hull facing matters. Four vehicles have switchable coaxial guns. New 2× / 4× optics, component faults, alarms, smoke launchers and flares. AI crews traverse, range and recheck their shot. Wrecks carry momentum into land or sea.
+- **画面与声音。** 重制角色、枪械和载具模型，细化三张地图、夕照、风雨、碎片和材质命中。加入 25 句普通话通报，重编《北行》六段乐句和末线分轨。只有局势转折和结算才会触发配乐。
+- **Picture and sound.** Rebuilt character, weapon and vehicle models, with finer scenery, dusk lighting, weather, debris and material impacts. Hear 25 Mandarin calls. Six reworked Northbound cues and a final-line layer score turning points and results only.
+- **上手与复盘。** 四个精选出击方案、六步全域靶场演练、可搜索的双语手册、鼠标快捷键和界面密度设置。暂停可查看本局功勋，新增「极光」「碎浪」「夜巡」三套涂装。
+- **Training and debrief.** Four featured starts, a six-step full range course, searchable bilingual manual, mouse bindings and HUD density controls. Check live merit progress during pause and earn Aurora, Shatter and Nightjar finishes.
+
 ## v0.6.1 · 出击准备 / Faster starts
 
 - 首次加载时提前下载部分大模型，分开调度下载与解码。保留模型、贴图和光照精度。

@@ -1,7 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { box, circleFree, surfaceHeight } from "../src/core.js";
-import { moveFoot, vaultPath, motionState, stance } from "../src/movement.js";
+import {
+  moveFoot,
+  vaultPath,
+  motionState,
+  stance,
+  postureKey,
+} from "../src/movement.js";
+import { sections } from "../src/breach.js";
 
 function walk(walls = [], wet = 0) {
   const p = {
@@ -33,6 +40,64 @@ function walk(walls = [], wet = 0) {
   };
   return { p, input, step, cues };
 }
+test("single-press infantry preferences keep a slide low and cancel on fire, walking away or aiming", () => {
+  const { p, input, step } = walk();
+  input.prefs = { toggleCrouch: true, toggleSprint: true };
+  const press = (key) => {
+    input.keys.add(key);
+    postureKey(input, p, key);
+    step(1);
+    input.keys.delete(key);
+  };
+  input.keys.add("KeyW");
+  press("ShiftLeft");
+  step(76);
+  assert.equal(stance(p), "sprint");
+  press("KeyC");
+  step(17);
+  assert.equal(stance(p), "slide");
+  step(100);
+  assert.equal(stance(p), "crouch");
+  press("ControlLeft");
+  step(60);
+  assert.equal(stance(p), "standing");
+  press("ShiftRight");
+  step(35);
+  assert.equal(stance(p), "sprint");
+  input.fire = true;
+  step(2);
+  input.fire = false;
+  step(39);
+  assert.equal(stance(p), "standing");
+  press("ShiftLeft");
+  step(35);
+  input.keys.delete("KeyW");
+  step(1);
+  input.keys.add("KeyW");
+  step(48);
+  assert.equal(stance(p), "standing");
+  input.keys.delete("KeyW");
+  input.aim = true;
+  press("ShiftLeft");
+  step(55);
+  assert.ok(p.focus < 0.1);
+  input.keys.add("ShiftLeft");
+  step(65);
+  assert.ok(p.focus > 0.97);
+  assert.equal(input.runLatch, false);
+});
+test("a tap-to-sprint dive still finishes prone and cannot latch into the next sprint", () => {
+  const { p, input, step } = walk();
+  input.prefs = { toggleSprint: true };
+  input.keys.add("KeyW");
+  postureKey(input, p, "ShiftLeft");
+  step(64);
+  input.toggleProne = true;
+  step(159);
+  assert.equal(stance(p), "prone");
+  assert.equal(input.runLatch, false);
+});
+
 test("vault lifts, clears, then sets down on the far side without clipping", () => {
   const walls = [box(0, 0, 4, 1.15, 0.86)];
   const { p, input, step, cues } = walk(walls);
@@ -48,6 +113,23 @@ test("vault lifts, clears, then sets down on the far side without clipping", () 
   assert.ok(p.z < -0.9);
   assert.equal(p.y, 0);
   assert.deepEqual(cues.slice(0, 2), ["vault", "land"]);
+});
+test("diagonal vaults respect the intact row and shorten at a breached seam", () => {
+  for (const vertical of [false, true]) {
+    const walls = sections(0, 0, 4.5, vertical).map((x) => x.collider);
+    const { p } = walk(walls);
+    p.x = vertical ? 1 : -0.45;
+    p.z = vertical ? -0.45 : 1;
+    p.yaw = vertical ? Math.PI / 2 + 0.565 : -0.565;
+    const after = vaultPath(p, walls);
+    assert.ok(after);
+    assert.ok((vertical ? after.end.x : after.end.z) < -0.85);
+    assert.ok(circleFree(after.end.x, after.end.z, 0.45, walls, 0, 1.86));
+    walls[1].disabled = true;
+    const gap = vaultPath(p, walls);
+    assert.ok(gap);
+    assert.ok(gap.duration < after.duration);
+  }
 });
 test("vault is denied at a tall stack, buried landing or low ceiling", () => {
   const { p } = walk(),

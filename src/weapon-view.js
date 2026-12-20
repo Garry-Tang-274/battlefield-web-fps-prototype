@@ -1,64 +1,44 @@
-import { damp, lerp } from "./core.js?rev=20261216-r8";
+import { damp, lerp } from "./core.js?rev=20261220-r1";
 import {
   model,
   fieldGear,
   srgb,
   glowMap,
   canvasMap,
-} from "./art.js?rev=20261216-r8";
-import { sunlight, smokeTexture } from "./atmosphere.js?rev=20261216-r8";
-import { handMotion } from "./hand-motion.js?rev=20261216-r8";
-import { canopyHands } from "./canopy-view.js?rev=20261216-r8";
-import { skipHidden } from "./staging.js?rev=20261216-r8";
+} from "./art.js?rev=20261220-r1";
+import { sunlight, smokeTexture } from "./atmosphere.js?rev=20261220-r1";
+import { handMotion, triggerGrip } from "./hand-motion.js?rev=20261220-r1";
+import { canopyHands } from "./canopy-view.js?rev=20261220-r1";
+import { skipHidden } from "./staging.js?rev=20261220-r1";
+import { lens, watchFace } from "./optic.js?rev=20261220-r1";
+import { nearSurfaces } from "./near-surface.js?rev=20261220-r1";
+import {
+  fittings,
+  flashAtlas,
+  propsFor,
+  showBuild,
+  muzzle,
+  feedTray,
+  scopeWindow,
+} from "./armory-view.js?rev=20261220-r1";
+import { profile } from "./gunplay.js?rev=20261220-r1";
+import {
+  handlingView,
+  offAxis,
+  receiverDip,
+  EXCHANGE,
+} from "./handling-view.js?rev=20261220-r1";
 
 const T = window.THREE;
 // All offsets are local to the authored model, independent of the world FOV.
 const poses = [
-  { sight: 0.112, hand: -0.296, end: -0.565, depth: 0.466 },
-  { sight: 0.098, hand: -0.223, end: -0.403, depth: 0.447 },
-  { sight: 0.058, hand: -0.282, end: -0.619, depth: 0.462 },
-  { sight: 0.119, hand: -0.317, end: -0.795, depth: 0.5 },
-  { sight: 0.063, hand: -0.008, end: -0.168, depth: 0.49 },
-  { sight: 0.138, hand: -0.288, end: -0.47, depth: 0.48 },
+  { sight: 0.112, hand: -0.296, depth: 0.466 },
+  { sight: 0.098, hand: -0.223, depth: 0.447 },
+  { sight: 0.058, hand: -0.282, depth: 0.462 },
+  { sight: 0.119, hand: -0.317, depth: 0.5 },
+  { sight: 0.063, hand: -0.008, depth: 0.49 },
+  { sight: 0.138, hand: -0.288, depth: 0.48 },
 ];
-
-function lens(body, i) {
-  const compact = i === 1;
-  const width = compact ? 0.064 : 0.075,
-    height = compact ? 0.056 : 0.065;
-  const tex = canvasMap(256, 256, (ctx, w, h) => {
-    const g = ctx.createLinearGradient(60, 0, 190, h);
-    for (const [t, c] of [
-      [0, "#ffc887ba"],
-      [0.34, "#e2976928"],
-      [0.53, "#95bed60a"],
-      [0.85, "#639fbc37"],
-      [1, "#62a1c6a8"],
-    ])
-      g.addColorStop(t, c);
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, w, h);
-    ctx.strokeStyle = "#fffacc3b";
-    ctx.lineWidth = 1.3;
-    ctx.beginPath();
-    ctx.moveTo(0, 56);
-    ctx.lineTo(158, 0);
-    ctx.stroke();
-  });
-  tex.encoding = T.sRGBEncoding;
-  const pane = new T.Mesh(
-    new T.PlaneGeometry(width, height),
-    new T.MeshBasicMaterial({
-      transparent: true,
-      map: tex,
-      depthWrite: false,
-      toneMapped: false,
-      opacity: 0.8,
-    }),
-  );
-  pane.position.set(0, poses[i].sight, compact ? 0.01 : 0.03);
-  body.add(pane);
-}
 
 function inscription(body, i) {
   const texture = canvasMap(512, 144, (c) => {
@@ -91,66 +71,31 @@ function inscription(body, i) {
   body.add(tag);
 }
 
-function watchFace(wrist, pivot, normal) {
-  const map = canvasMap(384, 384, (c) => {
-    c.translate(192, 192);
-    const ink = c.createRadialGradient(0, 0, 4, 0, 0, 189);
-    ink.addColorStop(0, "#283134");
-    ink.addColorStop(0.83, "#162224");
-    ink.addColorStop(1, "#071516");
-    c.fillStyle = ink;
-    c.fillRect(-192, -192, 384, 384);
-    for (let r = 55; r < 133; r += 3) {
-      c.strokeStyle = "#d7fffb09";
-      c.beginPath();
-      c.arc(0, 0, r, 0, Math.PI * 2);
-      c.stroke();
-    }
-    for (let i = 0; i < 60; i++) {
-      c.fillStyle = i % 5 ? "#d4deca" : "#d78536";
-      c.fillRect(-1.73, -184, 3.46, i % 5 ? 8 : 15);
-      c.rotate(Math.PI / 30);
-    }
-    c.textBaseline = "middle";
-    c.textAlign = "center";
-    c.font = "bold 34px Arial";
-    c.fillStyle = "#e1ecda";
-    for (const [i, x, y] of [
-      [12, 0, -112],
-      [3, 112, 0],
-      [6, 0, 112],
-      [9, -112, 0],
-    ])
-      c.fillText(i, x, y);
-    c.font = "900 italic 25px Arial";
-    c.fillStyle = "#ecb66a";
-    c.fillText("AF", 0, -64);
-    c.font = "bold 12px Arial";
-    c.fillStyle = "#abb9b5";
-    c.fillText("NORTH  /  07", 0, 69);
-  });
-  map.encoding = T.sRGBEncoding;
-  const disc = new T.CircleGeometry(0.0336, 64);
-  const face = new T.Mesh(
-    disc,
-    new T.MeshBasicMaterial({ map, toneMapped: false }),
-  );
-  face.rotation.set(-1.014, -0.59, 0.31, "YXZ");
-  face.position.copy(pivot).addScaledVector(normal, -0.00158);
-  const glass = new T.Mesh(
-    disc,
+// Only the exposed cell shows its copper contacts and live strip.
+// Both sit inside the well at rest, so omit that draw altogether.
+function inductionCell(mag) {
+  const tray = new T.Group();
+  const pads = new T.InstancedMesh(
+    new T.BoxGeometry(0.041, 0.006, 0.009),
     new T.MeshStandardMaterial({
-      transparent: true,
-      opacity: 0.16,
-      metalness: 0.84,
-      roughness: 0.083,
-      depthWrite: false,
-      color: srgb(0x9dbec8),
+      color: srgb(0xe0aa60),
+      metalness: 0.66,
+      roughness: 0.35,
     }),
+    5,
   );
-  glass.rotation.copy(face.rotation);
-  glass.position.copy(pivot).addScaledVector(normal, 0.004);
-  wrist.add(face, glass);
+  const pose = new T.Matrix4();
+  for (let k = 0; k < 5; k++)
+    pads.setMatrixAt(k, pose.makeTranslation(0, 0.042, (k - 2) * 0.018));
+  const round = new T.Mesh(
+    new T.BoxGeometry(0.043, 0.007, 0.001),
+    new T.MeshBasicMaterial({ color: 0x72efff, toneMapped: false }),
+  );
+  round.position.set(0, 0.014, 0.059);
+  tray.add(pads, round);
+  tray.visible = false;
+  mag.add(tray);
+  return { tray, round };
 }
 
 function equipment(i) {
@@ -158,19 +103,31 @@ function equipment(i) {
     body = group.getObjectByName("body");
   const mag = group.getObjectByName("cassette");
   const slide = group.getObjectByName("slide");
-  if (i < 2) lens(body, i);
+  const pane = lens(body, i, poses[i].sight);
+  fittings(body, i);
+  const shuttle = group.getObjectByName("shuttle");
   const orbit = group.getObjectByName("orbit");
   let indicator;
   if (!orbit) inscription(body, i);
   else {
-    const tex = canvasMap(384, 128, (c) => {
+    // Six atlas rows, no texture upload as the new cell charges.
+    const tex = canvasMap(384, 128 * 6, (c, w, h) => {
       c.fillStyle = "#0e2527";
-      c.fillRect(0, 0, 384, 128);
-      c.fillStyle = "#bfeecf";
+      c.fillRect(0, 0, w, h);
       c.font = "bold 66px Arial";
-      c.fillText("RIFT", 18, 82);
-      for (let j = 0; j < 5; j++) c.fillRect(212 + 29 * j, 32, 20, 56);
+      for (let row = 5; row >= 0; row--) {
+        c.fillStyle = row === 5 ? "#bfeecf" : "#f8b261";
+        c.fillText("RIFT", 18, 82);
+        for (let j = 0; j < 5; j++) {
+          c.fillStyle = j < row ? "#bfeecf" : "#314645";
+          c.fillRect(212 + 29 * j, 32, 20, 56);
+        }
+        c.translate(0, 128);
+      }
     });
+    tex.encoding = T.sRGBEncoding;
+    tex.repeat.y = 1 / 6;
+    tex.offset.y = 5 / 6;
     indicator = new T.Mesh(
       new T.PlaneGeometry(0.09, 0.03),
       new T.MeshBasicMaterial({ map: tex, toneMapped: false }),
@@ -180,14 +137,14 @@ function equipment(i) {
   }
   const flash = new T.Sprite(
     new T.SpriteMaterial({
-      map: glowMap(),
+      map: orbit ? glowMap() : flashAtlas(),
       blending: T.AdditiveBlending,
-      color: orbit ? 0x78edff : 0xffbb71,
+      color: orbit ? 0x78edff : 0xfff4dc,
       transparent: true,
       depthWrite: false,
     }),
   );
-  flash.position.set(0, i === 4 ? 0.02 : 0, poses[i].end);
+  flash.position.set(0, i === 4 ? 0.025 : i === 2 ? 0.003 : 0, muzzle(i, 0));
   group.add(flash);
   const puff = new T.Sprite(
     new T.SpriteMaterial({
@@ -203,8 +160,11 @@ function equipment(i) {
   return {
     group,
     mag,
-    magY: mag?.position.y,
+    home: mag?.position.clone(),
+    feed: mag && (orbit ? inductionCell(mag) : feedTray(mag, i)),
     slide,
+    pane,
+    shuttle,
     flash,
     puff,
     orbit,
@@ -245,12 +205,17 @@ export class WeaponView {
     this.root = new T.Group();
     this.carrier.add(this.root);
     this.light = new T.PointLight(0xffaa59, 0, 1.1);
-    this.root.add(this.light);
+    // The canopy and weapon use the same shader variants. Hiding the gun
+    // must not remove a light from the scene and re-link the gloves on
+    // the player's very first air drop.
+    this.carrier.add(this.light);
     this.models = fieldGear.map((_, i) => equipment(i));
     for (const m of this.models) this.root.add(m.group);
     const hands = model("gloves");
     this.left = hands.getObjectByName("support");
     this.right = hands.getObjectByName("grip");
+    this.showProps = propsFor(this.left);
+    this.showProps();
     this.dial = new T.Vector3(0, 0, 1).applyEuler(
       new T.Euler(-1.014, -0.59, 0.31, "YXZ"),
     );
@@ -267,6 +232,9 @@ export class WeaponView {
       this.dial,
     );
     skipHidden(this.canopy.group);
+    this.press = triggerGrip(this.right);
+    this.handling = handlingView();
+    this.scope = scopeWindow(this.root, poses[3].sight);
     this.left.add(...this.needles);
     watchFace(this.left, this.needles[2].position, this.dial);
     this.arms = handMotion(
@@ -276,29 +244,52 @@ export class WeaponView {
       this.dial,
     );
     this.root.add(hands);
+    this.updateContacts = nearSurfaces(this.root, this.left, this.right);
     this.kick = this.kickVelocity = 0;
     this.swayX = this.swayY = 0;
     this.age = 1;
+    this.heat = 0;
+    this.flashAngle = 0;
+    this.flashScale = 1;
     this.index = 0;
   }
-  forecast(wet, environment, sun) {
+  forecast(wet, environment, sun, dusk = false) {
     this.scene.environment = environment;
+    this.sun.position.copy(sunlight).multiplyScalar(3);
     this.sun.color.copy(sun.color);
+    this.dusk = dusk;
+    if (dusk) this.sun.color.lerp(srgb(0xffddb9), 0.24);
     this.strength = sun.intensity;
-    this.fill.intensity = 0.32 + 0.26 * wet;
+    this.fill.intensity = dusk ? 0.68 + 0.06 * wet : 0.43 + 0.19 * wet;
+    this.fill.color.setHex(dusk ? 0x719de4 : 0xc6dfff);
+    this.fill.groundColor.setHex(dusk ? 0x614856 : 0xa78460);
+  }
+  setBuilds(builds) {
+    for (const [i, m] of this.models.entries()) {
+      const b = builds[i] || 0;
+      m.hushed = profile(i, b).hushed;
+      m.flash.position.z = muzzle(i, b);
+      showBuild(m.group, b);
+    }
   }
   select(index) {
     this.index = index;
     this.models.forEach((m, i) => (m.group.visible = i === index));
     this.kick = this.kickVelocity = 0;
     this.arms.reset();
+    this.handling.reset();
+    this.loading = 0;
     this.canopy.reset();
     this.age = 1;
+    this.heat = 0;
   }
   fire(strength = 1) {
     // A shot on the first grounded tick takes priority over stowing the straps.
     this.canopy.reset();
-    this.kickVelocity += 1.45 * strength;
+    this.kickVelocity += 2.7 * Math.min(2.34, strength);
+    this.heat = Math.min(1, this.heat + 0.15 * strength);
+    this.flashAngle = Math.random() * Math.PI * 2;
+    this.flashScale = 0.92 + Math.random() * 0.26;
     this.age = 0;
   }
   look(dx, dy) {
@@ -309,6 +300,7 @@ export class WeaponView {
     dt,
     {
       motion,
+      view,
       shake = 1,
       ads = 0,
       sprint = 0,
@@ -335,8 +327,11 @@ export class WeaponView {
       charged = true,
     },
   ) {
-    if (equipped !== this.index && switching <= 0.56) this.select(equipped);
-    const localTime = clock + 17 * 3600 + 40 * 60;
+    this.handling.begin(this.root, this.left, switching);
+    if (equipped !== this.index && switching <= EXCHANGE) this.select(equipped);
+    if (equipped !== this.index && motion?.inventory?.[this.index])
+      charged = motion.inventory[this.index].mag > 0;
+    const localTime = clock + (this.dusk ? 18 * 60 + 50 : 17 * 60 + 40) * 60;
     this.needles[0].quaternion.setFromAxisAngle(
       this.dial,
       (-localTime * Math.PI) / 30,
@@ -362,29 +357,48 @@ export class WeaponView {
       15,
       dt,
     );
+    const shot = this.age === 0;
     this.age += dt;
+    this.heat = Math.max(0, this.heat - dt * 0.67);
     // Analytic damped spring: the same kick profile even after a long render frame.
-    const w = Math.sqrt(109 - 8.5 ** 2),
-      decay = Math.exp(-8.5 * dt);
+    const spring = [21, 24, 15, 18, 24, 17][this.index],
+      drag = spring * 0.87,
+      w = Math.sqrt(spring * spring - drag ** 2),
+      decay = Math.exp(-drag * dt);
     const sn = Math.sin(w * dt) / w,
       cs = Math.cos(w * dt);
     const v = this.kickVelocity;
-    this.kickVelocity = decay * (v * cs - (8.5 * v + 109 * this.kick) * sn);
-    this.kick = decay * (this.kick * cs + (v + 8.5 * this.kick) * sn);
+    this.kickVelocity =
+      decay * (v * cs - (drag * v + spring * spring * this.kick) * sn);
+    this.kick = decay * (this.kick * cs + (v + drag * this.kick) * sn);
     this.swayX = damp(this.swayX, 0, 10, dt);
     this.swayY = damp(this.swayY, 0, 10, dt);
     const i = this.index,
       m = this.models[i],
       pose = poses[i],
       pistol = i === 4;
-    const hip = 1 - ads,
+    const travel = offAxis(i, ads),
+      hip = (1 - ads) * travel,
       bob = Math.min(1, speed / 5) * hip * shake;
     sprint *= hip;
     const ease = T.MathUtils.smoothstep;
-    const tilt = ease(reload, 0, 0.32) - ease(reload, 0.73, 1);
-    const lower = ease(1 - switching, 0, 0.44) - ease(1 - switching, 0.44, 1);
-    const reach = ease(reload, 0.04, 0.28) - ease(reload, 0.68, 0.94);
-    const pull = ease(reload, 0.27, 0.46) - ease(reload, 0.5, 0.7);
+    const shell = i === 2 && reload > 0;
+    this.loading = damp(this.loading || 0, shell ? 1 : 0, shell ? 21 : 23, dt);
+    const feed = shell ? ease(reload, 0.12, 0.68) - ease(reload, 0.74, 1) : 0;
+    // M12 has an incremental tube load. All removable magazines and
+    // induction cells use the hand socket solver below.
+    const reach = i === 2 ? this.loading : 0;
+    const tilt = reach * 0.82;
+    const pull = (1 - feed) * reach;
+    const weld = i === 3 ? ease(ads, 0.46, 0.85) : 0;
+    const depth =
+      pose.depth - (pistol ? -0.033 : i === 2 ? -0.056 : 0.055) * ads;
+    const seated = weld
+      ? lerp(depth, this.scope.depth(this.camera), weld)
+      : depth;
+    const kick =
+      this.kick * (0.61 + 0.39 * shake) * (1 - ads * 0.61) * (1 - weld);
+    const pitch = kick * (pistol ? 0.94 : 0.64);
     const thrust = ease(1 - melee, 0, 0.176) - ease(1 - melee, 0.225, 0.94),
       toss = motion ? 0 : Math.sin(grenade * Math.PI);
     const breath = Math.sin(time * 1.61) * 0.0017 * hip * shake;
@@ -394,50 +408,51 @@ export class WeaponView {
       x * hip +
         Math.sin(gait) * 0.009 * bob -
         this.swayX * hip * shake +
-        tilt * (pistol ? 0.009 : 0.022) +
-        lower * 0.035,
-      lerp(y, -pose.sight, ads) +
+        tilt * 0.022,
+      lerp(y, -pose.sight, 1 - hip) +
         Math.cos(gait * 2) * 0.006 * bob +
         breath -
-        this.kick * 0.018 -
+        receiverDip(i, ads, kick, pitch, reload) -
         sprint * 0.073 +
-        tilt * (pistol ? 0.161 : 0.151) -
-        lower * 0.38 -
+        tilt * 0.151 -
         land * 0.027 * shake * hip -
         toss * 0.35,
-      -pose.depth +
-        (pistol ? -0.033 : i === 2 ? -0.056 : 0.055) * ads +
-        this.kick * 0.22 -
-        tilt * 0.15 -
-        thrust * 0.2,
+      -seated + kick * 0.72 - tilt * 0.15 - thrust * 0.2,
     );
     this.root.rotation.set(
       hip * 0.046 +
-        this.kick * 0.58 -
+        pitch -
         sprint * 0.24 +
         tilt * 0.224 +
         pull * 0.036 +
         thrust * 0.28 -
-        lower * 0.37 -
         land * 0.052 * shake * hip,
       hip * (0.109 + this.swayX * 1.35 * shake) +
         thrust * 0.65 +
-        tilt * (pistol ? 0.54 : 0.42) +
-        sprint * 0.41 +
-        lower * 0.25,
+        tilt * 0.42 +
+        sprint * 0.41,
       hip * (0.018 + Math.sin(gait) * 0.011 * bob + this.swayY * shake) -
         tilt * 0.74 -
         pull * 0.092 +
         sprint * 0.25 +
-        thrust * 0.37 -
-        toss * 0.5 -
-        lower * 0.32,
+        thrust * 0.37 +
+        kick * 0.11 -
+        toss * 0.5,
     );
     const fold = motion ? 0 : Math.max(vault, rescue);
     this.root.position.y -= fold * 0.16 + slide * 0.019 * hip;
     this.root.position.x += lean * 0.022 * hip;
     this.root.rotation.x -= fold * 0.39;
     this.root.rotation.z += fold * 0.91 + (lean * 0.087 - slide * 0.37) * hip;
+    if (motion?.close > 0.001) {
+      const tuck =
+        motion.close * hip * (pistol ? 0.71 : 1) * (1 - 0.89 * sprint);
+      this.root.rotation.x -= tuck * 0.43;
+      this.root.rotation.y += tuck * 0.31;
+      this.root.rotation.z += tuck * 0.19;
+      this.root.position.y += tuck * 0.022;
+      this.root.position.z += tuck * 0.076;
+    }
     if (prone && speed > 0.3 && !motion?.dive) {
       this.root.rotation.z += Math.sin(gait) * 0.09 * hip * shake;
       this.root.position.z += Math.sin(gait) * 0.021 * hip * shake;
@@ -464,61 +479,116 @@ export class WeaponView {
         "XYZ",
       );
     }
+    if (m.pane) m.pane.material.uniforms.focus.value = ads;
     const pump =
       i === 2
         ? Math.sin(Math.min(1, Math.max(0, (this.age - 0.18) / 0.32)) * Math.PI)
         : 0;
-    const palm = pistol ? 0.065 : i === 2 ? -0.135 : -0.094;
+    const palm = -0.118 - feed * 0.043;
+    this.showProps(
+      motion?.prepare?.weight > 0.27 ? motion.prepare : null,
+      shell && reload > 0.14 && reload < 0.72,
+    );
     this.left.position.set(
       -0.018 * reach - 0.011 * pull,
-      (pistol ? -0.037 : 0) -
-        reach * (pistol ? 0.104 : i === 2 ? 0.056 : 0.09) -
-        pull * (i === 2 ? 0.092 : 0.204),
+      (pistol ? -0.037 : 0) - reach * 0.056 - pull * 0.092,
       lerp(pose.hand, palm, reach) + pump * 0.086,
     );
     this.left.position.z -= fold * 0.125;
+    if (motion?.braced) this.left.position.z -= motion.braced * 0.027;
     this.left.position.x -= fold * 0.082;
-    this.left.rotation.set(0, 0, 0.25 * reach - 0.35 * fold);
+    this.left.rotation.set(
+      shell ? -0.09 - 0.28 * feed : 0,
+      shell ? -0.12 : 0,
+      (shell ? 0.59 : 0.25) * reach - 0.35 * fold,
+    );
     this.right.position.set(0, pistol ? 0.008 : 0, pistol ? -0.062 : 0);
+    const handling = this.handling.update(
+      this.root,
+      this.left,
+      m,
+      i,
+      reload,
+      switching,
+      charged,
+      dt,
+    );
+    this.press(i, this.age, Math.max(sprint, inspect, handling.trigger, reach));
     if (alive && motion)
       this.arms.apply(
         dt,
         motion,
-        shake,
+        shake * travel,
         pistol ? 0.79 : i === 3 || i === 5 ? 1.15 : 1,
+        view,
+        handling.open,
       );
-    else this.arms.reset();
+    else this.arms.reset(handling.open);
     if (returning) {
       this.root.position.y -= returning * 0.46;
       this.root.rotation.x -= returning * 0.43;
       this.root.rotation.z += returning * 0.23;
     }
-    if (m.mag) {
-      m.mag.position.y = m.magY - pull * 0.204;
-      m.mag.rotation.z = pull * 0.076;
-    }
+    this.scope.update(i === 3 && this.root.visible);
+    this.updateContacts();
     if (m.slide) m.slide.position.z = -0.279 + pump * 0.086;
+    if (m.shuttle) {
+      const cycle =
+        i === 2
+          ? pump
+          : Math.max(
+              ease(this.age, 0, 0.019) - ease(this.age, 0.019, 0.072),
+              charged ? 0 : 1 - ease(reload, 0.74, 0.83),
+            );
+      m.shuttle.position.z = (pistol ? 0.041 : 0.036) * cycle;
+    }
     if (m.orbit) {
+      const spin = ease(reload, 0.66, 0.78) - ease(reload, 0.82, 1);
       m.orbit.rotation.z +=
-        dt * (2.7 + 18 * tilt + 27 * Math.exp(-this.age * 7));
-      m.indicator.material.color.setHex(charged ? 0xffffff : 0xff7023);
+        dt * (2.7 + 18 * spin + 27 * Math.exp(-this.age * 7));
+      const bars = charged
+        ? 5
+        : Math.min(4, Math.floor(5 * ease(reload, 0.72, 1)));
+      m.indicator.material.map.offset.y = bars / 6;
     }
     this.light.color.setHex(m.orbit ? 0x62cce2 : 0xffaa59);
-    m.flash.visible = this.age < 0.047;
-    const intensity = Math.max(0, 1 - this.age / 0.047);
-    m.flash.scale.set(0.26, 0.32, 1);
-    m.flash.material.opacity = intensity;
-    this.light.intensity = intensity * 3;
-    this.light.position.copy(m.flash.position);
-    this.light.position.y += 0.08;
-    m.puff.visible = this.age < 0.44;
+    m.flash.visible = shot || this.age < 0.054;
+    const intensity =
+      Math.max(shot ? 0.78 : 0, 1 - this.age / 0.054) * (m.hushed ? 0.14 : 1);
+    const size =
+      [0.41, 0.33, 0.57, 0.48, 0.246, 0.37][i] *
+      this.flashScale *
+      (1 - 0.27 * ads) *
+      (m.hushed ? 0.29 : 1);
+    m.flash.scale.set(size * 1.27, size, 1);
+    m.flash.material.rotation = this.flashAngle;
+    m.flash.material.opacity =
+      intensity * (1 - 0.21 * ads) * (0.63 + 0.37 * shake);
+    this.light.intensity = this.root.visible
+      ? intensity * (i === 2 ? 4.7 : 3.51)
+      : 0;
+    if (this.light.intensity > 0) {
+      this.root.updateMatrix();
+      this.light.position.copy(m.flash.position);
+      this.light.position.y += 0.08;
+      this.light.position.applyMatrix4(this.root.matrix);
+    }
+    const trail = 0.34 + this.heat * 0.54;
+    m.puff.visible = this.age < trail;
     if (m.puff.visible) {
       m.puff.position.copy(m.flash.position);
-      m.puff.position.y += this.age * 0.31;
+      m.puff.position.y += this.age * 0.29;
+      m.puff.position.x +=
+        this.age * (0.16 + 0.09 * Math.sin(time * 7)) +
+        0.018 * Math.cos(this.flashAngle);
       m.puff.position.z -= this.age * 0.42;
       m.puff.scale.setScalar(0.1 + this.age * 0.65);
-      m.puff.material.rotation = this.age * 3;
-      m.puff.material.opacity = 0.32 * Math.max(0, 1 - this.age / 0.44);
+      m.puff.material.rotation = this.age * 2 + this.flashAngle;
+      m.puff.material.opacity =
+        (0.26 + 0.19 * this.heat) *
+        Math.max(0, 1 - this.age / trail) *
+        (1 - ads * 0.44) *
+        (m.hushed ? 0.53 : 1);
     }
   }
   render(renderer) {

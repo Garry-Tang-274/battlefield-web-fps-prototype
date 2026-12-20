@@ -1,12 +1,27 @@
-import { circleFree, distance, lineOfSight } from "./core.js?rev=20261216-r8";
-import { carries } from "./modes.js?rev=20261216-r8";
-import { medicalBoost } from "./field-kit.js?rev=20261216-r8";
+import {
+  circleFree,
+  distance,
+  lineOfSight,
+  surfaceHeight,
+  moveCircle,
+} from "./core.js?rev=20261220-r1";
+import { flooded } from "./theatre.js?rev=20261220-r1";
+import { carries } from "./modes.js?rev=20261220-r1";
+import { medicalBoost } from "./field-kit.js?rev=20261220-r1";
 
 export const AID_SECONDS = 1.65;
+export const PULL_SECONDS = 3.5;
 export const aidEnabled = (g) =>
   ["conquest", "breakthrough", "signal", "escort"].includes(g.mode);
 export function aidState() {
-  return { rescuing: null, aid: 0, revived: false, medic: null, aidUntil: 0 };
+  return {
+    rescuing: null,
+    towing: false,
+    aid: 0,
+    revived: false,
+    medic: null,
+    aidUntil: 0,
+  };
 }
 export function canRevive(b, team = 1) {
   return (
@@ -56,11 +71,87 @@ export function stopAid(p) {
     p.medic = null;
   }
   p.rescuing = null;
+  p.towing = false;
   p.aid = 0;
   p.aidUntil = 0;
 }
 
-export function tendAlly(g, walls, holding, dt) {
+// Hold E to treat. Backpedal while looking at a nearby casualty to pull
+// them by the vest instead. The strap can only shorten by a few cm per
+// tick. Never teleport a body across a corner, ledge, vehicle or channel.
+export function canPull(p, b) {
+  if (p.prone || p.swimming || p.aid > 0.82 || b.pullTime >= PULL_SECONDS)
+    return false;
+  const d = distance(p, b);
+  if (d > (p.towing ? 2.42 : 2.13) || Math.abs(p.y - b.y) > 0.43) return false;
+  return (
+    d < 0.65 ||
+    (p.x - b.x) * Math.sin(p.yaw) + (p.z - b.z) * Math.cos(p.yaw) >
+      d * (p.towing ? 0.12 : 0.39)
+  );
+}
+
+function bodyClear(at, yaw, offset, walls) {
+  for (const d of [0.49, 0.76, -0.58])
+    if (
+      !circleFree(
+        at.x + Math.sin(yaw + offset) * d,
+        at.z + Math.cos(yaw + offset) * d,
+        0.27,
+        walls,
+        at.y,
+        0.56,
+      )
+    )
+      return false;
+  return true;
+}
+
+function pull(g, b, walls, dt) {
+  const p = g.player;
+  const d = distance(p, b);
+  const step = Math.min(
+    3.14 * dt,
+    Math.max(0, d - 1.19) * (1 - Math.exp(-18 * dt)),
+  );
+  const at = { x: b.x, z: b.z };
+  if (step > 0) {
+    moveCircle(
+      at,
+      ((p.x - b.x) * step) / d,
+      ((p.z - b.z) * step) / d,
+      0.4,
+      walls,
+      b.y,
+      1.82,
+      g.world.limit,
+    );
+    at.y = surfaceHeight(at.x, at.z);
+    if (
+      flooded(at.x, at.z) ||
+      Math.abs(at.y - b.y) > 0.18 ||
+      !inReach(p, at, walls)
+    )
+      return false;
+    // Pivot about the hips towards the tension in the harness. The fall
+    // chose a safe direction at impact; preserve it in tight corners.
+    const axis = b.downAxis ?? 0;
+    const turn = Math.atan2(p.x - b.x, p.z - b.z) - axis - b.yaw;
+    const yaw =
+      b.yaw +
+      Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-5.2 * dt));
+    if (bodyClear(at, yaw, axis, walls)) b.yaw = yaw;
+    else if (!bodyClear(at, b.yaw, axis, walls)) return false;
+    b.pulled = (b.pulled || 0) + distance(b, at);
+    Object.assign(b, at);
+  }
+  // Budget belongs to this casualty, not this key press. Waiting behind
+  // cover or repeatedly grabbing the same vest cannot bank an extra life.
+  b.pullTime = (b.pullTime || 0) + dt;
+  return true;
+}
+
+export function tendAlly(g, walls, holding, dt, backwards = false) {
   const p = g.player,
     b = p.rescuing;
   if (!b) return null;
@@ -74,9 +165,11 @@ export function tendAlly(g, walls, holding, dt) {
     stopAid(p);
     return null;
   }
-  p.aid += dt * (medicalBoost(g) ? 1.65 : 1);
   // Once the player starts helping, don't disappear under their hands.
   b.respawn = Math.max(0.2, b.respawn);
+  p.towing = backwards && canPull(p, b) && pull(g, b, walls, dt);
+  if (p.towing) return null;
+  p.aid += dt * (medicalBoost(g) ? 1.65 : 1);
   if (p.aid < AID_SECONDS) return null;
   stopAid(p);
   g.stats.revives++;
@@ -90,6 +183,11 @@ function recover(g, b) {
   Object.assign(b, {
     alive: true,
     revived: true,
+    strideX: 0,
+    strideZ: 0,
+    strideHit: -99,
+    stance: null,
+    moving: false,
     health: 64,
     respawn: 0,
     fallTime: 0,
@@ -102,6 +200,11 @@ function recover(g, b) {
     lastDamage: g.time,
     playerHit: -99,
     tagUntil: -1,
+    pressure: 0,
+    pinnedUntil: -1,
+    panelJob: null,
+    operating: false,
+    stressAt: -99,
     underFire: 0,
     reaction: 0.22,
     burstPause: 0.3,
@@ -146,6 +249,7 @@ export function findRescues(g) {
         b.team !== fallen.team ||
         !b.alive ||
         b.evade ||
+        b.screenCast ||
         b.assisting ||
         b === p.medic ||
         b.underFire > 0 ||

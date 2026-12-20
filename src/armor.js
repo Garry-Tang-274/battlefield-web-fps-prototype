@@ -2,13 +2,46 @@ import {
   castWorld,
   lineOfSight,
   surfaceHeight,
-} from "./core.js?rev=20261216-r8";
-import { GEAR, RIFT } from "./config.js?rev=20261216-r8";
+} from "./core.js?rev=20261220-r1";
+import { GEAR, RIFT } from "./config.js?rev=20261220-r1";
+import { screened } from "./smoke.js?rev=20261220-r1";
+import { hullFace } from "./hull-fault.js?rev=20261220-r1";
+import { interference } from "./decoys.js?rev=20261220-r1";
 
 // Arcade damage classes. Every route, including AI, goes through this rule.
 // Light hits can make sparks, but they cannot chip away a heavy health bar.
 export const heavyHull = (v) => !!(v.chassis.armored || v.chassis.combat);
-export function hullLoss(g, v, amount, source, kind) {
+// A blocked round sheds a brief, harmless metal streak. Clip it against the
+// actual walls and relief rather than drawing a second shot through cover.
+export function deflection(at, incoming, normal, walls) {
+  const dot =
+    incoming.x * normal.x + incoming.y * normal.y + incoming.z * normal.z;
+  if (dot >= 0) return null;
+  const d = {
+    x: incoming.x - 2 * dot * normal.x,
+    y: incoming.y - 2 * dot * normal.y,
+    z: incoming.z - 2 * dot * normal.z,
+  };
+  const from = {
+    x: at.x + 0.022 * normal.x,
+    y: at.y + 0.022 * normal.y,
+    z: at.z + 0.022 * normal.z,
+  };
+  const length =
+    castWorld(from, d, walls, 18, 0, surfaceHeight)?.distance ?? 18;
+  if (length < 0.3) return null;
+  return { from, dir: d, length };
+}
+// Penetrators reward a flank. Only the two tracked hulls have directional
+// plates. The range dummy keeps its calibrated three-cell practice cycle.
+const protection = {
+  ap: { front: 0.86, side: 1.1, rear: 1.26 },
+  rift: { front: 1, side: 1.15, rear: 1.4 },
+};
+export function armorFace(v, from) {
+  return v?.chassis.tracked && !v.dummy ? hullFace(v, from) : null;
+}
+export function hullLoss(g, v, amount, source, kind, cast = null) {
   if (!v.enabled || v.destroyed || !(amount > 0)) return 0;
   const p = g.player;
   if (source && (source === p ? 1 : source.team) === v.team) return 0;
@@ -21,6 +54,10 @@ export function hullLoss(g, v, amount, source, kind) {
   }
   if (kind === "blast") return amount * (heavyHull(v) ? 0.14 : 0.76);
   if (kind === "pulse" && heavyHull(v)) return amount * 0.43;
+  if (kind === "rift" || (kind === "siege" && cast?.ap)) {
+    const face = armorFace(v, cast?.origin ?? source);
+    if (face) return amount * protection[kind === "rift" ? "rift" : "ap"][face];
+  }
   return amount;
 }
 
@@ -37,6 +74,10 @@ export function canEngage(g, v, team) {
 // Pick a visible enemy hull near the reticle. A direct hit wins; the small
 // allowance is for a distant moving silhouette, not for looking through walls.
 export function riftFocus(g, origin, dir) {
+  const v = riftSight(g, origin, dir);
+  return interference(g, v) ? null : v;
+}
+export function riftSight(g, origin, dir) {
   const range = GEAR[RIFT].range;
   const hit = castWorld(
     origin,
@@ -47,7 +88,10 @@ export function riftFocus(g, origin, dir) {
     surfaceHeight,
   );
   const car = hit?.collider.vehicle;
-  if (car) return canEngage(g, car, 1) ? car : null;
+  if (car)
+    return canEngage(g, car, 1) && !screened(g, origin, hullCenter(car))
+      ? car
+      : null;
   let best = null,
     error = 0.043;
   for (const v of g.world.fleet) {
@@ -61,7 +105,11 @@ export function riftFocus(g, origin, dir) {
     const sin =
       Math.hypot(dx - dir.x * depth, dy - dir.y * depth, dz - dir.z * depth) /
       depth;
-    if (sin < error && lineOfSight(origin, pt, v.obstacles)) {
+    if (
+      sin < error &&
+      !screened(g, origin, pt) &&
+      lineOfSight(origin, pt, v.obstacles)
+    ) {
       error = sin;
       best = v;
     }
@@ -75,6 +123,7 @@ export function pendingArc(g, b, enemy, dt) {
   if (
     !b.specialist ||
     !enemy?.chassis ||
+    interference(g, enemy) > 0 ||
     !canEngage(g, enemy, b.team) ||
     b.reaction > 0 ||
     b.assistTime > 0 ||
@@ -101,5 +150,6 @@ export function pendingArc(g, b, enemy, dt) {
   b.arc = 0;
   b.arcAt = g.time + 8.4;
   b.lastFired = g.time;
+  b.report = { x: b.x, y: b.y + 1.4, z: b.z };
   return true;
 }

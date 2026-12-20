@@ -6,8 +6,8 @@ import {
   damp,
   lerp,
   surfaceHeight,
-} from "./core.js?rev=20261216-r8";
-import { WATER } from "./theatre.js?rev=20261216-r8";
+} from "./core.js?rev=20261220-r1";
+import { WATER } from "./theatre.js?rev=20261220-r1";
 
 export function newOrbit(v) {
   const h = v.chassis;

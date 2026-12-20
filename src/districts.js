@@ -1,32 +1,45 @@
 // The outer theatre is made of three islands joined by six causeways.
 // Its industrial yards are authored at infantry scale, not enlarged port art.
-import { CROSSINGS } from "./theatre.js?rev=20261216-r8";
-import { headworks } from "./headworks.js?rev=20261216-r8";
-import { rng, box, terrainHeight, circleFree } from "./core.js?rev=20261216-r8";
+import { CROSSINGS } from "./theatre.js?rev=20261220-r1";
+import { span } from "./line-span.js?rev=20261220-r1";
+import { headworks } from "./headworks.js?rev=20261220-r1";
+import { groundMeshHeight } from "./ground.js?rev=20261220-r1";
+import { rng, box, terrainHeight, circleFree } from "./core.js?rev=20261220-r1";
 import {
   group,
   cube,
   tube,
   beam,
-  cable,
   lamp,
   sign,
   place,
   finish,
   sides,
   half,
-  batchScenery,
-} from "./scenery.js?rev=20261216-r8";
+  watchGlass,
+} from "./scenery.js?rev=20261220-r1";
+import { plate } from "./yard-finish.js?rev=20261220-r1";
+import { windGenerator } from "./windworks.js?rev=20261220-r1";
+import {
+  hallDetails,
+  benchCover,
+  accessCover,
+  annexControls,
+} from "./service-bay.js?rev=20261220-r1";
+import { loadingFloor } from "./bay-floor.js?rev=20261220-r1";
 const steel = 0x414d4c,
   chrome = 0x959e9a,
   blue = 0x335969,
-  glass = 0x1a3942,
+  glass = watchGlass(0x1a3942),
   ochre = 0xdb9d45,
   rust = 0xa34729;
 const red = 0xff6027,
   amber = 0xffdda3;
 const slate = "#182e31";
+const stationHeight = 6.68,
+  flashing = 0.185;
 const T = window.THREE;
+const pane = new T.PlaneGeometry(1, 1);
 
 function causeway({ root, solid, exclusions }, x, z) {
   const bridge = group(root, x, 0, z);
@@ -108,12 +121,14 @@ function causeway({ root, solid, exclusions }, x, z) {
       // Anchor the stays on the remaining parapets, not across the opening.
       for (let i = 0; i < 5; i++)
         for (const f of sides)
-          beam(
+          span(
             leg,
-            [0, h - 1.3 - i * 0.51, 0],
-            [f * (2 + i * 2), 0.82, -d * 0.82],
+            [
+              [0, h - 1.3 - i * 0.51, 0],
+              [f * (2 + i * 2), 0.82, -d * 0.82],
+            ],
             0.046,
-            steel,
+            true,
           );
     }
     cube(
@@ -156,6 +171,140 @@ function causeway({ root, solid, exclusions }, x, z) {
     }
   }
 }
+
+// A skin over an opaque window frame needs no back or side faces. Retain
+// the individual instance origins used by watchGlass at night.
+function glazing(wall, x, y, z, width, height) {
+  const surface = new T.Mesh(pane, glass);
+  surface.position.set(x, y, z);
+  surface.scale.set(width, height, 1);
+  surface.receiveShadow = true;
+  wall.add(surface);
+  return surface;
+}
+
+function hangarRoof(house, w, d) {
+  // Same ridge and eave height at every span, under the existing roof box.
+  const pitch = 0.994 / w,
+    span = (w + 0.42) * Math.hypot(1, pitch);
+  const bays = Math.round((2 * d + 1) / 1.87);
+  for (const s of sides) {
+    const roof = group(
+      house,
+      s * (w + 0.42) * 0.5,
+      6.14 - (w + 0.42) * pitch * 0.5,
+      0,
+    );
+    roof.rotation.z = -s * Math.atan(pitch);
+    cube(
+      roof,
+      0,
+      0,
+      0,
+      span + 0.031,
+      0.187,
+      2 * d + 1.36,
+      finish("patina", 0x69716c),
+    );
+    const u = -s * span * 0.144;
+    cube(roof, u, 0.103, 0, span * 0.249, 0.11, 1.33 * d, steel, false);
+    glazing(roof, u, 0.171, 0, span * 0.211, 1.287 * d).rotation.x = -half;
+    for (let i = 0; i <= bays; i++) {
+      const v = (2 * d + 1.18) * (i / bays - 0.5);
+      cube(roof, 0, 0.118, v, span, 0.051, 0.061, 0x545f58, false);
+      if (Math.abs(v) < 0.65 * d)
+        cube(roof, u, 0.183, v, span * 0.253, 0.034, 0.083, chrome, false);
+    }
+    cube(
+      roof,
+      s * (span * 0.5 - 0.083),
+      -0.048,
+      0,
+      0.225,
+      0.302,
+      2 * d + 1.46,
+      steel,
+    );
+    for (const k of sides) {
+      cube(roof, 0, -0.044, k * (d + 0.651), span, 0.316, 0.116, chrome, false);
+      cube(
+        house,
+        s * (w + 0.307),
+        2.531,
+        k * (d - 0.35),
+        0.136,
+        5.042,
+        0.158,
+        steel,
+        false,
+      );
+    }
+    // Close the triangular gap above the lintel on both sides of the hall.
+    const g = new T.BoxGeometry(2 * w, 1, 0.283, 2);
+    const { position: p, uv } = g.attributes;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i),
+        y = p.getY(i) < 0 ? 5.02 : 6.14 - Math.abs(x) * pitch;
+      p.setY(i, y);
+      uv.setXY(i, x / 3.7, y / 3.7);
+    }
+    const gable = new T.Mesh(g, finish("oxide", 0x727e76));
+    gable.position.z = d * s;
+    gable.castShadow = gable.receiveShadow = true;
+    house.add(gable);
+    plate(
+      house,
+      "vent",
+      0,
+      5.551,
+      s * (d + 0.153),
+      1.782,
+      0.409,
+      s > 0 ? 0 : Math.PI,
+    );
+  }
+  cube(house, 0, 6.242, 0, 0.329, 0.144, d * 2 + 1.461, 0x818c84, false);
+}
+
+function loadingBay(house, width, length) {
+  // Several warehouse footprints just reach the foot of a hill. Sample
+  // the same triangles as the terrain so the slab and lines don't vanish.
+  const { x, z } = house.position;
+  const sloped = sides.some((s) =>
+    sides.some(
+      (k) => groundMeshHeight(x + (s * width) / 2, z + (k * length) / 2) > 0,
+    ),
+  );
+  const segments = (m) => (sloped ? Math.ceil(m) : 1);
+  function pave(cx, w, lift, mat) {
+    const g = new T.PlaneGeometry(
+      w,
+      length,
+      Math.ceil(w),
+      segments(length),
+    ).rotateX(-half);
+    const { position: p, uv } = g.attributes;
+    for (let i = 0; i < p.count; i++) {
+      const u = p.getX(i) + cx,
+        v = p.getZ(i);
+      p.setXYZ(i, u, lift + groundMeshHeight(x + u, z + v), v);
+      // Keep the shadows of the two cases at the original distance from
+      // the walls even when the central lane of the building is wider.
+      const edge = width / 2 - Math.abs(u);
+      const t =
+        edge < 3.42 ? 8 - edge : (4.58 * Math.abs(u)) / (width / 2 - 3.42);
+      if (!cx) uv.setXY(i, 0.5 + (Math.sign(u) * t) / 16, 0.5 - v / length);
+      else uv.setXY(i, u / 4.1, v / 4.1);
+    }
+    g.computeVertexNormals();
+    const mesh = new T.Mesh(g, mat);
+    mesh.receiveShadow = true;
+    house.add(mesh);
+  }
+  pave(0, width, 0.027, loadingFloor());
+  for (const s of sides) pave(s * 2.678, 0.104, 0.038, finish("patina", ochre));
+}
+
 function cargoHall(
   { root, solid, rooms },
   x,
@@ -164,12 +313,14 @@ function cargoHall(
   width = 13,
   length = 14,
   paint = 0x557179,
+  sheet = "rotor",
 ) {
   const house = group(root, x, 0, z);
   const skin = finish("oxide", paint, 3.6),
     w = width * 0.5,
     d = length * 0.5;
   const slab = finish("bunker", 0xdad6c9);
+  const door = Math.min(5, w * 0.81);
   for (const s of sides) {
     cube(house, w * s, 2.51, 0, 0.231, 5.12, length, skin);
     cube(house, w * s, 0.704, 0, 0.47, 1.46, length, slab);
@@ -178,31 +329,48 @@ function cargoHall(
       cube(house, w * s, 2.492, j * length * 0.246, 0.323, 5.728, 0.236, steel);
       cube(
         house,
-        (w + 0.139) * s,
+        w * s,
         3.671,
         j * length * 0.188,
-        0.051,
+        0.307,
         1.041,
         length * 0.155,
         glass,
       );
       cube(
         house,
-        (w + 0.158) * s,
+        w * s,
         3.693,
         j * length * 0.188,
-        0.065,
+        0.345,
         0.072,
         length * 0.161,
         chrome,
         false,
       );
     }
-    const door = Math.min(5, w * 0.81);
+    cube(house, s * w, 3.089, 0, 0.422, 0.144, length, steel, false);
+    cube(house, s * w, 4.273, 0, 0.431, 0.154, length, chrome, false);
     for (const k of sides) {
       const u = (k * (width + door)) / 4,
         b = (width - door) / 2;
       cube(house, u, 2.51, d * s, b, 5.12, 0.327, skin);
+      cube(house, u, 0.321, d * s, b, 0.684, 0.405, slab);
+      cube(
+        house,
+        u,
+        3.39,
+        s * (d + 0.174),
+        b * 0.624,
+        0.925,
+        0.098,
+        steel,
+        false,
+      );
+      const yaw = s > 0 ? 0 : Math.PI;
+      plate(house, "vent", u, 3.39, s * (d + 0.237), b * 0.58, 0.791, yaw);
+      if (k === s)
+        plate(house, "panel", u, 1.747, s * (d + 0.196), 0.56, 0.28, yaw);
       solid(x + u, z + d * s, b, 5.12, 0.33, "metal");
       cube(
         house,
@@ -228,19 +396,10 @@ function cargoHall(
         );
     }
     cube(house, 0, 4.815, d * s, width, 0.931, 0.439, skin);
+    cube(house, 0, 4.291, d * s, door + 0.579, 0.137, 0.498, steel, false);
+    cube(house, 0, 4.351, s * (d + 0.308), 1.47, 0.141, 0.237, chrome, false);
+    lamp(house, 0, 4.316, (d + 0.421) * s, 0xffbb73, 1.73);
     solid(x, z + d * s, door, 0.931, 0.45, "metal", 4.35);
-    const roof = cube(
-      house,
-      w * s * 0.5,
-      5.623,
-      0,
-      w + 0.89,
-      0.187,
-      length + 1.36,
-      finish("patina", 0x626b65),
-    );
-    roof.rotation.z = -s * 0.154;
-    cube(house, w * s, 5.103, 0, 0.21, 0.35, length + 1.41, steel);
     sign(
       house,
       title,
@@ -263,21 +422,19 @@ function cargoHall(
       }
     }
   }
-  cube(
-    house,
-    0,
-    0.003,
-    0,
-    width,
-    0.026,
-    length,
-    finish("slab", 0xadaba1),
-    false,
-  );
-  for (const d of sides) {
-    cube(house, d * 2.678, 0.022, 0, 0.104, 0.005, length, ochre, false);
-    place(house, "case", d * (w - 1.685), 0.027, 0, 2.23, 1.21, 1.53);
-    solid(x + d * (w - 1.685), z, 2.23, 1.21, 1.53, "metal");
+  hangarRoof(house, w, d);
+  loadingBay(house, width, length);
+  hallDetails(house, w, d, door, sheet);
+  // At the foot of a ridge only the level bay has room for drawer travel.
+  // Fit the other cover with a top-access lid instead of burying a case.
+  const offset = w - 1.685;
+  const bench = groundMeshHeight(x + offset, z) > 0.17 ? -1 : 1;
+  for (const s of sides) {
+    const u = s * offset;
+    if (s === bench) benchCover(house, u, sheet);
+    else if (groundMeshHeight(x + u, z) > 0.17) accessCover(house, u);
+    else place(house, "case", u, 0.027, 0, 2.23, 1.21, 1.53);
+    solid(x + u, z, 2.23, 1.21, 1.53, "metal");
   }
   solid(x, z, width + 0.39, 1.416, length + 0.5, "metal", 4.965);
   rooms.push(box(x, z, width, 4.9, length));
@@ -287,41 +444,77 @@ function airfield(kit, point, s) {
   const { root, solid, crate, supply, container, barrier } = kit;
   const dir = Math.sign(point.x);
   const name = s === 1 ? "SOUTH" : "NORTH";
-  const tower = group(root, 53 * dir, 0, 212 * s);
-  tube(tower, 6 * dir, 6.92, 0, 3, 13.84, finish("bunker"), 16);
+  const tower = group(root, 59 * dir, 0, 212 * s);
+  const shaft = tube(
+    tower,
+    0,
+    6.92,
+    0,
+    3,
+    13.84,
+    finish("bunker", 0xdad6cf),
+    20,
+  );
+  const uv = shaft.geometry.attributes.uv;
+  for (let i = 0; i < uv.count; i++)
+    uv.setXY(i, uv.getX(i) * 4, uv.getY(i) * 3);
   solid(59 * dir, 212 * s, 5.77, 13.86, 5.77);
   for (const [h, r, d, c] of [
-    [13.64, 5.5, 0.66, steel],
+    [0.421, 3.095, 0.846, finish("patina", steel)],
+    [10.6, 3.024, 0.756, rust],
+    [11.18, 3.024, 0.179, rust],
+    [13.64, 5.5, 0.66, finish("patina", steel)],
     [14.16, 4.44, 0.427, ochre],
-    [15.5, 4.31, 2.36, glass],
-    [16.81, 5.38, 0.53, chrome],
+    [16.81, 5.38, 0.53, finish("patina", chrome)],
     [17.38, 2.7, 0.71, steel],
+    [17.8, 2.758, 0.17, chrome],
   ])
-    tube(tower, 6 * dir, h, 0, r, d, c, 10);
+    tube(tower, 0, h, 0, r, d, c, h < 12 ? 20 : 10);
+  const panes = new T.Mesh(
+    new T.CylinderGeometry(4.676, 4.113, 2.36, 10),
+    watchGlass(0x1a3942, 20),
+  );
+  panes.position.y = 15.5;
+  panes.castShadow = panes.receiveShadow = true;
+  tower.add(panes);
   solid(59 * dir, 212 * s, 9.56, 4.24, 9.56, "metal", 13.39);
+  // Each mullion and handrail follows an actual corner of the tower.
   for (let i = 0; i < 10; i++) {
     const a = i * Math.PI * 0.2;
-    tube(
-      tower,
-      6 * dir + 4.33 * Math.cos(a),
-      15.55,
-      4.33 * Math.sin(a),
-      0.107,
-      2.63,
-      steel,
-    );
-    if (i % 2 === 0)
-      lamp(
-        tower,
-        6 * dir + 5.37 * Math.cos(a),
-        14,
-        5.37 * Math.sin(a),
-        amber,
-        0.975,
-      );
+    const rib = group(tower, 0, 0, 0, a);
+    beam(rib, [0, 14.217, 4.102], [0, 16.585, 4.705], 0.18, steel, true);
+    beam(rib, [0, 11.591, 2.94], [0, 13.44, 4.951], 0.289, steel, true);
+    cube(rib, 0, 14.389, 5.313, 0.075, 0.895, 0.075, steel, false);
+    const rail = group(tower, 0, 0, 0, a + Math.PI * 0.1);
+    for (const h of [14.392, 14.823])
+      cube(rail, 0, h, 5.055, 3.333, 0.057, 0.059, chrome, false);
+    cube(rail, 0, 13.656, 5.231, 2.912, 0.104, 0.061, 0x94653d, false);
+    if (i % 2 === 0) {
+      cube(rib, 0, 14.85, 5.313, 0.243, 0.105, 0.214, steel, false);
+      lamp(rib, 0, 14.961, 5.313, amber, 0.975);
+    }
   }
-  tube(tower, 6 * dir, 20, 0, 0.102, 6.3, steel);
-  lamp(tower, 6 * dir, 23.24, 0, red, 1.073);
+  for (const k of sides) {
+    const post = group(tower, k * 2.026, 17.845, 0, k * half);
+    cube(post, 0, 0.86, 0, 0.103, 1.9, 0.091, steel, false);
+    cube(post, 0, 1.57, 0.074, 0.548, 0.351, 0.157, chrome, false);
+    plate(tower, "fan", 0, 17.893, 1.49 * k, 1.297, 1.297).rotation.x = -half;
+    sign(
+      tower,
+      name + "    /    ATC",
+      0,
+      8.19,
+      3.013 * k,
+      2.983,
+      0.711,
+      k > 0 ? 0 : Math.PI,
+      slate,
+    );
+    cube(tower, 0, 8.19, 2.789 * k, 3.052, 0.777, 0.441, steel, false);
+  }
+  tube(tower, 0, 20, 0, 0.102, 6.3, steel);
+  tube(tower, 0, 18.828, 0, 0.206, 1.916, chrome).castShadow = false;
+  lamp(tower, 0, 23.24, 0, red, 1.073);
   cargoHall(
     kit,
     point.x - dir * 15.68,
@@ -338,6 +531,7 @@ function airfield(kit, point, s) {
     22,
     23,
     0xa66b41,
+    "track",
   );
   const runway = group(root, 0, 0, s * 248);
   for (const d of sides) {
@@ -376,78 +570,39 @@ function airfield(kit, point, s) {
     container(49 * d, s * 159, 9, 0x8a4832);
     crate(point.x + 7 * d, point.z + 3 * s, 1.52, 3);
     crate(point.x + 7 * d + 1.55 * d, point.z + 3 * s, 1.5, 2);
-    barrier(point.x + 8 * d, point.z + 9 * s, 5);
+    // Keep the inner row clear of the hangar sidewall, so destroying it
+    // opens a second approach without closing the central vehicle lane.
+    barrier(point.x + (d === dir ? 8 : 2.8) * d, point.z + 9 * s, 5);
     barrier(19 * d, s * 157, 7);
   }
   supply(point.x + dir * 13, point.z + 1.7 * s);
-  // Approach lane for ground and air deployments.
+  // Ground.js paints the concrete, tyre wear and parking lines in the
+  // same pass as the roads. Leave the touchdown area clear of poles.
   for (const d of sides) {
-    cube(
-      runway,
-      29 * d,
-      0.004,
-      0,
-      37,
-      0.024,
-      25,
-      finish("slab", 0xabb3ab, 6.07),
-      false,
-    );
-    for (let j = -2; j < 3; j++)
-      cube(
-        runway,
-        (29 + j * 7.31) * d,
-        0.02,
-        0,
-        0.132,
-        0.009,
-        20,
-        0xb78536,
-        false,
-      );
+    kit.pads.push(box(29 * d, 248 * s, 37, 0.04, 25, 0, { surface: "slab" }));
+    for (let j = -2; j < 3; j++) {
+      const x = (29 + j * 7.31) * d;
+      for (const z of [-10.56, 10.56]) {
+        tube(runway, x, 0.021, z, 0.153, 0.046, steel).castShadow = false;
+        lamp(runway, x, 0.081, z, 0x7ecaef, 0.81);
+      }
+    }
     barrier(23 * d, s * 273, 12);
   }
 }
 
-function turbine(kit, x, z, phase) {
+function turbine(kit, x, z, phase, number, onRoof) {
   const { solid, root } = kit;
-  const white = 0xbfc5bd;
-  const unit = group(root, x, 0, z, 0.67);
   const foot = terrainHeight(x, z);
-  unit.position.y = foot;
-  tube(unit, 0, 0.75, 0, 2.24, 1.5, finish("bunker"), 24);
-  const tower = new T.Mesh(
-    new T.CylinderGeometry(0.624, 1.482, 32, 18),
-    new T.MeshStandardMaterial({ color: 0xb8bcb9, roughness: 0.71 }),
-  );
-  tower.position.y = 16;
-  tower.castShadow = tower.receiveShadow = true;
-  unit.add(tower);
+  const unit = group(root, x, foot, z, 0.67);
+  if (!onRoof) tube(unit, 0, 0.75, 0, 2.24, 1.5, finish("bunker"), 24);
   solid(x, z, 3.88, 1.51, 3.88, "concrete", foot);
   solid(x, z, 2.48, 32, 2.48, "metal", foot);
-  cube(unit, 0, 32, 0.31, 2.14, 2.1, 5.88, white);
-  tube(unit, 0, 32, -2.85, 0.985, 1.87, chrome, 16).rotation.x = half;
-  lamp(unit, 0.771, 33.16, 1.688, red, 1.262);
   const head = group(unit, 0, 32, -3.69);
-  tube(head, 0, 0, 0, 1.277, 1.83, white, 18).rotation.x = half;
-  for (let i = 0; i < 3; i++) {
-    const arm = group(head);
-    arm.rotation.z = (i * Math.PI * 2) / 3;
-    beam(arm, [0, 0, 0], [0, 3.74, 0], 0.42, chrome);
-    const blade = new T.Mesh(
-      new T.CylinderGeometry(0.198, 0.971, 14.62, 9),
-      tower.material,
-    );
-    blade.castShadow = true;
-    blade.scale.z = 0.271;
-    blade.position.y = 9.61;
-    blade.rotation.z = -0.031;
-    arm.add(blade);
-    cube(arm, 0.249, 15.22, 0.014, 0.613, 1.34, 0.195, rust);
-    cube(arm, 0.34, 16.931, 0, 0.352, 1.39, 0.186, white);
-  }
-  batchScenery(head);
+  windGenerator(unit, head, number, onRoof ? stationHeight + flashing : 1.5);
+  lamp(unit, 0.775, 33.57, 1.688, red, 1.262);
   head.userData.dynamic = true;
+  head.userData.sweep = 18;
   head.matrixAutoUpdate = true;
   return (t) => {
     head.rotation.z = phase + t * 0.778;
@@ -473,7 +628,7 @@ function power(kit, point) {
         tube(tower, 0, 4.79, 0, 0.178, 2.58, chrome);
         for (let j = 0; j < 6; j++)
           tube(tower, 0, 4.057 + j * 0.31, 0, 0.454, 0.133, 0x664939);
-        cable(
+        span(
           tower,
           [
             [0, 5.991, 0],
@@ -536,7 +691,7 @@ function power(kit, point) {
     for (let i = 0; i < 3; i++) {
       const u = (6.7 - i) * s,
         y = 14 + 3.85 * i;
-      cable(
+      span(
         yard,
         [
           [u - side * 17, y, -29],
@@ -554,6 +709,7 @@ function power(kit, point) {
     11.5,
     17,
     0x779286,
+    "pump",
   );
 }
 
@@ -561,14 +717,15 @@ function windFarm(kit, point, turns) {
   const { x, z } = point,
     s = Math.sign(x);
   const { root, solid } = kit;
-  for (const [u, v] of [
+  let number = 0;
+  for (const [u, v, onRoof] of [
     [-17, 19],
     [32, 17],
-    [35, -37],
+    [35, -37, true],
     [-16, -28],
     [31, 75],
   ]) {
-    turns.push(turbine(kit, x + u * s, z + v, 0.267 * v));
+    turns.push(turbine(kit, x + u * s, z + v, 0.267 * v, ++number, onRoof));
   }
   for (const d of sides)
     for (let j = 0; j < 4; j++) {
@@ -580,12 +737,39 @@ function windFarm(kit, point, turns) {
       const panel = group(root, u, 0, v);
       const array = group(panel, 0, 1.57, 0);
       array.rotation.x = 0.329;
-      cube(array, 0, 0, 0, 6.152, 0.21, 3.43, 0x294654);
-      for (let i = -2; i <= 2; i++)
-        cube(array, 0, 0.111, i * 0.824, 6.15, 0.017, 0.036, chrome, false);
-      for (let i = -3; i <= 3; i++)
-        cube(array, i * 0.978, 0.031, 0, 0.069, 0.274, 3.47, chrome, false);
-      for (const q of sides) tube(panel, 1.93 * q, 0.713, 0, 0.094, 1.6, steel);
+      cube(array, 0, 0, 0, 6.152, 0.196, 3.43, steel);
+      for (const q of sides) {
+        for (let i = 0; i < 6; i++)
+          plate(
+            array,
+            "cells",
+            1.016 * (i - 2.5),
+            0.107,
+            q * 0.85,
+            0.993,
+            1.67,
+          ).rotation.x = -half;
+        cube(array, q * 3.052, 0.059, 0, 0.054, 0.156, 3.46, chrome, false);
+        cube(array, 0, 0.049, q * 1.695, 6.15, 0.152, 0.04, chrome, false);
+        cube(array, q * 1.93, -0.159, 0, 0.118, 0.19, 3.16, steel, false);
+        cube(array, 0, -0.128, q * 0.98, 5.985, 0.116, 0.089, chrome, false);
+        cube(panel, 1.93 * q, 0.713, 0, 0.161, 1.43, 0.159, steel);
+        cube(panel, 1.93 * q, 0.136, 0, 0.418, 0.269, 0.627, 0x818d89, false);
+        for (const k of sides)
+          beam(
+            panel,
+            [1.93 * q, 0.326, 0],
+            [1.93 * q, 1.414 - k * 0.31, k],
+            0.075,
+            chrome,
+            true,
+          ).castShadow = false;
+      }
+      cube(array, 0, 0.108, 0, 6.15, 0.042, 0.052, chrome, false);
+      cube(array, 0, -0.162, 0, 6.15, 0.156, 0.106, steel, false);
+      cube(array, 1.613, -0.215, -0.114, 0.485, 0.295, 0.622, chrome, false);
+      plate(array, "panel", 1.613, -0.37, -0.122, 0.343, 0.18).rotation.x =
+        half;
       solid(u, v, 6.14, 2.3, 3.36, "metal");
     }
   cargoHall(kit, x + 34 * s, z - 5, "C A P E     /     WIND", 12, 13);
@@ -666,7 +850,16 @@ function quarry(kit, point) {
       }
     }
   }
-  cargoHall(kit, 233 * s, z - 33, "S T O N E    /    05", 11.5, 14, 0xb18846);
+  cargoHall(
+    kit,
+    233 * s,
+    z - 33,
+    "S T O N E    /    05",
+    11.5,
+    14,
+    0xb18846,
+    "track",
+  );
 }
 
 function shipyard(kit, point) {
@@ -760,15 +953,118 @@ function shipyard(kit, point) {
     }
   }
   kit.supply(x + s * 10.25, z);
-  kit.barrier(x - s * 4.4, z + s * 6.2, 4.5, true);
+  // Cross the near half of the deck, not the solid ribs. Both side
+  // openings and a lane through the opposite half remain available.
+  kit.barrier(x - s * 2.2, z + s * 10.8, 4.5);
   kit.crate(x + s * 3.93, z - s * 6.2, 1.61, 3);
   kit.crate(x + s * 3.93, z - s * 7.91, 1.64, 2);
   kit.container(x - s * 22, z - 1.72, 8.36, 0x846336);
-  cargoHall(kit, x + s * 34, z + 5, "R E F I T     /     03", 15, 21, 0x6c7676);
+  cargoHall(
+    kit,
+    x + s * 34,
+    z + 5,
+    "R E F I T     /     03",
+    15,
+    21,
+    0x6c7676,
+    "tide",
+  );
 }
-function hamlets(kit) {
+function roofPlant(house, deck, low) {
+  // Ribbed membrane, edge flashing and a shallow cable tray. Keep the
+  // service walkway level and the condenser inside its existing collider.
+  cube(
+    house,
+    0,
+    deck - flashing,
+    0,
+    11.97,
+    2 * flashing,
+    13.33,
+    finish("patina", 0x53605e, 4.5),
+  );
+  for (let i = -3; i <= 3; i++)
+    cube(house, 1.55 * i, deck, 0, 0.039, 0.038, 13.25, steel, false);
+  for (const s of sides) {
+    cube(house, 0, deck, s * 6.56, 11.97, 0.126, 0.215, steel, false);
+    cube(
+      house,
+      5.83 * s,
+      deck + (low ? 0.026 : 0.83),
+      0,
+      0.291,
+      0.104,
+      13.31,
+      0x66726e,
+      false,
+    );
+  }
+  cube(house, 4.44, deck + 0.061, 0.28, 0.337, 0.127, 6.91, steel, false);
+  cube(house, 4.002, deck + 0.061, 3.542, 1.04, 0.127, 0.337, steel, false);
+  cube(house, 4.444, deck + 0.085, -3.173, 1.213, 0.164, 1.71, 0x313b3b, false);
+  plate(house, "vent", 4.444, deck + 0.176, -3.173, 1.08, 1.57).rotation.x =
+    -half;
+  const unit = group(house, 2.51, deck, 3.542);
+  cube(unit, 0, 0.5, 0, 2.327, 0.978, 2.051, finish("patina", 0x969c8f, 2.89));
+  cube(unit, 0, 0.073, 0, 2.386, 0.174, 2.115, steel, false);
+  cube(unit, 0, 0.951, 0, 2.387, 0.097, 2.105, 0x757d74, false);
+  plate(unit, "fan", 0, 1.01, 0, 1.974, 1.974).rotation.x = -half;
+  for (const s of sides) {
+    plate(unit, "vent", 0, 0.528, s * 1.041, 2.11, 0.59, s > 0 ? 0 : Math.PI);
+    plate(unit, "vent", s * 1.176, 0.528, 0.312, 1.129, 0.59, s * half);
+    plate(unit, "panel", s * 1.176, 0.62, -0.597, 0.457, 0.229, s * half);
+  }
+}
+
+function windows(wall, low, bay) {
+  for (let k = 0; k < (low ? 1 : 2); k++) {
+    const y = 1.991 + k * 2.938;
+    for (let j = -1; j <= 1; j++) {
+      const x = 4 * j;
+      cube(wall, x, y, 0.039, 2.181, 1.446, 0.119, 0x263231, false);
+      glazing(wall, x, y, 0.113, 2.002, 1.291);
+      cube(wall, x - 0.29, y, 0.126, 0.058, 1.35, 0.047, steel, false);
+      cube(wall, x, y - 0.726, 0.11, 2.257, 0.087, 0.235, 0x78817a, false);
+      cube(
+        wall,
+        x,
+        y + 0.741,
+        0.181,
+        2.299,
+        0.104,
+        0.417,
+        low ? 0x788a88 : 0x9d9d8d,
+        false,
+      ).rotation.x = 0.129;
+      if ((j + k + bay) % 3 === 0)
+        plate(wall, "vent", x, y + 0.391, 0.154, 2.022, 0.556);
+    }
+  }
+}
+
+function serviceDoor(wall, x) {
+  cube(wall, x, 1.33, 0.056, 1.47, 2.66, 0.159, steel, false);
+  cube(
+    wall,
+    x,
+    1.269,
+    0.124,
+    1.25,
+    2.446,
+    0.084,
+    finish("patina", blue),
+    false,
+  );
+  cube(wall, x, 2.72, 0.229, 1.854, 0.115, 0.535, steel, false);
+  cube(wall, x, 0.17, 0.163, 1.252, 0.255, 0.033, 0x6f7975, false);
+  cube(wall, x - 0.456, 1.171, 0.189, 0.067, 0.367, 0.067, chrome, false);
+  plate(wall, "vent", x, 0.664, 0.176, 0.887, 0.389);
+  plate(wall, "panel", x, 1.885, 0.176, 0.422, 0.211);
+}
+
+function hamlets(kit, wind) {
   const { root, solid, barrier, crate, barrel, supply } = kit;
-  const colors = [0xb4ab86, 0x689194, 0xc37d51, 0x979a8f];
+  const colors = [0xc6baa0, 0x8caaad, 0xc48a66, 0xb7b4a6];
   const r = rng(4171);
   for (const s of sides)
     for (const [z, dir] of [
@@ -780,12 +1076,25 @@ function hamlets(kit) {
       for (let i = 0; i < 3; i++) {
         const x = (i === 2 ? 193 : 237) * s,
           v = z + (i === 1 ? 20 * dir : 0);
-        const h = i === 2 ? 3.61 : 6.68,
+        const h = i === 2 ? 3.61 : stationHeight,
           house = group(root, x, terrainHeight(x, v), v);
         const facade = finish("bunker", colors[Math.floor(r() * 4)]);
         cube(house, 0, h * 0.5, 0, 11.41, h, 12.68, facade);
-        cube(house, 0, h, 0, 11.97, 0.37, 13.33, steel);
-        cube(house, 2.51, h + 0.719, 3.542, 2.375, 1.14, 2.11, chrome);
+        const low = i === 2;
+        const annex = z === 31 && i === 1 && s === Math.sign(wind.x);
+        cube(
+          house,
+          0,
+          0.221,
+          0,
+          11.517,
+          0.472,
+          12.775,
+          finish("bunker", 0x968f81),
+        );
+        if (!low)
+          cube(house, 0, 3.39, 0, 11.528, 0.103, 12.79, 0x56605b, false);
+        roofPlant(house, h + flashing, low);
         solid(x, v, 11.52, h + 0.18, 12.78, "concrete", house.position.y);
         solid(
           x + 2.51,
@@ -797,46 +1106,30 @@ function hamlets(kit) {
           h + house.position.y,
         );
         for (const d of sides) {
-          for (let j = 0; j < 3; j++)
-            for (let k = 0; k < (i === 2 ? 1 : 2); k++) {
-              cube(
-                house,
-                -4 + j * 4,
-                1.991 + k * 2.938,
-                6.392 * d,
-                2.025,
-                1.31,
-                0.119,
-                glass,
-                false,
-              );
-              cube(
-                house,
-                5.751 * d,
-                1.991 + k * 2.938,
-                j * 4 - 4,
-                0.141,
-                1.31,
-                2.025,
-                glass,
-                false,
-              );
-              cube(
-                house,
-                5.816 * d,
-                2.676 + k * 2.938,
-                j * 4 - 4,
-                0.366,
-                0.136,
-                2.317,
-                chrome,
-                false,
-              );
-            }
-          cube(house, 2, 1.33, d * 6.379, 1.47, 2.66, 0.22, blue, false);
-        }
-        if (i !== 2) {
-          for (const d of sides)
+          const face = group(house, 0, 0, d * 6.34, d > 0 ? 0 : Math.PI);
+          windows(group(house, d * 5.705, 0, 0, d * half), low, i + d);
+          // The service hall actually abuts this wall of the wind station.
+          // Put exhaust grilles above its locked door, not exterior windows.
+          if (annex && d > 0) {
+            annexControls(face);
+            for (const k of sides)
+              plate(face, "vent", k * 2.285, 3.696, 0.066, 3.27, 1.235);
+          } else windows(face, low, i - d);
+          serviceDoor(face, d * 2);
+          cube(
+            face,
+            -5.461,
+            h * 0.5,
+            0.108,
+            0.139,
+            h - 0.18,
+            0.153,
+            steel,
+            false,
+          );
+          for (const f of [0.71, h - 0.719])
+            cube(face, -5.461, f, 0.098, 0.249, 0.086, 0.213, chrome, false);
+          if (!low)
             cube(house, d * 5.83, h + 0.59, 0, 0.18, 0.865, 13.25, facade);
         }
       }
@@ -873,6 +1166,7 @@ function verge(kit) {
         beam(post, [0, 6.42, 0], [a * 1.72, 7.87, 0], 0.061, chrome);
         cube(post, a * 1.729, 7.914, 0, 1.01, 0.146, 0.35, steel);
         cube(post, a * 1.74, 7.831, 0, 0.854, 0.049, 0.252, 0xb4baaa, false);
+        lamp(post, a * 1.74, 7.761, 0, 0xffbb79, 1.54);
         solid(u, z, 0.335, 7.85, 0.33, "metal");
       }
       for (let i = 0; i < 14; i++) {
@@ -941,7 +1235,7 @@ export function districts(kit, points) {
       for (const x of [72, 188]) barrier(d * x, z + 11, 6.89);
     }
   }
-  hamlets(kit);
+  hamlets(kit, points[2]);
   verge(kit);
   return (t) => {
     for (const turn of turns) turn(t);

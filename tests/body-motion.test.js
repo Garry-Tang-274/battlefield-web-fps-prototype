@@ -4,8 +4,14 @@ import { box, indexWalls } from "../src/core.js";
 import "../vendor/three.min.js";
 import {
   collapse,
+  fieldAction,
+  impulses,
   insertionPose,
   reaction,
+  reloadPose,
+  soldierDetail,
+  supportArm,
+  supportElbow,
   suspendedArms,
   turnRate,
 } from "../src/body-motion.js";
@@ -63,6 +69,59 @@ test("hip lag stays bounded and crosses the yaw seam without a kick", () => {
   assert.equal(turnRate(-1.91, 0, 1 / 60), -1);
 });
 
+test("magnification restores clothing detail and each transition has a dead band", () => {
+  assert.equal(soldierDetail(15 ** 2, 74, 2), 0);
+  assert.equal(soldierDetail(19 ** 2, 74, 0), 0);
+  assert.equal(soldierDetail(19 ** 2, 74, 1), 1);
+  assert.equal(soldierDetail(46 ** 2, 74, 1), 1);
+  assert.equal(soldierDetail(46 ** 2, 74, 2), 2);
+  assert.equal(soldierDetail(53 ** 2, 74, 0), 2);
+  assert.equal(soldierDetail(46 ** 2, 28, 2), 0);
+});
+
+test("the gun settles after the flash; a head impact leads and a body impact follows", () => {
+  const body = Object.freeze({ at: 2, force: 0.9 });
+  const quick = impulses(2.043, 2, { ...body, head: true });
+  const lag = impulses(2.043, 2, body);
+  assert.ok(quick.head > 0.3 && lag.head < 0.04);
+  assert.equal(quick.body, lag.body);
+  assert.ok(impulses(2.07, 2, body).kick > 0);
+  assert.ok(impulses(2.14, 2, body).kick < 0);
+  assert.ok(impulses(2.225, 2, body).body < 0);
+  assert.deepEqual(impulses(2.5, 2, body), {
+    kick: 0,
+    body: 0,
+    head: 0,
+    dip: 0,
+  });
+  assert.deepEqual(impulses(1, 2, body), impulses(1, -20, null));
+});
+
+test("pressure does not override the actual task; taking shelter or evading cancels the panel pose", () => {
+  const bot = Object.freeze({
+    operating: true,
+    underFire: 2,
+    pressure: 0.9,
+    coverTime: 1,
+    coverDest: { kind: "shelter" },
+  });
+  assert.deepEqual(fieldAction(bot), {
+    operate: false,
+    rushing: true,
+    pressure: 1,
+  });
+  assert.ok(fieldAction({ ...bot, coverTime: 0 }).operate);
+  assert.ok(!fieldAction({ ...bot, coverTime: 0, evade: {} }).operate);
+  assert.equal(
+    fieldAction({ coverTime: 1, coverDest: { kind: "support" } }).pressure,
+    0,
+  );
+  assert.ok(
+    fieldAction({ moving: true, coverTime: 1, coverDest: { kind: "bound" } })
+      .rushing,
+  );
+});
+
 test("squad mates extend their legs, absorb contact and release the harness on the game clock", () => {
   const high = Object.freeze({
     id: 1,
@@ -100,10 +159,76 @@ function operator() {
     left = node(elbow, 0.218, -1.442, 0.078),
     right = node(arms),
     carried = node(arms, 0.096, 1.426, -0.459);
+  const wrist = node(left, ...supportElbow),
+    forearm = node(wrist, ...supportElbow.map((v) => -v));
+  const magazine = node(carried),
+    uplink = node(arms);
   rig.rotation.y = 2.46;
   rig.updateMatrixWorld();
-  return { rig, torso, head, carrier, elbow, left, right, carried };
+  return {
+    rig,
+    torso,
+    head,
+    carrier,
+    elbow,
+    left,
+    right,
+    carried,
+    wrist,
+    forearm,
+    magazine,
+    uplink,
+  };
 }
+
+test("an entire reload keeps the palm on the magazine, then returns to the foregrip without drift", () => {
+  const T = globalThis.THREE,
+    body = operator(),
+    solver = supportArm(body);
+  const frame = body.right.parent;
+  const local = (part, ...p) =>
+    frame.worldToLocal(part.localToWorld(new T.Vector3(...p)));
+  const palm = () => local(body.forearm, 0.077, 1.417, -0.676);
+  const start = palm();
+  let last = start,
+    previous;
+  for (let ms = 0; ms <= 2400; ms += 5) {
+    const pose = Object.freeze(reloadPose(2.4 - ms / 1000));
+    solver.apply(pose, 0, 0, 4 + ms / 1000);
+    body.rig.updateMatrixWorld(true);
+    const p = palm(),
+      bend = local(body.left, ...supportElbow);
+    assert.ok(p.distanceTo(last) < 0.02, `hand snap at ${ms} ms`);
+    if (previous)
+      assert.ok(bend.distanceTo(previous) < 0.024, `elbow snap at ${ms} ms`);
+    if (ms >= 450 && ms <= 1740) {
+      const mag = local(body.magazine, -0.005, -0.103, -0.062);
+      assert.ok(p.distanceTo(mag) < 1e-8, `lost grip at ${ms} ms`);
+    }
+    if (ms === 1100) {
+      assert.ok(p.y < 1.09 && p.z > -0.42);
+      assert.ok(bend.y < 1.35);
+    }
+    last = p;
+    previous = bend;
+  }
+  assert.ok(last.distanceTo(start) < 1e-8);
+  assert.equal(body.magazine.position.length(), 0);
+  assert.deepEqual(reloadPose(0), reloadPose(2.4));
+  assert.deepEqual(reloadPose(-0.01), reloadPose(0));
+  solver.apply(reloadPose(0), 1, 0, 4);
+  body.rig.updateMatrixWorld(true);
+  const low = palm();
+  solver.apply(reloadPose(0), 0, 1, 4);
+  body.rig.updateMatrixWorld(true);
+  assert.ok(body.uplink.visible);
+  assert.ok(palm().distanceTo(body.uplink.position) < 1e-8);
+  assert.ok(palm().distanceTo(low) > 0.5);
+  solver.reset();
+  assert.equal(body.uplink.visible, false);
+  body.rig.updateMatrixWorld(true);
+  assert.ok(palm().distanceTo(start) < 1e-8);
+});
 
 test("the ramp exit counter-swings, spreads out and transfers the load after gripping both lines", () => {
   for (const side of [-1, 1]) {

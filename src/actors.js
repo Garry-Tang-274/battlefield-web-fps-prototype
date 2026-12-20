@@ -5,9 +5,16 @@ import {
   canvasMap,
   srgb,
   maps,
-} from "./art.js?rev=20261216-r8";
-import { skipHidden } from "./staging.js?rev=20261216-r8";
-import { contact } from "./ground.js?rev=20261216-r8";
+} from "./art.js?rev=20261220-r1";
+import { skipHidden } from "./staging.js?rev=20261220-r1";
+import { contact } from "./ground.js?rev=20261220-r1";
+import {
+  fieldBatches,
+  patrolRig,
+  portraitKit,
+} from "./field-rig.js?rev=20261220-r1";
+import { fieldRole } from "./field-loadout.js?rev=20261220-r1";
+import { fittings, showBuild } from "./armory-view.js?rev=20261220-r1";
 import {
   group,
   cube,
@@ -15,61 +22,58 @@ import {
   material,
   sign,
   sides,
-} from "./scenery.js?rev=20261216-r8";
-import { clamp, damp, lerp } from "./core.js?rev=20261216-r8";
+} from "./scenery.js?rev=20261220-r1";
+import { clamp, damp, lerp } from "./core.js?rev=20261220-r1";
 import {
+  castingArm,
+  castPose,
   collapse,
+  impulses,
   reaction,
+  reloadPose,
+  soldierDetail,
+  supportArm,
   turnRate,
   insertionPose,
   suspendedArms,
-} from "./body-motion.js?rev=20261216-r8";
+} from "./body-motion.js?rev=20261220-r1";
 
 const T = window.THREE;
-const variants = new Map();
-function teamFinish(base, team) {
-  if (team === 1 && base.name !== "patch") return base;
-  const id = base.id + "/" + team;
-  if (!variants.has(id)) {
-    const m = base.clone();
-    // Three r128 does not preserve these shader hooks in Material.clone.
-    m.onBeforeCompile = base.onBeforeCompile;
-    m.customProgramCacheKey = base.customProgramCacheKey;
-    if (base.name === "patch") {
-      m.color.setRGB(...(team === 1 ? [0.58, 0.94, 1.03] : [4.7, 0.31, 0.122]));
-      m.emissive.copy(srgb(team === 1 ? 0x113436 : 0x762b0f));
-    } else if (base.name === "canvas" || base.name === "camo") {
-      m.color.setRGB(1.79, 1.02, 0.81);
-    } else if (base.name === "visor") m.color.setRGB(0.28, 0.76, 0.9);
-    variants.set(id, m);
-  }
-  return variants.get(id);
-}
 
-function makeRig(parent, team, close, lead = false) {
-  const rig = model(lead ? "lead" : close ? "operator" : "patrol");
+function makeRig(parent, lead = false) {
+  const rig = lead ? model("lead") : patrolRig();
   parent.add(rig);
-  rig.traverse((m) => {
-    if (m.isMesh) m.material = teamFinish(m.material, team);
-  });
+  if (lead)
+    rig.traverse((m) => {
+      if (!m.isMesh || m.material.name !== "patch") return;
+      const base = m.material,
+        band = (m.material = base.clone());
+      // Three r128 does not preserve these shader hooks in Material.clone.
+      band.onBeforeCompile = base.onBeforeCompile;
+      band.customProgramCacheKey = base.customProgramCacheKey;
+      band.color.setRGB(0.58, 0.94, 1.03);
+      band.emissive.copy(srgb(0x113436));
+    });
   const at = (name) => rig.getObjectByName(name);
   const torso = group(rig, 0, 0.91, 0),
     jack = group(torso, 0, -0.91, 0);
   const head = at("head"),
     carrier = group(jack, 0, 1.44, -0.078),
     arms = group(carrier, 0, -1.44, 0.078);
-  const carried = at("carried");
+  const carried = at("carried"),
+    launcher = at("launcher"),
+    uplink = at("uplink");
   jack.add(at("chest"), head);
   arms.add(carried);
   const left = at("sleeveL"),
     right = at("sleeveR"),
     compact = at("sleeveShort");
   if (lead) arms.add(compact);
-  if (close) arms.add(left, right);
-  // Only the close patrol mesh has a separately posed support arm. Its
-  // authored pivot is at the floor; move it to the shoulder without a jump.
+  arms.add(left, right);
+  // Move the support arm's authored pivot from the floor to the shoulder.
   let elbow;
-  if (close && !lead) {
+  if (!lead) {
+    arms.add(launcher, uplink);
     elbow = group(arms, -0.218, 1.442, -0.078);
     elbow.add(left);
     left.position.sub(elbow.position);
@@ -84,6 +88,10 @@ function makeRig(parent, team, close, lead = false) {
     torso,
     carrier,
     carried,
+    launcher,
+    uplink,
+    wrist: at("elbowL"),
+    magazine: at("magazine"),
     arms,
     head,
     left,
@@ -96,7 +104,16 @@ function makeRig(parent, team, close, lead = false) {
 
 // The sound cue and the two legs use distance, not a timer. During stance
 // the inverse displacement of the ankle cancels the body's forward travel.
-export const stepLength = 1.126;
+import {
+  stepLength,
+  atRest,
+  stepStance,
+  posture,
+  hipDrop,
+  footTarget,
+  kneeAngles,
+} from "./gait.js?rev=20261220-r1";
+export { stepLength };
 // The collision capsule and hit volumes stay simulation-owned.
 function animateLegs(
   rig,
@@ -110,47 +127,34 @@ function animateLegs(
     pivot = 0,
     pivotPhase = 0,
     brace = 0,
+    planted = 0,
     slide = 0,
     air = 0,
     vault = 0,
     harness,
   } = {},
 ) {
-  const bob = sink + amount * (0.077 + 0.024 * Math.cos(phase * 2 - 1.76));
+  const bob = hipDrop(sink, amount, phase);
   rig.torso.position.y = 0.906 - bob;
   for (let i = 0; i < 2; i++) {
     const sign = i ? 1 : -1;
     const leg = rig.legs[i],
       hip = 0.905 - bob;
-    const cycle = (phase / (2 * Math.PI) + i * 0.5) % 1,
-      contact = Math.min(0.29, 0.33 / strideLength);
-    const flight = clamp((cycle - contact) / (1 - contact), 0, 1);
-    const lift = Math.sin(flight * Math.PI);
-    const swing =
-      2 *
-      strideLength *
-      (contact * 0.5 - cycle + flight * flight * (3 - 2 * flight));
-    const rest = rig.firstPerson ? 0.089 - sign * 0.157 : sign * 0.078;
-    const pivotLift =
-      Math.max(0, sign * Math.sin(pivotPhase)) * Math.abs(pivot);
-    let stride = lerp(
-      rest * (1 - amount) +
-        swing * amount * forward -
-        0.105 * sign * pivot * Math.cos(pivotPhase),
-      i ? -0.51 : 0.42,
+    let { stride, out, height, toe, pivotLift } = footTarget(
+      i,
+      phase,
+      hip,
+      sink,
+      amount,
+      forward,
+      lateral,
       brace,
+      planted,
+      strideLength,
+      rig.firstPerson,
+      pivot,
+      pivotPhase,
     );
-    let out = swing * 0.82 * amount * lateral + 0.031 * sign * (1 - amount);
-    let height =
-      hip -
-      lift *
-        (0.241 + 0.132 * Math.cos(Math.PI * flight)) *
-        amount *
-        (1 - sink) -
-      0.093 * pivotLift -
-      (i ? 0.132 : 0) * brace;
-    let toe =
-      lift * amount * (-0.38 + 1.29 * swing) * forward - (i ? 0.54 : 0) * brace;
     // An airborne pose must not depend on which part of the walk cycle
     // was sampled at takeoff. Fold one knee first and lead with the other.
     if (air > 0) {
@@ -226,30 +230,7 @@ function animateLegs(
       height = lerp(height, hip - (i ? 0.036 : 0.077), slide);
       toe = lerp(toe, i ? 0.33 : 0.93, slide);
     }
-    const lean = Math.atan2(out, height),
-      drop = Math.hypot(height, out);
-    const length = Math.min(0.905, Math.hypot(stride, drop)),
-      axis = Math.atan2(stride, drop);
-    const a =
-      axis +
-      Math.acos(
-        clamp(
-          (length * length + 0.415 ** 2 - 0.492 ** 2) / (0.83 * length),
-          -1,
-          1,
-        ),
-      );
-    const b =
-      axis -
-      Math.acos(
-        clamp(
-          (length * length + 0.492 ** 2 - 0.415 ** 2) / (0.984 * length),
-          -1,
-          1,
-        ),
-      );
-    const knee = 0.415 * Math.cos(a),
-      sole = knee + 0.492 * Math.cos(b);
+    const { lean, a, b, knee, sole } = kneeAngles(stride, out, height);
     leg.upper.position.y = hip;
     leg.upper.rotation.set(a - 0.067, 0, lean, "ZXY");
     leg.lower.position.set(
@@ -343,88 +324,134 @@ function footfalls(stamp) {
     previous = grounded ? step : -1;
   };
 }
-// Batch each uniform and level of detail separately. Preserve the entire
-// pose and boot contact while drawing each articulated part only once.
+// One pose per soldier across all three geometry levels. A close view and a
+// long shot use the same hands, magazine, boots and aim on the same frame.
 export function createPatrolBatch(scene, capacity) {
-  const batches = new Map();
+  const batches = fieldBatches(scene, capacity * 2);
+  const base = contact(new T.Group(), 1.4, 0.93, 0.028, 0.74);
+  const shade = new T.InstancedMesh(base.geometry, base.material, capacity * 2);
+  shade.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  shade.frustumCulled = shade.visible = shade.matrixAutoUpdate = false;
+  shade.count = 0;
+  scene.add(shade);
+  const meshes = batches.flat().concat(shade);
   const identify = friendlyMarks(scene, capacity);
   const bounds = new T.Sphere(new T.Vector3(), 2.2);
   const frustum = new T.Frustum(),
-    clip = new T.Matrix4();
-  function register(rig, team) {
-    const parts = [];
-    rig.traverse((o) => {
-      if (o.isMesh) parts.push(o);
-    });
-    if (!batches.has(team))
-      batches.set(
-        team,
-        parts.map((part) => {
-          const m = new T.InstancedMesh(part.geometry, part.material, capacity);
-          m.instanceMatrix.setUsage(T.DynamicDrawUsage);
-          m.frustumCulled = false;
-          m.matrixAutoUpdate = false;
-          m.castShadow = part.castShadow;
-          m.receiveShadow = part.receiveShadow;
-          m.count = 0;
-          m.visible = false;
-          scene.add(m);
-          return m;
-        }),
-      );
-    const column = batches.get(team);
+    clip = new T.Matrix4(),
+    eye = new T.Vector3();
+  let sequence = 0;
+  function register(rig, team, occlusion) {
+    const joints = batches[0].map((m) => rig.getObjectByName(m.name));
+    const identity = new T.Color().setRGB(team, (++sequence * 0.618034) % 1, 0);
     rig.visible = false;
-    return (body) => {
+    return (body, detail, flash, gun, specialist) => {
       bounds.center.copy(body.position);
       bounds.center.y += 0.9;
       // Adjacent off-screen actors still cast shadows into the view.
-      if (
-        !frustum.intersectsSphere(bounds) &&
-        bounds.center.distanceToSquared(eye) > 36 ** 2
-      )
-        return;
+      if (!frustum.intersectsSphere(bounds)) {
+        if (bounds.center.distanceToSquared(eye) > 36 ** 2) return;
+        // Retain the shadow silhouette; a scope does not magnify objects
+        // behind the player or improve shadow-map resolution.
+        detail = Math.max(1, detail);
+      }
       rig.updateWorldMatrix(true, true);
-      for (let i = 0; i < parts.length; i++) {
-        const m = column[i];
-        m.setMatrixAt(m.count++, parts[i].matrixWorld);
+      const level = batches[detail],
+        role = fieldRole(gun, specialist);
+      for (let i = 0; i < level.length; i++) {
+        const joint = joints[i];
+        if (!joint.visible) continue;
+        const m = level[i];
+        if (m.userData.weapon && m.userData.weapon !== gun) continue;
+        if (m.userData.role && m.userData.role !== role) continue;
+        identity.b = m.userData.receivesFlash ? flash : 0;
+        m.setColorAt(m.count, identity);
+        m.setMatrixAt(m.count++, joint.matrixWorld);
+      }
+      if (occlusion.visible) {
+        occlusion.updateWorldMatrix(false, false);
+        shade.setMatrixAt(shade.count++, occlusion.matrixWorld);
       }
     };
   }
-  const eye = new T.Vector3();
   function sync(bots, camera, vehicles, marks) {
-    for (const column of batches.values()) for (const m of column) m.count = 0;
+    for (const m of meshes) m.count = 0;
     eye.copy(camera.position);
     identify(bots, vehicles, eye, marks);
     camera.updateMatrixWorld();
     frustum.setFromProjectionMatrix(
       clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse),
     );
-    for (const { model } of bots) model.submit();
-    for (const column of batches.values())
-      for (const m of column) {
-        m.visible = m.count > 0;
-        if (m.visible) m.instanceMatrix.needsUpdate = true;
+    for (const { model, gun, specialist } of bots)
+      model.submit(gun?.id ?? "ar", specialist);
+    for (const m of meshes) {
+      m.visible = m.count > 0;
+      if (!m.visible) continue;
+      m.instanceMatrix.updateRange.count = m.count * 16;
+      m.instanceMatrix.needsUpdate = true;
+      if (m.instanceColor) {
+        m.instanceColor.updateRange.count = m.count * 3;
+        m.instanceColor.needsUpdate = true;
       }
+    }
   }
   return { register, sync };
+}
+function scopeSpark() {
+  if (!maps.has("scope-spark"))
+    maps.set(
+      "scope-spark",
+      canvasMap(128, 128, (c) => {
+        const glow = c.createRadialGradient(64, 64, 0, 64, 64, 62);
+        for (const [t, a] of [
+          [0, 1],
+          [0.08, 0.98],
+          [0.15, 0.67],
+          [0.36, 0.16],
+          [1, 0],
+        ])
+          glow.addColorStop(t, "rgba(255,245,217," + a + ")");
+        c.fillStyle = glow;
+        c.fillRect(0, 0, 128, 128);
+        c.translate(64, 64);
+        const beam = c.createLinearGradient(-64, 0, 64, 0);
+        beam.addColorStop(0, "#fff0");
+        beam.addColorStop(0.5, "#fff");
+        beam.addColorStop(1, "#fff0");
+        for (const slope of [0, Math.PI * 0.29, -Math.PI * 0.57]) {
+          c.rotate(slope);
+          c.beginPath();
+          c.moveTo(-63, 0);
+          c.lineTo(0, -2.5);
+          c.lineTo(63, 0);
+          c.lineTo(0, 2.5);
+          c.fillStyle = beam;
+          c.fill();
+        }
+      }),
+    );
+  return maps.get("scope-spark");
 }
 export function createSoldier(scene, team, stamp, patrol) {
   const contactStep = footfalls(stamp);
   const body = group(scene);
-  const close = makeRig(body, team, true),
-    far = makeRig(body, team, false);
-  for (const part of [body, close.rig, far.rig]) skipHidden(part);
-  const batch = patrol.register(far.rig, team);
-  const detailed = patrol.register(close.rig, "close:" + team);
-  let rift,
-    suspension,
-    near = false;
+
+  const active = makeRig(body);
+  const arm = supportArm(active);
+  const throwing = castingArm(active);
+  const occlusion = group(body, 0, 0.028, 0);
+  occlusion.rotation.x = -Math.PI / 2;
+  for (const part of [body, active.rig]) skipHidden(part);
+  const batch = patrol.register(active.rig, team, occlusion);
+  let suspension,
+    detail = 2,
+    flash = 0;
   function stowHarness() {
     suspension?.reset();
     suspension = null;
   }
-  function submit() {
-    if (body.visible && !close.rig.visible) (near ? detailed : batch)(body);
+  function submit(gun, specialist) {
+    if (body.visible) batch(body, detail, flash, gun, specialist);
   }
   const muzzle = new T.Sprite(
     new T.SpriteMaterial({
@@ -439,111 +466,168 @@ export function createSoldier(scene, team, stamp, patrol) {
   muzzle.position.set(0.067, 1.42, -1.01);
   muzzle.visible = false;
   body.add(muzzle);
-  const occlusion = contact(body, 1.4, 0.93, 0.028, 0.74);
-  let amount = 0,
-    forward = 1,
-    side = 0,
-    engagement = 0,
-    previousYaw = null,
+
+  let previousYaw = null,
     turn = 0,
     footTurn = 0,
-    assisting = 0,
+    cabin = atRest(),
     rise = 0,
     lastFall = 0,
     hit = null,
     down = null;
   function impact(bot, source, damage, head, walls) {
     hit = reaction(bot, source, damage, head, walls);
+    if (bot.health <= 0) return Math.atan2(hit.roll, hit.pitch);
   }
-  function pose(bot, time, dt, camera, helpingPlayer = false) {
+  function harnessAt(target) {
+    active.torso.updateWorldMatrix(true, false);
+    return target.set(0, 0.37, 0).applyMatrix4(active.torso.matrixWorld);
+  }
+  function pose(
+    bot,
+    time,
+    dt,
+    camera,
+    helpingPlayer = false,
+    watchingPlayer = false,
+  ) {
     const d2 = body.position.distanceToSquared(camera.position);
     const flight = insertionPose(bot, time);
-    // The distant torso has its sleeves baked in. Keep the two arriving
-    // squad members in the shared close batch through the landing frame.
-    near = !!flight || d2 < (near ? 27 : 23) ** 2;
-    if (flight) suspension ??= suspendedArms(close);
+    detail = flight ? 0 : soldierDetail(d2, camera.fov, detail);
+    if (flight) suspension ??= suspendedArms(active);
     else if (suspension) stowHarness();
     occlusion.visible = !bot.insertion && !bot.passenger && d2 < 60 ** 2;
-    const active = near ? close : far;
     const arc = bot.arc > 0;
-    const usingRift =
-      near &&
+    const glint =
+      watchingPlayer &&
+      bot.alive &&
+      bot.sightHold > 0 &&
       !flight &&
-      bot.specialist &&
-      !!bot.target?.chassis &&
-      (arc || bot.arcAt <= time);
-    // Only this short-lived pose differs from the shared close rig.
-    close.rig.visible = usingRift;
-    if (usingRift && !rift) {
-      rift = model("rift");
-      rift.scale.setScalar(0.92);
-      rift.position.set(0.095, 1.428, -0.47);
-      rift.rotation.y = 0.119;
-      close.arms.add(rift);
+      !bot.passenger &&
+      !arc;
+    // Only show the coil while charging, plus the discharge's short kick.
+    const usingRift =
+      !flight &&
+      (arc ||
+        (bot.specialist && bot.arcAt - time > 8 && time - bot.lastFired < 0.2));
+    active.launcher.visible = !!usingRift;
+    active.carried.visible = active.magazine.visible = !usingRift;
+    muzzle.visible = !bot.insertion && (bot.flash > 0 || arc || glint);
+    flash = 0;
+    if (glint) {
+      const sight = Math.sqrt(bot.sightHold);
+      muzzle.material.map = scopeSpark();
+      muzzle.material.color.setRGB(1.68, 1.21, 0.74);
+      muzzle.material.opacity = 0.38 + 0.61 * sight;
+      muzzle.scale.setScalar(
+        clamp(
+          0.12 +
+            ((0.057 + 0.055 * sight) * Math.sqrt(d2)) /
+              camera.projectionMatrix.elements[5],
+          0.15,
+          4.3,
+        ),
+      );
+    } else if (muzzle.visible) {
+      muzzle.material.map = glowMap();
+      const power = arc
+        ? 0.33 + 0.59 * bot.arc
+        : clamp(bot.flash / 0.065, 0, 1);
+      flash = arc ? -power : power;
+      if (arc) muzzle.material.color.setRGB(0.16, 0.68, 1);
+      else muzzle.material.color.setRGB(1, 0.54, 0.21);
+      muzzle.material.opacity = arc ? 0.61 + 0.33 * power : 0.16 + 0.84 * power;
+      // Telegraph a charge across a road without washing out the operator
+      // when the same coil is only a few metres from the eye.
+      muzzle.scale.setScalar(
+        arc
+          ? 0.34 +
+              bot.arc *
+                (0.56 + 1.12 * T.MathUtils.smoothstep(d2, 12 ** 2, 41 ** 2))
+          : 0.236 + 0.332 * Math.sin(Math.PI * power * 0.73),
+      );
     }
-    if (rift) rift.visible = !!usingRift;
-    close.carried.visible = !usingRift;
-    muzzle.visible = !bot.insertion && (bot.flash > 0 || arc);
-    if (muzzle.visible) {
-      muzzle.material.color.setHex(arc ? 0x91efff : 0xffba69);
-      muzzle.scale.setScalar(arc ? 0.43 + bot.arc * 1.8 : 0.48);
-    }
-    assisting = damp(
+    // The seated passenger is a visual copy made by the ramp camera.
+    // Never advance an on-foot combat pose from a drawing callback.
+    const h = bot.passenger
+      ? stepStance({ ...bot, stance: cabin }, dt, helpingPlayer)
+      : (bot.stance ?? cabin);
+    const {
+      amount,
+      forward,
+      side,
+      working,
       assisting,
-      bot.assistTime > 0 || helpingPlayer ? 1 : 0,
-      12,
-      dt,
-    );
+      engagement,
+      pressure,
+      tucked,
+    } = h;
     rise = bot.revived ? damp(rise, 0, 13, dt) : 0;
     const help = Math.max(assisting, rise);
-    amount = damp(amount, bot.moving ? 1 - help : 0, 13, dt);
+    const busy = Math.max(help, working);
+    const toss =
+      flight || usingRift || busy > 0.1 || bot.passenger || bot.evade
+        ? null
+        : castPose(bot, time);
+    const throwingWeight = toss?.weight ?? 0;
     turn = damp(turn, turnRate(bot.yaw, previousYaw, dt), 16, dt);
     previousYaw = bot.yaw;
-    const pivot = turn * (1 - amount) * (1 - help);
+    const pivot = turn * (1 - amount) * (1 - busy);
     footTurn += 24 * Math.abs(pivot) * dt;
-    const elapsed = hit ? time - hit.at : Infinity;
-    const flinch =
-      elapsed < 0.39
-        ? Math.sin(Math.min(1, elapsed * 17) * Math.PI * 0.5) *
-          Math.exp(-8 * elapsed) *
-          hit.force
-        : 0;
-    const back = flinch * (hit?.back || 0),
-      across = flinch * (hit?.side || 0);
+    const impulse = impulses(time, bot.lastFired, hit);
+    const back = impulse.body * (hit?.back || 0),
+      across = impulse.body * (hit?.side || 0);
+    const kick =
+      impulse.kick *
+      (usingRift
+        ? 1.63
+        : bot.gun?.id === "dmr"
+          ? 1.48
+          : bot.gun?.id === "smg"
+            ? 0.68
+            : 1);
+    const load = reloadPose(
+      usingRift || flight || busy > 0.1 || toss
+        ? 0
+        : (bot.reloadTime * 2.4) / (bot.gun?.reload ?? 2.4),
+    );
     const t = (bot.walk * Math.PI) / stepLength,
       look = time * 1.78 + bot.id;
-    const c = Math.cos(bot.yaw),
-      s = Math.sin(bot.yaw);
-    forward = damp(forward, -bot.motionX * s - bot.motionZ * c, 15, dt);
-    side = damp(side, bot.motionX * c - bot.motionZ * s, 15, dt);
-    engagement = damp(engagement, bot.target ? 1 - help : 0, 8, dt);
     const crouch = Math.max(bot.duck || 0, 0.49 * rise);
+    const {
+      planted,
+      dip: groundDip,
+      rush,
+      brace,
+      pitch,
+    } = posture(h, crouch, help);
     const dip =
-      (flight ? lerp(crouch, flight.sink, flight.weight) : crouch) +
-      0.067 * flinch;
-    const rush = amount * (1 - engagement);
+      groundDip +
+      (flight ? (flight.sink - crouch) * flight.weight : 0) +
+      0.045 * impulse.dip;
     animateLegs(active, t, amount, forward, side, dip, stepLength, {
       pivot,
       pivotPhase: footTurn,
-      brace: help,
+      brace,
+      planted,
       harness: flight,
     });
     contactStep(active, t, !bot.insertion && !bot.passenger);
     active.torso.rotation.set(
-      -0.113 * amount * forward -
-        0.049 * engagement +
-        Math.sin(look) * 0.014 -
-        dip * 0.53 -
-        0.101 * rush -
-        0.25 * help +
-        back * 0.28,
+      pitch -
+        0.53 * (dip - groundDip) +
+        Math.sin(look) * 0.014 +
+        back * 0.205 +
+        0.029 * kick,
       Math.sin(t) * 0.106 * amount +
         0.136 * side * amount -
         0.122 * turn +
-        0.15 * across,
+        0.15 * across +
+        0.074 * load.ready -
+        0.166 * planted,
       0.044 * Math.cos(t) * amount -
         0.127 * side * amount -
-        0.28 * across +
+        0.2 * across +
         0.064 * turn -
         0.09 * help,
     );
@@ -552,44 +636,69 @@ export function createSoldier(scene, team, stamp, patrol) {
       active.torso.rotation.y * 0.7 +
       0.17 * turn +
       0.11 * across;
-    const inclination = bot.target
-      ? Math.atan2(
-          bot.target.y - bot.y,
-          Math.max(1, Math.hypot(bot.target.x - bot.x, bot.target.z - bot.z)),
-        )
-      : 0;
+    const seen = bot.recalled;
+    const inclination =
+      bot.target && seen && Number.isFinite(seen.y)
+        ? Math.atan2(
+            seen.y - bot.y - (1.5 - (bot.duck || 0)),
+            Math.max(1, Math.hypot(seen.x - bot.x, seen.z - bot.z)),
+          )
+        : 0;
+    const tracking = engagement * (1 - load.ready) * (1 - throwingWeight);
     active.head.rotation.x =
       0.035 * Math.sin(look) -
       0.02 +
-      inclination * (1 - help) -
-      0.27 * help +
-      back * (hit?.head ? 0.51 : 0.19);
+      inclination * tracking -
+      0.27 * help -
+      0.071 * working -
+      0.13 * pressure -
+      0.244 * load.ready -
+      tracking * 0.73 * active.torso.rotation.x +
+      impulse.head * (hit?.back || 0);
     active.head.rotation.z =
-      -active.torso.rotation.z * 0.69 - across * (hit?.head ? 0.53 : 0.27);
+      -active.torso.rotation.z * 0.69 -
+      impulse.head * (hit?.side || 0) -
+      0.148 * tracking;
     const rest = -0.218 * (1 - engagement) - active.torso.rotation.x;
-    const reload =
-      bot.reloadTime > 0 ? Math.sin((Math.PI * bot.reloadTime) / 2.4) : 0;
+    active.carrier.position.set(
+      -0.027 * tracking,
+      1.44 + 0.047 * tracking,
+      -0.078 + 0.027 * kick,
+    );
     active.carrier.rotation.set(
       rest +
-        inclination * (1 - help) -
-        reload * 0.58 -
-        help * 0.81 -
-        rush * 0.16 +
-        0.45 * back +
-        bot.flash * 1.72 +
+        inclination * tracking -
+        load.ready * 0.086 +
+        load.seat * 0.084 -
+        help * 0.77 -
+        working * 0.51 -
+        throwingWeight * 0.64 -
+        rush * 0.196 -
+        tucked * 0.18 +
+        0.253 * back +
+        kick * 0.071 +
         0.033 * Math.cos(t * 2) * amount,
-      -active.torso.rotation.y * 0.89 + 0.32 * rush - 0.34 * help,
-      reload * 0.47 - 0.07 * amount + 0.18 * rush + 0.34 * help - 0.27 * across,
+      -active.torso.rotation.y * 0.89 +
+        0.39 * rush -
+        0.355 * busy +
+        0.227 * throwingWeight +
+        0.19 * load.ready,
+      -load.ready * 0.218 -
+        0.07 * amount +
+        0.18 * rush +
+        0.204 * busy -
+        0.225 * across,
     );
-    if (active.elbow)
-      active.elbow.rotation.set(
-        help * (0.12 + Math.sin(time * 11) * 0.14) - 0.5 * reload,
-        help * 0.77 + 0.37 * reload,
-        -0.13 * help,
-      );
+    arm.apply(load, help, working, time);
+    if (toss) throwing.apply(toss);
+    else if (!active.right.visible) throwing.reset();
     if (flight) suspension.apply(flight);
     if (muzzle.visible) {
-      muzzle.position.set(0.062, 1.426, -1.004);
+      if (arc) muzzle.position.set(0.052, 1.439, -0.857);
+      else if (glint) muzzle.position.set(0.071, 1.532, -0.691);
+      else if (bot.gun?.id === "dmr") muzzle.position.set(0.013, 1.427, -1.176);
+      else if (bot.gun?.id === "smg") muzzle.position.set(0.053, 1.427, -0.833);
+      else muzzle.position.set(0.062, 1.426, -1.004);
       active.arms.updateWorldMatrix(true, false);
       active.arms.localToWorld(muzzle.position);
       body.worldToLocal(muzzle.position);
@@ -598,18 +707,20 @@ export function createSoldier(scene, team, stamp, patrol) {
   function fall(bot, time, camera, aid = 0) {
     if (suspension) stowHarness();
     if (!down) {
-      down = collapse(near ? close : far, hit, bot.id);
+      throwing.reset();
+      down = collapse(active, hit, bot.id);
       rise = lastFall = 0;
     }
     const d2 = body.position.distanceToSquared(camera.position),
-      detailed = d2 < 26 ** 2;
+      detailed = soldierDetail(d2, camera.fov, detail);
     occlusion.visible = d2 < 60 ** 2;
     // Settled units need no more joint work until aid arrives or LOD changes.
-    if (lastFall >= time && detailed === near && !aid && !rise) return;
-    near = detailed;
-    close.rig.visible = false;
+    if (lastFall >= time && detailed === detail && !aid && !rise) return;
+    detail = detailed;
+    flash = 0;
     muzzle.visible = false;
-    const active = near ? close : far;
+    active.carried.visible = active.magazine.visible = true;
+    active.launcher.visible = active.uplink.visible = false;
     const elapsed = (bot.fallTime ?? time) - lastFall;
     lastFall = bot.fallTime ?? time;
     // Follow the real interaction, including faster medical recovery. An
@@ -625,14 +736,17 @@ export function createSoldier(scene, team, stamp, patrol) {
   function reset() {
     if (suspension) stowHarness();
     contactStep(null, 0, false);
-    amount = side = engagement = assisting = footTurn = turn = 0;
+    footTurn = turn = flash = 0;
+    cabin = atRest();
+    arm.reset();
+    throwing.reset();
+    active.carrier.position.set(0, 1.44, -0.078);
     if (!down) rise = 0;
     hit = down = previousYaw = null;
-    forward = 1;
     occlusion.scale.setScalar(1);
     muzzle.visible = false;
   }
-  return { group: body, muzzle, impact, pose, fall, reset, submit };
+  return { group: body, muzzle, impact, pose, fall, reset, submit, harnessAt };
 }
 
 // The portrait and the player's cast shadow share the same selected silhouette.
@@ -640,13 +754,17 @@ function equip(rig) {
   rig.carried.visible = false;
   const gear = fieldGear.map((key, i) => {
     const prop = model(key);
+    if (!rig.firstPerson) fittings(prop, i);
     prop.scale.setScalar(i === 4 ? 1.12 : 0.88);
     prop.position.set(0.096, 1.427, i === 4 ? -0.419 : -0.47);
     prop.rotation.y = 0.119;
     rig.arms.add(prop);
     return prop;
   });
+  if (!rig.firstPerson) rig.loadout = gear;
+  const selectKit = rig.firstPerson ? null : portraitKit(rig.rig);
   return (index) => {
+    selectKit?.(fieldRole(fieldGear[index]));
     rig.left.visible = index !== 4;
     rig.compact.visible = index === 4;
     rig.left.scale.z = index === 1 ? 0.89 : 1;
@@ -659,7 +777,7 @@ function equip(rig) {
 export function createPlayerBody(scene, stamp) {
   const contactStep = footfalls(stamp);
   const body = group(scene);
-  const rig = makeRig(body, 1, true, true);
+  const rig = makeRig(body, true);
   rig.firstPerson = true;
   const select = equip(rig);
   const contactShade = contact(body, 1.16, 0.88, 0.017, 0.63);
@@ -675,13 +793,14 @@ export function createPlayerBody(scene, stamp) {
     });
   let jump = 0,
     stride = 0,
+    working = 0,
     forward = 0,
     side = 0;
   const harness = { weight: 0, float: 0, bank: 0, dive: 0, age: 0 };
   function reset() {
     body.visible = false;
     contactStep(null, 0, false);
-    jump = stride = forward = side = 0;
+    jump = stride = working = forward = side = 0;
     harness.weight = harness.float = 0;
   }
   function pose(player, dt, shadows) {
@@ -750,6 +869,13 @@ export function createPlayerBody(scene, stamp) {
       { slide, air: jump * (1 - harness.weight), vault: player.climb, harness },
     );
     contactStep(rig, gait, grounded && !player.slide && !player.prone);
+    working = damp(
+      working,
+      player.operating || player.rescuing ? 1 : 0,
+      14,
+      dt,
+    );
+    const tap = working * Math.sin((player.work || 0) * Math.PI * 10);
     rig.torso.rotation.set(
       0.026 -
         0.066 * sprint -
@@ -759,16 +885,18 @@ export function createPlayerBody(scene, stamp) {
       Math.sin(gait) * stride * 0.067,
       -0.086 * stride * side - player.lean * 0.37,
     );
-    rig.head.rotation.x = 0.54 * pitch - rig.torso.rotation.x;
+    rig.head.rotation.x = 0.54 * pitch - rig.torso.rotation.x - 0.185 * working;
     rig.carrier.rotation.set(
       0.8 * pitch -
         rig.torso.rotation.x -
         0.2 * (1 - ads) -
         0.38 * sprint +
         player.recoil -
-        (player.reloadTime > 0 ? 0.38 : 0),
-      -rig.torso.rotation.y,
-      -0.11 * sprint - 0.34 * player.inspect,
+        (player.reloadTime > 0 ? 0.38 : 0) -
+        0.44 * working +
+        0.038 * tap,
+      -rig.torso.rotation.y - 0.176 * working,
+      -0.11 * sprint - 0.34 * player.inspect + 0.164 * working,
     );
     rig.head.visible = rig.carrier.visible = shadows;
     select(player.weapon);
@@ -903,7 +1031,7 @@ export function createPortrait(environment, control) {
   scene.environment = environment;
   const camera = new T.PerspectiveCamera(32, 1, 0.04, 10);
   const body = group(scene);
-  const hero = makeRig(body, 1, true, true);
+  const hero = makeRig(body, true);
   const capture = visorProbe(hero.head);
   const select = equip(hero);
   animateLegs(hero, 0, 0);
@@ -948,6 +1076,15 @@ export function createPortrait(environment, control) {
     tiltTarget = 0,
     originY = 0;
   const poses = new Map();
+  // Changing a muzzle fitting on the bench can add half the length of
+  // a sidearm. Re-centre in model space, independent of turn and zoom.
+  function frameSleeve(pivot) {
+    const { sleeve, regular, extended, extent } = pivot.userData;
+    if (!sleeve) return;
+    const bounds = sleeve.visible ? extended : regular;
+    bounds.getSize(extent);
+    bounds.getCenter(pivot.children[0].position).negate();
+  }
   function display(slot, source, isVehicle = false) {
     studio = !!slot;
     if (preview) preview.visible = false;
@@ -962,7 +1099,7 @@ export function createPortrait(environment, control) {
         prop.updateMatrixWorld(true);
         const bounds = new T.Box3();
         prop.traverseVisible((o) => {
-          if (o.isMesh && o.geometry.boundingBox)
+          if (o.isMesh && o.geometry.boundingBox && o.name !== "package3")
             bounds.union(
               o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld),
             );
@@ -974,6 +1111,19 @@ export function createPortrait(environment, control) {
         if (isVehicle) pivot.userData.profile = orbitProfile(prop, size.y);
         pivot.add(prop);
         pivot.userData.extent = size;
+        const sleeve = !isVehicle && prop.getObjectByName("package3");
+        if (sleeve) {
+          sleeve.geometry.computeBoundingBox();
+          const extended = bounds
+            .clone()
+            .union(
+              sleeve.geometry.boundingBox
+                .clone()
+                .applyMatrix4(sleeve.matrixWorld),
+            );
+          Object.assign(pivot.userData, { sleeve, regular: bounds, extended });
+          frameSleeve(pivot);
+        }
         pivot.userData.swept = slot === "peregrine";
         pivot.userData.lift = pivot.userData.swept
           ? 1.46
@@ -991,6 +1141,17 @@ export function createPortrait(environment, control) {
     reset();
     turn = target = zoom = tilt = 0;
     resize();
+  }
+  function configure(builds) {
+    for (const [i, item] of hero.loadout.entries()) {
+      const pivot = poses.get(fieldGear[i]);
+      if (pivot) {
+        showBuild(pivot, builds[i]);
+        frameSleeve(pivot);
+      }
+      showBuild(item, builds[i]);
+    }
+    if (preview?.userData.sleeve) resize();
   }
   table.visible = base.visible = shadow.visible = false;
   let dragging = null,
@@ -1192,11 +1353,14 @@ export function createPortrait(environment, control) {
     background.fov = 42;
     background.updateProjectionMatrix();
   }
-  function forecast(wet, environment) {
+  function forecast(wet, environment, dusk = false) {
     scene.environment = environment;
-    key.color.copy(srgb(wet ? 0xe0ebf2 : 0xffdfb1));
-    edge.color.copy(srgb(wet ? 0xb9dcff : 0xffbe73));
-    rim.intensity = wet ? 5.6 : 4.6;
+    key.color.copy(srgb(dusk ? 0xffcb9e : wet ? 0xe0ebf2 : 0xffdfb1));
+    key.intensity = dusk ? 2.12 : 2.42;
+    fill.color.copy(srgb(dusk ? 0x84ade7 : 0xadcde6));
+    edge.color.copy(srgb(dusk ? 0xff8f48 : wet ? 0xb9dcff : 0xffbe73));
+    edge.intensity = dusk ? 5.8 : 3.48;
+    rim.intensity = dusk ? 6 : wet ? 5.6 : 4.6;
   }
   return {
     body,
@@ -1209,6 +1373,7 @@ export function createPortrait(environment, control) {
     forecast,
     capture,
     display,
+    configure,
     get studio() {
       return studio;
     },

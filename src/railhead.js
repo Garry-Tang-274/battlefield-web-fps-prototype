@@ -1,19 +1,20 @@
-import { TRACKS } from "./maps.js?rev=20261216-r8";
-import { model } from "./art.js?rev=20261216-r8";
+import { TRACKS } from "./maps.js?rev=20261220-r1";
+import { span } from "./line-span.js?rev=20261220-r1";
+import { model } from "./art.js?rev=20261220-r1";
 import {
   group,
   cube,
   tube,
-  cable,
   beam,
   lamp,
+  watchGlass,
   sign,
   finish,
   half,
   sides,
   batchScenery,
-} from "./scenery.js?rev=20261216-r8";
-import { utilities, wires } from "./outpost.js?rev=20261216-r8";
+} from "./scenery.js?rev=20261220-r1";
+import { utilities, wires } from "./outpost.js?rev=20261220-r1";
 const charcoal = 0x313c3b,
   steel = 0x646962,
   ochre = 0xd69644,
@@ -284,8 +285,8 @@ function gantry(root, solid, x, z, width, number, turn = 0) {
   const cab = group(frame, w - 1.66, 9.665, 2.083);
   cube(cab, 0, 0, 0, 2.668, 1.799, 2.02, finish("patina", 0xbfd3c9));
   for (const d of sides) {
-    cube(cab, 0, 0.231, d * 1.024, 2.37, 1.048, 0.056, 0x1e393f);
-    cube(cab, d * 1.343, 0.231, 0, 0.068, 1.048, 1.84, 0x203e42);
+    cube(cab, 0, 0.231, d * 1.024, 2.37, 1.048, 0.056, watchGlass());
+    cube(cab, d * 1.343, 0.231, 0, 0.068, 1.048, 1.84, watchGlass());
     for (let i = -1; i <= 1; i++)
       cube(cab, 0.564 * i, 0.231, d * 1.071, 0.064, 1.113, 0.044, charcoal);
   }
@@ -585,17 +586,20 @@ export function railhead(kit) {
       last = now;
     }
   }
-  // Fine utility loops connect the sheds without sealing their openings.
-  for (const x of sides)
-    cable(
+  // From the shed eaves to the fixed southern yard beams, clear of the
+  // travelling hoists. The two gantries stand at different depths.
+  for (const side of sides) {
+    const end = (side < 0 ? 15.7 : 17) - 2.206;
+    span(
       root,
       [
-        [x * 7, 6, 5],
-        [x * 10.43, 5.771, 8.93],
-        [x * 15.282, 8.02, 13.36],
+        [side * 8.446, 5.94, 5.35],
+        [side * 11.86, 6.3, (5.35 + end) * 0.5],
+        [side * 15.282, 10.7, end],
       ],
       0.027,
     );
+  }
   return {
     covered,
     update(time) {

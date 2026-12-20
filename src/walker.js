@@ -1,4 +1,5 @@
-import { clamp, damp } from "./core.js?rev=20261216-r8";
+import { clamp, damp } from "./core.js?rev=20261220-r1";
+import { driveScale } from "./hull-fault.js?rev=20261220-r1";
 
 // Each metre of translation (or of sweep around the hip ring) advances the
 // gait. Steering the view while stationary leaves all four pads planted.
@@ -21,13 +22,15 @@ export function walkDrive(j, keys, dt, ground) {
   const h = j.drift * Math.cos(turn) + j.speed * Math.sin(turn);
   const c = Math.cos(bearing - turn),
     s = Math.sin(bearing - turn);
+  const thrust = forward > 0 ? driveScale(j) : 1;
   const v =
     brake || !amount
       ? 0
-      : (j.chassis.top * (1 - 0.75 * j.brace) * ground) / amount;
+      : (j.chassis.top * (1 - 0.75 * j.brace) * ground * thrust) / amount;
   const df = (c * forward + s * side) * v - f,
     dh = (c * side - s * forward) * v - h;
-  const maxChange = (brake ? j.chassis.brake : j.chassis.accel) * dt;
+  const accel = j.chassis.accel * (df * f + dh * h < 0 ? 1 : thrust);
+  const maxChange = (brake ? j.chassis.brake : accel) * dt;
   const mix = Math.min(1, maxChange / Math.max(0.001, Math.hypot(df, dh)));
   j.speed = f + df * mix;
   j.drift = h + dh * mix;

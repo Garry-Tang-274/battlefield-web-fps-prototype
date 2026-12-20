@@ -1,6 +1,8 @@
-import { noise } from "./ground.js?rev=20261216-r8";
-import { maps } from "./art.js?rev=20261216-r8";
-import { clamp, rng } from "./core.js?rev=20261216-r8";
+import { noise } from "./ground.js?rev=20261220-r1";
+import { bedrock } from "./bedrock.js?rev=20261220-r1";
+import { maps } from "./art.js?rev=20261220-r1";
+import { twilight, glowInMist } from "./daylight.js?rev=20261220-r1";
+import { clamp, rng } from "./core.js?rev=20261220-r1";
 import {
   group,
   place,
@@ -10,7 +12,7 @@ import {
   finish,
   lamp,
   batchScenery,
-} from "./scenery.js?rev=20261216-r8";
+} from "./scenery.js?rev=20261220-r1";
 
 const T = window.THREE;
 
@@ -20,8 +22,8 @@ function relief(width, length, height, seed) {
   const g = new T.PlaneGeometry(
     width * 2,
     length * 2,
-    Math.ceil(width * 1.18),
-    Math.ceil(length * 1.12),
+    Math.ceil(width * 0.79),
+    Math.ceil(length * 0.76),
   );
   g.rotateX(-Math.PI * 0.5);
   const v = g.attributes.position,
@@ -93,9 +95,11 @@ export function islands(root, state, sun, skyFunctions) {
       ...state,
       clock,
       mist: { value: mist },
+      marineFog: { value: root.fog.color },
       sunDir: { value: sun },
       canopy: { value: maps.get("scrub") },
       cliff: { value: maps.get("shale") },
+      strataMap: { value: bedrock() },
     },
     vertexShader: `
       attribute float relief;
@@ -111,41 +115,72 @@ export function islands(root, state, sun, skyFunctions) {
     fragmentShader: `
       varying float light;
       varying vec3 n,p;
-      uniform sampler2D canopy,cliff,mist;
+      uniform sampler2D canopy,cliff,mist,strataMap;
+      uniform vec3 marineFog;
       uniform float clock;
       ${skyFunctions}
       void main(){
         vec3 up=normalize(n);
         float range=distance(cameraPosition,p);
-        vec2 uv=p.xz+vec2(.31,.52)*p.y;
+        // Spread the projection outwards with height. A fixed direction
+        // flattens one side into streaks on opposing shores.
+        vec2 uv=p.xz+normalize(p.xz)*(.86*p.y);
         vec3 foliage=texture2D(canopy,uv*.037).rgb;
-        vec3 strata=texture2D(cliff,p.xz*.032+vec2(.012,.124)*p.y).rgb;
+        vec3 strata=texture2D(cliff,uv*.043+vec2(.012,.027)*p.y).rgb;
         float grain=texture2D(canopy,uv*.0087).g;
-        float bush=smoothstep(.426,.819,up.y+(grain-.47)*.62+(foliage.g-.5)*.34);
-        vec3 green=vec3(.079,.254,.186)*(.36+foliage.g+.48*grain);
-        vec3 stone=vec3(.238,.239,.223)*(.32+strata.g*1.35);
+        // The same fractures as the near slopes, at the scale of entire
+        // outcrops. Keep the darkest cut faces above the forested benches.
+        vec4 ledge=texture2D(strataMap,uv*.0187+vec2(grain,foliage.g)*.112);
+        float bush=smoothstep(.443,.794,up.y+(grain-.47)*.72+(foliage.g-.5)*.49+
+          .22*(ledge.a-.5)-.39*smoothstep(51.,113.,p.y));
+        vec3 green=vec3(.067,.19,.145)*(.08+foliage.g+.98*grain);
+        vec3 stone=vec3(.236,.239,.238)*(.10+strata.g*1.59+.26*ledge.a-.24*ledge.b);
         vec3 c=mix(stone,green,bush);
         c=mix(c,vec3(.321,.341,.287),.58*(1.-smoothstep(-1.8,.12,p.y+grain*1.41)));
-        c*=light*(vec3(.67,.74,.83)+vec3(.95,.79,.58)*max(0.,dot(up,sunDir))*(1.-.71*rain));
+        vec3 face=normalize(up+vec3(ledge.r-.5,0.,ledge.g-.5)*.47*(1.-bush));
+        float sunward=max(0.,dot(face,sunDir));
+        c*=light*(vec3(.43,.56,.71)+vec3(1.64,1.23,.86)*sunward*(1.-.71*rain));
+        c*=mix(vec3(1.),vec3(.39,.47,.66)+vec3(.55,.093,.015)*sunward*(1.-rain),dusk);
         vec3 ray=normalize(p-cameraPosition);
-        vec2 layer=(p.xz*.017+p.y*vec2(.016,.067)-clock*vec2(.019,.004))/256.;
-        float low=texture2D(mist,layer).r*.56+texture2D(mist,layer*2.71).g*.33+
-          texture2D(mist,layer*5.12).b*.11;
-        float bank=exp(-max(0.,p.y)*.044);
-        float veil=smoothstep(.31,.77,low)*smoothstep(55.,205.,range);
-        float aerosol=1.-exp(-range*mix(.00194,.00353,rain));
+        // Offset the high and low cloud decks independently. Sampling
+        // three octaves of one projection paints parallel stripes on
+        // every cliff facing the wind, especially from the cockpit.
+        vec2 drift=p.xz-clock*vec2(1.12,.25);
+        vec4 gust=texture2D(mist,(drift*.014+p.y*vec2(.011,.026))/256.);
+        vec2 curl=(gust.gb-.5)*33.;
+        vec2 layer=mat2(.74,.67,-.67,.74)*(drift+curl);
+        float low=gust.r*.47+
+          texture2D(mist,(layer*.038+p.y*vec2(-.081,.043))/256.).g*.34+
+          texture2D(mist,((drift-curl)*.084+p.y*vec2(.072,.136))/256.).b*.19;
+        // Condensation gets caught below the saddles. The high peaks break
+        // through the layer even when the channel is filled with sea fog.
+        float bank=exp(-max(0.,p.y)*.043);
+        float veil=smoothstep(.31,.76,low)*smoothstep(55.,205.,range)*
+          (1.-smoothstep(22.,93.,p.y));
+        float aerosol=1.-exp(-range*mix(.00128,.00353,rain));
         float glare=pow(max(0.,dot(ray,sunDir)),4.);
-        vec3 fog=vec3(.672,.741,.789)+glare*vec3(.177,.092,.014);
+        vec3 fog=vec3(.549,.674,.768)+glare*vec3(.395,.135,-.039);
         if(rain>0.){
           // The ridge must silhouette against the actual patch of cloud
           // behind it, rather than turning a flat blue in overcast weather.
-          vec3 sky=pow(1.-exp(-radiance(ray)*1.57),vec3(.4545));
+          vec3 sky=pow(1.-exp(-radiance(ray)*1.44),vec3(.4545));
           vec3 overcast=mix(vec3(.375,.446,.525),sky,.63);
           fog=mix(fog,mix(overcast,vec3(.512,.595,.65),bank*.84),rain);
         }
-        float cover=bank*.29+veil*(.19+.34*rain);
-        c=mix(c,fog,clamp(aerosol+cover*(1.-aerosol)+.08*(grain-.5),.0,.98));
-        c+=vec3(.05,.05,.052)*veil*(.29+.5*bank+.24*rain);
+        if(dusk>.5){
+          vec3 offing=mix(vec3(.265,.343,.51),vec3(.176,.264,.387),rain);
+          // Looking down from an aircraft, the low islands meet cool
+          // open water, not a stripe of sunset below the horizon.
+          glare*=smoothstep(-.204,-.012,ray.y);
+          vec3 fire=vec3(.492,.083,-.022)*glare*(1.-.68*rain);
+          fog=offing+fire*(.52+.48*bank);
+        }
+        float cover=bank*.39+veil*(.21+.25*rain);
+        c=mix(c,fog,clamp(aerosol+cover*(1.-aerosol)+.055*(grain-.5),.0,.98));
+        c+=vec3(.073,.075,.081)*veil*(.24+.5*bank+.23*rain);
+        c+=mix(vec3(.104,.062,.02),vec3(.18,.064,.013),dusk)*glare*bank*(1.-rain);
+        float shoreFog=smoothstep(272.,562.,range)*(1.-smoothstep(1.,57.,p.y));
+        c=mix(c,marineFog,shoreFog*(.34+.38*rain));
         gl_FragColor=vec4(c,1.);
       }`,
     toneMapped: false,
@@ -187,9 +222,48 @@ export function islands(root, state, sun, skyFunctions) {
   };
 }
 
+// Sweep the same lens and beam through the main and reflected views. The
+// side of the cone fades tangentially, then vanishes into the marine haze.
+function lightBeam(pier, rain) {
+  const g = new T.CylinderGeometry(0.31, 7.9, 116, 32, 1, true);
+  g.translate(0, -58, 0);
+  g.rotateZ(Math.PI / 2);
+  const m = new T.ShaderMaterial({
+    uniforms: { rain },
+    transparent: true,
+    depthWrite: false,
+    blending: T.AdditiveBlending,
+    toneMapped: false,
+    vertexShader: `
+      varying float along,edge,depth;
+      void main(){
+        along=position.x/116.;
+        vec4 p=modelViewMatrix*vec4(position,1.);
+        depth=-p.z;
+        edge=max(0.,dot(normalMatrix*normal,normalize(-p.xyz)));
+        gl_Position=projectionMatrix*p;
+      }`,
+    fragmentShader: `
+      uniform float rain;
+      varying float along,edge,depth;
+      void main(){
+        float beam=pow(edge,2.4)*(1.-smoothstep(.15,1.,along));
+        beam*=mix(.193,.35,rain)/(1.+along*3.);
+        float haze=depth*mix(.00418,.00775,rain);
+        beam*=exp(-haze*haze);
+        gl_FragColor=vec4(1.,.76,.45,beam);
+      }`,
+  });
+  const beam = new T.Mesh(g, m);
+  beam.userData.dynamic = true;
+  beam.visible = false;
+  pier.add(beam);
+  return beam;
+}
+
 // The western light is now a close pass on the hydrofoil route. Keep the
 // seawall inside the district collider and below the low-water mark.
-export function beacon(root) {
+export function beacon(root, rain) {
   const pier = group(root, -155, -2.37, 66);
   const cream = finish("bunker", 0xfff6e1, 3.6);
   const red = finish("patina", 0xd9522b, 3.1);
@@ -270,11 +344,26 @@ export function beacon(root) {
   tube(pier, 0, 28.71, 0, 0.095, 2.02, zinc);
   const light = lamp(pier, 1.92, 25.47, 0, 0xffe7a6, 7.91);
   light.material = light.material.clone();
+  light.material.onBeforeCompile = glowInMist;
+  const search = lightBeam(pier, rain);
   const update = batchScenery(pier);
   return (time, camera) => {
     update(camera, false);
-    const sweep = Math.max(0, Math.cos(0.886 * time)) ** 24;
-    light.material.opacity = 0.074 + 0.89 * sweep;
-    light.scale.setScalar(3.8 + 8.6 * sweep);
+    const phase = 0.886 * time;
+    const dx = camera.position.x - pier.position.x,
+      dz = camera.position.z - pier.position.z;
+    let strength = Math.cos(phase);
+    search.visible = !!twilight.value;
+    if (search.visible) {
+      const x = Math.cos(phase),
+        z = Math.sin(phase);
+      light.position.set(1.92 * x, 25.47, 1.92 * z);
+      search.position.copy(light.position);
+      search.rotation.set(0, -phase, -0.046, "YXZ");
+      strength = (x * dx + z * dz) / Math.max(0.01, Math.hypot(dx, dz));
+    } else light.position.set(1.92, 25.47, 0);
+    const sweep = Math.max(0, strength) ** 24;
+    light.material.opacity = 0.074 + 0.28 * twilight.value + 0.89 * sweep;
+    light.scale.setScalar(3.8 + 2 * twilight.value + 8.6 * sweep);
   };
 }

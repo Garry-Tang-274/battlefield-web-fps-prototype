@@ -4,35 +4,44 @@ import {
   circleFree,
   moveCircle,
   surfaceHeight,
-} from "./core.js?rev=20261216-r8";
-import { carries } from "./modes.js?rev=20261216-r8";
-import { following } from "./tactics.js?rev=20261216-r8";
+} from "./core.js?rev=20261220-r1";
+import { carries } from "./modes.js?rev=20261220-r1";
+import { following } from "./tactics.js?rev=20261220-r1";
 
-// A column hears a contact at a position, not a live pointer to an enemy.
-// An observation can turn teammates to look, but never bypass visibility.
+// Movement draws peripheral vision. Even a full sprint directly behind
+// the guard has to make a sound and turn them before it becomes a target.
 export function notices(g, b, enemy, d) {
-  if (d < 11 || b.target === enemy) return true;
+  if (b.target === enemy) return true;
   const dx = enemy.x - b.x,
     dz = enemy.z - b.z;
-  const facing = (-Math.sin(b.yaw) * dx - Math.cos(b.yaw) * dz) / d;
-  const report = b.column?.contact;
-  if (report && report.until > g.time && distance(report, enemy) < 10)
-    return true;
-  const noisy =
-    g.time - (enemy === g.player ? enemy.lastShot : enemy.lastFired) < 1.4;
+  const facing =
+    (-Math.sin(b.yaw) * dx - Math.cos(b.yaw) * dz) /
+    Math.max(0.01, Math.hypot(dx, dz));
+  if (enemy.chassis) return d < 22 || facing > -0.15;
+  const low = enemy.crouched || enemy.duck > 0.2;
+  const running =
+    enemy.sprint > 0.4 ||
+    (enemy.moving && enemy.strideX ** 2 + enemy.strideZ ** 2 > 5.4 ** 2);
+  const edge = enemy.prone ? 0.53 : low ? 0.31 : running ? -0.12 : 0.06;
+  const near = 0.23 * clamp((7 - d) / 5.8, 0, 1);
   return (
-    facing > -0.25 ||
-    b.underFire > 0 ||
-    (noisy && d < 43) ||
-    (enemy.chassis && d < 46)
+    facing > edge - near + (d > 38 ? 0.12 : 0) - (b.underFire > 0 ? 0.14 : 0)
   );
 }
-export function shareContact(g, b, enemy) {
-  if (!b.column || !enemy) return;
-  const at = { x: enemy.x, z: enemy.z, until: g.time + 3.6 };
+export function shareContact(g, b, enemy, eye = enemy, kind = "sight") {
+  if (!enemy) return;
+  const at = {
+    kind,
+    x: eye.x,
+    y: eye.y,
+    z: eye.z,
+    hull: !!enemy.chassis,
+    time: g.time,
+    until: g.time + 3.6,
+  };
   b.recalled = at;
   const c = b.column;
-  if (!c.contact || c.contact.until < g.time + 2.7) c.contact = at;
+  if (c && (!c.contact || c.contact.until < g.time + 2.7)) c.contact = at;
 }
 
 // A waypoint can fall inside a depot or on another squad member's slot.
@@ -53,6 +62,10 @@ export function openGoal(g, b, goal) {
     if (
       Math.abs(at.x) > edge ||
       Math.abs(at.z) > edge ||
+      (b.panelJob &&
+        !following(g, b) &&
+        b.panelJob.role !== "operator" &&
+        distance(at, b.panelJob.q.panel) < 4.6) ||
       !circleFree(at.x, at.z, 0.82, walls, surfaceHeight(at.x, at.z))
     )
       return false;
@@ -79,6 +92,32 @@ export function openGoal(g, b, goal) {
   return goal;
 }
 
+// A sidestep can leave a soldier in a gap narrower than the navigation
+// grid. Walk along the seam until a cell is visible; don't jump to it.
+// Only try one extra route, and only when the nearest cell is obstructed.
+function rejoinGrid(nav, b, mobile) {
+  const reach = 1.5 * nav.cell;
+  const nearest = nav.anchor(b, reach);
+  const clear = (a, to) => nav.clear(a, to, mobile, 0.429);
+  if (nearest && clear(b, nearest)) return [];
+  for (const step of [nav.cell / 2, nav.cell, nav.cell * 2]) {
+    for (const [dx, dz] of [
+      [step, 0],
+      [-step, 0],
+      [0, step],
+      [0, -step],
+    ]) {
+      const turn = { x: b.x + dx, z: b.z + dz };
+      if (!clear(b, turn)) continue;
+      const cell = nav.anchor(turn, reach);
+      if (!cell || !clear(turn, cell)) continue;
+      const path = nav.route(turn, b.dest, mobile);
+      return path.length ? [turn, ...path] : [];
+    }
+  }
+  return [];
+}
+
 export function routeTo(g, nav, b, goal) {
   const old = b.dest;
   b.dest = openGoal(g, b, goal);
@@ -96,18 +135,30 @@ export function routeTo(g, nav, b, goal) {
   )
     return;
   b.path = nav.route(b, b.dest, g.world.mobile);
+  if (
+    !b.path.length &&
+    b.column &&
+    distance(b, b.dest) > Math.max(1.5, b.dest.stop)
+  )
+    b.path = rejoinGrid(nav, b, g.world.mobile);
   b.routeUntil = g.time + 4.5;
 }
 
 export function walkRoute(g, b, next, walls, dt) {
   const length = b.dest ? distance(b, b.dest) : 0;
+  const action = b.coverTime > 0 && b.coverDest?.kind;
   if (
     !next ||
     length < b.dest.stop ||
+    (action === "support" &&
+      !b.evade &&
+      !b.assisting &&
+      g.player.medic !== b) ||
     b.assistTime > 0 ||
     (g.player.medic === b && g.player.aid > 0)
   ) {
     b.stalled = 0;
+    b.strideX = b.strideZ = 0;
     return;
   }
   const dx = next.x - b.x,
@@ -127,23 +178,41 @@ export function walkRoute(g, b, next, walls, dt) {
     !b.assisting &&
     g.player.medic !== b &&
     b.coverTime <= 0;
-  const fast = (b.column && length > 36) || join;
+  // Don't drop to a jog below courier speed 36 m short of a moving
+  // signal. This only extends the usual sprint; aiming still slows it.
+  const chase =
+    g.signal?.side &&
+    b.column?.rank === 0 &&
+    length > 7 &&
+    !b.assisting &&
+    g.player.medic !== b &&
+    !b.rampGoal &&
+    !action &&
+    !following(g, b);
+  const fast = (b.column && length > 36) || join || chase;
   const inTransit =
     fast &&
     (b.duty === "relief" ||
       (g.front && b.team !== g.attack && b.z > b.post.z + 48));
   const pace =
-    b.evade || inTransit || catchUp
+    b.evade ||
+    inTransit ||
+    catchUp ||
+    action === "shelter" ||
+    action === "break" ||
+    (b.panelJob?.role === "operator" && !following(g, b))
       ? 5.9
-      : carries(g, b)
-        ? 4.8
-        : b.target
-          ? 2.95
-          : fast
-            ? 5.85
-            : g.mode === "conquest"
-              ? 3.65
-              : 4.15;
+      : action === "bound"
+        ? 5.25
+        : carries(g, b)
+          ? 4.8
+          : b.target
+            ? 2.95 * (b.gun?.mobility ?? 1)
+            : fast
+              ? 5.85
+              : g.mode === "conquest"
+                ? 3.65
+                : 4.15;
   const speed = pace * (b.column ? 0.956 + 0.034 * b.slot : 1);
   let lateral = 0,
     brake = 0;
@@ -171,28 +240,57 @@ export function walkRoute(g, b, next, walls, dt) {
     0.25,
     1 - Math.min(0.63, brake) - 0.34 * Math.abs(slide),
   );
+  // A change of plan isn't an instant 180-degree change of velocity.
+  // Let the feet plant after a direct hit, but never stack this dip or
+  // prevent a sprint away from a live grenade. Use the actual displacement
+  // below, so leaning on a wall cannot store speed for the next corner.
+  const stepX = b.strideX ?? 0,
+    stepZ = b.strideZ ?? 0;
+  const recovery = clamp((g.time - (b.strideHit ?? -10)) / 0.26, 0, 1);
+  const acceleration = b.evade
+    ? 48
+    : (action === "shelter" || action === "break" ? 29 : 23) *
+      (0.48 + 0.52 * recovery);
+  const wantedX = (ux * forward - uz * slide) * speed;
+  const wantedZ = (uz * forward + ux * slide) * speed;
+  const dvX = wantedX - stepX,
+    dvZ = wantedZ - stepZ;
+  const delta2 = dvX * dvX + dvZ * dvZ;
+  const amount = acceleration * dt;
+  const blend = delta2 > amount * amount ? amount / Math.sqrt(delta2) : 1;
+  const vx = stepX + dvX * blend,
+    vz = stepZ + dvZ * blend;
+  const limit = Math.min(d / dt, speed);
+  const v2 = vx * vx + vz * vz;
+  const slice = v2 > limit * limit ? (dt * limit) / Math.sqrt(v2) : dt;
   const travel = Math.min(d, speed * dt);
   const x = b.x,
     z = b.z;
   moveCircle(
     b,
-    (ux * forward - uz * slide) * travel,
-    (uz * forward + ux * slide) * travel,
+    vx * slice,
+    vz * slice,
     0.43,
     walls,
     b.y,
     1.8,
     g.world.limit - 3,
   );
-  if ((b.x - x) * ux + (b.z - z) * uz < travel * 0.08) {
+  // Compare with this tick's intent, not top speed: on a blocked step
+  // actual speed is zero, so every subsequent tick starts from rest.
+  const forwardStep = (vx * ux + vz * uz) * slice;
+  if (
+    forwardStep > 1e-6 &&
+    (b.x - x) * ux + (b.z - z) * uz < forwardStep * 0.08
+  ) {
     b.stalled += dt;
     b.navTime = Math.min(b.navTime, 0.24);
     // A neighbour's steering suggestion may be blocked by a wall.
     if (b.stalled > 0.12 && Math.abs(slide) > 0.04)
       moveCircle(
         b,
-        ux * travel * 0.75,
-        uz * travel * 0.75,
+        ux * Math.min(forwardStep, travel * 0.75),
+        uz * Math.min(forwardStep, travel * 0.75),
         0.43,
         walls,
         b.y,
@@ -200,4 +298,6 @@ export function walkRoute(g, b, next, walls, dt) {
         g.world.limit - 3,
       );
   } else b.stalled = 0;
+  b.strideX = (b.x - x) / dt;
+  b.strideZ = (b.z - z) / dt;
 }

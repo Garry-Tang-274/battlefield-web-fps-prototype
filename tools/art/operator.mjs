@@ -79,36 +79,227 @@ function zipper(p, x, y, z, w, dy = 0) {
     0.0024,
   );
 }
-function packet(p, x, y, z, w, h, d, c = web, side = 1) {
-  if (!hero) {
-    block(p, x, y, z, w, h, d, c, detail ? 0.012 : 0, [], nylon);
-    if (detail)
-      block(
-        p,
-        x,
-        y + h * 0.28,
-        z + side * d * 0.46,
-        w * 0.94,
-        h * 0.39,
-        d * 0.38,
-        c,
-        0.006,
-        [],
-        nylon,
-      );
-    return;
+// A quilted field pouch needs its rounded silhouette and compressed seams,
+// but not the portrait model's subdivided faces. The cloth flares below
+// the flap and pulls tight under the strap down its centre.
+function fieldPad(p, x, y, z, w, h, d, color, edge, rot = []) {
+  const q = stage("", p, x, y, z, rot);
+  const r = Math.min(edge, w * 0.29, h * 0.28, d * 0.35);
+  const a = w / 2,
+    b = h / 2,
+    c = d / 2;
+  const rows = [
+    [-b, 0.001, 0.001],
+    [-b, a - r, c - r],
+    [-b + r, a, c],
+    [-b * 0.29, a + r * 0.17, c + r * 0.19],
+    [b * 0.16, a - r * 0.09, c - r * 0.24],
+    [b - r, a, c],
+    [b, a - r, c - r],
+    [b, 0.001, 0.001],
+  ];
+  loft(
+    q,
+    rows.map(([v, s, t]) => [v, s, t, 0, 0, 0.42]),
+    color,
+    nylon,
+    w > 0.2 ? 20 : 12,
+    (pt, t, j) => {
+      if (!j || j === rows.length - 1) return;
+      const phase = j * 2.72 + x * 51 + z * 19;
+      const outer = Math.cos(t);
+      pt.x += r * 0.163 * sin(t * 3 + phase);
+      pt.y += r * (0.13 * sin(t * 4 + phase + 0.9) - 0.19 * outer);
+      pt.z +=
+        r * (0.121 * sin(t * 5 + phase) - 0.46 * Math.max(0, outer) ** 12);
+    },
+  );
+}
+
+function fieldPacket(a, w, h, d, color) {
+  fieldPad(a, 0, 0, 0, w, h, d, color, 0.013);
+  fieldPad(
+    a,
+    0,
+    0.275 * h,
+    0.448 * d,
+    w * 0.988,
+    h * 0.407,
+    0.355 * d,
+    0x8a7d60,
+    0.008,
+  );
+  // The stitched lip, anchor tape and buckle cast their own short shadows.
+  block(
+    a,
+    0,
+    0.074 * h,
+    0.57 * d,
+    0.83 * w,
+    0.005,
+    0.011,
+    backing,
+    0,
+    [],
+    nylon,
+  );
+  block(
+    a,
+    0,
+    -0.05 * h,
+    0.532 * d,
+    0.235 * w,
+    0.68 * h,
+    0.011,
+    0x484737,
+    0,
+    [0.109],
+    nylon,
+  );
+  block(
+    a,
+    0,
+    0.178 * h,
+    0.658 * d,
+    0.235 * w,
+    0.25 * h,
+    0.006,
+    0x5a523e,
+    0,
+    [],
+    nylon,
+  );
+  block(
+    a,
+    0,
+    -0.077 * h,
+    0.604 * d,
+    0.36 * w,
+    0.032,
+    0.012,
+    black,
+    0,
+    [],
+    shell,
+  );
+  block(
+    a,
+    0,
+    -0.077 * h,
+    0.697 * d,
+    0.174 * w,
+    0.017,
+    0.008,
+    0xb49c71,
+    0,
+    [],
+    nylon,
+  );
+  for (const dir of both) {
+    block(
+      a,
+      dir * 0.265 * w,
+      0.126 * h,
+      0.64 * d,
+      w * 0.238,
+      0.002,
+      0.004,
+      0xbbab85,
+      0,
+      [0, 0, 0.11 * dir],
+      nylon,
+    );
+    block(
+      a,
+      dir * 0.158 * w,
+      -0.077 * h,
+      0.676 * d,
+      0.003,
+      0.018,
+      0.004,
+      0x87856a,
+      0,
+      [],
+      shell,
+    );
   }
+  drum(a, 0, 0.279 * h, 0.69 * d, 0.006, 0.006, metal, "z", 7);
+}
+
+function packet(p, x, y, z, w, h, d, c = web, side = 1) {
+  if (!detail) return block(p, x, y, z, w, h, d, c, 0, [], nylon);
   const a = stage("", p, x, y, z, [
     0.028 * sin(x * 81),
     side === 1 ? 0 : pi,
     0.021 * cos(y * 33 + x * 147),
   ]);
+  if (!hero) return fieldPacket(a, w, h, d, c);
   padded(a, 0, 0, 0, w, h, d, c, 0.016, [], nylon);
-  padded(a, 0, h * 0.252, d * 0.21, w * 1.012, h * 0.43, d * 0.75, backing, 0.01, [], nylon);
-  padded(a, 0, h * 0.28, d * 0.46, w * 0.94, h * 0.39, d * 0.38, c, 0.009, [], nylon);
-  block(a, 0, -0.008, d * 0.62, w * 0.245, h * 0.61, 0.011, backing, 0.003, [], nylon);
-  block(a, 0, -0.021, d * 0.712, w * 0.312, 0.031, 0.012, black, 0.003, [], shell);
-  block(a, 0, -0.021, d * 0.788, w * 0.14, 0.018, 0.004, 0x8b896d, 0.0007, [], nylon);
+  padded(
+    a,
+    0,
+    h * 0.252,
+    d * 0.21,
+    w * 1.012,
+    h * 0.43,
+    d * 0.75,
+    backing,
+    0.01,
+    [],
+    nylon,
+  );
+  padded(
+    a,
+    0,
+    h * 0.28,
+    d * 0.46,
+    w * 0.94,
+    h * 0.39,
+    d * 0.38,
+    c,
+    0.009,
+    [],
+    nylon,
+  );
+  block(
+    a,
+    0,
+    -0.008,
+    d * 0.62,
+    w * 0.245,
+    h * 0.61,
+    0.011,
+    backing,
+    0.003,
+    [],
+    nylon,
+  );
+  block(
+    a,
+    0,
+    -0.021,
+    d * 0.712,
+    w * 0.312,
+    0.031,
+    0.012,
+    black,
+    0.003,
+    [],
+    shell,
+  );
+  block(
+    a,
+    0,
+    -0.021,
+    d * 0.788,
+    w * 0.14,
+    0.018,
+    0.004,
+    0x8b896d,
+    0.0007,
+    [],
+    nylon,
+  );
   for (const dir of both) {
     hem(
       a,
@@ -133,7 +324,16 @@ function packet(p, x, y, z, w, h, d, c = web, side = 1) {
       0.0023,
     );
     for (let k = 0; k < 5; k++)
-      block(a, dir * w * 0.086, 0.006 + 0.006 * k, d * 0.694, 0.00144, 0.0036, 0.0014, stitch);
+      block(
+        a,
+        dir * w * 0.086,
+        0.006 + 0.006 * k,
+        d * 0.694,
+        0.00144,
+        0.0036,
+        0.0014,
+        stitch,
+      );
   }
   drum(a, 0, h * 0.29, d * 0.72, 0.006, 0.004, 0x514b39, "z", 10);
 }
@@ -197,10 +397,17 @@ function helmet(p) {
           round = 0.013 * a ** 7;
         const x = radius * u * (1 - 0.085 * (v - 0.5) ** 2 * 4);
         const top = 0.248 - round + (shellLayer ? 0.006 : 0);
-        const bottom = 0.177 + 0.021 * Math.exp(-u * u * 45) + round + (shellLayer ? -0.006 : 0);
+        const bottom =
+          0.177 +
+          0.021 * Math.exp(-u * u * 45) +
+          round +
+          (shellLayer ? -0.006 : 0);
         const y = bottom + (top - bottom) * v;
         const z =
-          (shellLayer ? -0.176 : -0.181) + 4.86 * x * x + 0.01 * (v - 0.5) ** 2 + 0.006 * a ** 5;
+          (shellLayer ? -0.176 : -0.181) +
+          4.86 * x * x +
+          0.01 * (v - 0.5) ** 2 +
+          0.006 * a ** 5;
         p.push(x, y, z);
         uv.push(i / n, v);
         if (!j || j === m) edges[j ? 1 : 0].push([x, y, z - 0.002]);
@@ -213,7 +420,16 @@ function helmet(p) {
     glass.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
     glass.setIndex(idx);
     glass.computeVertexNormals();
-    add(a, glass, 0, 0, 0, shellLayer ? black : 0x8c4b20, [], shellLayer ? leather : "visor");
+    add(
+      a,
+      glass,
+      0,
+      0,
+      0,
+      shellLayer ? black : 0x8c4b20,
+      [],
+      shellLayer ? leather : "visor",
+    );
     if (shellLayer || detail) {
       const points = edges[0].concat(edges[1].reverse());
       cord(
@@ -250,25 +466,78 @@ function helmet(p) {
   const rim = [];
   for (let j = 0; j < 40; j++) {
     const t = (j * tau) / 40;
-    rim.push([sin(t) * 0.159, 0.237 - Math.max(0, cos(t) * 0.088 + 0.027), cos(t) * 0.175 - 0.012]);
+    rim.push([
+      sin(t) * 0.159,
+      0.237 - Math.max(0, cos(t) * 0.088 + 0.027),
+      cos(t) * 0.175 - 0.012,
+    ]);
   }
   cord(a, rim, 0.009, black, leather, detail ? 8 : 5, detail ? 48 : 21, true);
   if (!detail) return;
   for (const s of both) {
     const ear = stage("", a, s * 0.127, 0.168, 0.008);
     block(ear, 0, -0.01, 0, 0.047, 0.145, 0.093, black, 0.017, [], leather);
-    block(ear, s * 0.02, 0.008, 0, 0.046, 0.108, 0.078, backing, 0.018, [], shell);
+    block(
+      ear,
+      s * 0.02,
+      0.008,
+      0,
+      0.046,
+      0.108,
+      0.078,
+      backing,
+      0.018,
+      [],
+      shell,
+    );
     drum(ear, s * 0.046, 0.005, 0, 0.033, 0.011, metal, "x", 22);
     drum(ear, s * 0.053, 0.005, 0, 0.027, 0.009, black, "x", 22);
     for (let k = 0; k < 4; k++)
-      block(ear, s * 0.059, 0.016 - k * 0.008, 0, 0.002, 0.003, 0.033, 0x656858);
+      block(
+        ear,
+        s * 0.059,
+        0.016 - k * 0.008,
+        0,
+        0.002,
+        0.003,
+        0.033,
+        0x656858,
+      );
     for (const z of [-0.033, 0.033])
-      link(ear, [s * 0.026, 0.102, z], [s * 0.04, -0.015, z * 0.67], 0.004, 0xaaa797, "alloy");
-    block(a, s * 0.158, 0.252, -0.01, 0.019, 0.035, 0.15, black, 0.004, [0.14], shell);
+      link(
+        ear,
+        [s * 0.026, 0.102, z],
+        [s * 0.04, -0.015, z * 0.67],
+        0.004,
+        0xaaa797,
+        "alloy",
+      );
+    block(
+      a,
+      s * 0.158,
+      0.252,
+      -0.01,
+      0.019,
+      0.035,
+      0.15,
+      black,
+      0.004,
+      [0.14],
+      shell,
+    );
     for (let j = 0; j < 6; j++)
-      block(a, s * 0.169, 0.251 - j * 0.003, 0.04 - j * 0.018, 0.007, 0.026, 0.009, metal, 0, [
-        0.14,
-      ]);
+      block(
+        a,
+        s * 0.169,
+        0.251 - j * 0.003,
+        0.04 - j * 0.018,
+        0.007,
+        0.026,
+        0.009,
+        metal,
+        0,
+        [0.14],
+      );
     block(
       a,
       s * 0.128,
@@ -346,7 +615,10 @@ function helmet(p) {
         nylon,
         40,
         (v, t) => {
-          v.y += 0.028 * cos(t + 0.26 * i) + 0.012 * sin(t * 3 + i * 0.47) + 0.006 * cos(t * 8);
+          v.y +=
+            0.028 * cos(t + 0.26 * i) +
+            0.012 * sin(t * 3 + i * 0.47) +
+            0.006 * cos(t * 8);
           v.z += sin(t * 6 + 0.6 * i) * 0.009 - 0.027;
         },
       );
@@ -431,19 +703,41 @@ function helmet(p) {
       }
       block(a, s * 0.142, 0.164, 0.035, 0.021, 0.044, 0.037, black, 0.003);
       for (let j = 0; j < 4; j++)
-        drum(a, s * 0.145, 0.137 + j * 0.009, 0.029, 0.013, 0.006, black, "y", 10, leather);
+        drum(
+          a,
+          s * 0.145,
+          0.137 + j * 0.009,
+          0.029,
+          0.013,
+          0.006,
+          black,
+          "y",
+          10,
+          leather,
+        );
     }
     block(a, 0, 0.318, -0.182, 0.083, 0.008, 0.016, black, 0.001);
     block(a, 0, 0.256, -0.196, 0.078, 0.015, 0.014, black, 0.001);
     for (const s of both)
       for (const v of both) {
-        drum(a, s * 0.029, 0.287 + 0.024 * v, -0.193 + 0.0045 * v, 0.0045, 0.013, 0xa8a38d, "z", 9);
+        drum(
+          a,
+          s * 0.029,
+          0.287 + 0.024 * v,
+          -0.193 + 0.0045 * v,
+          0.0045,
+          0.013,
+          0xa8a38d,
+          "z",
+          9,
+        );
       }
   }
   // Navigation plate and comms bridge.
   block(a, 0, 0.288, -0.176, 0.076, 0.076, 0.026, metal, 0.01, [-0.21]);
   block(a, 0, 0.288, -0.191, 0.043, 0.042, 0.022, black, 0.004, [-0.21]);
-  for (const s of both) block(a, s * 0.017, 0.289, -0.205, 0.009, 0.041, 0.009, metal, 0.002);
+  for (const s of both)
+    block(a, s * 0.017, 0.289, -0.205, 0.009, 0.041, 0.009, metal, 0.002);
   block(a, 0, 0.194, 0.161, 0.154, 0.106, 0.044, web, 0.009, [0.29], nylon);
   block(a, 0, 0.196, 0.185, 0.116, 0.047, 0.018, black, 0.005, [0.29], leather);
   block(a, 0, 0.194, 0.193, 0.067, 0.017, 0.008, stripe, 0, [0.29], "patch");
@@ -459,26 +753,69 @@ function helmet(p) {
     black,
     leather,
   );
-  orb(a, -0.031, 0.117, -0.189, 0.029, 0.015, 0.014, black, leather, 16, [0, 0.32, -0.06]);
+  orb(
+    a,
+    -0.031,
+    0.117,
+    -0.189,
+    0.029,
+    0.015,
+    0.014,
+    black,
+    leather,
+    16,
+    [0, 0.32, -0.06],
+  );
 }
 function pack(p) {
   const q = stage("", p, 0, 1.263, 0.175, [-0.136]);
-  const cushion = hero ? padded : block;
+  const cushion = hero ? padded : detail ? fieldPad : block;
   cushion(q, 0, 0, 0, 0.351, 0.494, 0.172, backing, 0.038, [], nylon);
   cushion(q, 0, 0.02, 0.07, 0.329, 0.434, 0.145, web, 0.034, [], nylon);
   if (!detail) return;
   cushion(q, 0, -0.065, 0.143, 0.305, 0.22, 0.091, pouch, 0.019, [], nylon);
   for (let j = 0; j < 4; j++) {
-    block(q, 0, -0.142 + j * 0.044, 0.192, 0.291, 0.029, 0.013, backing, 0.002, [], nylon);
+    block(
+      q,
+      0,
+      -0.142 + j * 0.044,
+      0.192,
+      0.291,
+      0.029,
+      0.013,
+      backing,
+      0.002,
+      [],
+      nylon,
+    );
     for (let i = -3; i <= 3; i++)
       block(q, i * 0.038, -0.142 + j * 0.044, 0.199, 0.004, 0.027, 0.003, web);
   }
   for (const s of both) {
-    block(q, s * 0.098, 0.013, 0.193, 0.031, 0.38, 0.019, backing, 0.004, [], nylon);
-    block(q, s * 0.098, 0.053, 0.203, 0.044, 0.063, 0.019, black, 0.006, [], shell);
-    block(q, s * 0.098, 0.051, 0.215, 0.027, 0.032, 0.009, web, 0.002, [], nylon);
-    for (const y of [-0.197, 0.131])
-      block(q, s * 0.159, y, 0.066, 0.034, 0.053, 0.195, 0x60573d, 0.004, [], nylon);
+    // Cinch over the thick lower pocket and back into the upper one.
+    const x = s * 0.098;
+    block(q, x, -0.069, 0.195, 0.033, 0.208, 0.023, backing, 0.003, [], nylon);
+    block(q, x, 0.131, 0.143, 0.031, 0.153, 0.029, backing, 0.003, [], nylon);
+    const clasp = stage("", q, x, 0.048, 0.18, [-0.81]);
+    block(clasp, 0, 0, 0, 0.044, 0.08, 0.022, black, 0.005, [], shell);
+    block(clasp, 0, 0, 0.012, 0.027, 0.052, 0.009, web, 0.002, [], nylon);
+    for (const y of [-0.018, 0.018])
+      block(clasp, 0, y, 0.016, 0.039, 0.007, 0.005, metal);
+    block(q, x, 0.119, 0.158, 0.035, 0.014, 0.009, 0x8a805f, 0, [], nylon);
+    for (const y of [-0.128, 0.131])
+      block(
+        q,
+        s * 0.159,
+        y,
+        0.049,
+        0.034,
+        0.043,
+        0.167,
+        0x60573d,
+        0.004,
+        [],
+        nylon,
+      );
     cord(
       q,
       [
@@ -492,12 +829,13 @@ function pack(p) {
       nylon,
     );
   }
-  block(q, 0, 0.124, 0.14, 0.151, 0.074, 0.022, black, 0.003, [], leather);
+  // Keep both team strips proud of the padded centre, even under compression.
+  block(q, 0, 0.124, 0.153, 0.151, 0.074, 0.028, black, 0.003, [], leather);
   for (const y of [0.105, 0.136])
-    block(q, 0, y, 0.153, 0.131, 0.018, 0.003, stripe, 0, [], "patch");
+    block(q, 0, y, 0.168, 0.131, 0.018, 0.003, stripe, 0, [], "patch");
   if (hero) {
     zipper(q, 0, 0.045, 0.191, 0.263, 0.009);
-    zipper(q, 0, 0.189, 0.143, 0.23, 0.016);
+    zipper(q, 0, 0.189, 0.149, 0.23, 0.016);
     for (const side of both) {
       hem(
         q,
@@ -514,12 +852,46 @@ function pack(p) {
       );
       for (let j = 0; j < 3; j++) {
         const y = -0.153 + j * 0.135;
-        block(q, side * 0.164, y, 0.051, 0.023, 0.033, 0.193, 0x414232, 0.003, [], nylon);
-        block(q, side * 0.179, y, 0.072, 0.023, 0.048, 0.048, black, 0.004, [], leather);
+        block(
+          q,
+          side * 0.164,
+          y,
+          0.051,
+          0.023,
+          0.033,
+          0.193,
+          0x414232,
+          0.003,
+          [],
+          nylon,
+        );
+        block(
+          q,
+          side * 0.179,
+          y,
+          0.072,
+          0.023,
+          0.048,
+          0.048,
+          black,
+          0.004,
+          [],
+          leather,
+        );
         block(q, side * 0.19, y, 0.072, 0.01, 0.026, 0.019, 0x928267, 0.001);
       }
       for (let j = 0; j < 12; j++) {
-        block(q, side * 0.098, -0.164 + j * 0.029, 0.21, 0.015, 0.0015, 0.002, stitch);
+        if (j === 7 || j === 8) continue;
+        block(
+          q,
+          side * 0.098,
+          -0.164 + j * 0.029,
+          j < 7 ? 0.207 : 0.158,
+          0.015,
+          0.0015,
+          0.002,
+          stitch,
+        );
       }
     }
     const roll = stage("", q, 0, -0.207, 0.086, [0, 0.05, -0.023]);
@@ -527,14 +899,93 @@ function pack(p) {
     for (const side of both) {
       drum(roll, side * 0.117, 0, 0, 0.072, 0.034, black, "x", 24, leather);
       for (let i = 0; i < 3; i++)
-        ring(roll, side * 0.175, 0, 0, 0.016 + i * 0.018, 0.005, web, "x", 19, nylon);
+        ring(
+          roll,
+          side * 0.175,
+          0,
+          0,
+          0.016 + i * 0.018,
+          0.005,
+          web,
+          "x",
+          19,
+          nylon,
+        );
     }
+  } else {
+    // One rolled groundsheet and two straps read even without the zipper teeth.
+    drum(q, 0, -0.209, 0.103, 0.061, 0.33, 0x756949, "x", 12, nylon);
+    for (const dir of both) {
+      drum(
+        q,
+        dir * 0.103,
+        -0.209,
+        0.103,
+        0.066,
+        0.031,
+        black,
+        "x",
+        12,
+        leather,
+      );
+      drum(
+        q,
+        dir * 0.166,
+        -0.209,
+        0.103,
+        0.042,
+        0.006,
+        backing,
+        "x",
+        10,
+        nylon,
+      );
+      block(
+        q,
+        dir * 0.101,
+        0.192,
+        0.151,
+        0.029,
+        0.008,
+        0.009,
+        stitch,
+        0,
+        [],
+        nylon,
+      );
+    }
+    block(q, 0, 0.187, 0.143, 0.233, 0.009, 0.015, black, 0, [], nylon);
+    block(
+      q,
+      0.053,
+      0.167,
+      0.155,
+      0.012,
+      0.048,
+      0.006,
+      stitch,
+      0,
+      [0, 0, -0.17],
+      nylon,
+    );
   }
-  packet(q, -0.199, -0.059, 0.024, 0.088, 0.229, 0.131);
+  const sidePocket = stage("", q, -0.199, -0.059, 0.024, [0, -pi / 2]);
+  packet(sidePocket, 0, 0, 0, 0.131, 0.229, 0.088);
   block(q, 0.19, 0.012, 0.033, 0.087, 0.214, 0.132, black, 0.01, [], shell);
+  const radio = stage("", q, 0.233, 0.012, 0.033, [0, pi / 2]);
+  block(radio, 0, 0.067, 0.001, 0.101, 0.031, 0.007, 0x333932, 0, [], shell);
+  block(radio, 0.016, 0.067, 0.005, 0.046, 0.017, 0.002, 0xa3925a);
+  block(radio, -0.024, 0.067, 0.005, 0.016, 0.017, 0.003, 0x966033);
+  for (let k = 0; k < 5; k++)
+    block(radio, 0, 0.032 - k * 0.011, 0.002, 0.084, 0.005, 0.006, metal);
+  for (const y of [-0.071, 0.093])
+    block(radio, 0, y, -0.028, 0.139, 0.023, 0.074, 0x676047, 0, [], nylon);
+  block(radio, 0, -0.071, 0.01, 0.048, 0.034, 0.009, black);
+  block(radio, 0, -0.071, 0.015, 0.022, 0.022, 0.005, web, 0, [], nylon);
   drum(q, 0.192, 0.154, 0.076, 0.011, 0.096, black);
   link(q, [0.192, 0.16, 0.076], [0.234, 0.545, 0.093], 0.003, black, leather);
-  for (let k = 0; k < 3; k++) drum(q, 0.19, 0.106, 0.04 - 0.026 * k, 0.011, 0.053, metal);
+  for (let k = 0; k < 3; k++)
+    drum(q, 0.19, 0.106, 0.04 - 0.026 * k, 0.011, 0.053, metal);
 }
 // Embroidered tape and the archipelago crest live in the mesh, not in
 // a camera-facing overlay. Both are legible from oblique angles.
@@ -668,7 +1119,10 @@ function nameTape(root) {
     ],
   };
   for (const [i, glyph] of shapes.entries()) {
-    const scale = ([x, y]) => [(x + offsets[i] - 18.36) * 0.00331, (y - 3.5) * 0.0041];
+    const scale = ([x, y]) => [
+      (x + offsets[i] - 18.36) * 0.00331,
+      (y - 3.5) * 0.0041,
+    ];
     profile(
       tag,
       glyph.map(scale),
@@ -768,7 +1222,7 @@ function torso(root) {
     20,
   );
   block(root, 0, 0.966, -0.171, 0.107, 0.068, 0.027, black, 0.008, [], shell);
-  (hero ? padded : block)(
+  (hero ? padded : detail ? fieldPad : block)(
     root,
     0,
     1.302,
@@ -785,18 +1239,191 @@ function torso(root) {
     packet(root, j * 0.117, 1.16, -0.217, 0.109, 0.19, 0.101, pouch, -1);
   pack(root);
   if (!detail) return;
+  // The belt follows its ellipse. Leave the hip pockets and their folding
+  // clearance over the thighs free, including when kneeling or seated.
+  for (const sign of both) {
+    for (const phase of [0.39, 0.94, 1.48, 2.13, 2.68]) {
+      if ((sign > 0 && phase === 0.94) || (sign < 0 && phase === 2.13))
+        continue;
+      const t = sign * phase;
+      const band = stage("", root, 0.209 * sin(t), 0.964, -0.161 * cos(t), [
+        0,
+        -t,
+      ]);
+      block(band, 0, 0, 0, 0.027, 0.091, 0.018, 0x786d51, 0, [], nylon);
+      block(band, 0, 0.014, -0.01, 0.033, 0.022, 0.005, backing, 0, [], nylon);
+      block(band, 0, 0.012, -0.014, 0.019, 0.004, 0.003, stitch, 0, [], nylon);
+    }
+    block(root, sign * 0.043, 0.965, -0.186, 0.013, 0.046, 0.007, metal);
+    block(
+      root,
+      sign * 0.027,
+      0.965,
+      -0.186,
+      0.007,
+      0.022,
+      0.006,
+      web,
+      0,
+      [],
+      nylon,
+    );
+    for (const v of both)
+      block(
+        root,
+        sign * 0.017,
+        0.965 + 0.022 * v,
+        -0.188,
+        0.036,
+        0.006,
+        0.006,
+        0x92816a,
+      );
+  }
+  block(root, 0, 0.966, -0.185, 0.034, 0.032, 0.008, 0x534f3f, 0, [], nylon);
+  block(root, 0, 0.966, -0.19, 0.021, 0.008, 0.004, 0xaca08a);
   for (const s of both) {
     const x = s * 0.14;
-    block(root, x, 1.412, -0.162, 0.079, 0.238, 0.069, pouch, 0.014, [-0.227, 0, -0.11 * s], nylon);
-    block(root, x, 1.502, -0.042, 0.087, 0.066, 0.28, web, 0.015, [0.094], nylon);
-    block(root, x, 1.424, -0.22, 0.064, 0.075, 0.038, black, 0.009, [-0.146], shell);
-    block(root, x, 1.424, -0.24, 0.044, 0.044, 0.014, 0x968568, 0.003, [], nylon);
-    packet(root, s * 0.178, 0.954, s < 0 ? 0.137 : -0.112, 0.105, 0.12, 0.077, web, -s);
+    block(
+      root,
+      x,
+      1.412,
+      -0.162,
+      0.079,
+      0.238,
+      0.069,
+      pouch,
+      0.014,
+      [-0.227, 0, -0.11 * s],
+      nylon,
+    );
+    block(
+      root,
+      x,
+      1.502,
+      -0.042,
+      0.087,
+      0.066,
+      0.28,
+      web,
+      0.015,
+      [0.094],
+      nylon,
+    );
+    block(
+      root,
+      x,
+      1.424,
+      -0.22,
+      0.064,
+      0.075,
+      0.038,
+      black,
+      0.009,
+      [-0.146],
+      shell,
+    );
+    block(
+      root,
+      x,
+      1.424,
+      -0.24,
+      0.044,
+      0.044,
+      0.014,
+      0x968568,
+      0.003,
+      [],
+      nylon,
+    );
+    packet(
+      root,
+      s * 0.178,
+      0.954,
+      s < 0 ? 0.137 : -0.112,
+      0.105,
+      0.12,
+      0.077,
+      web,
+      -s,
+    );
     for (const y of [1.104, 1.159, 1.217])
-      block(root, s * 0.231, y, -0.033, 0.011, 0.035, 0.195, web, 0.002, [], nylon);
+      block(
+        root,
+        s * 0.231,
+        y,
+        -0.033,
+        0.011,
+        0.035,
+        0.195,
+        web,
+        0.002,
+        [],
+        nylon,
+      );
   }
   for (let j = 0; j < 3; j++)
-    block(root, 0, 1.281 + j * 0.046, -0.244, 0.294, 0.027, 0.013, backing, 0.002, [], nylon);
+    block(
+      root,
+      0,
+      1.281 + j * 0.046,
+      -0.244,
+      0.294,
+      0.027,
+      0.013,
+      backing,
+      0.002,
+      [],
+      nylon,
+    );
+  if (!hero) {
+    for (let x = -3; x <= 3; x++)
+      for (let k = 0; k < 3; k++)
+        block(
+          root,
+          x * 0.042,
+          1.281 + 0.046 * k,
+          -0.251,
+          0.005,
+          0.032,
+          0.006,
+          web,
+          0,
+          [],
+          nylon,
+        );
+    for (const s of both) {
+      for (const z of [-0.089, -0.023, 0.043]) {
+        block(
+          root,
+          s * 0.235,
+          1.169,
+          z,
+          0.012,
+          0.196,
+          0.022,
+          backing,
+          0,
+          [],
+          nylon,
+        );
+        for (let k = 0; k < 3; k++)
+          block(
+            root,
+            s * 0.243,
+            1.104 + k * 0.056,
+            z,
+            0.006,
+            0.012,
+            0.018,
+            0x928369,
+            0,
+            [],
+            nylon,
+          );
+      }
+    }
+  }
   block(root, 0, 1.413, -0.249, 0.144, 0.06, 0.015, black, 0.002, [], nylon);
   if (hero) nameTape(root);
   else
@@ -837,16 +1464,44 @@ function torso(root) {
       }
       for (let i = 0; i < 3; i++) {
         const z = 0.038 - i * 0.062;
-        const strap = stage("", root, side * 0.225, 1.222, z, [0, side * 1.513, 0]);
+        const strap = stage("", root, side * 0.225, 1.222, z, [
+          0,
+          side * 1.513,
+          0,
+        ]);
         block(strap, 0, 0, 0, 0.047, 0.264, 0.019, web, 0.007, [], nylon);
         for (let j = 0; j < 6; j++) {
-          block(strap, 0, 0.1 - j * 0.04, 0.011, 0.045, 0.027, 0.012, backing, 0.003, [], nylon);
-          block(strap, 0.016, 0.1 - j * 0.04, 0.019, 0.003, 0.013, 0.003, 0x998866);
+          block(
+            strap,
+            0,
+            0.1 - j * 0.04,
+            0.011,
+            0.045,
+            0.027,
+            0.012,
+            backing,
+            0.003,
+            [],
+            nylon,
+          );
+          block(
+            strap,
+            0.016,
+            0.1 - j * 0.04,
+            0.019,
+            0.003,
+            0.013,
+            0.003,
+            0x998866,
+          );
         }
       }
       for (let j = 0; j < 3; j++) {
         const z = -0.04 + j * 0.071;
-        const band = stage("", root, side * (0.213 - j * 0.012), 0.969, z, [0, (side * pi) / 2]);
+        const band = stage("", root, side * (0.213 - j * 0.012), 0.969, z, [
+          0,
+          (side * pi) / 2,
+        ]);
         block(band, 0, 0, 0, 0.036, 0.097, 0.027, backing, 0.005, [], nylon);
         block(band, 0, 0, 0.014, 0.027, 0.084, 0.011, web, 0.003, [], nylon);
         drum(band, 0, 0.018, 0.022, 0.005, 0.004, metal, "z", 10);
@@ -858,7 +1513,19 @@ function torso(root) {
           x = 0.042 * i;
         block(root, x, y, -0.251, 0.004, 0.029, 0.006, web, 0, [], nylon);
         for (const s of both)
-          block(root, x + 0.009 * s, y + 0.01, -0.253, 0.011, 0.001, 0.003, stitch, 0, [], nylon);
+          block(
+            root,
+            x + 0.009 * s,
+            y + 0.01,
+            -0.253,
+            0.011,
+            0.001,
+            0.003,
+            stitch,
+            0,
+            [],
+            nylon,
+          );
       }
     const radio = stage("", root, 0.131, 1.39, -0.245, [-0.223, 0, 0.129]);
     block(radio, 0, 0, 0, 0.081, 0.103, 0.039, 0x262925, 0.009, [], leather);
@@ -906,7 +1573,14 @@ function torso(root) {
       0.006,
     );
     // Soft side pocket that bridges the gap between the pack and the hip belt.
-    const sidePack = stage("", root, -0.206, 1.078, 0.098, [0.06, -1.36, -0.14]);
+    const sidePack = stage(
+      "",
+      root,
+      -0.206,
+      1.078,
+      0.098,
+      [0.06, -1.36, -0.14],
+    );
     packet(sidePack, 0, 0, 0, 0.123, 0.159, 0.107, backing);
   }
   cord(
@@ -948,7 +1622,18 @@ function limb(p, s) {
     detail ? 20 : 9,
     detail ? 20 : 7,
   );
-  orb(calf, 0, -0.017, -0.067, 0.083, 0.118, 0.057, 0x494437, leather, detail ? 20 : 9);
+  orb(
+    calf,
+    0,
+    -0.017,
+    -0.067,
+    0.083,
+    0.118,
+    0.057,
+    0x494437,
+    leather,
+    detail ? 20 : 9,
+  );
   block(calf, 0, -0.014, -0.111, 0.117, 0.117, 0.041, web, 0.018, [], shell);
   for (const h of [-0.093, 0.036]) {
     const x = h < 0 ? calf : thigh;
@@ -980,10 +1665,34 @@ function limb(p, s) {
     leather,
     detail ? 20 : 10,
   );
-  block(shoe, 0, 0.024, -0.065, 0.157, 0.048, 0.319, 0x201f19, detail ? 0.017 : 0, [], leather);
+  block(
+    shoe,
+    0,
+    0.024,
+    -0.065,
+    0.157,
+    0.048,
+    0.319,
+    0x201f19,
+    detail ? 0.017 : 0,
+    [],
+    leather,
+  );
   if (!detail) return;
   for (let i = 0; i < 8; i++)
-    block(shoe, 0, 0.012, -0.198 + i * 0.038, 0.164, 0.024, 0.022, black, 0.004, [], leather);
+    block(
+      shoe,
+      0,
+      0.012,
+      -0.198 + i * 0.038,
+      0.164,
+      0.024,
+      0.022,
+      black,
+      0.004,
+      [],
+      leather,
+    );
   for (let i = 0; i < 5; i++)
     for (const u of both)
       link(
@@ -995,20 +1704,60 @@ function limb(p, s) {
         nylon,
       );
   for (let i = 0; i < 3; i++)
-    block(calf, 0, 0.009 - 0.029 * i, -0.131, 0.087, 0.01, 0.008, backing, 0.002);
+    block(
+      calf,
+      0,
+      0.009 - 0.029 * i,
+      -0.131,
+      0.087,
+      0.01,
+      0.008,
+      backing,
+      0.002,
+    );
   const side = stage("", thigh, s * 0.132, -0.19, 0, [0, (s * pi) / 2]);
   packet(side, 0, 0, 0, 0.143, 0.173, 0.071);
 }
 function arms(root, short = false) {
   for (const s of short ? [-1] : both) {
-    const p = detail ? stage(short ? "sleeveShort" : s > 0 ? "sleeveR" : "sleeveL", root) : root;
+    const p = detail
+      ? stage(short ? "sleeveShort" : s > 0 ? "sleeveR" : "sleeveL", root)
+      : root;
     const a = [s * 0.218, 1.442, -0.078],
       e =
-        s > 0 ? [0.328, 1.183, -0.178] : short ? [-0.301, 1.178, -0.274] : [-0.242, 1.192, -0.301];
+        s > 0
+          ? [0.328, 1.183, -0.178]
+          : short
+            ? [-0.301, 1.178, -0.274]
+            : [-0.242, 1.192, -0.301];
     const b =
-      s > 0 ? [0.132, 1.342, -0.368] : short ? [0.026, 1.351, -0.443] : [0.012, 1.388, -0.661];
-    fold(p, a, e, 0.119, 0.083, uniform, cloth, detail ? 20 : 10, detail ? 17 : 8);
-    fold(p, e, b, 0.091, 0.068, uniform, cloth, detail ? 20 : 10, detail ? 17 : 8);
+      s > 0
+        ? [0.132, 1.342, -0.368]
+        : short
+          ? [0.026, 1.351, -0.443]
+          : [0.012, 1.388, -0.661];
+    fold(
+      p,
+      a,
+      e,
+      0.119,
+      0.083,
+      uniform,
+      cloth,
+      detail ? 20 : 10,
+      detail ? 17 : 8,
+    );
+    fold(
+      p,
+      e,
+      b,
+      0.091,
+      0.068,
+      uniform,
+      cloth,
+      detail ? 20 : 10,
+      detail ? 17 : 8,
+    );
     orb(p, ...e, 0.085, 0.084, 0.092, web, nylon, detail ? 18 : 8);
     const delta = vec(...e).sub(vec(...a)),
       band = stage("", p, ...a);
@@ -1026,15 +1775,40 @@ function arms(root, short = false) {
       "patch",
       detail ? 28 : 10,
       (v, t, k) => {
-        const m = 1 + 0.032 * sin(7 * t) + 0.015 * sin(13 * t + k);
+        const m =
+          (detail ? 1.027 : 1) + 0.032 * sin(7 * t) + 0.015 * sin(13 * t + k);
         v.x *= m;
         v.z *= m;
         v.y += 0.004 * cos(t * 4);
       },
     );
     if (detail) {
-      block(band, s * 0.106, -0.053, 0, 0.041, 0.118, 0.145, web, 0.02, [], nylon);
-      block(band, s * 0.129, -0.049, 0, 0.011, 0.081, 0.111, black, 0.004, [], nylon);
+      block(
+        band,
+        s * 0.106,
+        -0.053,
+        0,
+        0.041,
+        0.118,
+        0.145,
+        web,
+        0.02,
+        [],
+        nylon,
+      );
+      block(
+        band,
+        s * 0.129,
+        -0.049,
+        0,
+        0.011,
+        0.081,
+        0.111,
+        black,
+        0.004,
+        [],
+        nylon,
+      );
       if (hero) crest(band, s);
       else
         for (let i = -1; i <= 1; i++)
@@ -1072,6 +1846,35 @@ function arms(root, short = false) {
       leather,
       20,
     );
+    if (detail) {
+      const cap = stage("", p, ...e, [0.31, (s * pi) / 2]);
+      (hero ? padded : fieldPad)(
+        cap,
+        0,
+        0,
+        0.057,
+        0.153,
+        0.148,
+        0.061,
+        0x545038,
+        0.024,
+        [],
+        nylon,
+      );
+      block(cap, 0, 0, 0.09, 0.079, 0.084, 0.015, 0x373930, 0.007, [], shell);
+      for (let j = -1; j <= 1; j++)
+        block(
+          cap,
+          0,
+          j * 0.018,
+          0.098,
+          0.063,
+          0.007,
+          0.005,
+          0x5d5c4c,
+          hero ? 0.002 : 0,
+        );
+    }
     if (hero) {
       // Hand seams and watch are attached to the forearm, not the torso.
       for (const dir of both) {
@@ -1082,17 +1885,13 @@ function arms(root, short = false) {
           const t = i / 13,
             point = start.clone().lerp(finish, t);
           const offset = 0.079 + 0.006 * sin(i * 2.7) - 0.012 * t;
-          const lateral = s < 0 ? [-0.76, dir * 0.33, -0.523] : [0.74, dir * 0.33, -0.65];
+          const lateral =
+            s < 0 ? [-0.76, dir * 0.33, -0.523] : [0.74, dir * 0.33, -0.65];
           point.addScaledVector(vec(...lateral), offset);
           path.push(point.toArray());
         }
         hem(p, path, 0x4c523e, 0.0024);
       }
-      const cap = stage("", p, ...e, [0.31, (s * pi) / 2]);
-      padded(cap, 0, 0, 0.057, 0.153, 0.148, 0.061, 0x545038, 0.024, [], nylon);
-      block(cap, 0, 0, 0.09, 0.079, 0.084, 0.015, 0x373930, 0.007, [], shell);
-      for (let j = -1; j <= 1; j++)
-        block(cap, 0, j * 0.018, 0.098, 0.063, 0.007, 0.005, 0x5d5c4c, 0.002);
       const strap = stage("", p, ...b);
       strap.quaternion.setFromUnitVectors(
         vec(0, 1, 0),
@@ -1137,7 +1936,18 @@ function arms(root, short = false) {
         detail ? 22 : 10,
         [0.34, 0, 0.09],
       );
-      orb(hand, 0.026, -0.007, -0.015, 0.052, 0.039, 0.069, 0x3e3d2e, leather, detail ? 20 : 8);
+      orb(
+        hand,
+        0.026,
+        -0.007,
+        -0.015,
+        0.052,
+        0.039,
+        0.069,
+        0x3e3d2e,
+        leather,
+        detail ? 20 : 8,
+      );
       if (detail) {
         for (let j = 0; j < 4; j++) {
           const z = -0.064 + 0.029 * j;
@@ -1165,10 +1975,41 @@ function arms(root, short = false) {
           nylon,
           12,
         );
-        link(hand, [-0.014, 0.034, 0.001], [0.024, 0.065, -0.005], 0.023, backing, leather);
-        block(hand, -0.041, 0.016, 0.017, 0.014, 0.052, 0.075, black, 0.006, [0.35, -0.1], leather);
+        link(
+          hand,
+          [-0.014, 0.034, 0.001],
+          [0.024, 0.065, -0.005],
+          0.023,
+          backing,
+          leather,
+        );
+        block(
+          hand,
+          -0.041,
+          0.016,
+          0.017,
+          0.014,
+          0.052,
+          0.075,
+          black,
+          0.006,
+          [0.35, -0.1],
+          leather,
+        );
         for (let i = 0; i < 3; i++)
-          block(hand, -0.051, 0.016, 0.005 + i * 0.011, 0.004, 0.029, 0.005, web, 0, [0.16], nylon);
+          block(
+            hand,
+            -0.051,
+            0.016,
+            0.005 + i * 0.011,
+            0.004,
+            0.029,
+            0.005,
+            web,
+            0,
+            [0.16],
+            nylon,
+          );
         const watch = stage(
           "",
           p,
@@ -1181,8 +2022,24 @@ function arms(root, short = false) {
         drum(watch, 0, 0, 0, 0.046, 0.031, black, "x", 28, leather);
         drum(watch, -0.017, 0, 0, 0.038, 0.008, metal, "x", 28);
         drum(watch, -0.022, 0, 0, 0.031, 0.006, 0x182523, "x", 28, "visor");
-        link(watch, [-0.029, 0, 0], [-0.029, 0.012, 0.017], 0.0015, 0xefebbf, nylon, 7);
-        link(watch, [-0.029, 0, 0], [-0.029, 0.013, -0.009], 0.002, 0xf5c964, nylon, 7);
+        link(
+          watch,
+          [-0.029, 0, 0],
+          [-0.029, 0.012, 0.017],
+          0.0015,
+          0xefebbf,
+          nylon,
+          7,
+        );
+        link(
+          watch,
+          [-0.029, 0, 0],
+          [-0.029, 0.013, -0.009],
+          0.002,
+          0xf5c964,
+          nylon,
+          7,
+        );
         drum(watch, -0.031, 0, 0, 0.003, 0.002, metal, "x", 9);
         for (let i = 0; i < 12; i++)
           block(
@@ -1199,7 +2056,18 @@ function arms(root, short = false) {
           );
       }
     } else {
-      orb(hand, 0.011, 0.002, 0.009, 0.048, 0.064, 0.062, backing, leather, detail ? 18 : 8);
+      orb(
+        hand,
+        0.011,
+        0.002,
+        0.009,
+        0.048,
+        0.064,
+        0.062,
+        backing,
+        leather,
+        detail ? 18 : 8,
+      );
       if (detail)
         for (let i = 0; i < 4; i++) {
           const y = 0.063 - i * 0.026;
@@ -1230,11 +2098,14 @@ function carried(p) {
   drum(a, 0, 0, -0.421, 0.023, 0.199, black, "z");
   block(a, 0, 0.06, 0.056, 0.064, 0.057, 0.09, metal, 0.007);
   if (!detail) return;
-  for (let i = 0; i < 16; i++) block(a, 0, 0.05, -0.37 + i * 0.024, 0.039, 0.009, 0.012, black);
+  block(a, 0, 0.039, -0.19, 0.031, 0.017, 0.377, gun);
+  for (let i = 0; i < 16; i++)
+    block(a, 0, 0.05, -0.37 + i * 0.024, 0.039, 0.009, 0.012, black);
   for (const s of both)
     for (let i = 0; i < 9; i++)
       block(a, s * 0.037, 0.01, -0.32 + i * 0.028, 0.002, 0.021, 0.017, black);
-  for (let i = 0; i < 3; i++) drum(a, 0, 0, -0.517 + 0.009 * i, 0.027, 0.004, metal, "z");
+  for (let i = 0; i < 3; i++)
+    drum(a, 0, 0, -0.517 + 0.009 * i, 0.027, 0.004, metal, "z");
 }
 export async function operators() {
   for (const variant of ["lead", "operator", "patrol"]) {

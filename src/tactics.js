@@ -4,7 +4,7 @@ import {
   distance,
   lineOfSight,
   surfaceHeight,
-} from "./core.js?rev=20261216-r8";
+} from "./core.js?rev=20261220-r1";
 import {
   billet,
   columnGoal,
@@ -13,17 +13,18 @@ import {
   openingPost,
   mainPost,
   laneOf,
-} from "./squads.js?rev=20261216-r8";
+} from "./squads.js?rev=20261220-r1";
 export { laneOf };
 import {
   activePoint,
   carries,
   home,
   teamKey,
-} from "./modes.js?rev=20261216-r8";
-import { escortGoal, escortPost } from "./escort.js?rev=20261216-r8";
-import { salvageGoal } from "./salvage.js?rev=20261216-r8";
-import { squadSlot } from "./orders.js?rev=20261216-r8";
+} from "./modes.js?rev=20261220-r1";
+import { escortGoal, escortPost } from "./escort.js?rev=20261220-r1";
+import { salvageGoal } from "./salvage.js?rev=20261220-r1";
+import { squadSlot } from "./orders.js?rev=20261220-r1";
+import { panelGoal } from "./terminal-tactics.js?rev=20261220-r1";
 
 export function frontAnchor(g, team, lane = 0) {
   if (g.front) return frontPost(g, team, lane);
@@ -76,8 +77,10 @@ export function chooseSpawn(
   // A stationary player blocks the tracked patrol's whole lane. Prefer a
   // shoulder on ordinary deployments, but keep every legal fallback and
   // never redirect a requested post, crew drop-off or squad formation.
+  const ordinary = !requested && !member;
+  const checkExit = ordinary && (initial || !full);
   const patrols =
-    full && !requested && !member
+    full && ordinary
       ? g.world.fleet.filter(
           (v) =>
             v.ai &&
@@ -87,6 +90,36 @@ export function chooseSpawn(
             !v.destroyed,
         )
       : [];
+  function exitCost(at) {
+    // Check a sprint in the actual starting direction. An empty spawn
+    // cell one metre behind a parked vehicle is still a blocked start.
+    const yaw = deployHeading(g, at, team, lane);
+    const sin = Math.sin(yaw),
+      cos = Math.cos(yaw);
+    const clear = (r) =>
+      nav.clear(
+        at,
+        {
+          x: at.x - sin * r,
+          z: at.z - cos * r,
+        },
+        g.world.mobile,
+        0.74,
+      );
+    if (!full) {
+      // A compact post can face across the map, not down the Z axis.
+      // Look for two seconds of walking room. On a contested return the
+      // whole corridor bonus is worth less than one enemy sightline.
+      const ahead = (focus.x - at.x) * sin + (focus.z - at.z) * cos;
+      const blocked = clear(9) ? 0 : clear(4) ? 9 : clear(2) ? 12 : 16;
+      return blocked + Math.max(0, ahead - 5) * 2;
+    }
+    // Prefer a shoulder or a few steps back to jumping a whole echelon
+    // ahead of the squad, especially when the same start is used for a drop.
+    const advance = (focus.z - at.z) * team * (g.front ? g.attack : 1);
+    const blocked = clear(31) ? 0 : clear(19) ? 9 : clear(9) ? 18 : 34;
+    return blocked + Math.max(0, advance - 6) * 1.35;
+  }
   function trySpot(x, z, tier) {
     x = Math.round(x / nav.cell) * nav.cell;
     z = Math.round(z / nav.cell) * nav.cell;
@@ -110,6 +143,7 @@ export function chooseSpawn(
     if (friend.some((f) => distance(f, at) < (full && !landing ? 3.6 : 2)))
       return;
     let score = 55 - tier * 4 - distance(at, focus) * 0.48 + rng() * 4;
+    if (checkExit) score -= exitCost(at);
     for (const v of patrols) {
       const c = Math.cos(v.yaw),
         s = Math.sin(v.yaw);
@@ -127,7 +161,7 @@ export function chooseSpawn(
         lineOfSight(at, { x: b.x, y: (b.y ?? 0) + 1.45, z: b.z }, obstacles)
       ) {
         if (full && !landing && d < 25) return;
-        score -= 10;
+        score -= !full && ordinary ? 18 : 10;
       }
     }
     if (score > bestScore) {
@@ -145,7 +179,9 @@ export function chooseSpawn(
         tier,
       );
     }
-    if (bestScore > 37 || (initial && best && !patrols.length)) break;
+    if (checkExit) {
+      if (bestScore > 49) break;
+    } else if (bestScore > 37 || (initial && best)) break;
   }
   if (!requested && !best && full) {
     const forward = g.front ? team * g.attack : team;
@@ -158,14 +194,18 @@ export function chooseSpawn(
         );
     }
   }
-  if (!requested && bestScore < 0 && g.teamSize <= 6) {
-    for (const x of [-36, -16, 0, 16, 36]) trySpot(x, team * 66, 3);
+  if (!requested && bestScore < 0 && !full) {
+    // In a defensive round blue owns the opposite edge. An overrun
+    // post must not put reinforcements behind the attacking team.
+    const rear = g.mode === "breakthrough" ? team * g.attack : team;
+    for (const x of [-36, -16, 0, 16, 36]) trySpot(x, rear * 66, 3);
   }
   return best;
 }
 
-export function deployHeading(g, spawn, team, lane = 0) {
-  const goal = g.escort
+export function deployGoal(g, spawn, team, lane = 0) {
+  if (g.mode === "skirmish" && g.teamSize > 6) return { x: spawn.x, z: 0 };
+  return g.escort
     ? escortPost(g, lane)
     : g.salvage
       ? g.salvage.lanes[g.teamSize > 6 ? lane + 1 : 0]
@@ -176,6 +216,10 @@ export function deployHeading(g, spawn, team, lane = 0) {
           : g.mode === "breakthrough"
             ? g.world.points[Math.min(g.stage, g.world.points.length - 1)]
             : { x: 0, z: 0 };
+}
+
+export function deployHeading(g, spawn, team, lane = 0) {
+  const goal = deployGoal(g, spawn, team, lane);
   return (g.mode === "conquest" && g.teamSize <= 6) ||
     (g.teamSize > 6 && g.mode === "skirmish")
     ? team === 1
@@ -198,6 +242,7 @@ export function assignGoal(g, bot) {
   const role = bot.role ?? (bot.team === 1 ? bot.id : bot.id - 5);
   const flank = role % 2 ? -1 : 1;
   if (following(g, bot)) return squadSlot(g, bot);
+  if (g.blackout && bot.panelJob) return panelGoal(g, bot);
   if (bot.column) return columnGoal(g, bot);
   if (g.escort) return escortGoal(g, bot);
   if (g.salvage) return salvageGoal(g, bot);
@@ -230,21 +275,41 @@ export function assignGoal(g, bot) {
         stop: 2.4,
       };
     }
-    if (!s.side && role >= 3)
-      return {
-        x: s.x + flank * (role === 4 ? 11 : 6),
-        z: s.z + bot.team * 4,
-        stop: 2.5,
-      };
+    if (!s.side) {
+      // Close maps have no columns. Give the hand-off to the nearest
+      // available runner and let the other four cover the approach.
+      const own = distance(bot, s);
+      const closer = g.bots.some((mate) => {
+        if (
+          mate.team !== bot.team ||
+          !mate.alive ||
+          mate === bot ||
+          mate.evade ||
+          mate.assisting ||
+          g.player.medic === mate ||
+          following(g, mate)
+        )
+          return false;
+        const gap = distance(mate, s);
+        return gap < own || (gap === own && mate.id < bot.id);
+      });
+      if (!closer) return { x: s.x, z: s.z, stop: 0.75 };
+    }
+    // When the opposing side is carrying, two members cut across its
+    // route to the bank instead of all chasing the carrier from behind.
     return {
-      x: s.x,
-      z: s.z + (s.side && role >= 3 ? s.side * 10 : 0),
-      stop: s.side ? 3 : 0.75,
+      x: s.x + flank * (s.side ? 2.8 + (role % 3) * 2 : 5 + (role % 3) * 3.2),
+      z:
+        s.z +
+        (s.side
+          ? s.side * (role >= 3 ? 11 : 1)
+          : bot.team * (role >= 3 ? -5 : 4)),
+      stop: 1.85,
     };
   }
   if (g.mode === "skirmish") {
     const report = g.intel[teamKey(bot.team)];
-    const enemy = bot.target;
+    const enemy = bot.target && bot.recalled;
     if (enemy) {
       const n = Math.max(1, distance(bot, enemy));
       return {
@@ -281,7 +346,13 @@ export function assignGoal(g, bot) {
       bot.objective = points.indexOf(q);
     }
   }
-  return { x: q.x, z: q.z, stop: 4.7 };
+  const sector = role * 2.39996 + (bot.team > 0 ? 0 : Math.PI);
+  const spread = (q.radius ?? 8) * (role % 2 ? 0.7 : 0.43);
+  return {
+    x: q.x + Math.sin(sector) * spread,
+    z: q.z + Math.cos(sector) * spread,
+    stop: 1.25,
+  };
 }
 
 export function rallyTarget(g, origin, dir, reach) {

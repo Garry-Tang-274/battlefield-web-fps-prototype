@@ -1,19 +1,26 @@
-import { chartSpan } from "./theatre.js?rev=20261216-r8";
-import { clamp, distance } from "./core.js?rev=20261216-r8";
-import { activePoint, home, isRange, LINES } from "./modes.js?rev=20261216-r8";
-import { aidEnabled, canRevive } from "./rescue.js?rev=20261216-r8";
-import { laneOf, spawnFocus } from "./tactics.js?rev=20261216-r8";
+import { chartSpan } from "./theatre.js?rev=20261220-r1";
+import { clamp, distance } from "./core.js?rev=20261220-r1";
+import { activePoint, home, isRange, LINES } from "./modes.js?rev=20261220-r1";
+import { aidEnabled, canRevive } from "./rescue.js?rev=20261220-r1";
+import { laneOf, spawnFocus } from "./tactics.js?rev=20261220-r1";
 import {
   canDirect,
   supportPost,
   laneObjective,
   commandPoint,
-} from "./squads.js?rev=20261216-r8";
-import { hasLanes, missionTarget } from "./match-ui.js?rev=20261216-r8";
-import { playerBase, mobilePost } from "./transport.js?rev=20261216-r8";
-import { KITS } from "./field-kit.js?rev=20261216-r8";
-import { flightX } from "./escort.js?rev=20261216-r8";
-import { GATE_WIDTH } from "./gates.js?rev=20261216-r8";
+} from "./squads.js?rev=20261220-r1";
+import { hasLanes, missionTarget } from "./match-ui.js?rev=20261220-r1";
+import { playerBase, mobilePost } from "./transport.js?rev=20261220-r1";
+import { KITS } from "./field-kit.js?rev=20261220-r1";
+import { flightX } from "./escort.js?rev=20261220-r1";
+import { GATE_WIDTH } from "./gates.js?rev=20261220-r1";
+import { screened } from "./smoke.js?rev=20261220-r1";
+import {
+  LINK_RADIUS,
+  RELAY_RADIUS,
+  RADIO,
+} from "./radio-support.js?rev=20261220-r1";
+import { REACH } from "./blackout.js?rev=20261220-r1";
 
 const side = 224,
   center = side / 2,
@@ -174,9 +181,14 @@ function routes(c, g, view) {
   const { x, z, overview } = view;
   const points = g.world.points,
     front = !g.front && g.mode === "breakthrough" && g.stage < points.length;
-  if (overview && !g.player.dead && hasLanes(g.mode, g.teamSize))
+  if (
+    overview &&
+    !view.enlarged &&
+    !g.player.dead &&
+    hasLanes(g.mode, g.teamSize)
+  )
     laneHeadings(c, g, view);
-  if (overview && g.front) lines(c, g, view);
+  if (overview && !view.enlarged && g.front) lines(c, g, view);
   if (front) {
     c.save();
     c.setLineDash([3, 2]);
@@ -211,15 +223,16 @@ function routes(c, g, view) {
   }
 }
 
-function objectives(c, g, { x, z, overview, local, scale }) {
+function objectives(c, g, { x, z, overview, local, scale, enlarged }) {
   const compact = overview ? 6.2 : 9.3;
   const focus = laneObjective(g);
   for (const point of g.world.points) {
-    const px = x(point.x),
-      pz = z(point.z);
+    const panel = point.panel;
+    const px = x(panel?.x ?? point.x),
+      pz = z(panel?.z ?? point.z);
     const active = activePoint(g, point);
     if (g.front && local && !active) continue;
-    const radius = (point.radius ?? 8) * scale;
+    const radius = (panel ? REACH : (point.radius ?? 8)) * scale;
     if (
       px < -radius ||
       px > side + radius ||
@@ -230,12 +243,16 @@ function objectives(c, g, { x, z, overview, local, scale }) {
     const passed = g.front && point.band < g.stage;
     const chosen = point === focus;
     const color =
-      g.front && !active
-        ? passed
-          ? tint(g.attack)
-          : "#c8d3cf"
-        : tint(point.owner);
-    if (local && active) {
+      panel?.state === "armed"
+        ? gold
+        : panel?.state === "off"
+          ? "#819697"
+          : g.front && !active
+            ? passed
+              ? tint(g.attack)
+              : "#c8d3cf"
+            : tint(point.owner);
+    if ((local || enlarged) && active) {
       disk(c, px, pz, radius);
       c.fillStyle = color + "2b";
       c.fill();
@@ -258,7 +275,11 @@ function objectives(c, g, { x, z, overview, local, scale }) {
     c.stroke();
     c.fillStyle = c.strokeStyle;
     c.font = overview ? "bold 7px Arial" : "bold 9px Arial";
-    c.fillText(point.id, px, pz + (overview ? 2.4 : 3));
+    c.fillText(
+      panel?.state === "off" ? "×" : point.id,
+      px,
+      pz + (overview ? 2.4 : 3),
+    );
     if (
       overview &&
       !g.player.dead &&
@@ -269,7 +290,11 @@ function objectives(c, g, { x, z, overview, local, scale }) {
           ? passed
             ? "已突破 / TAKEN"
             : "未开放 / LOCKED"
-          : point.name + " / " + point.en;
+          : panel?.state === "armed"
+            ? "断电 / CUT  " + Math.ceil(panel.left) + "s"
+            : panel?.state === "off"
+              ? "断电 / OFFLINE"
+              : point.name + " / " + point.en;
       c.font = '500 4.6px Arial,"Microsoft YaHei",sans-serif';
       const w = c.measureText(label).width + 4;
       // Keep the approach clear for moving squads and the player's arrow.
@@ -278,11 +303,12 @@ function objectives(c, g, { x, z, overview, local, scale }) {
           g.attack === 1 &&
           (point.band < LINES - 1 || laneOf(point) !== 0)
         : chosen && g.player.z > point.z;
-      const top = pz + (above ? -15.7 : 8.5);
+      const top = pz + ((above && pz > 20) || pz > side - 24 ? -15.7 : 8.5);
+      const labelX = clamp(px, w * 0.5 + 2, side - w * 0.5 - 2);
       c.fillStyle = "#06171be0";
-      c.fillRect(px - w * 0.5, top, w, 7.2);
+      c.fillRect(labelX - w * 0.5, top, w, 7.2);
       c.fillStyle = chosen ? gold : "#eef4e9";
-      c.fillText(label, px, top + 5.3);
+      c.fillText(label, labelX, top + 5.3);
     }
     c.globalAlpha = 1;
   }
@@ -291,8 +317,11 @@ function objectives(c, g, { x, z, overview, local, scale }) {
 function contacts(c, g, { x, z, overview }) {
   const aid = aidEnabled(g);
   for (const b of g.bots) {
-    const px = x(b.x),
-      pz = z(b.z);
+    const contact = b.team === 1 ? b : b.report;
+    if (!contact || (b.team < 0 && screened(g, g.camera.position, contact)))
+      continue;
+    const px = x(contact.x),
+      pz = z(contact.z);
     if (px < -5 || px > side + 5 || pz < -5 || pz > side + 5) continue;
     if (aid && canRevive(b)) {
       c.fillStyle = "#a7ffd3";
@@ -344,20 +373,16 @@ function vehicles(c, g, { x, z, overview }) {
   const post = !isRange(g.mode) && mobilePost(g);
   for (const j of g.world.fleet) {
     if (j.destroyed || j.enabled === false) continue;
-    const px = x(j.x),
-      pz = z(j.z);
+    const remote = j.ai && !j.dummy && j.team < 0 && distance(g.player, j) > 55;
+    const at = remote ? j.report : j;
+    if (!at || (j.team < 0 && screened(g, g.camera.position, at))) continue;
+    const px = x(at.x),
+      pz = z(at.z);
     if (px < -12 || px > side + 12 || pz < -12 || pz > side + 12) continue;
-    if (
-      j.ai &&
-      !j.dummy &&
-      j.team === -1 &&
-      distance(g.player, j) > 55 &&
-      g.time - (j.lastFired ?? -10) > 3
-    )
-      continue;
+    if (remote && g.time - (j.lastFired ?? -10) > 3) continue;
     c.save();
     c.translate(px, pz);
-    c.rotate(-j.yaw);
+    c.rotate(remote ? 0 : -j.yaw);
     if (g.player.ride === j) {
       // The viewing cone follows the camera. Cyan marks the vehicle's nose.
       c.beginPath();
@@ -559,9 +584,20 @@ function station(c, g, { x, z, scale, overview }) {
   const def = KITS[at.id],
     px = x(at.x),
     pz = z(at.z);
-  const color = at.id === "medic" ? ally : at.id === "tech" ? gold : "#a6d5ff";
+  const post = at.id === "post";
+  const color = post
+    ? at.jammed
+      ? enemy
+      : "#cebeff"
+    : at.id === "medic"
+      ? ally
+      : at.id === "tech"
+        ? gold
+        : "#a6d5ff";
   c.save();
-  const pulse = clamp((g.time - at.last) / def.interval, 0, 1);
+  const pulse = post
+    ? ((g.time - at.placed) % 2.6) / 2.6
+    : clamp((g.time - at.last) / def.interval, 0, 1);
   disk(c, px, pz, def.radius * scale);
   c.strokeStyle = color + "9e";
   c.fillStyle = color + "1e";
@@ -581,7 +617,13 @@ function station(c, g, { x, z, scale, overview }) {
   c.strokeStyle = color;
   c.strokeRect(px - r, pz - r, r * 2, r * 2);
   c.fillStyle = color;
-  c.fillRect(px - 0.7 * r, pz - 0.9, r * 1.4, 1.8);
+  if (post) {
+    c.beginPath();
+    c.moveTo(px - r * 0.65, pz + r * 0.65);
+    c.lineTo(px, pz - r * 0.65);
+    c.lineTo(px + r * 0.65, pz + r * 0.65);
+    c.stroke();
+  } else c.fillRect(px - 0.7 * r, pz - 0.9, r * 1.4, 1.8);
   if (at.id === "medic") c.fillRect(px - 0.9, pz - 0.7 * r, 1.8, 1.4 * r);
   for (const ping of g.field.pings) {
     if (g.time >= ping.until) continue;
@@ -687,8 +729,92 @@ function signals(c, g, { x, z, local }) {
     );
 }
 
-function supplies(c, g, { x, z, overview }) {
-  if (!overview) {
+function radioOverlay(c, g, { x, z, scale, overview }) {
+  const r = g.radio;
+  if (!r || (!r.flight && !r.preview)) return;
+  c.save();
+  if (r.preview) {
+    // Paint the union once; overlapping squad relays must not hide the map.
+    c.beginPath();
+    for (const b of [g.player, ...g.bots]) {
+      if (
+        b !== g.player &&
+        (b.team !== 1 ||
+          !b.alive ||
+          b.insertion ||
+          distance(b, g.player) < LINK_RADIUS - RELAY_RADIUS)
+      )
+        continue;
+      const u = x(b.x),
+        v = z(b.z),
+        rad = scale * (b === g.player ? LINK_RADIUS : RELAY_RADIUS);
+      c.moveTo(u + rad, v);
+      c.arc(u, v, rad, 0, turn);
+    }
+    c.fillStyle = "#5dffc815";
+    c.fill();
+    c.lineWidth = 0.8;
+    c.strokeStyle = "#89f4ea83";
+    disk(c, x(g.player.x), z(g.player.z), scale * LINK_RADIUS);
+    c.stroke();
+  }
+  for (const at of [r.flight, r.preview]) {
+    if (!at || at.reason || g.time >= at.end) continue;
+    const supply = at.kind === "supply";
+    if (at.arrived && !supply) continue;
+    const color = at === r.preview ? "#ffd499" : "#89f4ea";
+    c.strokeStyle = color;
+    c.lineWidth = overview ? 0.81 : 1.3;
+    if (at === r.preview) c.setLineDash([1.5, 1]);
+    if (at.kind === "breach") {
+      const first = at.sites[0],
+        last = at.sites.at(-1);
+      c.beginPath();
+      c.moveTo(x(first.x), z(first.z));
+      c.lineTo(x(last.x), z(last.z));
+      c.stroke();
+      pointer(
+        c,
+        x(last.x) + at.dx * 8,
+        z(last.z) + at.dz * 8,
+        Math.atan2(-at.dx, -at.dz),
+        color,
+      );
+    }
+    for (const point of at.sites) {
+      const u = x(point.x),
+        v = z(point.z);
+      disk(c, u, v, Math.max(2.15, RADIO[at.kind].radius * scale));
+      c.fillStyle = color + "29";
+      c.fill();
+      c.stroke();
+      if (supply) {
+        c.fillStyle = color;
+        c.fillRect(u - 3.7, v - 0.72, 7.4, 1.44);
+        c.fillRect(u - 0.72, v - 3.7, 1.44, 7.4);
+      }
+    }
+  }
+  c.restore();
+}
+
+function supplies(c, g, { x, z, overview, enlarged }) {
+  c.fillStyle = "#e7c898a8";
+  for (const item of g.world.barricades ?? []) {
+    const b = item.collider;
+    if (b.disabled) continue;
+    const x0 = x(b.minX),
+      x1 = x(b.maxX),
+      z0 = z(b.minZ),
+      z1 = z(b.maxZ);
+    c.fillRect(
+      Math.min(x0, x1),
+      Math.min(z0, z1),
+      Math.max(1, Math.abs(x1 - x0)),
+      Math.max(1, Math.abs(z1 - z0)),
+    );
+  }
+  if (!overview || enlarged) {
     c.fillStyle = "#c8a879ba";
     for (const crate of g.world.crates)
       if (!crate.collider.disabled)
@@ -723,21 +849,22 @@ function supplies(c, g, { x, z, overview }) {
 
 // The survey is in metres, north up. Clip the source image instead of
 // resampling the entire theatre every frame just to show a local patrol.
-export function drawChart(c, chart, g, expanded) {
+export function drawChart(c, chart, g, expanded, lens = null) {
   const p = g.player,
     large = g.world.limit > 83;
   const overview = large && expanded,
     local = large && !expanded;
   const mapSpan = chartSpan(large),
-    span = local ? 108 : mapSpan;
+    span = lens?.span ?? (local ? 108 : mapSpan);
   const scale = center / span,
     extent = mapSpan - span;
-  const cx = clamp(p.x, -extent, extent),
-    cz = clamp(p.z, -extent, extent);
+  const cx = lens?.x ?? clamp(p.x, -extent, extent),
+    cz = lens?.z ?? clamp(p.z, -extent, extent);
   const view = {
     x: (v) => (v - cx) * scale + center,
     z: (v) => (v - cz) * scale + center,
     overview,
+    enlarged: !!lens,
     local,
     scale,
   };
@@ -759,8 +886,9 @@ export function drawChart(c, chart, g, expanded) {
     c.fillStyle = "#dae9d89c";
     c.font = "5.3px Arial";
     for (let i = 0; i < 8; i++) {
-      c.fillText("ABCDEFGH"[i], 14 + 28 * i, 8);
-      c.fillText(String(i + 1), 5, 16 + 28 * i);
+      const middle = ((i + 0.5) * 0.25 - 1) * mapSpan;
+      c.fillText("ABCDEFGH"[i], x(middle), 8);
+      c.fillText(String(i + 1), 5, z(middle) + 2);
     }
   }
   if (!p.dead) bearing(c, g, view);
@@ -800,6 +928,7 @@ export function drawChart(c, chart, g, expanded) {
   }
   if (!p.dead || !isRange(g.mode)) signals(c, g, view);
   if (g.mode !== "challenge") vehicles(c, g, view);
+  radioOverlay(c, g, view);
   if (!p.dead) landmark(c, g, view);
   const landing = p.para ? p.canopyLanding : p.ride?.airlift?.preview;
   if (landing) {
@@ -821,10 +950,69 @@ export function drawChart(c, chart, g, expanded) {
     c.fill();
     c.restore();
   }
+  for (const cloud of g.smoke) {
+    c.save();
+    disk(c, x(cloud.x), z(cloud.z), Math.max(2, cloud.radius * scale));
+    c.fillStyle = "#dce4eb";
+    c.globalAlpha = cloud.density * 0.57;
+    c.fill();
+    c.restore();
+  }
+  if (g.coverFire) {
+    const fire = g.coverFire;
+    c.save();
+    c.strokeStyle = "#c4ffb5";
+    c.lineWidth = 1.3;
+    c.globalAlpha = Math.min(0.87, (fire.until - g.time) * 1.7);
+    const tx = x(fire.x),
+      tz = z(fire.z);
+    disk(c, tx, tz, overview ? 6 : 9);
+    c.stroke();
+    c.setLineDash([3, 3]);
+    c.beginPath();
+    for (const { id } of fire.shooters) {
+      const b = g.bots.find((b) => b.id === id);
+      if (!b) continue;
+      c.moveTo(x(b.x), z(b.z));
+      c.lineTo(tx, tz);
+    }
+    c.stroke();
+    c.restore();
+  }
+  if (g.spot) {
+    const at = g.spot;
+    c.save();
+    c.translate(x(at.x), z(at.z));
+    c.rotate(Math.PI / 4);
+    const r = overview ? 2.9 : 4.9;
+    c.globalAlpha = Math.min(1, (at.until - g.time) * 1.5);
+    c.lineWidth = 1.35;
+    c.fillStyle = "#452720a9";
+    c.fillRect(-r, -r, 2 * r, 2 * r);
+    c.strokeStyle = enemy;
+    c.strokeRect(-r, -r, 2 * r, 2 * r);
+    c.restore();
+  }
   for (const grenade of g.grenades) {
-    c.fillStyle = "#f6be71";
+    c.fillStyle = grenade.smoke ? "#abdaec" : "#f6be71";
     disk(c, x(grenade.mesh.position.x), z(grenade.mesh.position.z), 2);
     c.fill();
   }
-  pointer(c, x(p.x), z(p.z), p.yaw, p.dead ? "#c9b18c" : "#f3e3bc");
+  const playerX = x(p.x),
+    playerZ = z(p.z);
+  if (
+    lens &&
+    Math.max(Math.abs(playerX - center), Math.abs(playerZ - center)) > center
+  ) {
+    const dx = playerX - center,
+      dz = playerZ - center;
+    const t = (center - 9) / Math.max(Math.abs(dx), Math.abs(dz));
+    pointer(
+      c,
+      center + dx * t,
+      center + dz * t,
+      Math.atan2(-dx, -dz),
+      "#fff3ca",
+    );
+  } else pointer(c, playerX, playerZ, p.yaw, p.dead ? "#c9b18c" : "#f3e3bc");
 }

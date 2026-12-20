@@ -1,4 +1,4 @@
-import { orderNames } from "./orders.js?rev=20261216-r8";
+import { orderNames } from "./orders.js?rev=20261220-r1";
 
 const icons = {
   rally: "M5 22V3m0 1h13l-3 4 3 4H5",

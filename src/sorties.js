@@ -1,0 +1,97 @@
+// A briefing fills the existing deployment controls. No mode bypass,
+// auto-start, persistent settings writes or separate round simulation.
+import { BUILD } from "./config.js?rev=20261220-r1";
+
+export const SORTIES = {
+  ember: {
+    title: "余烬海岸",
+    en: "EMBER COAST",
+    map: "floodgate",
+    size: 32,
+    mode: "breakthrough",
+    blackout: true,
+    dusk: true,
+    drop: true,
+    axis: 1,
+    label: "高空投送 · 断电奇袭",
+    type: "AIR DROP · BLACKOUT",
+    tip: "滑翔至东路。落地投烟，掩护队友入侵终端。",
+    description: "Glide east. Smoke the approach and cover the hack.",
+  },
+  steel: {
+    title: "铁轨突围",
+    en: "STEEL CROSSING",
+    map: "railhead",
+    size: 32,
+    mode: "breakthrough",
+    ride: "orca",
+    axis: 0,
+    label: "岩鲸坦克 · 前线推进",
+    type: "ORCA · BREAKTHROUGH",
+    tip: "沿跑道直进，主炮破障。装填时按 N 切机枪压制。",
+    description: "Push up the runway. Blast cover, then press N for the coax.",
+  },
+  wind: {
+    title: "掠海双翼",
+    en: "CROSSWIND",
+    map: "breakwater",
+    size: 16,
+    mode: "escort",
+    ride: "kite",
+    dusk: true,
+    axis: 0,
+    label: "双座直升机 · 航标护送",
+    type: "KITE · ESCORT",
+    tip: "按住空格升空，按 Z 转到火控座，掩护航标北上。",
+    description:
+      "Lift with Space. Switch to the gunner with Z and cover the drone.",
+  },
+  first: {
+    title: "初次上岛",
+    en: "FIRST LANDING",
+    map: "breakwater",
+    size: 16,
+    mode: "training",
+    axis: 0,
+    label: "徒步 · 靶场演练",
+    type: "ON FOOT · TRAINING",
+    tip: "从第一块靶牌开始，练习射击、投烟和反甲。",
+    description:
+      "Take the range course: aim, screen and break an armored target.",
+  },
+};
+export function selectSortie(ui, id) {
+  if (!Object.hasOwn(SORTIES, id)) return false;
+  const plan = SORTIES[id];
+  ui.mode = plan.mode;
+  ui.teamSize = plan.size;
+  ui.blackout = !!plan.blackout;
+  ui.attack = 1;
+  ui.axis = plan.axis;
+  ui.requestDrop = !!plan.drop;
+  ui.assaultRide = plan.ride ?? "foot";
+  ui.settings.dusk = !!plan.dusk;
+  ui.drill = id === "first";
+  return plan.map;
+}
+export function bindSorties(onPick) {
+  const grid = document.getElementById("sortieGrid");
+  for (const [key, s] of Object.entries(SORTIES)) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.dataset.sortie = key;
+    const sky = s.dusk ? "暮海 / DUSK" : "白昼 / DAY";
+    const scale = s.mode === "training" ? "SOLO" : s.size + " v " + s.size;
+    const image = new URL(
+      "../assets/sorties/" + key + ".webp?rev=" + BUILD,
+      import.meta.url,
+    );
+    b.style.setProperty("--scene", "url(" + image.href + ")");
+    b.innerHTML = `<span class="sortie-top"><span>${scale}　·　${sky}</span><i>↗</i></span>
+      <span class="sortie-name">${s.title}<small>${s.en}</small></span>
+      <strong>${s.label}<small>${s.type}</small></strong>
+      <span class="sortie-tip">${s.tip}<small>${s.description}</small></span>`;
+    b.onclick = () => onPick(key);
+    grid.append(b);
+  }
+}

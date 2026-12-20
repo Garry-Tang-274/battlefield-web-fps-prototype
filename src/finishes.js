@@ -1,12 +1,12 @@
-import { canvasMap, fieldGear } from "./art.js?rev=20261216-r8";
-import { rng } from "./core.js?rev=20261216-r8";
-import { FLEET } from "./vehicles.js?rev=20261216-r8";
+import { canvasMap, fieldGear } from "./art.js?rev=20261220-r1";
+import { rng } from "./core.js?rev=20261220-r1";
+import { FLEET } from "./vehicles.js?rev=20261220-r1";
 import {
   MERITS,
   bests,
   earned,
   recordMerits,
-} from "./merits.js?rev=20261216-r8";
+} from "./merits.js?rev=20261220-r1";
 
 // Each stencil repeats in model UVs, so it stays put on moving limbs, doors
 // and small articulated parts. Swatches in the locker sample the same artwork.
@@ -53,6 +53,150 @@ function insignia(c, n, id, ink, rand) {
       c.lineWidth = 3.2;
       c.stroke();
     }
+  } else if (id === 3) {
+    // Interference bands curve back to the same height and tangent at
+    // the seam. The bright leading edge stays legible on a narrow stock.
+    for (let j = -2; j < 6; j++) {
+      const y = j * 128,
+        shift = (j * turn) / 4;
+      for (let k = 0; k < 23; k++) {
+        c.beginPath();
+        for (let x = -2; x <= n + 2; x += 2) {
+          const t = (x / n) * turn;
+          const fold = Math.sin(t * 2 + shift + 0.04 * k);
+          const sweep = Math.sin(t - shift + 0.02 * k);
+          c.lineTo(
+            x,
+            y + 3.5 * k + 26 * fold + 34 * sweep + 7 * Math.cos(4 * t - shift),
+          );
+        }
+        c.strokeStyle = ink[k === 22 ? 4 : k > 19 ? 3 : k > 13 ? 2 : 1];
+        c.lineWidth = k === 22 ? 2.8 : 5.6;
+        c.globalAlpha = k === 22 ? 0.95 : 0.17 + 0.031 * k;
+        c.stroke();
+      }
+    }
+    c.globalAlpha = 0.65;
+    for (let k = 0; k < 230; k++) {
+      c.fillStyle = ink[k % 2 ? 4 : 3];
+      const l = k % 5 === 0 ? 3 : 1.2;
+      c.fillRect(rand() * n, rand() * n, l, l);
+    }
+  } else if (id === 4) {
+    // A cut-crystal dazzle with a broken amber recognition stripe.
+    c.globalAlpha = 1;
+    for (let j = 0; j < 8; j++)
+      for (let i = 0; i < 8; i++) {
+        const x = i * 64,
+          y = j * 64;
+        const hub = [x + 9 + rand() * 46, y + 7 + rand() * 49];
+        const corners = [
+          [x, y],
+          [x + 64, y],
+          [x + 64, y + 64],
+          [x, y + 64],
+        ];
+        for (let k = 0; k < 4; k++) {
+          c.beginPath();
+          c.moveTo(...hub);
+          c.lineTo(...corners[k]);
+          c.lineTo(...corners[(k + 1) % 4]);
+          c.closePath();
+          c.fillStyle = ink[Math.floor(rand() * 3.62)];
+          c.fill();
+        }
+      }
+    for (let j = -4; j < 4; j++) {
+      const x = j * 256;
+      for (const [a, b, tint] of [
+        [0, 44, 0],
+        [4, 9, 3],
+        [22, 38, 4],
+        [53, 59, 0],
+      ]) {
+        c.beginPath();
+        c.moveTo(x + a, 0);
+        c.lineTo(x + b, 0);
+        c.lineTo(x + n + b, n);
+        c.lineTo(x + n + a, n);
+        c.fillStyle = ink[tint];
+        c.fill();
+      }
+      for (let i = 0; i < 8; i++) {
+        c.fillStyle = ink[0];
+        c.fillRect(x + i * 64 + 31, i * 64 + 13, 27, 5);
+      }
+    }
+  } else if (id === 5) {
+    // Low-contrast chart paper. Dotted sonar sweeps and four gold fixes.
+    c.lineWidth = 1;
+    for (let j = 0; j < 32; j++) {
+      c.fillStyle = ink[j % 4 === 0 ? 2 : 1];
+      c.fillRect(0, j * 16, n, 1);
+      c.fillRect(j * 16, 0, 1, n);
+    }
+    for (const [x, y] of [
+      [72, 74],
+      [320, 155],
+      [120, 303],
+      [398, 409],
+    ]) {
+      const phase = rand() * turn;
+      for (let k = 8; k > 0; k--) {
+        const contour = new Path2D();
+        for (let i = 0; i <= 80; i++) {
+          const t = (i * turn) / 80;
+          const r =
+            k *
+            (12 +
+              Math.cos(t * 3 + phase) * 3 +
+              Math.sin(t * 5 + phase) * 2.3 +
+              0.86 * Math.sin(t * 10));
+          contour.lineTo(r * Math.cos(t), r * Math.sin(t) * 0.81);
+        }
+        c.fillStyle = ink[k % 3 === 0 ? 2 : 1];
+        c.strokeStyle = ink[k % 4 === 0 ? 3 : 0];
+        c.lineWidth = k % 4 === 0 ? 2.4 : 1.2;
+        for (const dx of [-n, 0, n])
+          for (const dy of [-n, 0, n]) {
+            if (
+              x + dx < -160 ||
+              x + dx > n + 160 ||
+              y + dy < -160 ||
+              y + dy > n + 160
+            )
+              continue;
+            c.save();
+            c.translate(x + dx, y + dy);
+            c.fill(contour);
+            c.stroke(contour);
+            c.restore();
+          }
+      }
+      c.strokeStyle = ink[4];
+      c.lineWidth = 4;
+      c.beginPath();
+      c.arc(x, y, 10, 0, turn);
+      c.stroke();
+      c.fillStyle = ink[4];
+      for (let i = 0; i < 4; i++) {
+        c.fillRect(
+          x + Math.cos((i * turn) / 4) * 19 - 2,
+          y + Math.sin((i * turn) / 4) * 19 - 2,
+          4,
+          4,
+        );
+      }
+    }
+    c.setLineDash([7, 10]);
+    c.lineWidth = 2.5;
+    c.beginPath();
+    c.moveTo(72, 74);
+    c.lineTo(120, 303);
+    c.lineTo(320, 155);
+    c.lineTo(398, 409);
+    c.stroke();
+    c.setLineDash([]);
   } else {
     const dawn = id === 1;
     for (let j = -4; j < 12; j++)
@@ -348,5 +492,15 @@ export function createFinishes() {
       m.material = copies.get(source);
     });
   }
-  return { bind, wear, picks, textures, available, preview, complete, book };
+  return {
+    bind,
+    wear,
+    picks,
+    textures,
+    available,
+    preview,
+    complete,
+    book,
+    standard: STANDARD_COUNT,
+  };
 }

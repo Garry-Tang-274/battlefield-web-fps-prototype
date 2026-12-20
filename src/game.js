@@ -6,7 +6,7 @@ import {
   convoyStep,
   canRespawn,
   supportStep,
-} from "./transport.js?rev=20261216-r8";
+} from "./transport.js?rev=20261220-r1";
 import {
   formSquads,
   planColumns,
@@ -16,64 +16,135 @@ import {
   directRelief,
   canDirect,
   crewFocus,
-} from "./squads.js?rev=20261216-r8";
-import { freshPower, actionsOf } from "./drive-powers.js?rev=20261216-r8";
-import { pulseField } from "./pulse-field.js?rev=20261216-r8";
-import { routeTo, walkRoute } from "./steering.js?rev=20261216-r8";
+} from "./squads.js?rev=20261220-r1";
+import { freshPower, actionsOf } from "./drive-powers.js?rev=20261220-r1";
+import { strikeSystem } from "./hull-fault.js?rev=20261220-r1";
+import {
+  AUX,
+  HMG,
+  withAux,
+  selectAux,
+  spreadAux,
+  fireAux,
+  mountHeight,
+} from "./coaxial.js?rev=20261220-r1";
+import {
+  mountRound,
+  gunSight,
+  setPower,
+} from "./fire-control.js?rev=20261220-r1";
+import { pulseField } from "./pulse-field.js?rev=20261220-r1";
+import { blastProps, exposure } from "./blast.js?rev=20261220-r1";
+import { ranging, yawDelta } from "./gunnery.js?rev=20261220-r1";
+import { recordLoss } from "./reentry.js?rev=20261220-r1";
+import { bindSorties, selectSortie } from "./sorties.js?rev=20261220-r1";
+import {
+  createShortcuts,
+  lastSlot,
+  scrollSlot,
+} from "./shortcuts.js?rev=20261220-r1";
+import { createCourse, courseEvent } from "./range-course.js?rev=20261220-r1";
+import {
+  infantryKit,
+  infantryWeapon,
+  lowMagazine,
+  firingLane,
+  lowCrossing,
+  readySight,
+  predictedPoint,
+  infantryRound,
+  creditRound,
+} from "./fireteams.js?rev=20261220-r1";
+import {
+  GUNS,
+  BORE_RANGE,
+  changeShell,
+  layGun,
+  shock,
+  travel,
+} from "./ordnance.js?rev=20261220-r1";
+import { routeTo, walkRoute } from "./steering.js?rev=20261220-r1";
+import { stepStance } from "./gait.js?rev=20261220-r1";
+import { footView } from "./foot-view.js?rev=20261220-r1";
+import { sightProbe } from "./hit-volume.js?rev=20261220-r1";
 import {
   newOrbit,
   orbitLook,
   orbitZoom,
   orbitFrame,
-} from "./vehicle-camera.js?rev=20261216-r8";
+} from "./vehicle-camera.js?rev=20261220-r1";
 import {
   acquire,
   visible,
   sightPoint,
   obstructed,
   sidestep,
-  seekCover,
+  planManeuver,
+  trackContact,
+  watchPoint,
+  volley,
   hazardEscape,
-} from "./awareness.js?rev=20261216-r8";
+} from "./awareness.js?rev=20261220-r1";
+import { screenOrders } from "./squad-screen.js?rev=20261220-r1";
 import {
+  requestCoverFire,
+  trimCoverFire,
+  coverDuty,
+  coverVolley,
+} from "./cover-fire.js?rev=20261220-r1";
+import {
+  armorFace,
+  deflection,
   heavyHull,
   hullLoss,
   riftFocus,
+  riftSight,
   hullCenter,
   pendingArc,
-} from "./armor.js?rev=20261216-r8";
-import { createFinishes } from "./finishes.js?rev=20261216-r8";
-import { locker } from "./locker.js?rev=20261216-r8";
-import { MAPS } from "./maps.js?rev=20261216-r8";
+} from "./armor.js?rev=20261220-r1";
+import { createFinishes } from "./finishes.js?rev=20261220-r1";
+import { pauseReport } from "./pause-report.js?rev=20261220-r1";
+import { fieldManual } from "./field-manual.js?rev=20261220-r1";
+import { locker } from "./locker.js?rev=20261220-r1";
+import { MAPS } from "./maps.js?rev=20261220-r1";
+import {
+  startBlackout,
+  setPanelWalls,
+  reachablePanel,
+  panelPrompt,
+  CUT_SECONDS,
+} from "./blackout.js?rev=20261220-r1";
 import {
   weatherName,
   rainLevel,
   thunderCrossing,
-} from "./weather.js?rev=20261216-r8";
-import { orderAt, orderName, trackOrder } from "./orders.js?rev=20261216-r8";
-import { createOrderWheel } from "./order-wheel.js?rev=20261216-r8";
+} from "./weather.js?rev=20261220-r1";
+import { orderAt, orderName, trackOrder } from "./orders.js?rev=20261220-r1";
+import { createOrderWheel } from "./order-wheel.js?rev=20261220-r1";
 import {
   createPlotter,
   newGuide,
   pinAt,
   setPin,
   updateGuide,
-} from "./route-guide.js?rev=20261216-r8";
+} from "./route-guide.js?rev=20261220-r1";
 import {
   missionTarget,
   redeployByAir,
   hasLanes,
-} from "./match-ui.js?rev=20261216-r8";
-import { gateInReach, gateStep, toggleGate } from "./gates.js?rev=20261216-r8";
-import { dropCargo } from "./salvage.js?rev=20261216-r8";
-import { SPRINT_METRES } from "./escort.js?rev=20261216-r8";
-import { placeStation, fieldStep, KITS } from "./field-kit.js?rev=20261216-r8";
+} from "./match-ui.js?rev=20261220-r1";
+import { gateInReach, gateStep, toggleGate } from "./gates.js?rev=20261220-r1";
+import { dropCargo } from "./salvage.js?rev=20261220-r1";
+import { SPRINT_METRES } from "./escort.js?rev=20261220-r1";
+import { placeStation, fieldStep, KITS } from "./field-kit.js?rev=20261220-r1";
+import { dispatch, radioStep, RADIO } from "./radio-support.js?rev=20261220-r1";
 import {
   elimination,
+  strikeRange,
   endLife,
   alliedCredit,
   CHAIN_SECONDS,
-} from "./commendations.js?rev=20261216-r8";
+} from "./commendations.js?rev=20261220-r1";
 import {
   stepRoad,
   stepAir,
@@ -81,10 +152,12 @@ import {
   stationHeight,
   availableRide,
   safeExit,
-} from "./vehicles.js?rev=20261216-r8";
+} from "./vehicles.js?rev=20261220-r1";
 import {
   aidState,
   AID_SECONDS,
+  canPull,
+  PULL_SECONDS,
   callForAid,
   stopAid,
   canRevive,
@@ -97,10 +170,20 @@ import {
   releaseRescue,
   findRescues,
   tendSquad,
-} from "./rescue.js?rev=20261216-r8";
-import { motionState, stance, moveFoot } from "./movement.js?rev=20261216-r8";
-import { openCanopy, DROP_HEIGHT } from "./canopy.js?rev=20261216-r8";
-import { deploySection, descendMate } from "./air-section.js?rev=20261216-r8";
+} from "./rescue.js?rev=20261220-r1";
+import {
+  motionState,
+  stance,
+  moveFoot,
+  postureKey,
+} from "./movement.js?rev=20261220-r1";
+import {
+  openCanopy,
+  DROP_HEIGHT,
+  setReef,
+  approachRun,
+} from "./canopy.js?rev=20261220-r1";
+import { deploySection, descendMate } from "./air-section.js?rev=20261220-r1";
 import {
   LIFT_HEIGHT,
   PICKUP_RANGE,
@@ -109,7 +192,7 @@ import {
   stepAirlift,
   landed,
   rampPose,
-} from "./airlift.js?rev=20261216-r8";
+} from "./airlift.js?rev=20261220-r1";
 import {
   MODES,
   isRange,
@@ -122,24 +205,27 @@ import {
   carries,
   HOLD_SECONDS,
   FRONT_BONUS,
-} from "./modes.js?rev=20261216-r8";
+} from "./modes.js?rev=20261220-r1";
 import {
   assignGoal,
   chooseSpawn,
+  deployGoal,
   deployHeading,
   rallyTarget,
   following,
-} from "./tactics.js?rev=20261216-r8";
-import { missionProps } from "./mission-props.js?rev=20261216-r8";
-import { squadPost } from "./reinforcement.js?rev=20261216-r8";
-import { createFlight } from "./flight.js?rev=20261216-r8";
+} from "./tactics.js?rev=20261220-r1";
+import { missionProps } from "./mission-props.js?rev=20261220-r1";
+import { squadPost, radioPost } from "./reinforcement.js?rev=20261220-r1";
+import { exposedPost, usePost } from "./forward-post.js?rev=20261220-r1";
+import { createFlight } from "./flight.js?rev=20261220-r1";
 import {
   warmUp,
+  warmScenes,
   paint,
   survey,
   primeGeometry,
-} from "./staging.js?rev=20261216-r8";
-import { createCinema } from "./cinema.js?rev=20261216-r8";
+} from "./staging.js?rev=20261220-r1";
+import { createCinema } from "./cinema.js?rev=20261220-r1";
 import {
   createSoldier,
   createPatrolBatch,
@@ -147,18 +233,19 @@ import {
   createTarget,
   createPortrait,
   stepLength,
-} from "./actors.js?rev=20261216-r8";
-import { loadArt } from "./art.js?rev=20261216-r8";
-import { sunlight } from "./atmosphere.js?rev=20261216-r8";
+} from "./actors.js?rev=20261220-r1";
+import { loadArt } from "./art.js?rev=20261220-r1";
+import { sunlight } from "./atmosphere.js?rev=20261220-r1";
 import {
   FIXED_DT,
+  RECOVER_AFTER,
   WEAPONS,
   GEAR,
   RIFT,
   DIFFICULTIES,
   VERSION,
   BUILD,
-} from "./config.js?rev=20261216-r8";
+} from "./config.js?rev=20261220-r1";
 import {
   clamp,
   damp,
@@ -167,20 +254,79 @@ import {
   circleFree,
   yieldToPlayer,
   castWorld,
-  raySphere,
   lineOfSight,
-  transferAmmo,
   damageAtRange,
   createNav,
-} from "./core.js?rev=20261216-r8";
-import { buildWorld } from "./world.js?rev=20261216-r8";
-import { BattlefieldAudio } from "./audio.js?rev=20261216-r8";
-import { Effects } from "./effects.js?rev=20261216-r8";
-import { WeaponView } from "./weapon-view.js?rev=20261216-r8";
-import { Interface, readSettings, $, show } from "./ui.js?rev=20261216-r8";
-import { LookInput, applyLook } from "./look-input.js?rev=20261216-r8";
-import { beginTrace } from "./battle-trace.js?rev=20261216-r8";
-import { createDebrief } from "./debrief.js?rev=20261216-r8";
+} from "./core.js?rev=20261220-r1";
+import { buildWorld, stageWorld } from "./world.js?rev=20261220-r1";
+import { BattlefieldAudio } from "./audio.js?rev=20261220-r1";
+import { reportFor } from "./reports.js?rev=20261220-r1";
+import { createWreckage } from "./wreckage.js?rev=20261220-r1";
+import { Effects } from "./effects.js?rev=20261220-r1";
+import { WeaponView } from "./weapon-view.js?rev=20261220-r1";
+import { Interface, readSettings, $, show } from "./ui.js?rev=20261220-r1";
+import { LookInput, applyLook } from "./look-input.js?rev=20261220-r1";
+import { beginTrace } from "./battle-trace.js?rev=20261220-r1";
+import { releaseSmoke, smokeStep, screened } from "./smoke.js?rev=20261220-r1";
+import {
+  chargeSource,
+  eject,
+  rallyScreen,
+  rack,
+  rackTime,
+} from "./shroud.js?rev=20261220-r1";
+import {
+  FLARE_HEIGHT,
+  interference,
+  releaseFlares,
+  flareCharge,
+  reactToCharge,
+} from "./decoys.js?rev=20261220-r1";
+import { flareView } from "./flare-view.js?rev=20261220-r1";
+import { smokeView } from "./smoke-view.js?rev=20261220-r1";
+import { makeThrow, stepThrow, throwGuide } from "./throw.js?rev=20261220-r1";
+import {
+  designate,
+  nearPass,
+  applyPressure,
+} from "./contact.js?rev=20261220-r1";
+import {
+  lensFov,
+  rangeReading,
+  launchRound,
+  flyRound,
+  tallyRound,
+} from "./ballistics.js?rev=20261220-r1";
+import {
+  shoulders,
+  STRIKE,
+  CONTACT_AT,
+  strikeTarget,
+} from "./close-quarters.js?rev=20261220-r1";
+import {
+  canSwing,
+  returnFrag,
+  shoutWarning,
+} from "./danger.js?rev=20261220-r1";
+import {
+  gunState,
+  armed,
+  triggerMode,
+  triggerDown,
+  cycleMode,
+  fireLabels,
+  releaseTrigger,
+  firePress,
+  spreadOf,
+  sampleDisc,
+  fired,
+  handleStep,
+  startLoad,
+  loadStep,
+  loadPhase,
+  aimScale,
+} from "./gunplay.js?rev=20261220-r1";
+import { createDebrief } from "./debrief.js?rev=20261220-r1";
 
 const T = window.THREE;
 const settings = readSettings();
@@ -195,8 +341,12 @@ let patrol,
   world,
   audio,
   fx,
+  wrecks,
   weaponView,
   playerBody,
+  projectSmoke,
+  projectFlares,
+  arcGuide,
   ui,
   portrait,
   finishes,
@@ -206,8 +356,10 @@ let patrol,
   cinema,
   updateProps,
   flight;
+const shortcuts = createShortcuts(settings);
 const input = {
   keys: new Set(),
+  prefs: settings,
   fire: false,
   aim: false,
   look: false,
@@ -238,9 +390,12 @@ const p = {
   crouched: false,
   ads: 0,
   inspect: 0,
-  bloom: 0,
-  recoil: 0,
-  recoilV: 0,
+  ...gunState(),
+  selectors: [],
+  zoom: 4,
+  reading: null,
+  scanAt: 0,
+  builds: [],
   weapon: 0,
   inventory: inventory(),
   cooldown: 0,
@@ -248,6 +403,9 @@ const p = {
   reloadStage: false,
   switchTime: 0,
   grenades: 2,
+  smokes: 2,
+  prepare: null,
+  pressure: 0,
   grenadeTime: 0,
   meleeTime: 0,
   fieldTime: 0,
@@ -273,6 +431,12 @@ const game = {
   bots: [],
   targets: [],
   grenades: [],
+  rounds: [],
+  smoke: [],
+  spot: null,
+  coverFire: null,
+  coverReady: 0,
+  call: null,
   time: 0,
   ...newRound("conquest"),
   guide: newGuide(),
@@ -289,28 +453,46 @@ const pulses = pulseField(game, {
     audio.pulse(v, special, crew);
     if (v.ai || crew) return;
     if (special) ui.message(actionsOf(v).skill, 1.3);
-    p.land = Math.max(
-      p.land,
-      special ? 0.68 : v.id === "orca" ? 1.42 : v.chassis.tracked ? 0.39 : 0.12,
-    );
+    const weight = special
+      ? 0.43
+      : (GUNS[v.id]?.weight ??
+        (v.crewSeat ? 0.31 : v.chassis.walker ? 0.4 : 0.11));
+    p.shock = shock(game.time, p.shock, weight, v.power.casts % 2 ? 1 : -1);
   },
   ready() {
     audio.ui("select");
   },
-  trail(cast, from, to, dt) {
-    fx.pulseTrail(cast, from, to, dt);
+  breech() {
+    audio.motion("breech");
+  },
+  trail(cast, from, to, dt, round) {
+    fx.pulseTrail(cast, from, to, dt, round);
   },
   impact(cast, at, beat, wall) {
     const pos = new T.Vector3(at.x, at.y, at.z);
-    fx.pulseImpact(cast, pos, beat);
-    audio.resonance(at, beat.radius);
     const c = wall?.collider;
-    if (c?.crate) damageCrate(c.crate, beat.strength, cast.origin);
-    if (c?.barrel) damageBarrel(c.barrel, beat.strength, cast.actor);
+    if (cast.ap) {
+      if (!wall) return;
+      const surface = c.vehicle
+        ? "metal"
+        : c.ground
+          ? world.floorAt(at)
+          : c.surface;
+      fx.dartImpact(pos, wall.normal, surface);
+      audio.impact(surface, pos);
+      if (c.vehicle) audio.penetration(pos);
+    } else {
+      fx.pulseImpact(cast, pos, beat);
+      audio.resonance(at, beat.radius, beat.ride);
+      if (!beat.ride)
+        concuss(pos, beat.radius, Math.min(0.95, beat.strength / 145));
+    }
+    if (cast.ap) damageProp(c, beat.strength, cast.origin, cast.actor);
   },
   confirm(unit, at) {
     fx.hit(new T.Vector3(at.x, at.y, at.z));
   },
+  breach,
 });
 const sectors = new Map();
 const boot = (...args) => world.tracks.boot(...args);
@@ -332,6 +514,7 @@ function allocateBots(size) {
         model,
         team,
         specialist: role % 4 === 2,
+        gun: infantryKit(team, role, size),
         role,
         id,
         name,
@@ -371,7 +554,7 @@ let nav,
   fpsClock = 0,
   smoothedFps = 60,
   dryCooldown = 0;
-let activeQuality, activeWeather;
+let activeQuality, activeWeather, activeDusk;
 let frozenFrame = false,
   pendingConfirm = null;
 let environmentTime = 0,
@@ -384,6 +567,7 @@ let environmentTime = 0,
 const v1 = new T.Vector3(),
   v2 = new T.Vector3();
 const chase = { reach: null, target: new T.Vector3(), arm: new T.Vector3() };
+const stepView = footView();
 const frameSamples = [];
 const motionTrace = [];
 let frameP95 = 0,
@@ -441,6 +625,8 @@ async function init() {
     settingsChanged: applySettings,
     weatherChanged: applyWeather,
     mapChanged: changeMap,
+    chartLens: () => plotter.lens,
+    transmission: () => audio.dispatchState?.id,
     uiSound: () => audio.ui(),
   });
   function status(percent, label) {
@@ -450,6 +636,7 @@ async function init() {
     $("launchPercent").textContent = Math.round(percent) + "%";
     $("launchProgress").value = percent;
   }
+  const deployWorld = stageWorld(renderer);
   try {
     const loading = "载入模型与材质 / LOADING ASSETS";
     status(0, loading);
@@ -463,14 +650,41 @@ async function init() {
     );
     return;
   }
-  world = buildWorld(scene, renderer, MAPS[ui.region]);
+  world = await deployWorld(scene, MAPS[ui.region], (v) =>
+    status(56 + 3.5 * v, "布置岛屿 / STAGING"),
+  );
   world.scale(ui.fieldSize, ui.mode, ui.startVehicle, ui.attack);
   game.teamSize = ui.fieldSize;
+  game.world = world;
+  game.camera = camera;
+  ui.bindPoints(world.points);
+  camera.position.set(0, 1.7, 68);
+  // Rasterising the sight, hit arcs and pressure tint can outlive the last
+  // loading frame. Start them while the loadout and patrol are still to build.
+  await ui.warmHud(game, paint);
   portrait = createPortrait(scene.environment, $("inspectOperator"));
-  cinema = createCinema(renderer, world.rain);
+  cinema = createCinema(renderer, world.rain, world.sun);
   flight = createFlight(scene);
   updateProps = missionProps(scene);
-  fx = new Effects(scene, world.air.coast);
+  fx = new Effects(scene, world.air.coast, (at, type, wall) =>
+    audio.casing(
+      wall.ground ? world.floorAt(at) : wall.surface || "metal",
+      at,
+      type,
+    ),
+  );
+  wrecks = createWreckage(scene, (core, water, force) => {
+    // A secondary impact is audiovisual only. The hull destruction has
+    // already accounted for its blast, score and casualties.
+    const at = new T.Vector3(core.x, core.y + 0.24, core.z);
+    audio.crash(at, water, force);
+    fx.blastFront(at, 0.92 + force * 0.86, water, !core.support);
+    if (water) fx.ripple(at, 5 + force * 5, 1.35, 0xdffaff, 0.52);
+    else concuss(at, 6, force * 0.43);
+  });
+  projectSmoke = smokeView(scene);
+  projectFlares = flareView(scene);
+  arcGuide = throwGuide(scene);
   weaponView = new WeaponView(scene.environment);
   playerBody = createPlayerBody(scene, boot);
   finishes = createFinishes();
@@ -481,12 +695,10 @@ async function init() {
     ...world.fleet.filter((v) => !v.ai).map((v) => v.group),
   ])
     finishes.bind(root);
-  game.world = world;
-  game.camera = camera;
   nav = makeNav();
-  ui.bindPoints(world.points);
   applySettings();
-  // The window can change during the remaining shader and HUD warm-up.
+  await paint();
+  // The window can change during shader and geometry warm-up.
   window.addEventListener("resize", sizeRenderer);
   patrol = createPatrolBatch(scene, 32);
   allocateBots(ui.fieldSize);
@@ -514,30 +726,51 @@ async function init() {
       training: true,
     });
   }
-  status(60, "合成环境声 / AUDIO");
+  const lighting = "准备光照与音效 / LIGHT & SOUND";
+  status(60, lighting);
   await paint();
-  audio.prepare();
-  status(63, "准备光照 / LIGHTING");
-  await paint();
-  camera.position.set(0, 1.7, 68);
-  world.update(0, 0, camera, settings.quality === "high");
   scene.add(fx.throwable);
   fx.throwable.visible = false;
-  await warmUp(renderer, scene, camera, (v) =>
-    status(64 + v * 17, "准备光照 / LIGHTING"),
-  );
+  // All three lighting rigs are complete now. Submit them before preparing
+  // audio, but wait for all the shared materials before drawing any rig.
+  let island = 0,
+    gear = 0,
+    studio = 0;
+  const progress = () =>
+    status(60 + island * 13 + gear * 4 + studio * 4, lighting);
+  const lightingReady = Promise.all([
+    warmUp(renderer, scene, camera, (v) => {
+      island = v;
+      progress();
+    }),
+    warmUp(renderer, weaponView.scene, weaponView.camera, (v) => {
+      gear = v;
+      progress();
+    }),
+    warmUp(
+      renderer,
+      portrait.scene,
+      portrait.camera,
+      (v) => {
+        studio = v;
+        progress();
+      },
+      world.fleet.filter((v) => !v.ai).map((v) => v.group),
+    ),
+  ]);
+  audio.prepare();
+  await lightingReady;
+  world.update(0, 0, camera, settings.quality === "high");
   status(82, "生成地图 / SURVEY");
   await paint();
   ui.chart = survey(renderer, scene, world);
+  ui.drawMap(game);
   sectors.set(world.map.id, {
     world,
     views: new Map([[world.limit, { nav, chart: ui.chart }]]),
   });
   status(87, "整备装备 / LOADOUT");
   await paint();
-  await warmUp(renderer, weaponView.scene, weaponView.camera, (v) =>
-    status(87 + v * 6, "整备装备 / LOADOUT"),
-  );
   primeGeometry(scene, () => cinema.battlefield(scene, camera));
   scene.remove(fx.throwable);
   fx.throwable.visible = true;
@@ -557,18 +790,11 @@ async function init() {
   await paint();
   portrait.capture(renderer, scene, world.map);
   portrait.pose(ui.weapon, 0, 0, camera, world.map);
-  await warmUp(
-    renderer,
-    portrait.scene,
-    portrait.camera,
-    (v) => status(94 + v * 5, "准备部署 / STANDBY"),
-    world.fleet.filter((v) => !v.ai).map((v) => v.group),
-  );
   primeGeometry(portrait.scene, () => cinema.menu(scene, camera, portrait, 0));
+  status(99, "准备部署 / STANDBY");
   await paint();
   cinema.menu(scene, camera, portrait, 0.1);
   await paint();
-  await ui.warmHud(game, paint);
   kit = locker(ui, portrait, weaponView, finishes, () => world);
   debrief = createDebrief();
   $("skinButton").disabled = false;
@@ -586,7 +812,9 @@ async function init() {
   $("inspectOperator").removeAttribute("inert");
   portrait.resize();
   $("menuSettings").disabled = $("helpButton").disabled = false;
-  for (const button of document.querySelectorAll("[data-weather],[data-map]"))
+  for (const button of document.querySelectorAll(
+    "[data-weather],[data-map],#lightSwitch,#featuredButton",
+  ))
     button.disabled = false;
   $("startButton").disabled = false;
   ui.refreshMode();
@@ -601,6 +829,8 @@ async function init() {
         mode: game.mode,
         selection: {
           mode: ui.mode,
+          blackout: ui.mode === "breakthrough" && ui.blackout,
+          drill: ui.mode === "training" && ui.drill,
           size: ui.fieldSize,
           axis: hasLanes(ui.mode, ui.fieldSize) ? ui.axis : null,
           attack: ui.attack,
@@ -625,11 +855,23 @@ async function init() {
           field: ui.fieldKit,
         },
         weather: weatherName(settings),
+        light: settings.dusk ? "dusk" : "day",
         rainLevel: world.rain.value,
         windowed: game.windowed,
+        course: game.course && {
+          step: game.course.current,
+          total: game.course.steps.length,
+          cleared: game.course.done.size - game.course.skipped,
+          skipped: game.course.skipped,
+        },
         time: Math.round(game.time * 10) / 10,
         remaining: Math.ceil(game.remaining),
         overtime: game.overtime,
+        blackout: game.blackout && {
+          armed: game.blackout.armed,
+          critical: game.blackout.critical,
+          grace: game.grace,
+        },
         axis: game.axis,
         front: game.front && { ...game.front, stage: game.stage },
         command: game.columns && {
@@ -656,6 +898,13 @@ async function init() {
             : null,
         order: game.order && { ...game.order },
         mapOpen: plotter.open,
+        chartZoom: plotter.lens?.zoom ?? 1,
+        radio: game.radio && {
+          charge: game.radio.charge,
+          readyIn: Math.max(0, game.radio.ready - game.time),
+          preview: game.radio.preview && structuredClone(game.radio.preview),
+          flight: game.radio.flight && structuredClone(game.radio.flight),
+        },
         guide: {
           pin: game.guide.pin && {
             id: game.guide.pin.id,
@@ -715,6 +964,7 @@ async function init() {
                 age: p.canopyAge,
                 bank: p.canopyBank,
                 dive: p.canopyDive,
+                folded: p.canopyFold,
                 sink: -p.vy,
                 landing: p.canopyLanding && { ...p.canopyLanding },
               }
@@ -723,16 +973,37 @@ async function init() {
           revived: p.revived,
           medic: p.medic?.id ?? null,
           helping: p.rescuing?.id ?? null,
+          pulling: p.towing,
+          operating: p.operating ? p.using : null,
+          work: p.work,
           weapon: GEAR[p.weapon].id,
           contact: p.contact?.id ?? null,
+          aspect: p.contact ? p.aspect : null,
           mag: p.inventory[p.weapon]?.mag,
           reserve: p.inventory[p.weapon]?.reserve,
           inventory: p.inventory.map((a) => ({ ...a })),
+          build: armed(p).build,
+          mode: triggerMode(p),
+          optic:
+            p.weapon === 3 && !p.ride
+              ? { power: p.zoom, metres: p.reading }
+              : null,
+          fireControl: p.sensor && !p.dead && p.ride ? { ...p.sensor } : null,
+          flying: game.rounds.length,
+          kick: [p.recoil, p.sideKick],
+          spread: spreadOf(p),
+          support: p.rest,
+          tucked: p.close,
+          salvo: p.salvo,
+          reloadPhase: loadPhase(p),
           dead: p.dead,
           vehicle: p.vehicle,
           ride: p.ride?.id ?? null,
           reloading: p.reloadTime > 0,
           grenades: p.grenades,
+          smokes: p.smokes,
+          preparing: p.prepare ? (p.prepare.smoke ? "smoke" : "frag") : null,
+          pressure: p.pressure,
           ads: p.ads,
           inspecting: p.inspect > 0.45,
           fieldTime: p.fieldTime,
@@ -746,6 +1017,7 @@ async function init() {
           z: q.z,
           radius: q.radius ?? 8,
           band: q.band,
+          panel: game.blackout && q.panel ? { ...q.panel } : null,
           owner: q.owner,
           progress: q.progress,
           contested: q.contested,
@@ -761,6 +1033,9 @@ async function init() {
           duty: b.duty,
           post: b.post?.id,
           specialist: !!b.specialist,
+          gun: b.gun.name,
+          mag: b.mag ?? b.gun.mag,
+          sightHold: b.sightHold ?? 0,
           charging: b.arc > 0,
           evading: !!b.evade,
           focus: b.target === p ? "player" : b.target?.id,
@@ -782,6 +1057,14 @@ async function init() {
           revived: b.revived,
           down: aidEnabled(game) && canRevive(b),
           cover: b.coverTime > 0,
+          maneuver: b.coverTime > 0 ? b.coverDest?.kind : null,
+          panelRole: b.panelJob?.role,
+          panelDest: b.panelJob?.q.id,
+          operating: !!b.operating,
+          pressure: b.pressure,
+          duck: b.duck,
+          lastFired: b.lastFired,
+          watch: b.recalled?.kind,
           following: !!following(game, b),
           goal: b.dest && { ...b.dest },
         })),
@@ -792,6 +1075,17 @@ async function init() {
           health: b.health,
         })),
         grenades: game.grenades.length,
+        smoke: game.smoke.map((c) => ({ ...c })),
+        spot: game.spot && { ...game.spot },
+        coverFire: game.coverFire && {
+          x: game.coverFire.x,
+          y: game.coverFire.y,
+          z: game.coverFire.z,
+          until: game.coverFire.until,
+          shots: game.coverFire.shots,
+          shooters: game.coverFire.shooters.map((s) => s.id),
+        },
+        coverReadyIn: Math.max(0, game.coverReady - game.time),
         airdrops: world.airdrop.drops
           .filter((d) => d.load.visible)
           .map((d) => ({
@@ -801,6 +1095,8 @@ async function init() {
             landed: d.ready,
           })),
         intactPallets: world.crates.filter((item) => !item.collider.disabled)
+          .length,
+        intactBarriers: world.barricades?.filter((b) => !b.collider.disabled)
           .length,
         vehicles: world.fleet
           .filter((v) => v.enabled)
@@ -815,7 +1111,12 @@ async function init() {
               unloading: v.airlift.unloading,
               preview: v.airlift.preview && { ...v.airlift.preview },
             },
-            power: v.power && { ...v.power },
+            power: v.power && {
+              ...v.power,
+              decoys: v.power.decoys && { ...v.power.decoys },
+              fault: v.power.fault && { ...v.power.fault },
+              aux: withAux(v) ? { ...v.power.aux } : undefined,
+            },
             afloat: v.afloat,
             cruise: v.cruise,
             id: v.id,
@@ -835,6 +1136,8 @@ async function init() {
             battery: v.battery,
             sport: v.sport,
             drift: v.drift,
+            airDrift: v.airDrift,
+            flare: v.flare,
             brace: v.brace,
             stride: v.stride,
             foil: v.foil,
@@ -865,6 +1168,7 @@ async function init() {
           voices: audio.voices,
           volume: audio.volume,
           music: audio.score.state,
+          dispatch: audio.dispatchState?.id ?? null,
           peak: audio.meter(),
         },
         graphics: {
@@ -896,16 +1200,17 @@ async function init() {
 
 // Static scenery is expensive to assemble. Keep a layer per visited map,
 // sharing one sky, sea reflection, shadow map and set of dynamic actors.
-async function changeMap(id, size = ui.fieldSize) {
+async function changeMap(id, size = ui.fieldSize, remember = true) {
   if (
     game.phase !== "menu" ||
+    ui.qualityStage ||
     (world.map.id === id && game.teamSize === size) ||
     $("startButton").disabled
   )
     return;
   $("missionPanel").inert = true;
   const buttons = document.querySelectorAll(
-    "[data-map],#startButton,#skinButton,#rideButton",
+    "[data-map],#startButton,#skinButton,#rideButton,#featuredButton,#menuSettings",
   );
   for (const b of buttons) b.disabled = true;
   const caption = $("startButton").firstElementChild;
@@ -914,9 +1219,11 @@ async function changeMap(id, size = ui.fieldSize) {
   try {
     const previous = world,
       changed = id !== previous.map.id;
+    rememberLighting();
     let active = sectors.get(id);
     const fresh = !active;
     if (changed) {
+      wrecks.reset();
       scene.remove(previous.layer);
       if (fresh) {
         const next = buildWorld(scene, renderer, MAPS[id], previous.air);
@@ -926,6 +1233,8 @@ async function changeMap(id, size = ui.fieldSize) {
       } else scene.add(active.world.layer);
     }
     world = game.world = active.world;
+    if (changed) activeDusk = undefined;
+    applyWeather();
     world.scale(size, ui.mode, ui.startVehicle, ui.attack);
     game.teamSize = size;
     allocateBots(size);
@@ -939,10 +1248,12 @@ async function changeMap(id, size = ui.fieldSize) {
     const view = active.views.get(world.limit);
     nav = view.nav;
     ui.chart = view.chart;
-    if (fresh)
+    if (!active.lighting?.has(renderer.shadowMap.enabled)) {
       primeGeometry(world.layer, () => cinema.battlefield(scene, camera));
+      rememberLighting();
+    }
     ui.bindPoints(world.points);
-    ui.bindMap(id, changed);
+    ui.bindMap(id, changed && remember);
     updateProps(game);
     portrait.resize();
     renderer.shadowMap.needsUpdate = true;
@@ -961,16 +1272,19 @@ async function changeMap(id, size = ui.fieldSize) {
 
 function applyWeather() {
   const wet = rainLevel(settings, game.phase === "menu" ? 0 : game.time);
-  if (activeWeather === wet) return;
+  if (activeWeather === wet && activeDusk === settings.dusk) return;
   activeWeather = wet;
-  world.forecast(wet);
-  weaponView.forecast(wet, scene.environment, world.sun);
-  if (wet === 0 || wet === 1) portrait.forecast(wet, scene.environment);
-  audio.forecast(wet);
+  activeDusk = settings.dusk;
+  world.forecast(wet, settings.dusk);
+  weaponView.forecast(wet, scene.environment, world.sun, settings.dusk);
+  if (wet === 0 || wet === 1)
+    portrait.forecast(wet, scene.environment, settings.dusk);
+  audio.forecast(wet, settings.dusk);
 }
 // Keep text and input in CSS pixels. Budget only the 3D framebuffer on
 // high-density screens; the high preset retains native resolution up to 1.5x.
 function sizeRenderer() {
+  if (ui?.qualityStage) return;
   frozenFrame = false;
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
@@ -987,19 +1301,120 @@ function sizeRenderer() {
   cinema.resize();
   portrait.resize();
 }
+
+function rememberLighting() {
+  const sector = sectors.get(world.map.id);
+  const lighting = (sector.lighting ??= new Set());
+  return lighting.add(renderer.shadowMap.enabled);
+}
+
+function enableShadows(enabled) {
+  renderer.shadowMap.enabled = enabled;
+  for (const light of [world.sun, weaponView.sun, portrait.key])
+    light.castShadow = enabled;
+}
+
+// The program key in r128 depends on shadow-casting light counts, not on
+// shadow resolution. Prime both hidden and visible materials on the first
+// crossing to/from Performance. Keep the last frame on screen while the
+// driver links; even the menu shares materials with the battlefield.
+async function stageLighting(shadows) {
+  const menu = $("settingsMenu");
+  const note = menu.querySelector(".settings-note");
+  const label = document.createElement("strong");
+  label.setAttribute("role", "status");
+  label.style.color = "var(--sand)";
+  const stage = (ui.qualityStage = {
+    close: false,
+    percent: 0,
+    update() {
+      const action = this.close
+        ? "就绪后返回 / RETURN WHEN READY"
+        : "准备光照 / LIGHTING";
+      label.textContent = `　·　${action} ${this.percent}%`;
+      if (!label.isConnected) note.append(label);
+    },
+  });
+  menu.setAttribute("aria-busy", "true");
+  stage.update();
+  try {
+    await paint();
+    if (shadows === (settings.quality !== "low")) {
+      enableShadows(shadows);
+      // Submit the post-process passes too, without clearing the canvas.
+      if (shadows) cinema.resize();
+      const rigs = [
+        { scene, camera, exhibits: [fx.throwable, fx.canister] },
+        weaponView,
+        {
+          scene: portrait.scene,
+          camera: portrait.camera,
+          exhibits: world.fleet.filter((v) => !v.ai).map((v) => v.group),
+        },
+      ];
+      await warmScenes(renderer, rigs, (value) => {
+        stage.percent = Math.round(value * 100);
+        stage.update();
+      });
+      // A cancelled switch has linked programs, but its depth and dusk
+      // passes have not drawn yet. Keep the next switch on the warm path.
+      if (shadows === (settings.quality !== "low")) rememberLighting();
+    }
+  } finally {
+    enableShadows(activeQuality !== "low");
+    ui.qualityStage = null;
+    menu.removeAttribute("aria-busy");
+    label.remove();
+  }
+  // Apply the latest input, including a reset or a resize during the wait.
+  if (activeQuality === settings.quality) sizeRenderer();
+  applySettings();
+  // The dusk volume is a separate depth pass. Update the island lighting
+  // without advancing time, then prime that pass before returning control.
+  if (shadows && renderer.shadowMap.enabled) {
+    const active = game.phase === "active";
+    world.update(environmentTime, 0, camera, activeQuality === "high", active);
+    cinema.battlefield(scene, camera, p.inspect, game.smoke);
+    if (!active) cinema.menu(scene, camera, portrait, environmentTime);
+    else if (!p.dead && !p.vehicle) weaponView.render(renderer);
+  }
+  if (stage.close) closeModal("settingsMenu");
+}
+
 function applySettings() {
   frozenFrame = false;
   audio.setVolume(settings.volume);
+  audio.setDispatch(settings.dispatchVoice);
   audio.score.volume(settings.music);
+  ui?.syncSettings();
+  if (ui?.qualityStage) {
+    ui.qualityStage.update();
+    return;
+  }
   applyWeather();
   if (activeQuality !== settings.quality) {
     const high = settings.quality === "high",
       shadows = settings.quality !== "low";
+    if (
+      activeQuality &&
+      renderer.shadowMap.enabled !== shadows &&
+      !rememberLighting().has(shadows)
+    ) {
+      stageLighting(shadows).catch((error) => {
+        if (renderer.getContext().isContextLost()) return;
+        console.error("Lighting preparation failed", error);
+        fail(
+          "无法准备光照，请重新加载。 / Unable to prepare lighting. Reload to retry.",
+        );
+      });
+      return;
+    }
     activeQuality = settings.quality;
+    fx.lowDetail = !shadows;
     // Changing the light counts invalidates Three r128's cached shader variants;
     // only turning off shadowMap would leave a stale shadow texture on surfaces.
+    enableShadows(shadows);
     for (const light of [world.sun, weaponView.sun, portrait.key]) {
-      light.castShadow = shadows;
       const shadow = light.shadow;
       const width = Math.min(
         renderer.capabilities.maxTextureSize,
@@ -1019,23 +1434,28 @@ function applySettings() {
         shadow.mapSize.set(width, width);
       }
     }
-    renderer.shadowMap.enabled = shadows;
     renderer.shadowMap.needsUpdate = true;
     sizeRenderer();
   }
   camera.fov = settings.fov;
   camera.updateProjectionMatrix();
-  ui?.syncSettings();
 }
 function clearInput() {
+  p.using = null;
+  game.call = null;
+  setReef(p, false);
+  cancelThrow();
+  releaseTrigger(p);
   if (game.showcase) chase.reach = null;
   game.showcase = null;
   orders.cancel();
   plotter.close();
+  shortcuts.clear();
   input.keys.clear();
   input.fire = input.aim = input.look = false;
   input.queued = input.jumpBuffer = 0;
   input.toggleProne = input.slideRequest = false;
+  input.runLatch = input.crouchLatch = false;
   look.reset();
 }
 function locked() {
@@ -1072,8 +1492,11 @@ function pointerFailure(error) {
   if (game.phase !== "active" || p.dead || game.windowed) return;
   pause();
   show("windowedButton");
-  $("pauseHint").textContent =
-    "浏览器未能锁定鼠标。可重试，或选择窗口操作。 / Pointer capture unavailable. Retry or use windowed controls.";
+  const canRetry = !!renderer.domElement.requestPointerLock;
+  show("resumeButton", canRetry);
+  $("pauseHint").textContent = canRetry
+    ? "未能锁定鼠标。可重试，或选择窗口操作。 / Retry capture or use windowed controls."
+    : "窗口操作：右键拖动观察，Q 切换瞄准。 / Drag RMB to look. Q toggles aim.";
   if (error) console.info("Pointer capture:", error.name, error.message);
 }
 function hideScreens() {
@@ -1084,11 +1507,18 @@ function hideScreens() {
     "pauseMenu",
     "settingsMenu",
     "helpMenu",
+    "featuredMenu",
     "deathScreen",
     "endScreen",
     "reviewScreen",
   ])
     show(id, false);
+}
+function resetHullCombat(v) {
+  v.watch = null;
+  v.power = freshPower();
+  v.tagUntil = v.playerHit = v.lastFired = v.lastDamage = -99;
+  v.report = null;
 }
 function startMatch() {
   frozenFrame = false;
@@ -1103,10 +1533,11 @@ function startMatch() {
   clearInput();
   hideScreens();
   world.scale(ui.fieldSize, ui.mode, ui.startVehicle, ui.attack);
-  for (const v of world.fleet) v.power = freshPower();
+  world.fleet.forEach(resetHullCombat);
   pulses.reset();
   world.reset(nav.refresh);
   fx.reset();
+  wrecks.reset();
   ui.reset();
   motionTrace.length = 0;
   game.windowed = false;
@@ -1132,23 +1563,52 @@ function startMatch() {
   game.difficulty = $("difficulty").value;
   pendingConfirm = null;
   game.time = 0;
+  game.course =
+    ui.mode === "training" && ui.drill ? createCourse(ui.fieldSize > 6) : null;
   applyWeather();
-  audio.thunder();
+  audio.clearFront(true);
   audio.flyover(null);
   audio.fans(null);
   audio.carrierSound(null);
   audio.glide(null);
   game.grenades.forEach((g) => scene.remove(g.mesh));
   game.grenades = [];
+  game.rounds.length = 0;
+  game.smoke.length = 0;
+  game.spot = null;
+  game.spotAt = -99;
+  game.coverFire = game.call = null;
+  game.coverReady = 0;
+  game.lowCall = false;
+  projectSmoke(game);
+  projectFlares(game);
   accumulator = 0;
   allocateBots(isRange(game.mode) ? 0 : game.teamSize);
   setupPoints(game, world.points);
+  if (game.mode === "breakthrough" && ui.blackout) {
+    setPanelWalls(world.points, true, nav.refresh);
+    startBlackout(game);
+  }
   ui.bindPoints(world.points, game);
   audio.score.follow(game);
   formSquads(game);
   p.dead = true;
   p.lastShot = -99;
-  resetPlayer(ui.weapon, playerSpawn(), ui.airborne);
+  p.selectors = [];
+  p.zoom = 4;
+  const opening = playerSpawn();
+  const start =
+    game.columns && ui.airborne
+      ? approachRun(
+          opening,
+          deployGoal(game, opening, 1, game.axis),
+          world.obstacles,
+          world.rain.value,
+          world.limit,
+          game.front ? null : game.axis,
+        )
+      : opening;
+  resetPlayer(ui.weapon, start, ui.airborne);
   for (const bot of game.bots) {
     bot.model.group.visible = false;
     if (!isRange(game.mode)) respawnBot(bot, true);
@@ -1178,7 +1638,8 @@ function startMatch() {
       `全队率先取得 ${game.goal} 次击倒 / FIRST TEAM TO ${game.goal}`,
       3.6,
     );
-  else ui.message(MODES[game.mode].briefing ?? frontBriefing(), 3.6);
+  else if (!game.course)
+    ui.message(MODES[game.mode].briefing ?? frontBriefing(), 3.6);
   trace = beginTrace(game);
   if (p.para) trace?.mark(game.time, "空降 / AIR DROP", p);
   audio.ui("capture");
@@ -1186,6 +1647,18 @@ function startMatch() {
   lockPointer();
 }
 function frontBriefing() {
+  if (game.blackout) {
+    const site = game.front
+      ? linePoint(game, game.axis)
+      : world.points[game.stage];
+    return (
+      site.id +
+      "　·　" +
+      (game.attack === 1
+        ? "按住 E 入侵 · 掩护 " + CUT_SECONDS + " 秒 / HACK & GUARD"
+        : "保卫终端 · 遇袭按住 E 修复 / HOLD E TO CLEAR")
+    );
+  }
   if (game.front) {
     const q = linePoint(game, game.axis);
     return (
@@ -1210,7 +1683,7 @@ function frontBriefing() {
     q.en
   );
 }
-function playerSpawn(requested = null) {
+function playerSpawn(requested = null, lane = game.axis) {
   if (isRange(game.mode)) return { x: -65, z: 44, yaw: 0 };
   const start = { x: 0, z: 68, yaw: 0 };
   if (
@@ -1223,14 +1696,19 @@ function playerSpawn(requested = null) {
     )
   )
     return start;
-  let spot = chooseSpawn(game, nav, 1, game.axis, game.time === 0, requested);
-  if (!spot && requested) return playerSpawn();
+  let spot = chooseSpawn(game, nav, 1, lane, game.time === 0, requested);
+  // Only the opening deployment may fall back to HQ. When returning,
+  // never silently reinterpret an occupied post as another route.
+  if (!spot && (requested || (game.time > 0 && game.teamSize > 6))) return null;
   if (!spot && game.teamSize > 6)
     spot = chooseSpawn(game, nav, 1, 0, false, playerBase(game));
   if (!spot) return game.teamSize > 6 ? null : start;
-  return { ...spot, yaw: deployHeading(game, spot, 1, game.axis) };
+  return { ...spot, yaw: deployHeading(game, spot, 1, lane) };
 }
 function resetPlayer(weapon, spawn, airborne = false) {
+  stepView.reset();
+  audio.casualty("deploy");
+  p.incoming = [];
   game.guide = newGuide();
   ui.resetLife();
   p.fieldKit = game.field.kit = ui.fieldKit;
@@ -1238,6 +1716,11 @@ function resetPlayer(weapon, spawn, airborne = false) {
     ...motionState(),
     ...aidState(),
     limit: world.limit,
+    sensor: null,
+    seatFocus: 0,
+    shock: null,
+    reading: null,
+    scanAt: 0,
     resupplyAt: 0,
     x: spawn.x,
     z: spawn.z,
@@ -1254,14 +1737,23 @@ function resetPlayer(weapon, spawn, airborne = false) {
     crouched: false,
     ads: 0,
     inspect: 0,
-    bloom: 0,
-    recoil: 0,
-    recoilV: 0,
+    ...gunState(),
+    builds: game.mode === "challenge" ? [] : [...ui.builds],
     weapon,
     cooldown: 0.2,
     reloadTime: 0,
     switchTime: 0,
     grenades: game.mode === "challenge" ? 0 : 2,
+    smokes: game.mode === "challenge" ? 0 : 2,
+    prepare: null,
+    using: null,
+    operating: false,
+    work: 0,
+    pressure: 0,
+    stressAt: -99,
+    lastShot: -99,
+    report: null,
+    stepReport: null,
     grenadeTime: 0,
     meleeTime: 0,
     fieldTime: 0,
@@ -1274,7 +1766,13 @@ function resetPlayer(weapon, spawn, airborne = false) {
     chase: false,
     contact: null,
     armorAlert: 0,
+    chargeAlert: 0,
+    ricochetAt: 0,
     invulnerable: 2.5,
+    dropCallUntil:
+      airborne && !isRange(game.mode) && settings.dispatchVoice
+        ? game.time + 1.2
+        : 0,
     lastDamage: -99,
     gait: 0,
     strideLength: 1.79,
@@ -1285,14 +1783,13 @@ function resetPlayer(weapon, spawn, airborne = false) {
   });
   p.inventory = inventory(game.mode === "challenge" ? WEAPONS : GEAR);
   if (airborne) {
-    // Same deployment area as infantry. Only the height changes: no
-    // mid-life warp, free objective credit or automatic steering.
+    // No mid-life warp, free objective credit or automatic steering.
     p.y += DROP_HEIGHT;
-    p.pitch = -0.48;
-    openCanopy(p);
+    openCanopy(p, true);
   }
   playerBody.reset();
   camera.fov = settings.fov;
+  weaponView.setBuilds(p.builds);
   weaponView.select(weapon);
   weaponView.update(1 / 60, { alive: !p.para, motion: p });
   show("deathScreen", false);
@@ -1308,16 +1805,10 @@ function respawnBot(b, initial = false, requested = null) {
         ? (b.id % 3) - 1
         : Math.floor(Math.random() * 3) - 1;
   if (!requested && !(b.team === 1 && b.squad === 0) && embark(game, b)) return;
-  const spawn = chooseSpawn(
-    game,
-    nav,
-    b.team,
-    lane,
-    initial,
-    requested,
-    Math.random,
-    b,
-  );
+  const beacon = !initial && !requested && radioPost(game, b)?.spot;
+  const spawn =
+    beacon ||
+    chooseSpawn(game, nav, b.team, lane, initial, requested, Math.random, b);
   if (!spawn) {
     // A blocked unloading bay cannot send a passenger across the map.
     // Re-enter the reinforcement queue just like a lost transport.
@@ -1343,8 +1834,15 @@ function respawnBot(b, initial = false, requested = null) {
     assistTime: 0,
     helper: null,
     duck: 0,
+    checkLaneAt: 0,
+    crossLowUntil: 0,
     recalled: null,
+    track: null,
     stalled: 0,
+    strideX: 0,
+    strideZ: 0,
+    strideHit: -99,
+    stance: null,
     dest: null,
     revived: false,
     health: 100,
@@ -1354,7 +1852,8 @@ function respawnBot(b, initial = false, requested = null) {
     thinkTime: Math.random() * 0.3,
     shotTime: 0,
     reloadTime: 0,
-    mag: 24,
+    mag: b.gun.mag,
+    sightHold: 0,
     burst: 0,
     burstPause: 0,
     reaction: 0,
@@ -1365,7 +1864,14 @@ function respawnBot(b, initial = false, requested = null) {
     lastFired: -99,
     lastDamage: -99,
     underFire: 0,
+    pressure: 0,
+    stressAt: -99,
+    pinnedUntil: -1,
+    report: null,
+    stepReport: null,
     coverTime: 0,
+    panelJob: null,
+    operating: false,
     coverDest: null,
     tacticTime: Math.random() * 2,
     playerHit: -99,
@@ -1381,6 +1887,20 @@ function respawnBot(b, initial = false, requested = null) {
   b.motionZ = b.team === 1 ? -1 : 1;
   b.fallTime = 0;
   b.model.reset();
+  if (beacon) {
+    usePost(game, b);
+    trace?.mark(
+      game.time,
+      "前哨增援 / REINFORCE",
+      b,
+      1,
+      b.name,
+      null,
+      "support",
+      1,
+    );
+    ui.score("前哨增援 / REINFORCE　" + b.name + " +25");
+  }
   if (!b.column) b.objective = initial ? b.id % 3 : (b.objective + 1) % 3;
 }
 function pause() {
@@ -1389,7 +1909,9 @@ function pause() {
   pendingConfirm = null;
   clearInput();
   audio.pause();
-  $("pauseHint").textContent = "战场已暂停。 / The battlefield is paused.";
+  $("pauseHint").textContent = "";
+  pauseReport(game, finishes);
+  show("resumeButton");
   show("windowedButton", false);
   show("pauseMenu");
   show("deathScreen", false);
@@ -1411,9 +1933,10 @@ function resume() {
 function returnToMenu() {
   pendingConfirm = null;
   game.guide = newGuide();
+  game.course = null;
   game.phase = "menu";
   applyWeather();
-  audio.thunder();
+  audio.clearFront();
   game.paused = false;
   game.windowed = rawInputActive = false;
   clearInput();
@@ -1438,7 +1961,16 @@ function returnToMenu() {
   game.targets.forEach((b) => (b.model.group.visible = false));
   game.grenades.forEach((g) => scene.remove(g.mesh));
   game.grenades = [];
+  game.rounds.length = 0;
+  game.smoke.length = 0;
+  game.spot = null;
+  game.spotAt = -99;
+  game.coverFire = game.call = null;
+  game.coverReady = 0;
+  projectSmoke(game);
+  projectFlares(game);
   fx.reset();
+  wrecks.reset();
   pulses.reset();
   world.scale(ui.fieldSize, ui.mode, ui.startVehicle, ui.attack);
   world.reset(nav.refresh);
@@ -1446,13 +1978,23 @@ function returnToMenu() {
 }
 function openModal(id) {
   modalSource = document.activeElement;
+  if (id === "settingsMenu") $("settingPages").firstElementChild.click();
   modalReturn = game.phase === "active" ? "pauseMenu" : "menu";
   if (game.phase === "active") pause();
   show(modalReturn, false);
   show(id);
-  $(id).querySelector("button,input,select")?.focus();
+  const first =
+    id === "helpMenu"
+      ? ".manual-index [aria-pressed=true]"
+      : "button,input,select";
+  $(id).querySelector(first)?.focus({ preventScroll: true });
 }
 function closeModal(id) {
+  if (id === "settingsMenu" && ui.qualityStage) {
+    ui.qualityStage.close = true;
+    ui.qualityStage.update();
+    return;
+  }
   show(id, false);
   show(modalReturn);
   if (modalReturn === "menu") portrait.resize();
@@ -1462,6 +2004,26 @@ function closeModal(id) {
   modalSource = null;
 }
 function bindMenus() {
+  $("featuredButton").onclick = () => {
+    ui.callbacks.uiSound();
+    openModal("featuredMenu");
+  };
+  bindSorties(async (id) => {
+    closeModal("featuredMenu");
+    const map = selectSortie(ui, id);
+    ui.refreshMode();
+    ui.syncSettings();
+    ui.callbacks.uiSound();
+    applyWeather();
+    await changeMap(map, ui.fieldSize, false);
+    $("startButton").focus({ preventScroll: true });
+  });
+  for (const b of $("supportPanel").querySelectorAll("button"))
+    b.onclick = () => {
+      b.blur();
+      if (plotter.planning && !game.paused && game.radio)
+        chooseSupport(b.dataset.call);
+    };
   const player = $("musicToggle");
   player.disabled = false;
   function enableAudio(e) {
@@ -1492,30 +2054,20 @@ function bindMenus() {
       "右键拖动 / RMB DRAG · Q 瞄准 / AIM · " +
       (isRange(game.mode) ? "WASD 移动 / MOVE" : "长按 T 小队指令 / HOLD T") +
       " · P 暂停 / PAUSE";
-    ui.message(
-      p.para
-        ? "右键拖动观察 / RMB DRAG TO LOOK"
-        : "窗口操作：右键拖动观察，Q 切换瞄准。 / WINDOWED: RMB drag to look. Q toggles aim.",
-      p.para ? 2 : 5,
-    );
+    // The strip already teaches drag/aim. Keep the briefing, first
+    // terminal or flight instructions that were queued during capture.
+    if (game.mode === "training" && !p.ride && !game.course && !p.para)
+      ui.message("Q 瞄准 · 1–5 装备 · 6 反装甲 / Q TO AIM · 6 ANTI-ARMOR", 3.6);
   };
   $("menuSettings").onclick = $("pauseSettings").onclick = () =>
     openModal("settingsMenu");
-  const chapters = [...document.querySelectorAll(".manual-index button")];
-  function readChapter(index) {
-    chapters.forEach((button, i) => {
-      button.setAttribute("aria-pressed", String(i === index));
-      $(button.getAttribute("aria-controls")).hidden = i !== index;
-    });
-    $("manualPage").textContent = "FIELD MANUAL / 0" + (index + 1);
-    document.querySelector(".manual-pages").scrollTop = 0;
-  }
-  chapters.forEach((button, i) => (button.onclick = () => readChapter(i)));
+  const readManual = fieldManual();
   $("helpButton").onclick = $("pauseHelp").onclick = () => {
-    readChapter(
-      (game.phase === "active" ? p.vehicle : ui.startVehicle !== "foot")
-        ? 3
-        : 0,
+    const active = game.phase === "active";
+    readManual(
+      settings,
+      active ? p.vehicle : ui.startVehicle !== "foot",
+      active && game.windowed,
     );
     openModal("helpMenu");
   };
@@ -1527,7 +2079,31 @@ function bindMenus() {
   $("redeployButton").onclick = redeploy;
   $("aidReturn").onclick = returnToFight;
 }
+function chooseSupport(kind) {
+  plotter.select(kind);
+  audio.radio("select");
+}
 function plotDestination(action) {
+  if (plotter.request) {
+    if (action === "clear") {
+      chooseSupport(null);
+      return;
+    }
+    if (action !== "pin") return;
+    const plan = dispatch(game, plotter.request, plotter.point(game));
+    if (!plan || plan.reason) {
+      audio.comms("invalid");
+      if (plan?.reason) ui.message(plan.reason, 1.5);
+      return;
+    }
+    const def = RADIO[plan.kind];
+    trace?.mark(game.time, def.name, plan, 1, "−" + def.cost, null, "support");
+    plotter.close();
+    audio.radio("send");
+    if (plan.kind === "breach") audio.dispatch("inbound");
+    ui.message(def.name + "　·　" + def.delay + " s", 1.75);
+    return;
+  }
   if (action === "clear") {
     if (game.guide.pin) {
       setPin(game.guide, null);
@@ -1563,9 +2139,24 @@ function plotDestination(action) {
 }
 function installControls() {
   $("minimap").oncontextmenu = (e) => e.preventDefault();
+  $("minimap").addEventListener(
+    "wheel",
+    (e) => {
+      if (!plotter.planning || !game.windowed || game.paused || !e.deltaY)
+        return;
+      e.preventDefault();
+      plotter.move(e, false);
+      plotter.zoom(-e.deltaY);
+    },
+    { passive: false },
+  );
   document.addEventListener("keydown", (e) => {
     if (debrief.active) return debrief.key(e);
     if (e.code === "Escape" || e.code === "KeyP") {
+      if (!$("featuredMenu").classList.contains("hidden")) {
+        closeModal("featuredMenu");
+        return;
+      }
       if (!$("settingsMenu").classList.contains("hidden")) {
         closeModal("settingsMenu");
         return;
@@ -1579,8 +2170,15 @@ function installControls() {
         return;
       }
       if (game.phase === "active" && !e.repeat) {
-        if (game.paused && e.code === "KeyP") resume();
-        else pause();
+        if (game.paused && e.code === "KeyP") {
+          if (
+            !renderer.domElement.requestPointerLock &&
+            !game.windowed &&
+            !p.dead
+          )
+            $("windowedButton").click();
+          else resume();
+        } else pause();
       }
       return;
     }
@@ -1596,22 +2194,27 @@ function installControls() {
         returnToFight();
         return;
       }
-      if (e.code === "Space" && p.respawn <= 0) {
+      if (e.code === "Space" && p.respawn <= 0 && !e.repeat) {
         e.preventDefault();
-        redeploy();
+        if (!$("redeployButton").disabled) redeploy();
       }
       return;
     }
     if (!locked() && !game.windowed) return;
-    if (e.code === "KeyX" && orders.pending) orders.cancel();
+    press(e, e.code);
+  });
+  function press(e, button) {
+    const code = shortcuts.press(button, game.windowed, e.repeat);
+    if (!code) return;
+    if (code === "KeyX" && orders.pending) orders.cancel();
     if (
       orders.open &&
       !["KeyW", "KeyS", "KeyA", "KeyD", "ShiftLeft", "ShiftRight"].includes(
-        e.code,
+        code,
       )
     ) {
       const arrow = ["ArrowUp", "ArrowRight", "ArrowDown", "ArrowLeft"].indexOf(
-        e.code,
+        code,
       );
       if (arrow >= 0 && !e.repeat) orders.choose(arrow);
       e.preventDefault();
@@ -1631,13 +2234,18 @@ function installControls() {
         "ArrowRight",
         "ArrowUp",
         "ArrowDown",
-      ].includes(e.code)
+      ].includes(code)
     )
       e.preventDefault();
-    input.keys.add(e.code);
-    if (e.code === "Tab") show("scoreboard");
+    input.keys.add(code);
+    if (code === "Tab") show("scoreboard");
     if (e.repeat) return;
-    if (e.code === "KeyM") {
+    if (code === "KeyM") {
+      game.call = null;
+      setReef(p, false);
+      p.using = null;
+      cancelThrow();
+      releaseTrigger(p);
       if (game.showcase) chase.reach = null;
       game.showcase = null;
       show("hud");
@@ -1653,23 +2261,59 @@ function installControls() {
       return;
     }
     if (plotter.planning) {
-      if (e.code === "Enter" || e.code === "Delete" || e.code === "Backspace") {
+      if (
+        [
+          "Minus",
+          "Equal",
+          "Digit0",
+          "NumpadSubtract",
+          "NumpadAdd",
+          "Numpad0",
+        ].includes(code) &&
+        !e.ctrlKey &&
+        !e.metaKey
+      ) {
         e.preventDefault();
-        return plotDestination(e.code === "Enter" ? "pin" : "clear");
+        plotter.zoom(
+          code.endsWith("0")
+            ? 0
+            : code === "Minus" || code === "NumpadSubtract"
+              ? -1
+              : 1,
+        );
+        return;
       }
-      if (e.code === "KeyT") {
+      if (code === "KeyR" && plotter.rotate()) {
+        audio.radio("select");
+        return;
+      }
+      if (game.radio && /^Digit[4-6]$/.test(code)) {
+        chooseSupport(
+          ["supply", "screen", "breach"][Number(code.slice(5)) - 4],
+        );
+        return;
+      }
+      if (plotter.request && code === "KeyX") {
+        chooseSupport(null);
+        return;
+      }
+      if (code === "Enter" || code === "Delete" || code === "Backspace") {
+        e.preventDefault();
+        return plotDestination(code === "Enter" ? "pin" : "clear");
+      }
+      if (code === "KeyT") {
         if (!p.vehicle && !isRange(game.mode)) plotDestination("rally");
         return;
       }
-      if (e.code === "KeyH" || e.code === "KeyE") plotter.close();
+      if (code === "KeyH" || code === "KeyE") plotter.close();
       else if (
-        e.code !== "KeyX" &&
-        !(/^Digit[1-3]$/.test(e.code) && canDirect(game))
+        code !== "KeyX" &&
+        !(/^Digit[1-3]$/.test(code) && canDirect(game))
       )
         return;
     }
-    if (/^Digit[1-3]$/.test(e.code) && canDirect(game) && plotter.open) {
-      const response = directRelief(game, Number(e.code.slice(5)) - 2);
+    if (/^Digit[1-3]$/.test(code) && canDirect(game) && plotter.open) {
+      const response = directRelief(game, Number(code.slice(5)) - 2);
       if (response) {
         trace?.mark(
           game.time,
@@ -1682,7 +2326,7 @@ function installControls() {
       } else audio.comms("invalid");
       return;
     }
-    if (p.ride && (e.code === "KeyI" || (game.showcase && e.code === "KeyV"))) {
+    if (p.ride && (code === "KeyI" || (game.showcase && code === "KeyV"))) {
       game.showcase = game.showcase ? null : newOrbit(p.ride);
       look.reset();
       input.fire = input.look = input.aim = false;
@@ -1693,20 +2337,78 @@ function installControls() {
       return;
     }
     if (game.showcase) {
-      if (e.code === "KeyF") game.showcase = newOrbit(p.ride);
-      if (["KeyQ", "KeyT", "KeyG", "KeyF"].includes(e.code)) return;
+      if (code === "KeyF") game.showcase = newOrbit(p.ride);
+      if (
+        ["KeyQ", "KeyT", "KeyG", "KeyF", "KeyN"].includes(code) ||
+        (code === "KeyY" && !p.ride?.chassis.air)
+      )
+        return;
     }
-    if (e.code === "KeyZ" && p.ride?.id === "kite") changeSeat();
-    if (e.code === "KeyZ" && p.ride?.airlift) {
+    if (code === "KeyK" && game.course?.current && !game.showcase) {
+      courseEvent(game, "skip");
+      audio.ui("select");
+      return;
+    }
+    if (
+      p.prepare &&
+      (["KeyX", "KeyB", "KeyE", "KeyR", "KeyV", "KeyT"].includes(code) ||
+        /^Digit[1-6]$/.test(code))
+    ) {
+      cancelThrow();
+      if (code === "KeyX") return;
+    }
+    if (
+      p.using &&
+      ([
+        "KeyG",
+        "KeyY",
+        "KeyB",
+        "KeyR",
+        "KeyV",
+        "KeyT",
+        "KeyX",
+        "Space",
+        "Backquote",
+      ].includes(code) ||
+        /^Digit[1-6]$/.test(code))
+    )
+      p.using = null;
+    if (code === "KeyZ" && p.ride?.id === "kite") changeSeat();
+    if (code === "KeyZ" && p.ride?.airlift) {
       const event = liftOrder(game, nav, p.ride);
       if (event) liftEvent(event, p.ride);
     }
-    if (e.code === "KeyZ" && !p.vehicle) input.toggleProne = true;
-    if (["KeyC", "ControlLeft", "ControlRight"].includes(e.code) && !p.vehicle)
-      input.slideRequest = true;
-    if (e.code === "Space" && !p.vehicle) input.jumpBuffer = 0.15;
-    if (e.code === "KeyQ" && game.windowed && !p.para) input.aim = !input.aim;
-    if (e.code === "KeyR") {
+    if (code === "KeyZ" && !p.vehicle) input.toggleProne = true;
+    postureKey(input, p, code);
+    if (code === "Space" && !p.vehicle) {
+      if (p.para) {
+        if (setReef(p, true)) audio.motion("cloth");
+      } else input.jumpBuffer = 0.15;
+    }
+    if (code === "KeyQ" && game.windowed && !p.para) input.aim = !input.aim;
+    if (
+      p.ride &&
+      input.aim &&
+      !game.showcase &&
+      ["Equal", "NumpadAdd", "Minus", "NumpadSubtract"].includes(code)
+    ) {
+      if (setPower(p, code === "Equal" || code === "NumpadAdd" ? 1 : -1))
+        audio.radio("select");
+      return;
+    }
+    if (code === "KeyR") {
+      if (!game.showcase && changeShell(p.ride)) {
+        input.queued = 0;
+        input.fire = false;
+        audio.motion("chamber");
+        ui.message(
+          p.ride.power.ap
+            ? "穿甲弹 · 直击装甲 / AP · DIRECT HIT"
+            : "高爆弹 · 范围爆破 / HE · BLAST",
+          1.35,
+        );
+        return;
+      }
       if (p.ride?.crewSeat) changeSeat();
       if (
         p.ride?.chassis.air &&
@@ -1715,20 +2417,24 @@ function installControls() {
         p.ride.autoLand = !p.ride.autoLand;
       else reload();
     }
-    if (e.code === "KeyB" && p.ride && p.ride.horn <= 0) {
+    if (code === "KeyB" && p.ride && p.ride.horn <= 0) {
       p.ride.horn = 0.78;
       audio.horn(p.ride.id);
     }
-    if (e.code === "KeyB" && !p.vehicle && game.mode !== "challenge")
+    if (code === "KeyB" && !p.vehicle && game.mode !== "challenge")
       deployStation();
-    if (e.code === "Space" && p.ride) p.ride.autoLand = false;
-    if (e.code === "KeyE") interact();
-    if (e.code === "KeyT" && (!isRange(game.mode) || p.ride?.crewSeat)) {
+    if (code === "Space" && p.ride) p.ride.autoLand = false;
+    if (code === "KeyE") interact();
+    if (code === "KeyT" && (!isRange(game.mode) || p.ride?.crewSeat)) {
       if (p.vehicle) rally();
       else orders.begin();
     }
-    if (e.code === "KeyX") {
-      if (p.ride?.crewSeat) {
+    if (code === "KeyX") {
+      if (!p.vehicle && (game.call || game.coverFire)) {
+        game.call = null;
+        if (game.coverFire) game.coverFire.until = game.time;
+        audio.comms("dismiss");
+      } else if (p.ride?.crewSeat) {
         p.ride.orbit = null;
         p.ride.holdPosition = true;
         ui.message("定点悬停 / HOLD POSITION", 1.6);
@@ -1737,21 +2443,104 @@ function installControls() {
         audio.comms("dismiss");
       }
     }
-    if (e.code === "KeyG") {
-      if (p.ride) castPower(true);
-      else throwGrenade();
+    if (code === "KeyG" && p.ride) castPower(true);
+    if (code === "KeyY" && p.ride?.chassis.air) {
+      const salvo = releaseFlares(game, p.ride);
+      if (salvo) {
+        audio.flares();
+        const cue = salvo.broken
+          ? "已摆脱锁定 / LOCK BROKEN"
+          : "干扰弹释放 / FLARES OUT";
+        ui.message(cue, 1.5);
+        trace?.mark(
+          game.time,
+          "燧花 / FLARES",
+          salvo.pack,
+          1,
+          "",
+          null,
+          "support",
+        );
+      } else {
+        const delay = flareCharge(game, p.ride);
+        ui.message(
+          delay
+            ? "干扰弹冷却 / FLARES　" + Math.ceil(delay) + " s"
+            : "升至 " + FLARE_HEIGHT + " m / CLIMB TO " + FLARE_HEIGHT + " m",
+          1,
+        );
+      }
     }
-    if (e.code === "KeyV") {
+    if (code === "KeyY" && rack(p.ride)) {
+      const at = eject(game, p.ride, chargeSource(game) ?? ranging(game));
+      if (at) {
+        audio.motion("shell");
+        audio.smoke(at);
+        ui.message("已施放烟幕 · 趁机转移 / SMOKE OUT · RELOCATE", 1.5);
+        trace?.mark(game.time, "车载烟幕 / SCREEN", at, 1, "", null, "support");
+      } else
+        ui.message(
+          "烟幕冷却 / SMOKE　" + Math.ceil(rackTime(game, p.ride)) + " s",
+          0.8,
+        );
+    }
+    if ((code === "KeyG" || code === "KeyY") && !p.ride)
+      readyThrow(code === "KeyY");
+    if (code === "KeyJ") spotTarget("KeyJ");
+    if (code === "KeyN" && p.ride && selectAux(p.ride)) {
+      input.queued = 0;
+      input.fire = false;
+      audio.radio("select");
+      ui.message(
+        p.ride.power.aux.selected
+          ? AUX[p.ride.id].code + "　·　并列机枪 / COAX"
+          : actionsOf(p.ride).primary,
+        1,
+      );
+    }
+    if (
+      code === "KeyN" &&
+      !p.vehicle &&
+      !p.para &&
+      !p.prepare &&
+      !p.reloadTime &&
+      !p.rescuing &&
+      !p.switchTime
+    ) {
+      if (p.weapon === 3) {
+        p.zoom = p.zoom === 4 ? 7 : 4;
+        audio.radio("select");
+        if (p.ads <= 0.85) ui.message("S-82　·　" + p.zoom + "×", 0.9);
+        return;
+      }
+      const next = cycleMode(p);
+      if (next) {
+        input.fire = false;
+        input.queued = 0;
+        audio.radio("select");
+        ui.message(armed(p).name + "　·　" + fireLabels[next], 1.1);
+      }
+    }
+    if (code === "KeyV") {
       if (p.vehicle) p.chase = !p.chase;
       else melee();
     }
-    if (e.code === "KeyH") $("hud").classList.toggle("hidden");
-    if (e.code === "Tab") show("hud");
-    if (/^Digit[1-6]$/.test(e.code)) switchWeapon(Number(e.code.slice(5)) - 1);
-  });
-  document.addEventListener("keyup", (e) => {
-    input.keys.delete(e.code);
-    if (e.code === "KeyT" && orders.pending) {
+    if (code === "KeyH") $("hud").classList.toggle("hidden");
+    if (code === "Tab") show("hud");
+    if (/^Digit[1-6]$/.test(code)) switchWeapon(Number(code.slice(5)) - 1);
+    if (code === "Backquote") switchWeapon(lastSlot(p));
+  }
+  document.addEventListener("keyup", (e) => release(e.code));
+  function release(button) {
+    const code = shortcuts.release(button);
+    if (!code) return;
+    input.keys.delete(code);
+    if (code === "KeyJ") releaseCall("KeyJ");
+    if (code === "Space") setReef(p, false);
+    if (code === "KeyE") p.using = null;
+    if (p.prepare && code === (p.prepare.smoke ? "KeyY" : "KeyG"))
+      finishThrow();
+    if (code === "KeyT" && orders.pending) {
       const kind = orders.release();
       if (kind === "release") {
         clearOrder();
@@ -1760,8 +2549,8 @@ function installControls() {
       } else if (kind === "rally") rally();
       else if (kind) issueOrder(kind);
     }
-    if (e.code === "Tab") show("scoreboard", false);
-  });
+    if (code === "Tab") show("scoreboard", false);
+  }
   document.addEventListener("mousemove", (e) => {
     if (game.phase !== "active" || game.paused || p.dead) return;
     if (orders.open) return orders.move(e.movementX, e.movementY);
@@ -1770,6 +2559,18 @@ function installControls() {
     else if (game.windowed && input.look) look.drag(e.clientX, e.clientY);
   });
   document.addEventListener("mousedown", (e) => {
+    if (e.button === 3 || e.button === 4) {
+      if (game.phase !== "active" || game.paused) return;
+      e.preventDefault();
+      if (
+        !p.dead &&
+        !orders.open &&
+        !plotter.planning &&
+        (locked() || (game.windowed && e.target === renderer.domElement))
+      )
+        press(e, "Mouse" + e.button);
+      return;
+    }
     if (
       orders.open ||
       game.phase !== "active" ||
@@ -1786,23 +2587,39 @@ function installControls() {
       return;
     }
     if (e.target !== renderer.domElement && !locked()) return;
+    if (e.button === 1) {
+      e.preventDefault();
+      spotTarget("mouse");
+      return;
+    }
+    if (p.prepare && e.button === 0) {
+      cancelThrow();
+      return;
+    }
     if ((p.para || game.showcase) && e.button === 0) return;
     if (e.button === 0) {
-      input.fire = true;
-      input.queued = 0.25;
+      p.using = null;
+      if (firePress(p, input)) audio.motion("cloth");
     }
     if (e.button === 2) {
       input.look = true;
       if (game.windowed) look.beginDrag(e.clientX, e.clientY);
-      else if (!p.para && !game.showcase) input.aim = true;
+      else if (!p.para && !game.showcase)
+        input.aim = settings.toggleAim ? !input.aim : true;
     }
   });
   document.addEventListener("mouseup", (e) => {
+    if (e.button === 3 || e.button === 4) {
+      if (game.phase === "active" && !game.paused) e.preventDefault();
+      release("Mouse" + e.button);
+      return;
+    }
+    if (e.button === 1) releaseCall("mouse");
     if (e.button === 0) input.fire = false;
     if (e.button === 2) {
       input.look = false;
       look.endDrag();
-      if (!game.windowed) input.aim = false;
+      if (!game.windowed && !settings.toggleAim) input.aim = false;
     }
   });
   renderer.domElement.addEventListener("contextmenu", (e) =>
@@ -1814,16 +2631,18 @@ function installControls() {
       if ((!locked() && !game.windowed) || game.paused || p.dead) return;
       e.preventDefault();
       if (orders.open) return orders.rotate(e.deltaY);
-      if (plotter.planning) return;
+      if (plotter.planning) return plotter.zoom(-e.deltaY);
       if (game.showcase)
         return orbitZoom(
           game.showcase,
           e.deltaY * (e.deltaMode === 1 ? 22 : e.deltaMode === 2 ? 180 : 1),
         );
-      if (p.switchTime <= 0) {
-        const n = p.inventory.length;
-        switchWeapon((p.weapon + (e.deltaY > 0 ? 1 : n - 1)) % n);
+      if (p.ride && input.aim) {
+        if (setPower(p, -e.deltaY)) audio.radio("select");
+        return;
       }
+      if (p.switchTime <= 0)
+        switchWeapon(scrollSlot(p, e.deltaY, settings.wheelCycle));
     },
     { passive: false },
   );
@@ -1871,6 +2690,8 @@ function deployStation() {
     );
   } else if (result === "ground") {
     ui.message("请在开阔地面部署 / FIND CLEAR GROUND", 1.5);
+  } else if (result === "zone") {
+    ui.message("远离任务区再设前哨 / PLACE OUTSIDE THE OBJECTIVE", 1.8);
   } else ui.message("当前无法部署 / BUSY", 0.8);
 }
 function switchWeapon(index) {
@@ -1886,11 +2707,20 @@ function switchWeapon(index) {
     index === p.weapon
   )
     return;
+  cancelThrow();
   p.contact = null;
+  p.using = null;
+  p.rest = "";
+  p.close = p.braced = 0;
+  p.previousWeapon = p.weapon;
   p.weapon = index;
   p.reloadTime = 0;
-  p.switchTime = 0.3;
-  p.cooldown = Math.max(p.cooldown, 0.2);
+  releaseTrigger(p);
+  input.queued = 0;
+  p.pumpAt = 0;
+  p.pattern = 0;
+  p.switchTime = p.switchSpan = armed(p).draw;
+  p.cooldown = Math.max(0, (p.lockedUntil[index] || 0) - game.time);
   p.ads = 0;
   p.bloom = 0;
   audio.motion("equip");
@@ -1908,17 +2738,17 @@ function reload() {
     p.meleeTime > 0
   )
     return;
-  const w = GEAR[p.weapon],
-    a = p.inventory[p.weapon];
-  if (a.mag >= w.mag || a.reserve === 0) return;
-  p.reloadTime = w.reload;
-  p.reloadStage = false;
-  input.aim = false;
+  const w = armed(p);
+  if (p.pumpAt || p.grenadeTime || p.switchTime || !startLoad(p, w)) return;
+  input.queued = 0;
+  // moveFoot lowers the sight until the hands are free. Retain a held
+  // physical button, not a previous toggle or a windowed look drag.
+  if (game.windowed || settings.toggleAim || !input.look) input.aim = false;
   audio.reload(0);
 }
 function aimDirection() {
   return new T.Vector3(0, 0, -1).applyEuler(
-    new T.Euler(p.pitch + p.recoil, p.yaw, 0, "YXZ"),
+    new T.Euler(p.pitch + p.recoil, p.yaw + p.sideKick, 0, "YXZ"),
   );
 }
 function eyeOf(unit) {
@@ -1967,7 +2797,23 @@ function issueOrder(kind, marker) {
   game.order = order;
   const title = "小队" + orderName(order);
   trace?.mark(game.time, title, order, 1, order.label);
-  for (const b of game.bots) if (following(game, b)) b.navTime = 0;
+  let answered = false;
+  for (const b of game.bots) {
+    if (!following(game, b)) continue;
+    b.navTime = 0;
+    if (
+      b.alive &&
+      !b.passenger &&
+      !b.insertion &&
+      !b.assisting &&
+      b !== p.medic
+    )
+      answered = true;
+  }
+  if (answered)
+    audio.dispatch(
+      kind === "guard" ? "hold" : kind === "follow" ? "follow" : "rally",
+    );
   ui.message(
     title + (order.label ? "　" + order.label : "") + " · X 取消 / CANCEL",
     2,
@@ -1979,69 +2825,14 @@ function units() {
 function activeColliders(ignoreVehicle = false) {
   return ignoreVehicle && p.ride ? p.ride.obstacles : world.obstacles;
 }
-function rayUnit(origin, dir, unit, range) {
-  let best = null;
-  const feet = unit.y || 0;
-  const player = unit === p,
-    eye = player ? p.eye : 1.72 - (unit.duck || 0);
-  const low = player && eye < 0.8;
-  for (const [height, r, head] of low
-    ? [
-        [1, 0.205, true],
-        [0.65, 0.24, false],
-        [0.48, 0.22, false],
-      ]
-    : [
-        [1, 0.23, true],
-        [0.715, 0.34, false],
-        [0.42, 0.33, false],
-      ]) {
-    const offset = player ? height : 0;
-    const hit = raySphere(
-      origin,
-      dir,
-      {
-        x: unit.x + offset * p.offsetX,
-        y: feet + eye * height,
-        z: unit.z + offset * p.offsetZ,
-      },
-      r,
-      range,
-    );
-    if (hit !== null && (!best || hit < best.distance))
-      best = { distance: hit, head };
-  }
-  return best;
-}
-// The exterior view projects the same line of sight as the seat. Only
-// shootRay applies hit effects or changes game state.
-function traceSight(origin, dir, range, source) {
-  const env = castWorld(
-    origin,
-    dir,
-    activeColliders(source === p && p.vehicle),
-    range,
-    0,
-    surfaceHeight,
-  );
-  let length = env?.distance ?? range,
-    target = null,
-    head = false;
-  for (const unit of [...units(), p]) {
-    if (
-      unit === source ||
-      (unit === p && (p.dead || p.ride || isRange(game.mode))) ||
-      (unit !== p && !unit.alive)
-    )
-      continue;
-    const hit = rayUnit(origin, dir, unit, length);
-    if (hit && hit.distance < length) {
-      length = hit.distance;
-      target = unit;
-      head = hit.head;
-    }
-  }
-  return { env, length, target, head };
+function traceSight(
+  origin,
+  dir,
+  range,
+  source,
+  omitHull = source === p ? p.ride : null,
+) {
+  return sightProbe(game, origin, dir, range, source, omitHull);
 }
 function shootRay(
   origin,
@@ -2054,7 +2845,32 @@ function shootRay(
   headMultiplier = 2,
   falloff = null,
 ) {
-  const { env, length, target, head } = traceSight(origin, dir, range, source);
+  const hit = traceSight(origin, dir, range, source);
+  return resolveShot(
+    origin,
+    dir,
+    hit,
+    baseDamage,
+    team,
+    source,
+    weapon,
+    headMultiplier,
+    falloff,
+  );
+}
+function resolveShot(
+  origin,
+  dir,
+  hit,
+  baseDamage,
+  team,
+  source,
+  weapon,
+  headMultiplier,
+  falloff,
+  round = null,
+) {
+  const { env, length, target, head } = hit;
   const end = new T.Vector3(
     origin.x + dir.x * length,
     origin.y + dir.y * length,
@@ -2067,10 +2883,25 @@ function shootRay(
       (target === p && team !== 1)
     ) {
       const damage = falloff
-        ? damageAtRange(falloff, length, head)
+        ? damageAtRange(falloff, round?.distance ?? length, head)
         : baseDamage * (head ? headMultiplier : 1);
-      hitUnit(target, damage, source, weapon, head);
-      fx.hit(end, head);
+      hitUnit(
+        target,
+        hit.lower ? damage * 0.75 : damage,
+        source,
+        weapon,
+        head,
+        round?.origin ?? origin,
+        end,
+      );
+      if (
+        target.training &&
+        !target.alive &&
+        source === p &&
+        WEAPONS.some((w) => w.name === weapon)
+      )
+        courseEvent(game, "plate");
+      fx.hit(end, head, dir, !!target.training);
       effectiveHit = true;
     }
   } else if (env) {
@@ -2082,12 +2913,21 @@ function shootRay(
       new T.Vector3(env.normal.x, env.normal.y, env.normal.z),
       surface,
       !env.collider.barrel &&
+        !env.collider.barricade &&
         !env.collider.crate &&
         !env.collider.airdrop &&
         !env.collider.vehicle,
+      dir,
+      env.collider,
     );
     audio.impact(surface, end);
-    if (env.collider.crate) damageCrate(env.collider.crate, baseDamage, origin);
+    if (env.collider.crate)
+      damageCrate(
+        env.collider.crate,
+        baseDamage,
+        round?.origin ?? origin,
+        end.y,
+      );
     if (env.collider.barrel)
       damageBarrel(env.collider.barrel, baseDamage, source);
     if (env.collider.vehicle) {
@@ -2098,40 +2938,55 @@ function shootRay(
         source === p &&
         heavyHull(hull) &&
         hull.team < 0 &&
+        game.time >= p.ricochetAt
+      ) {
+        p.ricochetAt = game.time + 0.074;
+        const reflection = deflection(end, dir, env.normal, world.obstacles);
+        if (reflection) {
+          const { from, dir: d, length } = reflection;
+          fx.tracer(
+            from,
+            new T.Vector3().copy(from).addScaledVector(d, length),
+          );
+          audio.ricochet(from, d, length);
+        }
+      }
+      if (
+        !effectiveHit &&
+        source === p &&
+        heavyHull(hull) &&
+        hull.team < 0 &&
         p.armorAlert < game.time
       ) {
         p.armorAlert = game.time + 2.2;
         ui.message(
-          p.ride
-            ? "装甲阻挡 · G 特技 / ARMORED · G SKILL"
-            : "装甲弹开 · 6 裂甲 / ARMORED · 6 RIFT",
+          p.ride?.power.aux.selected
+            ? "装甲弹开 · N 主炮 / ARMORED · N MAIN"
+            : p.ride
+              ? "装甲阻挡 · G 特技 / ARMORED · G SKILL"
+              : "装甲弹开 · 6 裂甲 / ARMORED · 6 RIFT",
           1.75,
         );
       }
     }
   }
-  const muzzle =
-    source === p
-      ? new T.Vector3(origin.x, origin.y - 0.13, origin.z).addScaledVector(
-          dir,
-          0.7,
-        )
-      : new T.Vector3(origin.x, origin.y - 0.18, origin.z).addScaledVector(
-          dir,
-          0.55,
-        );
-  if (team === -1 && target !== p && !p.dead) {
-    const offset = v1.subVectors(camera.position, origin);
-    const along = offset.dot(dir);
-    if (
-      along > 0 &&
-      along < length &&
-      offset.lengthSq() - along * along < 2.9
-    ) {
-      audio.pass(v2.copy(origin).addScaledVector(dir, along), dir);
-    }
+  if (team === -1 && !round && target !== p) {
+    grazePlayer(origin, dir, length);
+  } else if (source === p && !round) {
+    pinPass(origin, dir, length, target);
   }
-  fx.tracer(muzzle, end, team === -1);
+  if (!round) {
+    const coax = source === p && falloff?.code === weapon;
+    const muzzle = new T.Vector3(
+      origin.x,
+      origin.y - (coax ? 0 : source === p ? 0.13 : 0.18),
+      origin.z,
+    ).addScaledVector(
+      dir,
+      Math.min(length, coax ? 1.38 : source === p ? 0.7 : 0.55),
+    );
+    fx.tracer(muzzle, end, team === -1);
+  }
   return {
     hit: effectiveHit,
     head,
@@ -2142,20 +2997,109 @@ function shootRay(
         : !!env?.collider.vehicle?.destroyed),
   };
 }
+function grazePlayer(origin, dir, length, min = 0.6, report = origin) {
+  if (p.dead || p.vehicle) return false;
+  const pass = nearPass(game, eyeOf(p), origin, dir, length, min);
+  if (!pass) return false;
+  audio.pass(pass.pos, dir);
+  if (p.invulnerable <= 0) {
+    applyPressure(game, p, pass.gain);
+    ui.feedback.graze(Math.atan2(report.x - p.x, p.z - report.z));
+  }
+  return true;
+}
+function pinPass(origin, dir, length, target, min = 0.6, personal = true) {
+  if (isRange(game.mode)) return;
+  const reach = length + 2.25;
+  for (const b of game.bots) {
+    if (
+      !b.alive ||
+      b.team !== -1 ||
+      b === target ||
+      Math.abs(b.x - origin.x) > reach ||
+      Math.abs(b.z - origin.z) > reach
+    )
+      continue;
+    const pass = nearPass(game, eyeOf(b), origin, dir, length, min);
+    if (pass) applyPressure(game, b, pass.gain, personal);
+  }
+}
+
+const probeFlight = (from, dir, range) => traceSight(from, dir, range, p, null);
+function updateRounds(dt) {
+  let active = 0;
+  // Keep trigger order when several pellets reach the same thin cover.
+  for (let i = 0; i < game.rounds.length; i++) {
+    const r = game.rounds[i],
+      gun = r.gun,
+      first = r.distance === 0;
+    const probe =
+      r.shooter || r.mount
+        ? (at, d, n) => traceSight(at, d, n, r.shooter ?? p, r.mount ?? null)
+        : probeFlight;
+    const { from, dir, hit, done } = flyRound(r, dt, probe);
+    if (!r.shooter || r.covering)
+      pinPass(from, dir, hit.length, hit.target, first ? 0.6 : 0, !r.shooter);
+    else if (r.source.team === -1 && !r.passed && hit.target !== p)
+      r.passed = grazePlayer(from, dir, hit.length, first ? 0.6 : 0, r.origin);
+    if (!done) {
+      game.rounds[active++] = r;
+      continue;
+    }
+    if (!hit.target && !hit.env) continue;
+    if (r.shooter) {
+      resolveShot(
+        from,
+        dir,
+        hit,
+        gun.damage,
+        r.source.team,
+        r.source,
+        gun.name,
+        gun.head,
+        gun,
+        r,
+      );
+      creditRound(r);
+      continue;
+    }
+    const result = resolveShot(
+      from,
+      dir,
+      hit,
+      gun.damage,
+      1,
+      p,
+      gun.name ?? gun.code,
+      gun.head,
+      gun === HMG ? null : gun,
+      r,
+    );
+    if (tallyRound(r, result.hit)) {
+      game.stats.hits++;
+      if (r.mount) {
+        game.stats.vehicleHits++;
+        r.circuit.lastHit = game.time;
+      }
+    }
+  }
+  game.rounds.length = active;
+}
 // RIFT is carried separately from the five starting weapons. It only
 // consumes a cell on a visible hostile vehicle, never on a person.
 function arcStrike(unit, vehicle) {
   const from = eyeOf(unit),
     at = hullCenter(vehicle);
+  unit.report = { ...from };
   fx.arc(from, at, unit === p);
   audio.rift(unit === p ? null : from);
   const human = unit === p;
   const loss = human
-    ? 246
+    ? GEAR[RIFT].damage
     : vehicle === p.ride
       ? 74 * DIFFICULTIES[game.difficulty].damage
       : 96;
-  if (damageVehicle(vehicle, loss, unit, "rift") && human) {
+  if (damageVehicle(vehicle, loss, unit, "rift", { origin: from }) && human) {
     game.stats.hits++;
     game.stats.armorHits++;
   }
@@ -2164,7 +3108,12 @@ function fireRift(ammo) {
   input.queued = 0;
   const target = riftFocus(game, eyeOf(p), aimDirection());
   if (!target) {
-    ui.message("仅对敌方载具生效 / ENEMY VEHICLES ONLY", 1.12);
+    ui.message(
+      interference(game, p.contact)
+        ? "干扰中 · 等待锁定 / WAIT FOR LOCK"
+        : "仅对敌方载具生效 / ENEMY VEHICLES ONLY",
+      1.12,
+    );
     audio.empty();
     return false;
   }
@@ -2180,7 +3129,15 @@ function fireRift(ammo) {
   return true;
 }
 function playerFire() {
-  if (p.vault || p.dive || p.rescuing || p.fieldTime > 0.16) return false;
+  if (
+    p.vault ||
+    p.dive ||
+    p.rescuing ||
+    p.operating ||
+    p.using ||
+    p.fieldTime > 0.16
+  )
+    return false;
   if (
     p.dead ||
     p.cooldown > 0 ||
@@ -2188,12 +3145,17 @@ function playerFire() {
     p.switchTime > 0 ||
     p.meleeTime > 0 ||
     p.grenadeTime > 0.25 ||
+    p.prepare ||
     p.sprint > 0.38
   )
     return false;
   if (p.para) return false;
-  if (p.vehicle) return p.ride === world.jeep ? turretFire() : castPower(false);
-  const w = GEAR[p.weapon],
+  if (p.vehicle) {
+    if (p.ride.power.aux.swap > 0 || game.showcase) return false;
+    if (p.ride.power.aux.selected) return coaxFire();
+    return p.ride === world.jeep ? turretFire() : castPower(false);
+  }
+  const w = armed(p),
     a = p.inventory[p.weapon];
   if (a.mag <= 0) {
     if (dryCooldown <= 0) {
@@ -2211,29 +3173,31 @@ function playerFire() {
   }
   if (p.weapon === RIFT) return fireRift(a);
   a.mag--;
-  p.cooldown = w.interval;
   p.invulnerable = 0;
   game.stats.shots++;
   const origin = eyeOf(p),
     dir = aimDirection();
   let anyHit = false;
-  const move = Math.hypot(p.vx, p.vz),
-    spread =
-      w.spread * (1 - p.ads) +
-      w.adsSpread * p.ads +
-      (p.grounded ? 0 : 0.022) +
-      p.bloom +
-      (1 - p.ads * 0.8) * move * 0.0012;
+  const spread = spreadOf(p, w);
+  const turn = w.pellets > 1 ? Math.random() * Math.PI * 2 : 0;
+  const group = w.pellets > 1 ? { hit: false } : null;
   for (let n = 0; n < w.pellets; n++) {
-    const radius = Math.sqrt(Math.random()) * spread,
-      angle = Math.random() * Math.PI * 2;
-    v1.set(Math.cos(p.yaw), 0, -Math.sin(p.yaw));
+    const pellet = sampleDisc(n, w.pellets, turn);
+    const angle = pellet.theta,
+      radius = spread * pellet.r;
+    const yaw = p.yaw + p.sideKick;
+    v1.set(Math.cos(yaw), 0, -Math.sin(yaw));
     v2.crossVectors(v1, dir).normalize();
     const ray = dir
       .clone()
       .addScaledVector(v1, Math.cos(angle) * radius)
       .addScaledVector(v2, Math.sin(angle) * radius)
       .normalize();
+    // Time Trial keeps its instant one-hit plates and streak timing.
+    if (game.mode !== "challenge") {
+      game.rounds.push(launchRound(origin, ray, w, group));
+      continue;
+    }
     const result = shootRay(
       origin,
       ray,
@@ -2249,13 +3213,12 @@ function playerFire() {
   }
   if (!anyHit && game.mode === "challenge") game.stats.streak = 0;
   if (anyHit) game.stats.hits++;
-  p.bloom = clamp(p.bloom + 0.003 * (1 - p.ads * 0.7), 0, 0.025);
-  p.recoilV += w.recoil * 24 * (1 - p.ads * 0.4);
-  p.yaw += (Math.random() - 0.5) * w.recoil * 0.17;
+  fired(p, w, game.time);
   weaponView.fire(w.recoil / 0.018);
   p.lastShot = game.time;
-  audio.gun(w.sound);
-  fx.shell(new T.Vector3(p.x, p.y + p.eye - 0.15, p.z), p.yaw);
+  p.report = { ...origin, hushed: w.hushed };
+  audio.gun(w.sound, null, a.mag, w.hushed);
+  if (w.id !== "sg") fx.shell(new T.Vector3().copy(origin), p.yaw, w.id, p);
   input.queued = 0;
   return true;
 }
@@ -2272,7 +3235,15 @@ function confirmHit(kill, head, kind, amount, target, chain = 0) {
   )
     pendingConfirm = { kill, head, chain, kind, rank };
 }
-function hitUnit(unit, amount, source, weapon, head = false) {
+function hitUnit(
+  unit,
+  amount,
+  source,
+  weapon,
+  head = false,
+  shotFrom = null,
+  impact = unit,
+) {
   if (!(amount > 0)) return;
   if (unit === p) {
     if (p.dead || p.invulnerable > 0) return;
@@ -2280,19 +3251,31 @@ function hitUnit(unit, amount, source, weapon, head = false) {
     const old = p.health;
     p.health = Math.max(0, p.health - amount);
     p.lastDamage = game.time;
-    const dir = source ? Math.atan2(source.x - p.x, p.z - source.z) : -p.yaw;
+    if (source && source !== p) applyPressure(game, p, 0.32);
+    const origin = shotFrom ?? source;
+    recordLoss(game, old - p.health, source, weapon, origin, head);
+    const dir = origin ? Math.atan2(origin.x - p.x, p.z - origin.z) : -p.yaw;
     if (source && source !== p) ui.damage(dir);
     if (old - p.health > 3) audio.hurt(dir + p.yaw, p.health);
-    if (p.health <= 0) die(source, weapon);
+    if (p.health <= 0) die(source);
     return;
   }
   if (!unit.alive) return;
   const lost = Math.min(unit.health, amount);
   unit.health -= lost;
+  if (!unit.training && lost >= 10 && game.time - unit.strideHit > 1)
+    unit.strideHit = game.time;
   unit.lastDamage = game.time;
   if (!unit.training)
-    unit.model.impact(unit, source, amount, head, activeColliders());
+    unit.downAxis = unit.model.impact(
+      unit,
+      shotFrom ?? source,
+      amount,
+      head,
+      activeColliders(),
+    );
   unit.underFire = 2;
+  if (!unit.training) applyPressure(game, unit, 0.54, source === p);
   if (source === p) unit.playerHit = game.time;
   if (unit.health > 0) {
     if (source === p)
@@ -2301,6 +3284,7 @@ function hitUnit(unit, amount, source, weapon, head = false) {
   }
   unit.alive = false;
   unit.fallTime = 0;
+  unit.pulled = unit.pullTime = 0;
   unit.respawn = unit.training
     ? game.mode === "challenge"
       ? 1.25
@@ -2316,22 +3300,22 @@ function hitUnit(unit, amount, source, weapon, head = false) {
     if (source && source !== p) source.kills = (source.kills || 0) + 1;
   }
   if (unit.training) {
-    if (game.mode === "challenge") {
-      const earned = scorePlate(game.stats, head);
-      ui.score(
-        (head ? "精准 / BULLSEYE" : "命中 / HIT") +
-          " +" +
-          earned +
-          "  ·  ×" +
-          game.stats.streak,
-      );
-    } else {
+    const trial = game.mode === "challenge";
+    const earned = trial
+      ? scorePlate(game.stats, head, game.time, game.splits)
+      : 50;
+    if (!trial) {
       game.stats.score += 50;
       game.stats.kills++;
-      ui.score(
-        "靶标命中 / TARGET DOWN +50" + (head ? "\n精准射击 / HEADSHOT" : ""),
-      );
     }
+    ui.feedback.award({
+      kind: "plate",
+      weapon,
+      title: head ? "靶心 / BULLSEYE" : "倒靶 / TARGET DOWN",
+      note: trial ? "连击 / CHAIN ×" + game.stats.streak : "",
+      distance: strikeRange(shotFrom ?? p, impact),
+      total: earned,
+    });
     confirmHit(true, head, "plate", lost, unit);
     return;
   }
@@ -2346,14 +3330,31 @@ function hitUnit(unit, amount, source, weapon, head = false) {
     head,
   );
   if (source === p) {
-    const result = elimination(game, unit, weapon, head);
-    trace?.mark(game.time, result.title, unit, 1, result.distance + " m", p);
+    const result = elimination(game, unit, weapon, head, shotFrom, impact);
+    trace?.mark(
+      game.time,
+      result.title,
+      unit,
+      1,
+      result.distance + " m",
+      shotFrom ?? p,
+      "fight",
+      result.chain * 1000 + (head ? 450 : 0) + result.distance,
+    );
     ui.feedback.award(result);
     confirmHit(true, head, "unit", lost, unit, result.chain);
   } else {
     const result = alliedCredit(game, unit, source);
     if (result) {
-      trace?.mark(game.time, result.title, unit, 1, "+" + result.points);
+      trace?.mark(
+        game.time,
+        result.title,
+        unit,
+        1,
+        "+" + result.points,
+        null,
+        "support",
+      );
       ui.score(result.title + " +" + result.points);
       confirmHit(false, false, "assist");
     }
@@ -2361,8 +3362,17 @@ function hitUnit(unit, amount, source, weapon, head = false) {
   if (game.salvage)
     dropCargo(game, unit, (source === p ? 1 : source?.team) === -unit.team);
 }
-function die(source, weapon) {
-  trace?.mark(game.time, "阵亡 / DOWN", p, -1);
+function die(source) {
+  audio.casualty("down");
+  trace?.mark(
+    game.time,
+    "阵亡 / DOWN",
+    p,
+    -1,
+    p.incoming?.at(-1)?.bearing ?? "",
+    null,
+    "down",
+  );
   const grounded = p.grounded && !p.vehicle;
   endLife(game, source);
   if (game.salvage) dropCargo(game, p, source?.team === -1);
@@ -2384,10 +3394,8 @@ function die(source, weapon) {
   game.stats.deaths++;
   if (source && source !== p) source.kills = (source.kills || 0) + 1;
   casualty(game, 1, true);
-  $("deathCause").textContent =
-    `${source?.name || source?.chassis?.code || "环境 / ENVIRONMENT"} · ${weapon}`;
-  ui.deployment(game);
   show("deathScreen");
+  ui.deployment(game);
   if (locked()) document.exitPointerLock();
 }
 function returnToFight() {
@@ -2397,9 +3405,13 @@ function returnToFight() {
     return;
   }
   stopAid(p);
+  audio.casualty("revived");
+  p.incoming = [];
   Object.assign(p, motionState(), {
     revived: true,
     health: 64,
+    pressure: 0,
+    stressAt: -99,
     invulnerable: 1.4,
     vx: 0,
     vy: 0,
@@ -2412,8 +3424,7 @@ function returnToFight() {
     sprint: 0,
     crouched: true,
     eye: 1.08,
-    recoil: 0,
-    recoilV: 0,
+    ...gunState(),
     land: 0,
   });
   clearInput();
@@ -2440,20 +3451,28 @@ function redeploy() {
     return;
   }
   const choice = $("spawnSelect").value;
+  if (!choice) return;
   const join = /^squad:([0-2])$/.exec(choice);
-  if (join) {
-    const id = Number(join[1]);
-    const start = squadPost(game, id)?.spot;
+  if (join || choice === "post") {
+    const id = join && Number(join[1]);
+    const start = (join ? squadPost(game, id) : radioPost(game))?.spot;
     if (!start) {
       ui.deployment(game, false);
       audio.empty();
       return;
     }
     stopAid(p);
+    if (!join) {
+      if (game.columns) setAxis(game, game.field.station.lane);
+      usePost(game);
+    }
     resetPlayer(p.weapon, start);
-    const name = game.bots[id].name;
+    const name = join ? game.bots[id].name : "前哨 / POST";
     trace?.mark(game.time, "小队增援 / REJOIN", p, 1, name);
-    ui.message("已加入小队 / REJOINED　" + name, 2);
+    ui.message(
+      join ? "已加入小队 / REJOINED　" + name : "抵达前哨 / ON STATION",
+      2,
+    );
     audio.unlock();
     if (!game.windowed) lockPointer();
     return;
@@ -2461,19 +3480,24 @@ function redeploy() {
   const point =
     game.mode === "conquest" &&
     world.points.find((q) => q.id === choice && q.owner === 1 && !q.contested);
-  if (game.columns && /^lane:(-1|0|1)$/.test(choice))
-    setAxis(game, Number(choice.slice(5)));
+  const route = game.columns && /^lane:(-1|0|1)$/.test(choice);
+  const lane = route ? Number(choice.slice(5)) : game.axis;
   const focus =
     choice === "base" && game.teamSize > 6
       ? playerBase(game)
       : choice === "bison"
         ? mobilePost(game)
         : point || null;
-  const start = playerSpawn(focus);
+  const start =
+    (route || choice === "front" || choice === "base" || focus) &&
+    !(route && game.escort?.lanes[lane + 1].locked) &&
+    playerSpawn(focus, lane);
   if (!start) {
-    ui.message("部署区受阻 · 请选择其他路线 / POST BLOCKED", 2);
+    ui.blockPost(game, choice);
+    audio.empty();
     return;
   }
+  if (route) setAxis(game, lane);
   stopAid(p);
   const airborne =
     choice.startsWith("lane:") &&
@@ -2493,79 +3517,233 @@ function redeploy() {
   );
   if (!game.windowed) lockPointer();
 }
-function throwGrenade() {
-  if (p.para || p.vault || p.dive || p.fieldTime > 0.16 || p.rescuing) return;
+function spotTarget(key) {
+  if (
+    game.call ||
+    p.dead ||
+    p.para ||
+    p.rescuing ||
+    game.showcase ||
+    game.mode === "challenge"
+  )
+    return;
+  const hold = !p.vehicle && !p.prepare && !p.using && !isRange(game.mode);
+  // Tapping never waits for the long-press timer. A second press may
+  // request cover even while a previous five-second contact is on screen.
+  if (hold)
+    game.call = {
+      key,
+      started: game.time,
+      due: game.time + 0.4,
+      missed: false,
+    };
+  if (game.time - game.spotAt < 0.65) return;
+  const { origin, dir } = p.ride
+    ? driveAim()
+    : { origin: eyeOf(p), dir: aimDirection() };
+  const traceHit = traceSight(origin, dir, 240, p);
+  const spot = designate(game, origin, dir, traceHit);
+  game.spotAt = game.time;
+  if (!spot) {
+    if (hold) game.call.missed = true;
+    else ui.message("瞄准可见的敌人 / NO VISUAL", 0.88);
+    return;
+  }
+  audio.radio("spot");
+  game.stats.spots++;
+}
+function releaseCall(key) {
+  if (game.call?.key !== key) return;
+  if (game.call.missed)
+    ui.message("未发现目标 · 长按呼叫掩护 / NO VISUAL · HOLD FOR COVER", 1.35);
+  game.call = null;
+}
+function updateCall() {
   if (
     p.dead ||
     p.vehicle ||
-    p.grenades <= 0 ||
-    p.grenadeTime > 0 ||
-    p.meleeTime > 0
-  )
+    p.para ||
+    p.rescuing ||
+    p.prepare ||
+    p.using ||
+    p.vault ||
+    p.dive ||
+    plotter.planning ||
+    orders.open ||
+    game.showcase
+  ) {
+    game.call = null;
     return;
-  p.grenades--;
-  p.grenadeTime = 0.7;
-  p.reloadTime = 0;
-  p.invulnerable = 0;
-  const dir = aimDirection(),
-    origin = new T.Vector3(p.x, p.y + p.eye - 0.1, p.z);
-  const blocked = castWorld(origin, dir, activeColliders(), 0.68, 0.11);
-  origin.addScaledVector(
-    dir,
-    blocked ? Math.max(0, blocked.distance - 0.03) : 0.65,
+  }
+  if (game.time < game.call.due) return;
+  game.call = null;
+  if (game.time < game.coverReady) {
+    audio.comms("invalid");
+    ui.message(
+      "小队火力冷却 / COVER IN　" +
+        Math.ceil(game.coverReady - game.time) +
+        " s",
+      1.2,
+    );
+    return;
+  }
+  const origin = eyeOf(p),
+    dir = aimDirection();
+  const hit = traceSight(origin, dir, 100, p);
+  const order = requestCoverFire(game, origin, dir, hit, nav);
+  if (!order) {
+    audio.comms("invalid");
+    ui.message(
+      !hit.target && !hit.env
+        ? "瞄准近处掩体 / AIM AT NEARBY COVER"
+        : "队员无法开火 / NO CLEAR SHOT",
+      1.35,
+    );
+    return;
+  }
+  game.coverFire = order;
+  game.coverReady = game.time + 14;
+  audio.comms("order");
+  audio.dispatch("cover");
+  trace?.mark(
+    game.time,
+    "火力掩护 / COVERING FIRE",
+    order,
+    1,
+    "",
+    null,
+    "support",
   );
-  const mesh = fx.throwable.clone();
-  mesh.position.copy(origin);
-  scene.add(mesh);
-  game.grenades.push({
-    mesh,
-    v: dir.multiplyScalar(18).add(new T.Vector3(p.vx * 0.5, 4, p.vz * 0.5)),
-    fuse: 2.8,
-    source: p,
-    bounces: 0,
-  });
+}
+function cancelThrow() {
+  if (!p.prepare) return;
+  arcGuide.hide();
+  p.prepare = null;
+}
+function canThrow() {
+  return !(
+    p.para ||
+    p.vault ||
+    p.dive ||
+    p.fieldTime > 0.16 ||
+    p.rescuing ||
+    p.dead ||
+    p.vehicle ||
+    p.grenadeTime > 0 ||
+    p.meleeTime > 0 ||
+    p.switchTime > 0 ||
+    game.mode === "challenge" ||
+    game.phase !== "active" ||
+    game.paused ||
+    plotter.planning ||
+    orders.open
+  );
+}
+function readyThrow(smoke) {
+  if (p.prepare || !canThrow()) return;
+  if (!(smoke ? p.smokes : p.grenades)) {
+    ui.message(smoke ? "烟幕耗尽 / NO SMOKE" : "手雷耗尽 / NO FRAGS", 1.1);
+    return;
+  }
+  p.prepare = { smoke, start: game.time, weight: 0 };
+  releaseTrigger(p);
+  p.reloadTime = 0;
+  input.queued = 0;
+  input.fire = input.aim = false;
+}
+function finishThrow() {
+  const { smoke, start } = p.prepare;
+  cancelThrow();
+  if (!canThrow()) return;
+  if (smoke) p.smokes--;
+  else p.grenades--;
+  p.grenadeTime = game.time - start > 0.14 ? 0.476 : 0.7;
+  p.invulnerable = 0;
+  releaseProp(makeThrow(eyeOf(p), aimDirection(), p, smoke, activeColliders()));
   audio.motion("throw");
 }
+function releaseProp(g) {
+  const mesh = (g.smoke ? fx.canister : fx.throwable).clone();
+  mesh.position.copy(g.at);
+  g.mesh = mesh;
+  g.at = mesh.position;
+  scene.add(mesh);
+  game.grenades.push(g);
+}
 function melee() {
-  if (p.para || p.vault || p.dive || p.fieldTime > 0.16 || p.rescuing) return;
-  if (p.dead || p.vehicle || p.meleeTime > 0 || p.grenadeTime > 0) return;
-  p.meleeTime = 0.52;
+  if (!canSwing(p)) return;
+  releaseTrigger(p);
+  p.meleeTime = STRIKE;
+  input.queued = 0;
   p.reloadTime = 0;
   p.invulnerable = 0;
   audio.motion("melee");
-  const origin = eyeOf(p),
-    dir = aimDirection();
-  let closest = null,
-    range = 2.5;
-  for (const b of units()) {
-    if (!b.alive || b.team === 1) continue;
-    const dx = b.x - p.x,
-      dz = b.z - p.z,
-      d = Math.hypot(dx, dz);
-    if (
-      d < range &&
-      (dx * dir.x + dz * dir.z) / Math.max(d, 0.01) > 0.65 &&
-      lineOfSight(origin, eyeOf(b), world.colliders)
-    ) {
-      closest = b;
-      range = d;
-    }
+}
+function strike() {
+  if (returnFrag(game)) {
+    audio.motion("strike");
+    ui.score("手雷击回 / RETURNED", 0.93);
+    trace?.mark(game.time, "击回 / RETURN", p, 1, "", null, "support", 1);
+    p.land = Math.max(p.land, 0.51);
+    return;
   }
-  if (closest) {
-    hitUnit(closest, 110, p, "近战 / MELEE");
-    fx.hit(new T.Vector3(closest.x, closest.y + 1.3, closest.z));
-  }
+  const contact = strikeTarget(
+    eyeOf(p),
+    aimDirection(),
+    units(),
+    world.obstacles,
+  );
+  if (!contact) return;
+  hitUnit(contact.u, 110, p, "近战 / MELEE");
+  fx.hit(new T.Vector3().copy(contact.at));
+  audio.motion("strike");
+  p.land = Math.max(p.land, 0.65);
 }
 
+// Store a sound at ground contact, not a reference to the moving body.
+// This must run for AI outside the player's audible radius and on mute.
+function footReport(u, kind, surface = world.floorAt(u)) {
+  if (u.stepReport?.kind === "land" && game.time - u.stepReport.time < 0.08)
+    return surface;
+  u.stepReport = {
+    x: u.x,
+    y: u.y + 0.18,
+    z: u.z,
+    time: game.time,
+    kind,
+    surface,
+  };
+  return surface;
+}
 function footCue(cue, damage = 0) {
+  if (cue === "mantle") {
+    game.combat.action = "攀上高台 / MANTLE";
+    game.combat.actionUntil = game.time + 2.1;
+    audio.motion("vault", p.vault.wall.surface);
+    return;
+  }
+  if (cue === "plant" || cue === "settle") {
+    const floor = p.vault?.wall?.surface ?? world.floorAt(p);
+    audio.step(
+      footReport(p, cue === "plant" ? "run" : "step", floor),
+      cue === "plant",
+    );
+    return;
+  }
   if (cue === "touchdown") {
-    game.combat.action = "伞降 / AIR DROP";
+    game.combat.action = damage ? "重着陆 / HARD LANDING" : "伞降 / AIR DROP";
     game.combat.actionUntil = game.time + 2.4;
     trace?.mark(game.time, "落地 / LANDED", p);
-    audio.jump(true, world.floorAt(p), p.land);
+    audio.jump(true, footReport(p, "land"), p.land);
+    if (damage) {
+      ui.message("重着陆 · 提前松开空格 / HARD LANDING · RELEASE EARLIER", 1.8);
+      if (!isRange(game.mode))
+        hitUnit(p, damage, null, "重着陆 / HARD LANDING");
+    }
     return;
   }
   if (cue === "dive" || cue === "vault" || cue === "slide") {
+    if (cue === "slide") courseEvent(game, "slide");
     game.combat.action =
       cue === "dive"
         ? "飞扑 / DIVE"
@@ -2574,69 +3752,90 @@ function footCue(cue, damage = 0) {
           : "滑铲 / SLIDE";
     game.combat.actionUntil = game.time + 1.65;
   }
+  if (cue === "diveLand" || cue === "slide")
+    footReport(p, cue === "slide" ? "run" : "land");
   if (cue === "step" || cue === "run")
-    audio.step(world.floorAt(p), cue === "run");
+    audio.step(footReport(p, cue), cue === "run");
   else if (cue === "dust") fx.dust(new T.Vector3(p.x, 0.08, p.z));
   else if (cue === "land" || cue === "jump") {
-    audio.jump(cue === "land", world.floorAt(p), p.land);
+    audio.jump(
+      cue === "land",
+      footReport(p, cue === "land" ? "land" : "step"),
+      p.land,
+    );
   } else audio.motion(cue, world.floorAt(p));
+  if (cue === "crouch" && p.towing)
+    audio.motion("pull", footReport(p, "step", world.floorAt(p.rescuing)));
   if (damage > 0) hitUnit(p, damage, null, "坠落 / FALL");
 }
 function updatePlayer(dt) {
+  p.pressure = Math.max(0, p.pressure - dt * 0.49);
   p.invulnerable = Math.max(0, p.invulnerable - dt);
-  p.cooldown = Math.max(0, p.cooldown - dt);
+  const w = armed(p);
+  handleStep(p, w, dt);
+  p.aimSpeed = w.aimSpeed;
+  if (p.prepare)
+    p.prepare.weight = Math.min(1, (game.time - p.prepare.start) / 0.213);
   p.switchTime = Math.max(0, p.switchTime - dt);
   p.grenadeTime = Math.max(0, p.grenadeTime - dt);
+  const swinging = p.meleeTime > STRIKE - CONTACT_AT;
   p.meleeTime = Math.max(0, p.meleeTime - dt);
   p.fieldTime = Math.max(0, p.fieldTime - dt);
   dryCooldown = Math.max(0, dryCooldown - dt);
   input.queued = Math.max(0, input.queued - dt);
   input.jumpBuffer = Math.max(0, input.jumpBuffer - dt);
-  p.bloom = damp(p.bloom, 0, 7, dt);
-  p.recoilV += (-95 * p.recoil - 17 * p.recoilV) * dt;
-  p.recoil = clamp(p.recoil + p.recoilV * dt, -0.01, 0.4);
   p.land = damp(p.land, 0, 10, dt);
   if (p.dead) {
     p.respawn = Math.max(0, p.respawn - dt);
+    const before = p.aid;
     tendPlayer(game, activeColliders(), dt);
+    if (before === 0 && p.aid > 0) audio.dispatch("reviving");
     return;
   }
   if (p.rescuing) {
+    const pulling = p.towing;
     const recovered = tendAlly(
       game,
       activeColliders(),
-      input.keys.has("KeyE") && !input.fire,
+      input.keys.has("KeyE") &&
+        !input.fire &&
+        !plotter.planning &&
+        !orders.open,
       dt,
+      input.keys.has("KeyS") && !input.keys.has("KeyW"),
     );
+    if (p.towing !== pulling) audio.motion("cloth");
+    if (p.towing) {
+      const ally = p.rescuing;
+      ally.model.group.position.set(ally.x, ally.y, ally.z);
+      ally.model.group.rotation.y = ally.yaw;
+    }
     if (recovered) {
-      trace?.mark(game.time, "救援 / REVIVE", recovered, 1, "+120");
+      const label =
+        recovered.pulled >= 1.5 ? "救出队友 / EXTRACTION" : "救援 / REVIVE";
+      trace?.mark(game.time, label, recovered, 1, "+120", null, "rescue");
       recovered.model.group.visible = true;
       recovered.model.reset();
       audio.ui("capture");
+      audio.dispatch("thanks");
       ui.feedback.award({
         kind: "aid",
-        title: "救援 / REVIVE",
+        title: label,
+        note:
+          recovered.pulled >= 1.5 ? Math.round(recovered.pulled) + " m" : "",
         victim: recovered.name,
         total: 120,
       });
     }
   }
-  const w = GEAR[p.weapon];
-  if (p.reloadTime > 0) {
-    p.reloadTime = Math.max(0, p.reloadTime - dt);
-    if (!p.reloadStage && p.reloadTime < w.reload * 0.28) {
-      p.reloadStage = true;
-      audio.reload(1);
-    }
-    if (p.reloadTime === 0) {
-      p.inventory[p.weapon] = transferAmmo(
-        p.inventory[p.weapon].mag,
-        p.inventory[p.weapon].reserve,
-        w.mag,
-      );
-      audio.reload(2);
-    }
+  if (p.pumpAt && game.time >= p.pumpAt) {
+    p.pumpAt = 0;
+    audio.motion("pump");
+    fx.shell(new T.Vector3().copy(eyeOf(p)), p.yaw, "sg", p);
   }
+  const load = loadStep(p, w, dt, input.queued > 0);
+  if (load === "shell") audio.motion("shell");
+  else if (load) audio.reload(load === "seat" ? 1 : 2, p.tacticalLoad);
   const k = input.keys;
   if (game.windowed && !orders.open && !plotter.planning) {
     const side = Number(k.has("ArrowLeft")) - Number(k.has("ArrowRight"));
@@ -2644,6 +3843,7 @@ function updatePlayer(dt) {
     if (game.showcase)
       orbitLook(game.showcase, -side * dt * 575, up * dt * 365, 1);
     else {
+      if (side || up) p.dropView = false;
       p.yaw += side * dt * 1.4;
       p.pitch = clamp(p.pitch + up * dt, -1.45, 1.45);
     }
@@ -2663,18 +3863,20 @@ function updatePlayer(dt) {
       world.rain.value,
       footCue,
     );
+    if (p.vault || p.dive || p.fieldTime > 0.16) releaseTrigger(p);
+    if (!p.dead) {
+      shoulders(p, eyeOf(p), aimDirection(), dt, activeColliders());
+      if (swinging && p.meleeTime <= STRIKE - CONTACT_AT && !p.vault && !p.dive)
+        strike();
+    }
     if (game.mode === "challenge") {
       p.x = clamp(p.x, -71.35, -58.65);
       p.z = clamp(p.z, 40, 48);
     }
   }
-  if (game.time - p.lastDamage > 6)
+  if (game.time - p.lastDamage > RECOVER_AFTER)
     p.health = Math.min(100, p.health + dt * 12);
-  if (
-    (((p.vehicle || w.auto) && input.fire) || input.queued > 0) &&
-    (locked() || game.windowed)
-  )
-    playerFire();
+  if (triggerDown(p, input) && (locked() || game.windowed)) playerFire();
 }
 // A padded boom retracts immediately at walls and eases back out when
 // clear. Never smooth mouse angles or write the camera offset back to aim.
@@ -2687,10 +3889,71 @@ function driveAim() {
     origin.x += Math.sin(v.yaw) * eyeZ;
     origin.z += Math.cos(v.yaw) * eyeZ;
   }
-  const range = v === world.jeep ? 180 : v.chassis.air ? 425 : 245;
+  const range = v === world.jeep ? 180 : v.chassis.air ? 425 : BORE_RANGE;
   const { length, env, target } = traceSight(origin, dir, range, p);
   const at = new T.Vector3().copy(origin).addScaledVector(dir, length);
-  return { origin, dir, at, contact: target ? null : env?.collider.vehicle };
+  return {
+    origin,
+    dir,
+    at,
+    length,
+    range,
+    contact: target ? null : env?.collider.vehicle,
+  };
+}
+// Resolve parallax before drawing the reticle. What the sight sees above
+// a low parapet might not be what the shorter, lower barrel can hit.
+function mainAim() {
+  const v = p.ride,
+    sight = driveAim(),
+    spec = GUNS[v.id];
+  if (!spec) return sight;
+  const gun = layGun(v, sight.at);
+  const { origin, dir } = gun;
+  const hit = traceSight(origin, dir, BORE_RANGE, p);
+  const at = sight.at.copy(origin).addScaledVector(dir, hit.length);
+  v.laid = {
+    yaw: gun.yaw,
+    pitch: gun.pitch,
+    limited: gun.limited,
+    masked: hit.length < spec.barrel + 0.15,
+    metres:
+      hit.length < BORE_RANGE && !screened(game, origin, at)
+        ? Math.round(hit.length + spec.pivot)
+        : null,
+  };
+  return {
+    origin,
+    dir,
+    at,
+    length: hit.length,
+    range: BORE_RANGE,
+    contact: hit.target ? null : hit.env?.collider.vehicle,
+  };
+}
+// The optic picks the requested point. The actual shot must travel from
+// the mount (not the camera) to that point, including any intervening cover.
+function auxAim(preview = false) {
+  const v = p.ride,
+    spec = AUX[v.id];
+  const sight = driveAim();
+  const [x, , z] = spec.at;
+  v.group.updateWorldMatrix(true, false);
+  const origin = v.group.localToWorld(new T.Vector3(x, mountHeight(v), z));
+  const dir = sight.at.clone().sub(origin);
+  if (dir.lengthSq() < 0.001) dir.copy(sight.dir);
+  else dir.normalize();
+  if (!preview) return { origin, dir };
+  const hit = traceSight(origin, dir, spec.range, p);
+  const at = origin.clone().addScaledVector(dir, hit.length);
+  return {
+    origin,
+    dir,
+    at,
+    length: hit.length,
+    range: spec.range,
+    contact: hit.target ? null : hit.env?.collider.vehicle,
+  };
 }
 function castPower(special) {
   const v = p.ride;
@@ -2708,7 +3971,7 @@ function castPower(special) {
     return false;
   }
   if (!special && (v.power.locked || v.power.cooldown > 0)) return false;
-  const { origin, dir, at } = driveAim();
+  const { origin, dir, at } = special ? driveAim() : mainAim();
   const used = pulses.launch(v, origin, at, dir, special);
   if (!used && special && v.chassis.jet)
     ui.message(
@@ -2720,7 +3983,7 @@ function castPower(special) {
   if (used && !special) input.queued = 0;
   return used;
 }
-function chaseScout(dt) {
+function chaseScout(dt, kick) {
   const origin = eyeOf(p);
   // Give the two wings room in chase view. No effect on cockpit, mouse
   // angles, the world-space aim point, or the player's reduced-motion view.
@@ -2742,40 +4005,64 @@ function chaseScout(dt) {
     spread * 10.4 +
     Math.abs(p.ride.speed) * 0.047 +
     (78 - settings.fov) * 0.044;
-  const hit = castWorld(origin, arm, p.ride.obstacles, desired, 0.34);
+  const extension = kick * 0.39;
+  const hit = castWorld(
+    origin,
+    arm,
+    p.ride.obstacles,
+    desired + extension,
+    0.34,
+  );
   const limit = hit?.distance ?? desired;
   chase.reach = Math.min(limit, damp(chase.reach ?? limit, desired, 6, dt));
   const blend = clamp(chase.reach / 3.6, 0, 1);
-  camera.position.copy(origin).addScaledVector(arm, chase.reach);
+  camera.position
+    .copy(origin)
+    .addScaledVector(
+      arm,
+      Math.min(hit?.distance ?? Infinity, chase.reach + extension),
+    );
   camera.rotation.x -=
     ((p.ride.chassis.air ? 0.277 : 0.195) + 0.37 * p.pitch + spread * 0.089) *
     blend;
 }
-function updateCamera(dt) {
+function updateCamera(dt, foot = p) {
   const shot = game.showcase && p.ride && orbitFrame(game.showcase, p.ride, dt);
   const exterior = game.showcase ? !!shot : p.vehicle && p.chase && !input.aim;
+  const focus = p.ride && !p.dead && input.aim && !game.showcase;
+  p.seatFocus = damp(p.seatFocus ?? 0, focus ? 1 : 0, 19, dt);
+  p.sensor = null;
+  p.aspect = null;
   if (!exterior) chase.reach = null;
   if (p.dead) {
-    audio.setListener(p, p.yaw, world.indoors(p), world.colliders, p);
     camera.position.set(p.x, p.y + 1.05, p.z);
+    audio.setListener(
+      camera.position,
+      p.yaw,
+      world.indoors(p),
+      world.colliders,
+      p,
+    );
     camera.rotation.set(-0.08, p.yaw, 0.12);
     return;
   }
   const shake = settings.shake,
+    kick = shot ? 0 : travel(p.shock, game.time, shake),
     bob =
       p.grounded && !p.slide && !p.dive
-        ? Math.sin(2 * p.gait - 0.41) *
-          Math.min(0.025, Math.hypot(p.vx, p.vz) * 0.004) *
-          (1 - p.ads * 0.7)
+        ? Math.sin(2 * foot.gait - 0.41) *
+          Math.min(0.025, Math.hypot(p.vx, p.vz) * 0.004)
         : 0;
+  // At full aim use the same origin as sightPoint. Even millimetres of
+  // cosmetic vertical travel can shift a near edge across a magnified sight.
   camera.position.set(
-    p.x + p.offsetX,
-    p.y + p.eye + bob * shake - p.land * 0.035 * shake,
-    p.z + p.offsetZ,
+    foot.x + p.offsetX,
+    foot.y + foot.eye + (bob - p.land * 0.035) * shake * (1 - p.ads),
+    foot.z + p.offsetZ,
   );
   camera.rotation.set(
     p.pitch + p.recoil,
-    p.yaw,
+    p.yaw + p.sideKick,
     -p.lean * 0.132 +
       (-p.land * 0.008 + p.slideWeight * 0.067 - p.climb * 0.068) * shake,
   );
@@ -2787,7 +4074,10 @@ function updateCamera(dt) {
       shake * (0.008 * Math.sin(p.canopyAge * 2.9) - 0.033 * p.canopyDive);
   } else if (p.ride) {
     const car = p.ride;
-    const { at, contact, origin, dir } = driveAim();
+    if (car.power.aux.selected) car.laid = null;
+    const solution = car.power.aux.selected ? auxAim(true) : mainAim();
+    const { at, contact, origin, dir } = solution;
+    if (focus) p.sensor = gunSight(game, solution);
     if (
       car.chassis.jet &&
       car.power.charge === 1 &&
@@ -2796,44 +4086,67 @@ function updateCamera(dt) {
       car.power.marks = pulses.paint(car, origin, dir);
       car.power.next = game.time + 0.075;
     }
-    p.contact = contact?.team < 0 ? contact : null;
-    if (exterior || car !== world.jeep) chase.target.copy(at);
+    p.contact =
+      contact?.team < 0 && !screened(game, origin, at) ? contact : null;
+    if (car.chassis.tracked && !car.power.aux.selected && car.power.ap)
+      p.aspect = armorFace(p.contact, origin);
+    if (exterior || car !== world.jeep || focus) chase.target.copy(at);
     if (shot) {
       chase.reach = game.showcase.reach;
       camera.position.set(shot.x, shot.y, shot.z);
       camera.rotation.set(shot.pitch, shot.yaw, 0);
-    } else if (exterior) chaseScout(dt);
+    } else if (exterior) chaseScout(dt, kick);
     else {
       const eyeZ = car.crewSeat ? car.chassis.crewEyeZ : car.chassis.eyeZ;
       car.group.updateWorldMatrix(true, false);
       car.group.localToWorld(camera.position.set(0, p.eye, eyeZ ?? 0));
-      camera.position.y += car.bump * 0.5 * shake;
-      camera.rotation.x += car.pitch * 0.67;
-      camera.rotation.z += car.roll * 0.87;
+      camera.position.y += car.bump * 0.5 * shake - 0.029 * kick;
+      // A stabilised optic takes out the chassis tilt, not mouse input.
+      camera.rotation.x += car.pitch * 0.67 * (1 - p.seatFocus);
+      camera.rotation.z += car.roll * 0.87 * (1 - p.seatFocus);
     }
-  } else if (p.weapon === RIFT)
-    p.contact = riftFocus(game, eyeOf(p), aimDirection());
-  else p.contact = null;
+  } else if (p.weapon === RIFT) {
+    const origin = eyeOf(p);
+    p.contact = riftSight(game, origin, aimDirection());
+    p.aspect = armorFace(p.contact, origin);
+  } else p.contact = null;
+  if (!p.vehicle && p.weapon === 3 && p.ads > 0.85) {
+    if (game.time >= p.scanAt) {
+      const from = eyeOf(p),
+        dir = aimDirection();
+      const hit = traceSight(from, dir, GEAR[3].range, p);
+      p.reading = rangeReading(game, from, dir, hit);
+      p.scanAt = game.time + 0.055;
+    }
+  } else {
+    p.reading = null;
+    p.scanAt = 0;
+  }
   const adsFov =
-    p.weapon === 3
-      ? (Math.atan(Math.tan((settings.fov * Math.PI) / 360) / 4) * 360) /
-        Math.PI
-      : GEAR[p.weapon].adsFov;
+    p.weapon === 3 ? lensFov(settings.fov, p.zoom) : GEAR[p.weapon].adsFov;
   const targetFov = shot
     ? Math.min(settings.fov, 62)
-    : input.aim && p.vehicle && (p.ride.chassis.combat || p.ride.chassis.jet)
-      ? Math.min(49, settings.fov * 0.61)
+    : focus
+      ? lensFov(settings.fov, p.seatPower)
       : (settings.fov +
           (p.para
-            ? 3 + 4 * p.canopyDive
+            ? 3 + 4 * p.canopyDive + 6 * p.canopyFold
             : p.ride?.chassis.jet && p.ride.sport
               ? 9
               : p.vehicle
                 ? 3
                 : p.sprint * 7)) *
           (1 - p.ads) +
-        adsFov * p.ads * (1 - 0.105 * p.focus);
-  camera.fov = damp(camera.fov, targetFov, 13, dt);
+        adsFov * p.ads * (p.weapon === 3 ? 1 : 1 - 0.105 * p.focus);
+  // Roll and focal length only. Never feed a tremor back into look input,
+  // the shot direction, a scoped zero or a passenger's tracking solution.
+  if (kick) camera.rotation.z += 0.012 * p.shock.side * kick;
+  camera.fov = damp(
+    camera.fov,
+    targetFov + kick * (p.ads > 0.2 ? 0.38 : p.ride ? 1.88 : 1.21),
+    p.vehicle ? 13 : 34,
+    dt,
+  );
   camera.updateProjectionMatrix();
   audio.setListener(
     camera.position,
@@ -2843,6 +4156,33 @@ function updateCamera(dt) {
     p,
     exterior,
   );
+}
+function coaxFire() {
+  const v = p.ride;
+  if (!fireAux(v)) return false;
+  if (v.id === "orca") courseEvent(game, "coax");
+  const spec = AUX[v.id],
+    state = v.power.aux;
+  const { origin, dir } = auxAim();
+  const disc = sampleDisc(0, 1, 0);
+  const jitter = spreadAux(v) * disc.r;
+  v1.set(Math.cos(p.yaw), 0, -Math.sin(p.yaw));
+  v2.crossVectors(v1, dir).normalize();
+  dir
+    .addScaledVector(v1, Math.cos(disc.theta) * jitter)
+    .addScaledVector(v2, Math.sin(disc.theta) * jitter)
+    .normalize();
+  p.invulnerable = 0;
+  game.stats.shots++;
+  game.rounds.push(mountRound(v, origin, dir, spec));
+  p.lastShot = game.time;
+  v.lastFired = game.time;
+  p.report = v.report = { ...origin };
+  p.recoilV += 0.092 + state.heat * 0.038;
+  audio.gun("coax");
+  if (state.lock) ui.message("机枪过热 · N 主炮 / COAX HOT · N MAIN", 1.35);
+  input.queued = 0;
+  return true;
 }
 function turretFire() {
   const j = world.jeep;
@@ -2863,13 +4203,10 @@ function turretFire() {
   dir.x += (Math.random() - 0.5) * 0.012;
   dir.y += (Math.random() - 0.5) * 0.012;
   dir.normalize();
-  const result = shootRay(origin, dir, 180, 36, 1, p, "HMG-50", 2);
-  if (result.hit) {
-    game.stats.hits++;
-    game.stats.vehicleHits++;
-    j.power.lastHit = game.time;
-  }
+  game.rounds.push(mountRound(j, origin, dir, HMG));
   p.lastShot = game.time;
+  j.lastFired = game.time;
+  p.report = j.report = { ...origin };
   audio.gun("turret");
   p.recoilV += 0.4;
   input.queued = 0;
@@ -2956,7 +4293,7 @@ function updateVehicle(dt) {
   p.z = j.z;
   p.y = j.y;
   p.eye = stationHeight(j);
-  if (j.chassis.combat) {
+  if (j.chassis.combat || withAux(j)) {
     j.aimYaw = p.yaw;
     j.aimPitch = p.pitch;
   }
@@ -2971,24 +4308,68 @@ function clampView() {
       ? clamp(p.pitch, -0.44, 0.71)
       : clamp(p.pitch, p.ride.chassis.air ? -1.42 : -1.08, 0.61);
 }
-function damageVehicle(j, amount, source, kind = "collision") {
-  const loss = hullLoss(game, j, amount, source, kind);
+function damageVehicle(j, amount, source, kind = "collision", cast = null) {
+  const loss = hullLoss(game, j, amount, source, kind, cast);
   if (!loss) return false;
   const lost = Math.min(j.health, loss);
+  const origin = cast?.origin ?? source;
   j.health -= lost;
   if (j === p.ride) {
-    if (source) ui.damage(Math.atan2(source.x - p.x, p.z - source.z));
+    if (origin) ui.damage(Math.atan2(origin.x - p.x, p.z - origin.z));
     if (game.time - (j.lastDamage ?? -10) > 0.32) audio.impact("metal", j);
     p.land = Math.max(p.land, clamp(loss * 0.011, 0.12, 1.45));
+    p.shock = shock(
+      game.time,
+      p.shock,
+      clamp(loss / 128, 0.07, 0.95),
+      origin
+        ? (origin.x - j.x) * Math.cos(p.yaw) -
+            (origin.z - j.z) * Math.sin(p.yaw)
+        : 1,
+    );
   }
   j.lastDamage = game.time;
   if (j.health > 0) {
-    if (source === p && j.ai && j.team < 0)
+    const fault = strikeSystem(game, j, source, kind, cast);
+    if (j.ai && source && (kind === "rift" || cast)) {
+      if (kind === "rift" && j.chassis.air && releaseFlares(game, j))
+        audio.flares(j);
+      const at = rallyScreen(game, j, cast?.origin ?? eyeOf(source), lost);
+      if (at) audio.smoke(at);
+    }
+    if (source === p && j.ai && j.team < 0) {
+      j.playerHit = game.time;
       confirmHit(false, false, "hull", lost, j);
-    if (
+    }
+    if (fault && source === p) {
+      game.stats.disruptions++;
+      game.stats.score += 40;
+      game.stats.support += 40;
+      const label =
+        fault === "drive" ? "动力干扰 / DRIVE HIT" : "供弹干扰 / FEED HIT";
+      ui.score(label + "　+40", 1.6);
+      trace?.mark(
+        game.time,
+        label,
+        j,
+        1,
+        j.chassis.code,
+        cast?.origin ?? p,
+        "armor",
+      );
+    } else if (fault && j === p.ride) {
+      ui.message(
+        fault === "drive"
+          ? "动力受损 · 寻找掩体 / DRIVE IMPAIRED"
+          : "主炮回充减慢 / SLOW RECHARGE",
+        1.8,
+      );
+      audio.comms("invalid");
+    } else if (
       source === p &&
       j.ai &&
       j.team < 0 &&
+      p.contact !== j &&
       (kind === "rift" || kind === "siege")
     )
       ui.score(
@@ -3003,6 +4384,8 @@ function damageVehicle(j, amount, source, kind = "collision") {
     return true;
   }
   j.destroyed = true;
+  j.power.fault = null;
+  if (!j.dummy) wrecks.burst(j, game.time);
   j.group.visible = false;
   j.speed = 0;
   j.respawn = j.dummy ? 5 : j.chassis.combat ? 25 : 22;
@@ -3015,7 +4398,9 @@ function damageVehicle(j, amount, source, kind = "collision") {
       j,
       1,
       j.chassis.code,
-      source === p ? p : null,
+      source === p ? (cast?.origin ?? p) : null,
+      "armor",
+      1,
     );
     game.stats.vehicles++;
     const bonus = j.dummy ? 0 : j.chassis.combat ? 320 : 180;
@@ -3029,12 +4414,32 @@ function damageVehicle(j, amount, source, kind = "collision") {
           : "摧毁载具 / VEHICLE DOWN",
       weapon: j.chassis.code,
       total: bonus,
-      distance: Math.round(distance(p, j)),
-      note: source?.crew ? "协同 / CREW" : "",
+      distance: strikeRange(origin, hullCenter(j)),
+      note: source?.crew
+        ? "协同 / CREW"
+        : (cast?.ap || kind === "rift") && armorFace(j, origin) === "rear"
+          ? "背袭 / REAR HIT"
+          : "",
     });
     confirmHit(true, false, "vehicle", lost, j);
   }
+  if (
+    j.ai &&
+    j.team < 0 &&
+    !j.dummy &&
+    source?.team === 1 &&
+    !source.crew &&
+    source !== p
+  ) {
+    const assist = alliedCredit(game, j, source);
+    if (assist) {
+      ui.score(assist.title + " +" + assist.points);
+      trace?.mark(game.time, assist.title, j, 1, j.chassis.code);
+      confirmHit(false, false, "assist");
+    }
+  }
   if (j.dummy) {
+    if (kind === "rift" && source === p) courseEvent(game, "armor");
     const at = new T.Vector3(j.x, j.y + 1, j.z);
     fx.explosion(at);
     audio.explosion(at);
@@ -3042,7 +4447,13 @@ function damageVehicle(j, amount, source, kind = "collision") {
   }
   if (p.ride === j) {
     p.invulnerable = 0;
-    hitUnit(p, 150, source, "载具爆炸 / VEHICLE BLAST");
+    const weapon =
+      kind === "rift"
+        ? "裂甲 / RIFT"
+        : cast?.ap
+          ? cast.label
+          : "载具爆炸 / VEHICLE BLAST";
+    hitUnit(p, 150, source, weapon, false, origin ?? p);
   }
   explode(new T.Vector3(j.x, j.y + 1, j.z), source, 10, 110);
   return true;
@@ -3050,7 +4461,15 @@ function damageVehicle(j, amount, source, kind = "collision") {
 function liftEvent(event, at) {
   if (event === "delivered") {
     ui.score(at.name + "　空运抵达 / AIRLIFT +60", 1.7);
-    trace?.mark(game.time, "空运抵达 / AIRLIFT", at, 1, at.name + " +60");
+    trace?.mark(
+      game.time,
+      "空运抵达 / AIRLIFT",
+      at,
+      1,
+      at.name + " +60",
+      null,
+      "rescue",
+    );
     return;
   }
   const issue = {
@@ -3092,14 +4511,22 @@ function liftEvent(event, at) {
   if (event === "cancel") ui.message("接驳结束 / PICKUP ENDED", 1.1);
 }
 function board(j) {
+  if (j.id === "orca") courseEvent(game, "board");
   prepareAirlift(game, j);
   j.crewSeat = 0;
   j.orbit = null;
   j.holdPosition = false;
   Object.assign(p, motionState(), {
     ride: j,
+    mountYaw: null,
+    shock: null,
     vehicle: true,
+    meleeTime: 0,
+    grenadeTime: 0,
     chase: j !== world.jeep,
+    seatPower: 2,
+    seatFocus: 0,
+    sensor: null,
     crouched: false,
     vx: 0,
     vy: 0,
@@ -3107,8 +4534,7 @@ function board(j) {
     land: 0,
     grounded: true,
     ads: 0,
-    recoil: 0,
-    recoilV: 0,
+    ...gunState(),
     reloadTime: 0,
     sprint: 0,
     inspect: 0,
@@ -3130,7 +4556,7 @@ function board(j) {
   audio.motion("cloth");
   ui.message(
     j.chassis.walker
-      ? "WASD 平移 · 按住空格锚定 · G 环震 / STRAFE · SPACE BRACE · G RINGQUAKE"
+      ? "WASD 平移 · 空格锚定 · N 机枪 / STRAFE · SPACE BRACE · N COAX"
       : j.id === "marlin"
         ? game.teamSize <= 6
           ? "近距仅陆行 · G 合潮 / LAND ONLY · G PINCER"
@@ -3138,9 +4564,9 @@ function board(j) {
         : j.chassis.jet
           ? "空格起飞 · W/S 变速 · A/D 转弯 · R 返航 / SPACE TO LAUNCH"
           : j.id === "kite"
-            ? "空格升空 · Z 切换双座 / LIFT · Z SWAP SEATS"
+            ? "空格升空 · Z 换座 · N 机枪 / LIFT · Z SWAP · N COAX"
             : j.id === "orca"
-              ? "鼠标独立转向 · 左键崩雷 · G 熔核 / FREE AIM · G MELTDOWN"
+              ? "左键崩雷 · N 机枪 · G 熔核 / LMB THUNDER · N COAX · G MELTDOWN"
               : j.airlift
                 ? "空格升空 · Z 接驳与伞降 / SPACE LIFT · Z SQUAD"
                 : j.chassis.tilt
@@ -3148,7 +4574,7 @@ function board(j) {
                   : j.chassis.air
                     ? "空格升空 · C 下降 · R 自动降落 / SPACE LIFT · C DOWN · R LAND"
                     : j.chassis.tracked
-                      ? "停稳下车建立机动部署点 / PARK AND EXIT TO DEPLOY"
+                      ? "N 机枪 · 停稳下车建立部署点 / N COAX · PARK & EXIT TO DEPLOY"
                       : j.id === "atlas"
                         ? "停车补给附近友军 / PARK TO RESUPPLY ALLIES"
                         : j.chassis.amphibious
@@ -3224,12 +4650,36 @@ function findInteraction() {
     p.slide
   )
     return "";
+  if (p.towing)
+    return (
+      "后拖 / DRAG　" +
+      Math.max(0, PULL_SECONDS - p.rescuing.pullTime).toFixed(1) +
+      " s　·　松 S 救援 / RELEASE S"
+    );
   if (p.rescuing)
     return (
       "救援中 / REVIVING　" + Math.floor((p.aid / AID_SECONDS) * 100) + "%"
     );
-  if (nearFallen(game, activeColliders()))
-    return "按住救援队友 / HOLD TO REVIVE";
+  const panel = reachablePanel(game, signalReachable);
+  if (panel) {
+    if (p.operating)
+      return (
+        panel.id +
+        "　" +
+        (panel.state === "armed" ? "修复 / CLEAR" : "入侵 / HACK") +
+        "　" +
+        Math.floor(p.work * 100) +
+        "%"
+      );
+    if (p.using && game.time - p.lastDamage < 0.4)
+      return "受击中断 · 保持按住 / INTERRUPTED";
+    return panel.id + "　" + panelPrompt(panel);
+  }
+  const ally = nearFallen(game, activeColliders());
+  if (ally)
+    return canPull(p, ally)
+      ? "按住救援 / REVIVE　·　S 后拖 / DRAG"
+      : "按住救援队友 / HOLD TO REVIVE";
   const gate = gateInReach(game);
   if (gate)
     return gate.open
@@ -3248,16 +4698,35 @@ function nearbyDrop() {
   );
 }
 function interact() {
-  if (p.dead || p.para || p.vault || p.dive || p.fieldTime > 0.16 || p.slide)
+  if (
+    p.dead ||
+    p.para ||
+    p.vault ||
+    p.dive ||
+    p.fieldTime > 0.16 ||
+    p.slide ||
+    p.meleeTime
+  )
     return;
   if (p.vehicle) {
     leave();
     return;
   }
+  const panel = reachablePanel(game, signalReachable);
+  if (panel && !p.rescuing) {
+    releaseTrigger(p);
+    p.using = panel.id;
+    p.reloadTime = input.queued = 0;
+    input.aim = input.fire = false;
+    audio.radio("select");
+    return;
+  }
   const down = nearFallen(game, activeColliders());
   if (down) {
+    releaseTrigger(p);
     p.rescuing = down;
     p.aid = p.reloadTime = 0;
+    input.aim = false;
     input.queued = 0;
     audio.motion("cloth");
     return;
@@ -3292,6 +4761,7 @@ function interact() {
     for (let i = 0; i < p.inventory.length; i++)
       p.inventory[i].reserve = GEAR[i].reserve;
     p.grenades = Math.max(p.grenades, drop ? 3 : 2);
+    p.smokes = Math.max(p.smokes, drop ? 3 : 2);
     p.health = 100;
     if (drop) {
       p.stamina = 100;
@@ -3354,12 +4824,16 @@ function updateBots(dt) {
   }
   planColumns(game);
   findRescues(game);
+  const prop = screenOrders(game);
+  if (prop) releaseProp(prop);
+  trimCoverFire(game);
+  const lane = firingLane(game);
   for (const bot of game.bots) {
     if (bot.passenger) continue;
     if (bot.insertion) {
       const leaping = !!bot.insertion.exit;
       if (descendMate(game, nav, bot, dt)) {
-        audio.step(world.floorAt(bot), true, bot);
+        audio.step(footReport(bot, "land"), true, bot);
         if (landed(game, bot)) liftEvent("delivered", bot);
       } else if (leaping && !bot.insertion.exit) liftEvent("drop", bot);
       bot.model.group.position.set(bot.x, bot.y, bot.z);
@@ -3369,6 +4843,7 @@ function updateBots(dt) {
     bot.flash = Math.max(0, bot.flash - dt);
     bot.model.muzzle.visible = bot.flash > 0;
     if (!bot.alive) {
+      bot.sightHold = 0;
       bot.respawn -= dt;
       bot.fallTime += dt;
       if (bot.model.group.visible)
@@ -3395,20 +4870,24 @@ function updateBots(dt) {
     bot.coverTime -= dt;
     bot.tacticTime -= dt;
     bot.underFire = Math.max(0, bot.underFire - dt);
+    bot.pressure = Math.max(0, (bot.pressure || 0) - dt * 0.26);
     if (bot.evade && bot.evade.until <= game.time) {
       bot.evade = null;
       bot.navTime = 0;
     }
     if (bot.reloadTime > 0) {
       bot.reloadTime -= dt;
-      if (bot.reloadTime <= 0) bot.mag = 24;
+      if (bot.reloadTime <= 0) bot.mag = bot.gun.mag;
     }
     if (game.time - bot.lastDamage > 8)
       bot.health = Math.min(100, bot.health + dt * 6);
-    if (bot.thinkTime <= 0) {
+    const scanDue = bot.thinkTime <= 0;
+    if (scanDue) {
       perceive(bot);
-      bot.thinkTime = 0.24 + Math.random() * 0.14;
-    }
+      bot.thinkTime =
+        (bot.underFire || bot.pressure > 0.42 ? 0.15 : 0.24) +
+        Math.random() * 0.14;
+    } else trackContact(game, bot);
     const enemy = bot.target;
     const helped = tendSquad(game, bot, activeColliders(), dt);
     if (helped) {
@@ -3416,30 +4895,53 @@ function updateBots(dt) {
       helped.model.reset();
       if (helped.team === 1 && distance(helped, p) < 21) audio.ui("select");
     }
+    const covering = game.coverFire && coverDuty(game, bot, nav);
     if (
-      enemy &&
-      bot.tacticTime <= 0 &&
-      bot.underFire > 0 &&
+      !covering &&
+      !bot.screenCast &&
+      (scanDue || (bot.coverDest && bot.coverTime <= 0))
+    )
+      planManeuver(game, bot, nav);
+    const action = bot.coverTime > 0 && bot.coverDest?.kind;
+    const retreat = action === "shelter" || action === "break";
+    const operating = bot.operating && !bot.evade && !retreat;
+    const lull =
+      action === "shelter" || (!enemy && game.time - bot.lastFired > 3);
+    if (
+      bot.reloadTime <= 0 &&
+      !covering &&
+      !bot.evade &&
       !bot.assisting &&
-      !rescuingPlayer(p, bot)
+      !operating &&
+      !bot.screenCast &&
+      !rescuingPlayer(p, bot) &&
+      !bot.arc &&
+      (bot.mag <= 0 || (lowMagazine(bot) && lull))
     ) {
-      bot.coverDest = seekCover(game, bot, enemy);
-      bot.coverTime = bot.coverDest ? 2.5 + Math.random() : 0;
-      bot.tacticTime = 5 + Math.random() * 3;
-      if (bot.coverDest) bot.navTime = 0;
+      bot.reloadTime = bot.gun.reload;
+      bot.burst = 0;
     }
-    if ((bot.navTime <= 0 || !bot.dest) && botPathBudget > 0) {
+    if (
+      (!covering || covering.move) &&
+      (bot.navTime <= 0 || !bot.dest) &&
+      botPathBudget > 0
+    ) {
       const takeCover =
-        bot.coverTime > 0 && bot.coverDest && !carries(game, bot);
-      const goal = bot.evade
-        ? { x: bot.evade.x, z: bot.evade.z, stop: 1 }
-        : rescuingPlayer(p, bot)
-          ? { x: p.x, z: p.z, stop: 1.8 }
-          : bot.assisting
-            ? { x: bot.assisting.x, z: bot.assisting.z, stop: 1.65 }
-            : takeCover
-              ? { ...bot.coverDest, stop: 1.15 }
-              : bot.rampGoal || assignGoal(game, bot);
+        bot.coverTime > 0 &&
+        bot.coverDest &&
+        !carries(game, bot) &&
+        !bot.rampGoal;
+      const goal =
+        covering?.move ||
+        (bot.evade
+          ? { x: bot.evade.x, z: bot.evade.z, stop: 1 }
+          : rescuingPlayer(p, bot)
+            ? { x: p.x, z: p.z, stop: 1.8 }
+            : bot.assisting
+              ? { x: bot.assisting.x, z: bot.assisting.z, stop: 1.65 }
+              : takeCover
+                ? bot.coverDest
+                : bot.rampGoal || assignGoal(game, bot));
       botPathBudget--;
       const started = performance.now();
       routeTo(game, nav, bot, goal);
@@ -3457,8 +4959,10 @@ function updateBots(dt) {
     }
     const oldX = bot.x,
       oldZ = bot.z;
-    walkRoute(game, bot, next, activeColliders(), dt);
-    if (!p.dead && Math.abs(p.y - bot.y) < 2)
+    if (!operating && !bot.screenCast && (!covering || covering.move))
+      walkRoute(game, bot, next, activeColliders(), dt);
+    else bot.strideX = bot.strideZ = 0;
+    if (!p.dead && (!operating || p.vehicle) && Math.abs(p.y - bot.y) < 2)
       yieldToPlayer(
         bot,
         p,
@@ -3470,34 +4974,49 @@ function updateBots(dt) {
     const moving = travelled > 0.000001;
     const helping = bot.assistTime > 0 || (rescuingPlayer(p, bot) && p.aid > 0);
     const crouching =
-      helping ||
-      (bot.coverTime > 0 && !moving) ||
-      (!moving && enemy && (bot.underFire > 0 || bot.slot === 1));
-    bot.duck = damp(bot.duck, crouching ? (helping ? 0.49 : 0.31) : 0, 10, dt);
+      !covering &&
+      (helping ||
+        operating ||
+        (!moving && (retreat || action === "support" || bot.pressure > 0.42)) ||
+        (!moving && enemy && (bot.underFire > 0 || bot.gun.id === "dmr")));
+    const crossing = !covering && lowCrossing(game, bot, lane);
+    const depth = helping || retreat || operating || crossing ? 0.49 : 0.31;
+    bot.duck = damp(
+      bot.duck,
+      crouching || crossing ? depth : 0,
+      crossing ? 14 : 10,
+      dt,
+    );
     if (moving) {
       bot.motionX = (bot.x - oldX) / travelled;
       bot.motionZ = (bot.z - oldZ) / travelled;
       const step = Math.floor(bot.walk / stepLength);
       bot.walk += travelled;
-      if (Math.floor(bot.walk / stepLength) !== step && distance(bot, p) < 19)
-        audio.step(world.floorAt(bot), false, bot);
+      if (Math.floor(bot.walk / stepLength) !== step && bot.duck < 0.2) {
+        const run = travelled > dt * 5.4;
+        const floor = footReport(bot, run ? "run" : "step");
+        if (distance(bot, p) < 19) audio.step(floor, run, bot);
+      }
     }
-    const recall =
-      bot.recalled?.until > game.time ? bot.recalled : bot.column?.contact;
-    const watch = helping
-      ? bot.assisting || p
-      : enemy ||
-        (moving && next) ||
-        (recall?.until > game.time && distance(bot, recall) < 54
-          ? recall
-          : null);
+    const watch = covering
+      ? covering.point
+      : operating
+        ? (bot.panelJob?.q || bot.post || world.points[game.stage])?.panel
+        : helping
+          ? bot.assisting || p
+          : bot.screenCast || watchPoint(game, bot, moving ? next : null);
     const scan =
-      (bot.slot - 1.5) * 0.44 + Math.sin(game.time * 0.91 + bot.id) * 0.52;
+      ((bot.slot ?? bot.role % 4) - 1.5) * 0.44 +
+      Math.sin(game.time * 0.91 + bot.id) * 0.52;
+    const patrolYaw =
+      game.order?.kind === "guard" && following(game, bot)
+        ? game.order.heading
+        : (game.front ? game.attack : 1) * bot.team === 1
+          ? 0
+          : Math.PI;
     const desiredYaw = watch
       ? Math.atan2(bot.x - watch.x, bot.z - watch.z)
-      : bot.column
-        ? ((game.front ? game.attack : 1) * bot.team === 1 ? 0 : Math.PI) + scan
-        : bot.yaw;
+      : patrolYaw + scan;
     const turn = desiredYaw - bot.yaw;
     const delta = Math.atan2(Math.sin(turn), Math.cos(turn));
     bot.yaw += delta * Math.min(1, dt * 9);
@@ -3505,7 +5024,25 @@ function updateBots(dt) {
     bot.model.group.position.set(bot.x, bot.y, bot.z);
     bot.model.group.rotation.set(0, bot.yaw, 0);
     bot.moving = moving;
+    if (!moving) bot.strideX = bot.strideZ = 0;
+    stepStance(bot, dt, helping, !!covering);
+    if (covering) {
+      const fire = coverVolley(game, bot, covering, moving, delta, dt);
+      if (fire) fireInfantry(bot, eyeOf(bot), fire.to, fire.rhythm, dt, true);
+      continue;
+    }
+    if (
+      bot.screenCast ||
+      operating ||
+      retreat ||
+      (moving && action === "bound") ||
+      bot.pressure > 0.68
+    ) {
+      bot.sightHold = bot.arc = 0;
+      continue;
+    }
     if (enemy?.chassis && bot.specialist && game.time >= bot.arcAt) {
+      bot.sightHold = 0;
       if (
         helping ||
         bot.evade ||
@@ -3513,69 +5050,103 @@ function updateBots(dt) {
         !visible(game, bot, enemy)
       )
         bot.arc = 0;
-      else if (pendingArc(game, bot, enemy, dt)) arcStrike(bot, enemy);
+      else if (obstructed(game, bot, enemy)) {
+        bot.arc = 0;
+        sidestep(game, bot, enemy, nav);
+      } else if (pendingArc(game, bot, enemy, dt)) arcStrike(bot, enemy);
       continue;
     }
     if (
-      !helping &&
-      !bot.evade &&
-      Math.abs(delta) < 0.47 &&
-      enemy &&
-      !(enemy.chassis && heavyHull(enemy)) &&
-      bot.reaction <= 0 &&
-      bot.shotTime <= 0 &&
-      bot.burstPause <= 0 &&
-      bot.reloadTime <= 0 &&
-      visible(game, bot, enemy)
+      helping ||
+      bot.evade ||
+      !enemy ||
+      Math.abs(delta) >= (bot.gun.id === "dmr" ? 0.14 : 0.47) ||
+      (enemy.chassis && heavyHull(enemy)) ||
+      bot.reaction > 0 ||
+      bot.shotTime > 0 ||
+      bot.burstPause > 0 ||
+      bot.reloadTime > 0 ||
+      bot.mag <= 0
     ) {
-      if (obstructed(game, bot, enemy)) {
-        bot.shotTime = 0.24;
-        sidestep(game, bot, enemy);
-        continue;
-      }
-      if (bot.mag <= 0) {
-        bot.reloadTime = 2.4;
-        continue;
-      }
-      const diff = DIFFICULTIES[game.difficulty],
-        from = eyeOf(bot),
-        to = eyeOf(enemy),
-        dir = new T.Vector3(
-          to.x - from.x,
-          to.y - from.y - 0.24,
-          to.z - from.z,
-        ).normalize(),
-        spread =
-          (bot.team === -1 ? diff.spread : 0.053) *
-          (moving ? 1.09 : bot.duck > 0.22 ? 0.9 : 1);
-      dir.x += (Math.random() - 0.5) * spread * 2;
-      dir.y += (Math.random() - 0.5) * spread * 1.35;
-      dir.z += (Math.random() - 0.5) * spread * 2;
-      dir.normalize();
-      shootRay(
-        from,
-        dir,
-        80,
-        (bot.team === -1 ? diff.damage : 1) * 15,
-        bot.team,
-        bot,
-        "AR-4",
-        1.5,
-      );
-      bot.mag--;
-      bot.shotTime = 0.17;
-      bot.lastFired = game.time;
-      bot.flash = 0.065;
-      audio.gun("rifle", from);
-      bot.burst++;
-      if (bot.burst >= 3) {
-        bot.burst = 0;
-        bot.burstPause = 0.65 + Math.random() * 0.8;
-      }
+      bot.sightHold = 0;
+      continue;
     }
+    // Check crossing allies at each observation during the optic warning.
+    // Every actual shot, including the first after smoke, gets a fresh ray.
+    const observe = !bot.sightHold || bot.recalled?.time === game.time;
+    const ready = readySight(bot, enemy, moving, dt);
+    if (!ready && (!observe || !bot.sightHold)) continue;
+    if (!visible(game, bot, enemy)) {
+      bot.sightHold = 0;
+      continue;
+    }
+    if (obstructed(game, bot, enemy)) {
+      bot.sightHold = 0;
+      bot.shotTime = 0.24;
+      sidestep(game, bot, enemy, nav);
+      continue;
+    }
+    if (!ready) continue;
+    const from = eyeOf(bot);
+    fireInfantry(
+      bot,
+      from,
+      predictedPoint(game, bot, from, eyeOf(enemy)),
+      volley(game, bot, enemy, moving),
+      dt,
+    );
+  }
+}
+
+// Both directed and autonomous bursts draw from the same magazine, use the
+// same projectile simulation, and credit hits to the actual shooter.
+function fireInfantry(bot, from, to, rhythm, dt, covering = false) {
+  const gun = infantryWeapon(game, bot),
+    dir = new T.Vector3(
+      to.x - from.x,
+      to.y - from.y - (covering ? 0 : 0.24),
+      to.z - from.z,
+    ).normalize(),
+    spread = rhythm.spread;
+  dir.x += (Math.random() - 0.5) * spread * 2;
+  dir.y += (Math.random() - 0.5) * spread * 1.35;
+  dir.z += (Math.random() - 0.5) * spread * 2;
+  dir.normalize();
+  const round = infantryRound(from, dir, gun, bot);
+  if (covering) round.covering = true;
+  game.rounds.push(round);
+  bot.mag--;
+  bot.sightHold = 0;
+  // Preserve sub-tick cadence within a burst without storing idle time.
+  bot.shotTime =
+    rhythm.interval + (bot.burst ? Math.max(-dt, bot.shotTime) : 0);
+  bot.lastFired = game.time;
+  bot.report = { x: bot.x, y: bot.y + 1.3, z: bot.z, hushed: false };
+  bot.flash = Math.min(0.06, rhythm.interval * 0.52);
+  audio.gun(gun.sound, from, bot.mag);
+  bot.burst++;
+  if (bot.burst >= rhythm.count) {
+    bot.burst = 0;
+    bot.burstPause = rhythm.pause + Math.random() * 0.61;
   }
 }
 function signalReachable(unit, s) {
+  if (s.state) {
+    // Stop just outside the nearest face of the solid terminal. Its own
+    // casing must not count as a wall between the technician and controls.
+    const eye = eyeOf(unit),
+      dx = eye.x - s.x,
+      dz = eye.z - s.z;
+    const u = 1 / Math.max(1, Math.abs(dx) / 0.49, Math.abs(dz) / 0.41);
+    return (
+      Math.abs(unit.y - s.y) < 1.4 &&
+      lineOfSight(
+        eye,
+        { x: s.x + dx * u, y: s.y + 1.1, z: s.z + dz * u },
+        activeColliders(),
+      )
+    );
+  }
   return (
     Math.abs(unit.y - (s.y ?? 0)) < 1.4 &&
     lineOfSight(
@@ -3585,13 +5156,95 @@ function signalReachable(unit, s) {
     )
   );
 }
+function terminalEvents(event) {
+  const a = game.blackout;
+  for (const q of world.points)
+    if (q.panel.state === "armed") audio.countdown(q.panel, q.panel.left);
+  if (!a.events.length) return;
+  let report = null;
+  for (const e of a.events) {
+    const { kind, id, at, team, personal, points } = e;
+    const title =
+      kind === "arm"
+        ? "入侵成功 / HACKED"
+        : kind === "clear"
+          ? "电路恢复 / RESTORED"
+          : "电源切断 / OFFLINE";
+    trace?.mark(
+      game.time,
+      title,
+      at,
+      team,
+      id,
+      null,
+      points ? "objective" : kind === "arm" ? "post" : "turn",
+      points,
+    );
+    if (kind === "cut") {
+      const spark = new T.Vector3(at.x, at.y + 1.3, at.z);
+      fx.impact(spark, new T.Vector3(0, 0.75, 0), "metal", false);
+      audio.blackout(spark);
+      if (game.order?.label === id) clearOrder();
+      if (p.ride?.orbit?.label === id) p.ride.orbit = null;
+    }
+    if (points) ui.score(title + " +" + points, 1.5);
+    if (
+      !report ||
+      personal ||
+      (!report.personal && distance(at, p) < distance(report.at, p))
+    )
+      report = e;
+  }
+  if (!event || event.type === "overtime") planColumns(game, true);
+  const { id, kind, team } = report;
+  if (kind === "arm") {
+    audio.radio("arm");
+    audio.dispatch(team === 1 ? "linked" : "defend");
+    ui.message(
+      id +
+        (team === 1 ? " 终端已入侵 · 守住 " : " 遭入侵 · 徒步按住 E 修复　") +
+        CUT_SECONDS +
+        " s",
+      2.6,
+    );
+  } else if (kind === "clear") {
+    audio.radio("clear");
+    if (team === 1) audio.dispatch("cleared");
+    ui.message(
+      id +
+        (team === 1
+          ? " 入侵已排除 / RESTORED"
+          : " 电路已恢复 · 重新入侵 / RETRY"),
+      2.2,
+    );
+  } else ui.message(id + " 已断电 / OFFLINE", 2);
+}
 function updateObjectives(dt) {
   const event = tickRound(game, dt, signalReachable);
+  if (
+    !game.lowCall &&
+    game.mode === "conquest" &&
+    game.tickets.blue > 0 &&
+    game.tickets.blue <= game.bank * 0.1 &&
+    !event?.winner
+  ) {
+    game.lowCall = true;
+    audio.dispatch("low");
+  }
+  if (game.blackout) terminalEvents(event);
   if (game.escort) {
     for (const { point: q, team } of game.escort.links) {
       const r = q.relay;
       if (team) {
-        trace?.mark(game.time, "中继供能 / RELAY ONLINE", r, team, q.id);
+        trace?.mark(
+          game.time,
+          "中继供能 / RELAY ONLINE",
+          r,
+          team,
+          q.id,
+          null,
+          r.present && team === 1 ? "objective" : "post",
+        );
         if (r.present) ui.score("接通中继 / LINKED +100");
       }
       // Only the local lane needs a live radio call, even if three relays
@@ -3622,6 +5275,10 @@ function updateObjectives(dt) {
   }
   if (!event) return;
   trace?.objective(game, event);
+  if (!("winner" in event)) {
+    const call = reportFor(game, event);
+    if (call) audio.dispatch(call);
+  }
   if (event.type === "deposit") {
     ui.score("黑匣入库 / BANKED ×" + event.count + " +" + 150 * event.count);
     audio.field("deposit");
@@ -3683,13 +5340,17 @@ function updateObjectives(dt) {
   audio.ui("capture");
   if (type === "overtime") {
     ui.message(
-      game.front
+      game.blackout
         ? game.attack === 1
-          ? "最后攻势 · 保持两点 / LAST PUSH"
-          : "加时 · 阻止夺点 / OVERTIME"
-        : game.mode === "breakthrough"
-          ? "最后推进 · 不要离开据点 / LAST PUSH"
-          : "加时 / OVERTIME",
+          ? "加时 · 掩护最后一次入侵 / FINAL HACK"
+          : "加时 · 立刻修复终端 / CLEAR NOW"
+        : game.front
+          ? game.attack === 1
+            ? "最后攻势 · 保持两点 / LAST PUSH"
+            : "加时 · 阻止夺点 / OVERTIME"
+          : game.mode === "breakthrough"
+            ? "最后推进 · 不要离开据点 / LAST PUSH"
+            : "加时 / OVERTIME",
       2.6,
     );
     return;
@@ -3746,63 +5407,43 @@ function updateObjectives(dt) {
 function updateGrenades(dt) {
   for (let i = game.grenades.length - 1; i >= 0; i--) {
     const g = game.grenades[i];
-    g.fuse -= dt;
+    const hit = stepThrow(g, activeColliders(), dt);
     if (g.fuse <= 0) {
-      explode(g.mesh.position.clone(), g.source, 10, 125);
+      if (g.smoke) {
+        if (releaseSmoke(game, g.at, g.source !== p)) {
+          audio.smoke(g.at);
+          if (g.source === p) courseEvent(game, "smoke");
+        }
+      } else
+        explode(
+          g.at.clone(),
+          g.source,
+          10,
+          125,
+          g.counter ? "击回 / RETURN" : "手雷 / FRAG",
+        );
       scene.remove(g.mesh);
       game.grenades.splice(i, 1);
       continue;
     }
-    if (g.atRest && !g.support?.disabled) continue;
-    g.atRest = false;
-    g.v.y -= 17 * dt;
-    const step = g.v.clone().multiplyScalar(dt),
-      length = step.length();
-    if (length > 0.00001) {
-      const hit = castWorld(
-        g.mesh.position,
-        step.clone().normalize(),
-        activeColliders(),
-        length + 0.005,
-        0.11,
-        surfaceHeight,
+    if (hit)
+      audio.bounce(
+        hit.ground ? world.floorAt(g.at) : hit.surface || "metal",
+        g.at,
+        g.bounces,
       );
-      if (hit) {
-        const normal = new T.Vector3(hit.normal.x, hit.normal.y, hit.normal.z);
-        g.mesh.position.addScaledVector(
-          step.clone().normalize(),
-          Math.max(0, hit.distance - 0.02),
-        );
-        g.mesh.position.addScaledVector(normal, 0.025);
-        g.v.addScaledVector(normal, -1.48 * g.v.dot(normal));
-        g.v.multiplyScalar(normal.y > 0.5 ? 0.68 : 0.82);
-        if (normal.y > 0.5 && g.v.length() < 0.76) {
-          g.atRest = true;
-          g.support = hit.collider;
-        }
-        g.bounces++;
-        if (g.bounces < 5) audio.impact("metal", g.mesh.position);
-      } else g.mesh.position.add(step);
+    if (!g.atRest) {
+      g.mesh.rotation.x += Math.hypot(g.v.x, g.v.y, g.v.z) * dt;
+      g.mesh.rotation.z += dt * 4;
     }
-    const floor = surfaceHeight(g.mesh.position.x, g.mesh.position.z) + 0.12;
-    if (g.mesh.position.y < floor) {
-      g.mesh.position.y = floor;
-      g.v.y = Math.abs(g.v.y) * 0.4;
-      g.v.x *= 0.95;
-      g.v.z *= 0.95;
-    }
-    g.mesh.rotation.x += g.v.length() * dt;
-    g.mesh.rotation.z += dt * 4;
   }
 }
-function damageCrate(item, amount, origin) {
-  if (item.collider.disabled) return;
-  item.health -= amount;
-  if (item.health > 0) return;
-  world.breakCover(item);
-  nav.refresh(item.collider);
-  fx.breakCrate(item, origin, world.colliders);
-  audio.breakWood({ x: item.x, y: 0.72, z: item.z });
+function damageCrate(item, amount, origin, height) {
+  const broken = world.hitCargo(item, amount, height);
+  if (!broken) return;
+  if (item.collider.disabled) refreshBreach(item.collider);
+  fx.breakCrate(broken, origin, world.colliders);
+  audio.breakWood(broken);
 }
 function damageBarrel(item, amount, source) {
   if (item.exploded) return;
@@ -3814,9 +5455,85 @@ function damageBarrel(item, amount, source) {
     explode(new T.Vector3(item.x, 0.8, item.z), source, 9, 105);
   }
 }
-function explode(pos, source, radius, damage) {
+function refreshBreach(wall) {
+  nav.refresh(wall);
+  const at = { x: (wall.minX + wall.maxX) / 2, z: (wall.minZ + wall.maxZ) / 2 };
+  for (const bot of game.bots) if (distance(bot, at) < 36) bot.navTime = 0;
+}
+function lostPost(at, line = false) {
+  const text = line ? "前哨撤收 / POST WITHDRAWN" : "前哨失效 / POST LOST";
+  trace?.mark(game.time, text, at, -1);
+  ui.message(text, 1.5);
+}
+function damageProp(wall, amount, from, source) {
+  if (wall?.crate) damageCrate(wall.crate, amount, from);
+  if (wall?.barrel) damageBarrel(wall.barrel, amount, source);
+}
+function breach(pos, strength, radius, cast, wall) {
+  const highExplosive = cast && !cast.special && GUNS[cast.v.id];
+  const props = highExplosive
+    ? blastProps(world.colliders, pos, strength, radius)
+    : null;
+  if (exposedPost(game, pos, strength, radius)) {
+    lostPost(game.field.station);
+    game.field.station = null;
+  }
+  const count = world.breach(pos, strength, radius, refreshBreach);
+  if (count) audio.breach(pos, count);
+  if (props) {
+    for (const { collider, amount } of props)
+      damageProp(
+        collider,
+        collider === wall?.collider ? strength : amount,
+        pos,
+        cast.actor,
+      );
+  } else if (cast)
+    damageProp(wall?.collider, strength, cast.origin, cast.actor);
+  return count;
+}
+function breaker(at) {
+  const pos = new T.Vector3().copy(at);
+  fx.blastFront(pos, 1.23, false, true);
+  fx.ripple(pos, 9, 0.63, 0xffcf8d, 0.56);
+  audio.resonance(pos, 9);
+  concuss(at, 9, 0.65);
+  return breach(at, 284, 16);
+}
+function concuss(pos, radius, strength) {
+  if (p.dead) return;
+  const eye = eyeOf(p),
+    dx = pos.x - eye.x,
+    dz = pos.z - eye.z;
+  const range = Math.hypot(dx, dz, pos.y - eye.y),
+    reach = radius * 2.5 + 6;
+  if (range > reach) return;
+  const occlusion = lineOfSight(eye, pos, world.colliders) ? 1 : 0.19;
+  const weight = strength * occlusion * (1 - range / reach);
+  p.shock = shock(
+    game.time,
+    p.shock,
+    weight,
+    dx * Math.cos(p.yaw) - dz * Math.sin(p.yaw),
+  );
+}
+function explode(pos, source, radius, damage, weapon = "爆炸 / BLAST") {
   fx.explosion(pos);
   audio.explosion(pos);
+  const from = {
+    x: pos.x,
+    y: Math.max(surfaceHeight(pos.x, pos.z) + 0.21, pos.y + 0.035),
+    z: pos.z,
+  };
+  const props = blastProps(world.colliders, from, damage, radius, 2.38);
+  const hulls = [];
+  for (const j of world.fleet) {
+    if (!j.enabled || j.destroyed) continue;
+    const at = hullCenter(j),
+      d = Math.hypot(at.x - pos.x, at.y - pos.y, at.z - pos.z);
+    if (d < radius && lineOfSight(from, at, j.obstacles))
+      hulls.push({ j, amount: damage * (1 - d / radius) });
+  }
   for (const unit of [...units(), p]) {
     if (
       (unit !== p && !unit.alive) ||
@@ -3831,36 +5548,31 @@ function explode(pos, source, radius, damage) {
       continue;
     const target = eyeOf(unit),
       d = Math.hypot(target.x - pos.x, target.y - pos.y, target.z - pos.z);
+    if (d > radius * 1.52) continue;
+    const fraction = exposure(from, unit, world.obstacles);
+    if (!fraction) continue;
+    if (!unit.training && !(unit === p && p.invulnerable > 0))
+      applyPressure(
+        game,
+        unit,
+        (0.86 - (d / radius) * 0.27) * Math.sqrt(fraction),
+        source === p,
+      );
     if (d > radius) continue;
-    const from = { x: pos.x, y: Math.max(0.4, pos.y + 0.15), z: pos.z };
-    if (!lineOfSight(from, target, world.colliders)) continue;
     hitUnit(
       unit,
-      damage * (1 - d / radius) * (unit === source ? 0.75 : 1),
+      damage * fraction * (1 - d / radius) * (unit === source ? 0.75 : 1),
       source,
-      "爆炸 / BLAST",
+      weapon,
+      false,
+      unit === p ? pos : null,
     );
   }
-  for (const crate of world.crates) {
-    if (crate.collider.disabled) continue;
-    const d = Math.hypot(crate.x - pos.x, crate.z - pos.z, 0.6 - pos.y);
-    if (d < radius) damageCrate(crate, damage * (1 - d / radius) * 2.38, pos);
-  }
-  for (const barrel of world.destructibles)
-    if (
-      !barrel.exploded &&
-      Math.hypot(barrel.x - pos.x, barrel.z - pos.z) < radius * 0.75
-    )
-      damageBarrel(barrel, damage, source);
-  for (const j of world.fleet) {
-    if (!j.enabled || j.destroyed) continue;
-    const at = hullCenter(j),
-      d = Math.hypot(at.x - pos.x, at.y - pos.y, at.z - pos.z);
-    if (d < radius && lineOfSight(pos, at, world.colliders))
-      damageVehicle(j, damage * (1 - d / radius), source, "blast");
-  }
-  const d = Math.hypot(p.x - pos.x, p.z - pos.z);
-  if (d < 20) p.land = Math.min(3, (20 - d) / 6);
+  concuss(pos, radius, Math.min(1, damage / 105));
+  breach(pos, damage, radius);
+  for (const { collider, amount } of props)
+    damageProp(collider, amount, pos, source);
+  for (const { j, amount } of hulls) damageVehicle(j, amount, source, "blast");
 }
 function updateWorldState(dt) {
   for (const gate of world.gates) {
@@ -3884,6 +5596,7 @@ function updateWorldState(dt) {
   for (const vehicle of world.fleet) {
     if (!vehicle.enabled) continue;
     if (vehicle.ai) convoyStep(game, vehicle, dt, respawnBot);
+    if (vehicle.ai && reactToCharge(game, vehicle)) audio.flares(vehicle);
     if (vehicle.airlift) stepAirlift(game, nav, vehicle, dt, liftEvent);
     vehicle.horn = Math.max(0, vehicle.horn - dt);
     vehicle.impactLock = Math.max(0, vehicle.impactLock - dt);
@@ -3891,7 +5604,7 @@ function updateWorldState(dt) {
       vehicle.respawn -= dt;
       if (vehicle.respawn <= 0 && canRespawn(game, vehicle)) {
         vehicle.reset();
-        vehicle.power = freshPower();
+        resetHullCombat(vehicle);
       }
     } else if (!vehicle.ai && p.ride !== vehicle) {
       if (vehicle.returning) {
@@ -3935,7 +5648,8 @@ function updateWorldState(dt) {
   }
   pulses.step(dt);
   const pulse = fieldStep(game, GEAR);
-  if (pulse) {
+  if (pulse?.lost) lostPost(pulse.at, pulse.lost === "line");
+  else if (pulse) {
     if (
       distance(game.field.station, p) < 18 &&
       (pulse.count || pulse.cue === "scan")
@@ -3944,11 +5658,37 @@ function updateWorldState(dt) {
     if (pulse.score) ui.score("战地支援 / SUPPORT +" + pulse.score, 1.5);
   }
   if (!isRange(game.mode)) world.airdrop.step(game, nav, audio);
+  const call = radioStep(game, dt, breaker);
+  if (call === "arrive") {
+    const f = game.radio.flight;
+    audio.radio("arrive");
+    audio.dispatch(f.kind === "screen" ? "smoke" : "supply");
+    if (f.kind === "screen")
+      audio.smoke(f.sites[Math.floor(f.sites.length / 2)]);
+    ui.message(
+      f.kind === "screen"
+        ? "烟幕已展开 / SCREEN DEPLOYED"
+        : "补给机抵达 · 靠近补给 / SUPPLY ON STATION",
+      2.1,
+    );
+  } else if (call === "breached") {
+    const f = game.radio.flight;
+    audio.radio("arrive");
+    const line = f.cleared
+      ? "障碍清除 / CLEARED ×" + f.cleared
+      : "压制结束 / PASS COMPLETE";
+    ui.message(line, 1.8);
+    trace?.mark(game.time, line, f, 1, "", null, "support", 2);
+  } else if (call === "supplied") {
+    audio.motion("supply");
+    ui.message("空中补给 / RESUPPLIED", 1.15);
+  }
   world.tracks.update(game.time, p.vehicle && !p.ride.chassis.air);
   if (supportStep(game, dt, GEAR)) ui.message("补给完成 / RESUPPLIED", 1.8);
   fx.vehicle(p.ride || j, dt, world.rain.value > 0.25, world.fleet, p);
   audio.engineSpeed(p.ride?.speed || 0, p.vehicle, p.ride);
-  audio.convoy(world.fleet);
+  const jet = game.radio?.flight?.jet;
+  audio.convoy(jet ? world.fleet.concat(jet) : world.fleet);
   game.interaction = findInteraction();
 }
 function endMatch(event) {
@@ -3956,7 +5696,8 @@ function endMatch(event) {
   game.phase = "ended";
   trace?.finish(game);
   debrief.bind(trace, ui.chart);
-  audio.thunder();
+  audio.clearFront();
+  if (event.winner) audio.dispatch(reportFor(game, event));
   audio.score.follow(game);
   audio.flyover(null);
   audio.fans(null);
@@ -3985,12 +5726,21 @@ function simulate(dt) {
     const side = thunderCrossing(before, game.time);
     if (side) audio.thunder(side);
   }
+  smokeStep(game);
+  world.stepCargo(dt);
+  if (game.spot && game.time >= game.spot.until) game.spot = null;
   updatePlayer(dt);
+  if (game.call) updateCall();
   updateBots(dt);
+  updateRounds(dt);
   updateGrenades(dt);
   updateWorldState(dt);
   updateObjectives(dt);
-  fx.update(dt);
+  fx.update(
+    dt,
+    world.obstacles,
+    pulses.shells.length ? game.rounds.concat(pulses.shells) : game.rounds,
+  );
 }
 function frame(nowMs) {
   requestAnimationFrame(frame);
@@ -4000,6 +5750,7 @@ function frame(nowMs) {
     actualElapsed = now - lastTime,
     elapsed = clamp(actualElapsed, 0, 0.1);
   lastTime = now;
+  if (ui.qualityStage) return;
   if (debrief.active) return debrief.update(elapsed);
   // The DOM overlays and replay canvas do not need another 3D frame when
   // the simulation is stopped. Resize/quality changes invalidate this frame.
@@ -4010,6 +5761,7 @@ function frame(nowMs) {
   const running = game.phase === "active" && !game.paused;
   if (running) {
     if (orders.update(game)) {
+      releaseTrigger(p);
       input.fire = false;
       input.queued = 0;
       input.look = false;
@@ -4018,7 +5770,8 @@ function frame(nowMs) {
     }
     navMilliseconds = 0;
     const motion = look.consume(),
-      adsFactor = p.weapon === 3 ? 1 - p.ads * 0.72 : 1 - p.ads * 0.3;
+      adsFactor = aimScale(p, settings, camera.fov);
+    if (motion.dx || motion.dy) p.dropView = false;
     if (motion.events) {
       motionTrace.push({
         t: Math.round(now * 1000),
@@ -4059,9 +5812,26 @@ function frame(nowMs) {
     accumulator += elapsed;
     let steps = 0;
     while (accumulator >= FIXED_DT && steps < 12 && game.phase === "active") {
+      stepView.before(p);
       simulate(FIXED_DT);
       accumulator -= FIXED_DT;
       steps++;
+    }
+    if (
+      game.grenades.length &&
+      game.phase === "active" &&
+      settings.dispatchVoice &&
+      shoutWarning(game)
+    )
+      audio.dispatch("grenade");
+    if (
+      game.phase === "active" &&
+      ui.updateLock(game) &&
+      p.chargeAlert <= game.time
+    ) {
+      audio.lockAlarm();
+      audio.dispatch("lock");
+      p.chargeAlert = game.time + 2.6;
     }
     if (pendingConfirm) {
       const { kill, head, chain, kind } = pendingConfirm;
@@ -4070,8 +5840,26 @@ function frame(nowMs) {
     }
     environmentTime += elapsed;
     if (settings.dynamicWeather) applyWeather();
-    updateCamera(elapsed);
-    fx.chips.project(camera);
+    const foot = stepView.sample(p, accumulator / FIXED_DT);
+    updateCamera(elapsed, foot);
+    // The optic stays one-to-one with the mouse. Sound follows only
+    // rotation relative to the hull, once per rendered frame.
+    const mount =
+      !p.dead && p.ride?.laid && !p.ride.power.aux.selected ? p.ride : null;
+    const yaw = mount?.laid.yaw ?? null;
+    audio.traverse(
+      mount,
+      yaw !== null && p.mountYaw != null && elapsed > 0
+        ? yawDelta(yaw, p.mountYaw) / elapsed
+        : 0,
+    );
+    p.mountYaw = yaw;
+    wrecks.update(game.time, world, camera);
+    fx.project(camera);
+    projectSmoke(game);
+    projectFlares(game);
+    if (p.prepare && game.time - p.prepare.start >= 0.14)
+      arcGuide.update(game, eyeOf(p), aimDirection());
     world.update(
       environmentTime,
       elapsed,
@@ -4080,7 +5868,14 @@ function frame(nowMs) {
       true,
     );
     updateProps(game);
-    world.vehicles(game.time, elapsed, p, chase.reach !== null, game.bots);
+    world.vehicles(
+      game.time,
+      elapsed,
+      p,
+      chase.reach !== null,
+      game.bots,
+      camera,
+    );
     if (!isRange(game.mode))
       world.airdrop.draw(game.time, camera, settings.quality === "high");
     audio.flyover(
@@ -4096,6 +5891,12 @@ function frame(nowMs) {
       p.openingCue = false;
       audio.motion("canopy");
     }
+    if (gliding && p.flareCue) {
+      p.flareCue = false;
+      audio.motion("canopy");
+    }
+    if (gliding && game.time < p.dropCallUntil && audio.dispatch("drop"))
+      p.dropCallUntil = 0;
     audio.glide(gliding ? p : null);
     const canInspect =
       !p.para &&
@@ -4104,10 +5905,12 @@ function frame(nowMs) {
       p.fieldTime <= 0.16 &&
       !p.slide &&
       !p.rescuing &&
+      !p.operating &&
       !p.dead &&
       !p.vehicle &&
       !input.fire &&
       !input.aim &&
+      !p.prepare &&
       !p.meleeTime &&
       !p.grenadeTime &&
       !p.reloadTime &&
@@ -4120,13 +5923,14 @@ function frame(nowMs) {
     playerBody.pose(p, elapsed, renderer.shadowMap.enabled);
     weaponView.update(elapsed, {
       motion: p,
+      view: camera,
       shake: settings.shake,
-      gait: p.gait,
+      gait: foot.gait,
       vault: p.climb,
       slide: p.slideWeight,
       lean: p.lean,
       prone: p.prone,
-      rescue: p.rescuing ? 1 : 0,
+      rescue: p.rescuing || p.operating ? 1 : 0,
       inspect: p.inspect,
       rotation: camera.quaternion,
       shade: !!castWorld(camera.position, sunlight, world.colliders, 60),
@@ -4134,14 +5938,16 @@ function frame(nowMs) {
       sprint: p.sprint,
       speed: Math.hypot(p.vx, p.vz),
       time: renderTime,
-      reload: p.reloadTime > 0 ? 1 - p.reloadTime / GEAR[p.weapon].reload : 0,
+      reload: loadPhase(p),
       equipped: p.weapon,
       charged: p.inventory[p.weapon].mag > 0,
-      switching: p.switchTime / 0.3,
+      switching: p.switchTime / p.switchSpan,
       clock: game.time,
       land: p.land,
-      melee: p.meleeTime / 0.52,
-      grenade: p.grenadeTime / 0.7,
+      melee: p.meleeTime / STRIKE,
+      grenade: p.prepare
+        ? Math.max(0, 1 - (game.time - p.prepare.start) * 2.3, 0.68)
+        : p.grenadeTime / 0.7,
       scoped: p.weapon === 3 && p.ads > 0.85,
       alive: !p.dead && !p.vehicle && !p.para,
     });
@@ -4156,7 +5962,7 @@ function frame(nowMs) {
     if (!game.showcase)
       ui.project(
         game,
-        p.ride && (chase.reach !== null || p.ride !== world.jeep)
+        p.ride && (chase.reach !== null || p.ride !== world.jeep || p.sensor)
           ? chase.target
           : null,
       );
@@ -4195,6 +6001,7 @@ function frame(nowMs) {
           elapsed,
           camera,
           rescuingPlayer(p, bot) && p.aid > 0,
+          !p.dead && (bot.target === p || (p.ride && bot.target === p.ride)),
         );
     }
   patrol.sync(
@@ -4206,7 +6013,7 @@ function frame(nowMs) {
   renderer.info.reset();
   if (game.phase === "menu")
     cinema.menu(scene, camera, portrait, environmentTime);
-  else cinema.battlefield(scene, camera, p.inspect);
+  else cinema.battlefield(scene, camera, p.inspect, game.smoke);
   if (game.phase === "active" && !p.dead && !p.vehicle)
     weaponView.render(renderer);
   frameCount++;

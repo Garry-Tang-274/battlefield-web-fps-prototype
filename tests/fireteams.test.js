@@ -1,0 +1,396 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { FIXED_DT, GEAR } from "../src/config.js";
+import { box, createNav, damageAtRange, distance } from "../src/core.js";
+import { sightProbe } from "../src/hit-volume.js";
+import {
+  acquire,
+  planManeuver,
+  sidestep,
+  trackContact,
+  volley,
+} from "../src/awareness.js";
+import {
+  creditRound,
+  infantryKit,
+  infantryWeapon,
+  firingLane,
+  lowCrossing,
+  lowMagazine,
+  infantryRound,
+  predictedPoint,
+  readySight,
+} from "../src/fireteams.js";
+import { releaseSmoke, smokeStep } from "../src/smoke.js";
+import { formSquads } from "../src/squads.js";
+import { routeTo, walkRoute } from "../src/steering.js";
+
+function lane(range = 32) {
+  const g = {
+    time: 10,
+    teamSize: 6,
+    difficulty: "regular",
+    mode: "skirmish",
+    bots: [],
+    smoke: [],
+    world: {
+      points: [],
+      fleet: [],
+      mobile: [],
+      obstacles: [],
+      colliders: [],
+      navigable: [],
+      limit: 100,
+    },
+    player: {
+      x: 0,
+      y: 0,
+      z: -range,
+      offsetX: 0,
+      offsetZ: 0,
+      eye: 1.6,
+      invulnerable: 0,
+      lastShot: -99,
+    },
+  };
+  function add(role, x = 0, z = 0, team = -1) {
+    const gun = infantryKit(team, role, 6);
+    const b = {
+      id: g.bots.length,
+      team,
+      role,
+      gun,
+      x,
+      y: 0,
+      z,
+      yaw: 0,
+      health: 100,
+      alive: true,
+      mag: gun.mag,
+      pressure: 0,
+      underFire: 0,
+      reloadTime: 0,
+      burst: 0,
+      sightHold: 0,
+      tacticTime: 0,
+      coverTime: 0,
+      lastFired: -99,
+      path: [],
+      lives: 1,
+      kills: 0,
+    };
+    g.bots.push(b);
+    return b;
+  }
+  return { g, add };
+}
+
+test("a friendly dips before crossing the leader's bore, never disabling real collisions", () => {
+  const { g, add } = lane(0);
+  const p = Object.assign(g.player, {
+    ads: 1,
+    pitch: 0,
+    yaw: 0,
+    sideKick: 0,
+    recoil: 0,
+  });
+  const b = add(0, -1.2, -6, 1),
+    enemy = add(1, 0, -10, -1);
+  const aim = firingLane(g);
+  b.strideX = -5;
+  assert.equal(lowCrossing(g, b, aim), false);
+  b.strideX = 5;
+  assert.equal(lowCrossing(g, b, aim), true);
+  assert.equal(lowCrossing(g, enemy, aim), false);
+  g.time += 0.2;
+  assert.equal(lowCrossing(g, b, null), true);
+  b.x = 0;
+  const shot = (y) =>
+    sightProbe(g, { ...aim, y }, { x: 0, y: 0, z: -1 }, 20, p).target;
+  assert.equal(shot(1.6), b);
+  b.duck = 0.49;
+  assert.equal(shot(1.6), enemy);
+  assert.equal(shot(1), b);
+  g.time += 0.21;
+  assert.equal(lowCrossing(g, b, null), false);
+});
+
+test("a low, hidden or stowed muzzle never orders the entire lane down", () => {
+  const { g, add } = lane(0);
+  const p = Object.assign(g.player, {
+    ads: 0,
+    pitch: 0,
+    yaw: 0,
+    sideKick: 0,
+    recoil: 0,
+  });
+  const b = add(0, 0, -7, 1);
+  assert.equal(firingLane(g), null);
+  p.lastShot = g.time;
+  p.reloadTime = 1;
+  assert.equal(firingLane(g), null);
+  p.reloadTime = 0;
+  p.pitch = -0.1;
+  assert.equal(lowCrossing(g, b, firingLane(g)), false);
+  p.pitch = 0;
+  g.world.obstacles.push(box(0, -3, 4, 3, 0.4));
+  assert.equal(lowCrossing(g, b, firingLane(g)), false);
+  g.world.obstacles.length = 0;
+  releaseSmoke(g, { x: 0, y: 0, z: -3.5 });
+  g.time += 2;
+  smokeStep(g);
+  p.ads = 1;
+  assert.equal(lowCrossing(g, b, firingLane(g)), false);
+  g.smoke.length = 0;
+  g.time += 0.1;
+  const aim = firingLane(g);
+  assert.equal(lowCrossing(g, add(1, 0, -20, 1), aim), false);
+  assert.equal(lowCrossing(g, add(2, 0, 2, 1), aim), false);
+  assert.equal(lowCrossing(g, b, aim), true);
+});
+
+test("both rosters include a close runner, limited overwatch and separate RIFT rifle slots", () => {
+  for (const size of [6, 16, 32]) {
+    const { g } = lane();
+    g.teamSize = size;
+    for (const team of [1, -1]) {
+      for (let role = 0; role < size - (team === 1 ? 1 : 0); role++) {
+        g.bots.push({
+          team,
+          role,
+          gun: infantryKit(team, role, size),
+          specialist: role % 4 === 2,
+        });
+      }
+    }
+    formSquads(g, () => 0.25);
+    for (const team of [1, -1]) {
+      const side = g.bots.filter((u) => u.team === team);
+      const holders = side.filter((u) => u.specialist);
+      assert.equal(holders.length, Math.floor(size / 4));
+      assert.ok(holders.every((b) => b.gun.id === "ar"));
+      assert.equal(
+        side.filter((b) => b.gun.id === "smg").length,
+        Math.floor(size / 4),
+      );
+      assert.equal(
+        side.filter((b) => b.gun.id === "dmr").length,
+        Math.max(1, size / 8),
+      );
+      if (size > 6)
+        assert.ok(side.every((b) => (b.gun.id === "smg") === (b.slot === 1)));
+    }
+  }
+});
+
+test("magazines, voices, trigger timing and damage scaling follow the selected weapon", () => {
+  const { g, add } = lane(9);
+  const rifle = add(0),
+    runner = add(1),
+    optic = add(3);
+  const kits = [rifle, runner, optic];
+  for (const b of kits) {
+    const gun = infantryWeapon(g, b);
+    assert.deepEqual(infantryWeapon(g, { ...b, team: 1 }), gun);
+    const player = GEAR.find((w) => w.id === gun.id);
+    assert.ok(gun.damage < player.damage);
+    for (const key of [
+      "mag",
+      "reload",
+      "name",
+      "interval",
+      "range",
+      "sound",
+      "falloff",
+    ])
+      assert.equal(gun[key], player[key]);
+    assert.equal(volley(g, b, g.player, false).interval, player.interval);
+    assert.equal(lowMagazine(b), false);
+    b.mag = Math.floor(gun.mag / 4);
+    assert.equal(lowMagazine(b), true);
+    b.mag++;
+    assert.equal(lowMagazine(b), false);
+  }
+  assert.deepEqual(
+    kits.map((b) => b.gun.sound),
+    ["rifle", "smg", "sniper"],
+  );
+  assert.deepEqual(
+    kits.map((b) => volley(g, b, g.player, true).count),
+    [4, 6, 1],
+  );
+  g.player.z = -38;
+  const remote = kits.map((b) => volley(g, b, g.player, false));
+  assert.ok(
+    remote[1].spread > remote[0].spread && remote[0].spread > remote[2].spread,
+  );
+  assert.ok(
+    damageAtRange(infantryWeapon(g, runner), 38) <
+      infantryWeapon(g, runner).damage,
+  );
+  assert.equal(damageAtRange(infantryWeapon(g, optic), 80), 30);
+  g.difficulty = "veteran";
+  for (const b of kits)
+    assert.ok(damageAtRange(infantryWeapon(g, b), 1, true) < 50);
+  assert.equal(infantryWeapon(g, { ...optic, team: 1 }).damage, 30);
+});
+
+test("different sight ranges and handling change contact, not just labels", () => {
+  const { g, add } = lane(74);
+  const rifle = add(0),
+    runner = add(1),
+    optic = add(3);
+  assert.equal(acquire(g, rifle), null);
+  assert.equal(acquire(g, runner), null);
+  assert.equal(acquire(g, optic), g.player);
+  g.player.z = -50;
+  assert.equal(acquire(g, rifle), g.player);
+  assert.equal(acquire(g, runner), null);
+  g.player.z = -16;
+  assert.equal(acquire(g, runner), g.player);
+  assert.ok(
+    runner.reaction < rifle.reaction && rifle.reaction < optic.reaction,
+  );
+});
+
+test("the S-82 needs uninterrupted warning time and loses it to movement, suppression, a new enemy or smoke", () => {
+  const { g, add } = lane(64);
+  const b = add(3);
+  acquire(g, b);
+  const charge = (n = 55) => {
+    for (let i = 0; i < n; i++)
+      assert.equal(readySight(b, b.target, false, FIXED_DT), false);
+    assert.ok(b.sightHold > 0 && b.sightHold < 1);
+  };
+  charge();
+  assert.equal(readySight(b, b.target, true, FIXED_DT), false);
+  assert.equal(b.sightHold, 0);
+  charge();
+  b.pressure = 0.32;
+  assert.equal(readySight(b, b.target, false, FIXED_DT), false);
+  assert.equal(b.sightHold, 0);
+  b.pressure = 0;
+  charge();
+  const nearer = add(0, 0, -38, 1);
+  assert.equal(acquire(g, b), nearer);
+  assert.equal(b.sightHold, 0);
+  charge();
+  releaseSmoke(g, { x: 0, y: 0, z: -20 });
+  g.time += 1.8;
+  smokeStep(g);
+  trackContact(g, b);
+  assert.equal(b.target, null);
+  assert.equal(b.sightHold, 0);
+  g.smoke.length = 0;
+  acquire(g, b);
+  charge();
+  assert.equal(readySight(b, b.target, false, 0.2), true);
+  nearer.z = -14;
+  assert.equal(readySight(b, b.target, true, FIXED_DT), false);
+  assert.equal(b.sightHold, 0);
+  nearer.z = -12;
+  assert.equal(readySight(b, b.target, true, FIXED_DT), true);
+  assert.equal(b.sightHold, 0);
+});
+
+test("a VX-9 closes on foot, a marksman braces or makes space, and an operator stays on task", () => {
+  const { g, add } = lane(36);
+  const runner = add(1),
+    optic = add(3, 4);
+  const nav = createNav([], 84, 2);
+  for (const b of g.bots) {
+    acquire(g, b);
+    planManeuver(g, b, nav);
+  }
+  assert.equal(runner.coverDest.kind, "bound");
+  assert.equal(optic.coverDest.kind, "support");
+  assert.ok(
+    distance(runner.coverDest, g.player) < distance(runner, g.player) - 6,
+  );
+  assert.equal(runner.z, 0);
+  routeTo(g, nav, runner, runner.coverDest);
+  walkRoute(g, runner, runner.path[0], [], FIXED_DT);
+  assert.ok(runner.z < 0 && runner.z > -0.05);
+  runner.panelJob = { role: "operator" };
+  planManeuver(g, runner, nav);
+  assert.equal(runner.coverDest, null);
+  sidestep(g, optic, g.player, nav);
+  assert.equal(optic.coverDest.kind, "clear");
+  optic.coverTime = optic.tacticTime = 0;
+  g.player.z = -10;
+  acquire(g, optic);
+  planManeuver(g, optic, nav);
+  assert.equal(optic.coverDest.kind, "space");
+  assert.ok(distance(optic.coverDest, g.player) > distance(optic, g.player));
+  optic.assisting = runner;
+  planManeuver(g, optic, nav);
+  assert.equal(optic.coverDest, null);
+});
+
+test("an S-82 round keeps its real origin and posthumous credit without awarding a recycled life", () => {
+  const { g, add } = lane(70);
+  const b = add(3);
+  b.name = "RAVEN-04";
+  const fire = () =>
+    infantryRound(
+      { x: b.x, y: 1.5, z: b.z },
+      { x: 0, y: 0, z: -1 },
+      infantryWeapon(g, b),
+      b,
+    );
+  const first = fire(),
+    second = fire();
+  b.alive = false;
+  b.x = 7;
+  first.source.kills = 1;
+  creditRound(first);
+  assert.equal(b.kills, 1);
+  b.alive = true;
+  b.lives++;
+  b.x = 19;
+  b.z = 50;
+  second.source.kills = 1;
+  creditRound(second);
+  assert.equal(b.kills, 1);
+  assert.equal(second.source.name, "RAVEN-04");
+  assert.equal(second.source.team, -1);
+  assert.equal(second.source.x, 0);
+  assert.equal(second.source.z, 0);
+  assert.equal(second.origin.z, 0);
+});
+
+test("lead follows observed drift only; pressure, a reversal and smoke can defeat it", () => {
+  const { g, add } = lane(32);
+  const b = add(1);
+  const p = g.player;
+  assert.equal(acquire(g, b), p);
+  const point = () => predictedPoint(g, b, b, p);
+  for (let i = 0; i < 4; i++) {
+    p.x += 0.36;
+    g.time += 0.08;
+    trackContact(g, b);
+    if (i < 2) assert.equal(point().x, p.x);
+  }
+  const normal = point().x;
+  assert.ok(normal - p.x > 0.13 && normal - p.x < 0.19);
+  p.vx = -15;
+  assert.equal(point().x, normal);
+  b.pressure = 0.5;
+  assert.ok(point().x < normal);
+  b.pressure = 0;
+  g.difficulty = "veteran";
+  assert.ok(point().x > normal);
+  g.difficulty = "recruit";
+  assert.equal(point().x, p.x);
+  g.difficulty = "regular";
+  g.time += 0.08;
+  p.x -= 0.36;
+  trackContact(g, b);
+  assert.ok(point().x < p.x);
+  releaseSmoke(g, { x: 0, y: 0, z: -16 });
+  g.time++;
+  smokeStep(g);
+  trackContact(g, b);
+  assert.equal(b.target, null);
+  assert.equal(point().x, p.x);
+});

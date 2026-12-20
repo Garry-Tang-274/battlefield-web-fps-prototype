@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import assert from "node:assert/strict";
 import { artFiles, loadout } from "../src/art.js";
+import { SORTIES } from "../src/sorties.js";
 
 // These node names are sockets in the game, not cosmetic asset metadata.
 const shared = [
@@ -20,7 +21,7 @@ const joints = {
   gloves: ["grip", "support", "support_shell", "hour", "minute", "second"],
   switcher: ["switcher"],
   cistern: ["cistern"],
-  scout: ["chassis", "turret", "wheel"],
+  scout: ["chassis", "turret", "wheel", "aerial"],
   mako: ["makoFrame", "quadWheel", "bars", "distant_mako"],
   petrel: ["petrelHull", "liftHub", "tailHub", "canopy", "distant_petrel"],
   swift: [
@@ -104,6 +105,7 @@ const joints = {
     "commandDeck",
     "distant_orca",
     "distant_crown",
+    "distant_prism",
   ],
   kite: [
     "kiteHull",
@@ -119,6 +121,8 @@ const joints = {
     "scopeDeck",
     "distant_kite",
     "distant_rotor",
+    "distant_counter",
+    "distant_iris",
   ],
   peregrine: [
     "peregrineHull",
@@ -132,7 +136,10 @@ const joints = {
   ],
   skylark: ["hull", "port", "starboard"],
   ...Object.fromEntries(
-    loadout.map((key) => [key, ["body", key === "m12" ? "slide" : "cassette"]]),
+    loadout.map((key) => [
+      key,
+      ["body", "shuttle", key === "m12" ? "slide" : "cassette"],
+    ]),
   ),
   rift: ["body", "cassette", "orbit"],
 };
@@ -159,6 +166,25 @@ function inspectModel(id, bytes) {
   const names = new Set(doc.nodes.map((n) => n.name));
   for (const joint of joints[id] ?? [])
     assert.ok(names.has(joint), "Missing pivot: " + joint);
+  const pairs =
+    id === "orca"
+      ? [
+          ["crown", "distant_crown"],
+          ["prism", "distant_prism"],
+        ]
+      : id === "kite"
+        ? [
+            ["iris", "distant_iris"],
+            ["lowerRotor", "distant_rotor"],
+            ["upperRotor", "distant_counter"],
+          ]
+        : [];
+  for (const [near, far] of pairs)
+    assert.deepEqual(
+      doc.nodes.find((n) => n.name === near).translation,
+      doc.nodes.find((n) => n.name === far).translation,
+      "Vehicle pivot mismatch: " + far,
+    );
   if (joints[id]?.includes("distant_" + id)) {
     const shell = doc.meshes.find((m) => m.name === "distant_" + id + "_mesh");
     assert.ok(shell, "Missing distant vehicle shell");
@@ -212,12 +238,24 @@ function inspectModel(id, bytes) {
 export function checkArt(root) {
   const files = [
     ...artFiles(),
+    "breakwater.jpg",
+    "loadout.webp",
+    "sights/hip.jpg",
+    "sights/optic.jpg",
     "breakwater.webp",
     "railhead.webp",
     "floodgate.webp",
-    ...["soundings", "beacon", "crosscurrent", "wake", "arrival", "adrift"].map(
-      (name) => `music/${name}.ogg`,
-    ),
+    ...Object.keys(SORTIES).map((id) => "sorties/" + id + ".webp"),
+    "radio/dispatch.ogg",
+    ...[
+      "soundings",
+      "beacon",
+      "crosscurrent",
+      "wake",
+      "arrival",
+      "adrift",
+      "crest",
+    ].map((name) => `music/${name}.ogg`),
   ];
   for (const file of files) {
     try {
@@ -228,13 +266,13 @@ export function checkArt(root) {
       else if (file.endsWith(".ogg"))
         assert.ok(
           data.toString("ascii", 0, 4) === "OggS" && data.includes("OpusHead"),
-          "Damaged Opus score",
+          "Damaged Opus audio",
         );
       else
         assert.ok(
           data.readUInt16BE(0) === 0xffd8 &&
             data.readUInt16BE(data.length - 2) === 0xffd9,
-          "Damaged panorama",
+          "Damaged JPEG",
         );
     } catch (err) {
       throw new Error(file + ": " + err.message, { cause: err });
@@ -242,6 +280,6 @@ export function checkArt(root) {
   }
   console.log(
     files.length +
-      " battlefield assets: model joints, UVs, vertex colours, cutouts, textures, map previews and music headers OK",
+      " battlefield assets: model joints, UVs, vertex colours, cutouts, textures, map and sortie previews, music and radio headers OK",
   );
 }

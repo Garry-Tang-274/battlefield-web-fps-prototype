@@ -1,0 +1,427 @@
+/* Course tape in world degrees. Keep a fixed heading in the middle so a
+   player can read the bearing without chasing moving numbers. */
+#compass {
+  width: min(342px, 42vw);
+  padding: 0;
+  height: 24px;
+  font:
+    600 11px/1 Arial,
+    sans-serif;
+  letter-spacing: 0.06em;
+  overflow: hidden;
+  text-align: center;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #07182293 18%,
+    #07182297 82%,
+    transparent
+  );
+  font-variant-numeric: tabular-nums;
+}
+.heading-strip {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  height: 100%;
+}
+.heading-strip span {
+  position: absolute;
+  display: block;
+  top: 1px;
+  width: 45px;
+  padding-top: 8px;
+  margin-left: -22.5px;
+  color: #e4ede9;
+  text-shadow:
+    0 1px 2px #081316,
+    0 0 4px #040808;
+}
+.heading-strip span::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 3px;
+  background: repeating-linear-gradient(
+    90deg,
+    transparent 0 7px,
+    currentColor 7px 8px,
+    transparent 8px 15px
+  );
+  opacity: 0.7;
+}
+.heading-strip span.pole {
+  color: #fff5de;
+  font-size: 12px;
+}
+.heading-strip .pole::after {
+  content: "";
+  width: 1px;
+  height: 6px;
+  left: 22px;
+  top: 0;
+  position: absolute;
+  background: currentColor;
+}
+#compass b {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  color: #fff2ce;
+  background: linear-gradient(
+      90deg,
+      transparent,
+      #0a1c26 17%,
+      #0a1c26 83%,
+      transparent
+    )
+    center / 98px 100% no-repeat;
+  backdrop-filter: none;
+  word-spacing: 2px;
+  font-size: 12px;
+}
+#compass b::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  height: 2px;
+  width: 26px;
+  background: #f4d59d;
+}
+#compass i {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 10px;
+  height: 5px;
+  margin-left: -5px;
+  background: #99ffed;
+  clip-path: polygon(0% 100%, 50% 0, 100% 100%);
+}
+
+#friendlyID {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  top: calc(50% - clamp(85px, 12vh, 132px));
+  font:
+    600 11px/1.25 Arial,
+    "Microsoft YaHei",
+    sans-serif;
+  letter-spacing: 0.08em;
+  color: #b2f9fa;
+  padding: 4px 9px 7px;
+  background: #0d2731c9;
+  box-shadow: inset 0 -3px #abc5c848;
+  white-space: nowrap;
+}
+#friendlyID.wing {
+  color: #c5fda0;
+}
+#friendlyID i {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 3px;
+  background: currentColor;
+  transform-origin: left;
+}
+#hud:has(.planning) :is(#friendlyID, #callFire, #spotMarker),
+#hud:has(#scoreboard:not(.hidden)) :is(#friendlyID, #callFire, #spotMarker),
+#hud.down :is(#friendlyID, #callFire, #spotMarker) {
+  display: none;
+}
+
+#magazine {
+  margin: 3px 0 0 auto;
+  width: clamp(100px, calc(5px * var(--count)), 180px);
+  height: 6px;
+  --cell: calc(100% / var(--count));
+  --tone: #e8ebd9;
+  background:
+    linear-gradient(90deg, #0b141bbe, #0b141bbe) calc(100% + 1px) 0 / 100% 1px
+      no-repeat,
+    linear-gradient(90deg, var(--tone) var(--fill), #bdcfcc42 var(--fill));
+  mask-image: repeating-linear-gradient(
+    90deg,
+    transparent 0 1px,
+    black 1px var(--cell)
+  );
+}
+#magazine.short {
+  --tone: #ffa078;
+}
+#hud.mounted #magazine {
+  display: none;
+}
+#hud .weapon-name > span,
+#hud .equipment {
+  font-size: 11px;
+}
+#hud:not(.mounted) .reload-status {
+  margin-bottom: 6px;
+  font-size: 11px;
+}
+#hud:not(.mounted) .reload-status i {
+  height: 3px;
+}
+#hud:not(.mounted) .ammunition strong {
+  line-height: 1.1;
+}
+#hud:not(.mounted) .ammunition {
+  margin-top: 2px;
+}
+#hud:not(.mounted) .reload-status:has(span:not(:empty)) {
+  margin-top: 6px;
+}
+#hud .weapon-slot small {
+  font-size: 9px;
+  opacity: 0.9;
+}
+#hud:not(.trial) .ticket > div {
+  background: #071c2582;
+}
+#hud .match-center small {
+  font-size: 10px;
+  letter-spacing: 0.07em;
+}
+#hud .ticket span {
+  font-weight: 600;
+  letter-spacing: 0.05em;
+}
+#hud .match-header .red > div i {
+  float: right;
+}
+#hud .vitals #lifeState {
+  font-size: 11px;
+}
+#hud:not(.mounted) .equipment {
+  margin-top: 12px;
+}
+
+/* Only the ink changes. A larger centre dot must not also expand the
+   dynamic gap, alter the range marks or shift a vehicle's firing solution. */
+[data-shape] .crosshair:not(.turret, .rift) > b,
+[data-shape] .scope-center {
+  scale: var(--sight-size);
+  transform-origin: 0 0;
+}
+[data-shape] .crosshair:not(.turret, .rift) > i:nth-child(-n + 2) {
+  width: calc(7px * var(--sight-size));
+  height: calc(1px * var(--sight-size));
+  top: calc(-0.5px * var(--sight-size));
+}
+[data-shape] .crosshair:not(.turret, .rift) > i:nth-child(n + 3) {
+  height: calc(7px * var(--sight-size));
+  width: calc(1px * var(--sight-size));
+  left: calc(-0.5px * var(--sight-size));
+}
+[data-shape="dot"] .crosshair:not(.turret, .rift) > i {
+  display: none;
+}
+[data-shape="fixed"] .crosshair:not(.turret, .rift) {
+  --gap: 6px !important;
+}
+.tinted .crosshair:not(.turret, .rift) > :is(i, b),
+.tinted .scope-center {
+  background: var(--sight-ink);
+  box-shadow:
+    0 0 1px 1px #071118b0,
+    0 0 4px #01090f;
+}
+.tinted .crosshair.reflex::after {
+  border-color: var(--sight-ink);
+  border-top-color: transparent;
+  box-shadow: 0 0 3px #07111890;
+}
+/* H still switches the entire HUD. Information needed to react now (danger,
+   reload, low health, mission clock) remains in all three display styles. */
+#hud .minimap-frame:not(.expanded),
+#fieldReadout,
+#weaponSlots,
+#hud .equipment,
+#bottomHint,
+#hud .compass,
+#vehicleControls > :is(span, b),
+#hud .weapon-name,
+#hud .kill-feed {
+  transition: opacity 0.18s ease-out;
+}
+#hud:not(.mounted) .weapon-name,
+#hud:not(.mounted) .ammunition,
+#magazine,
+#hud:not(.mounted) .reload-status {
+  transition: translate 0.2s ease-out;
+}
+#hud:not([data-style="full"]).familiar:not(.showcase)
+  :is(#weaponSlots, #bottomHint) {
+  opacity: 0;
+}
+#hud:not([data-style="full"]).familiar:not(.mounted)
+  :is(.weapon-name, .ammunition, #magazine, .reload-status) {
+  translate: 0 36px;
+}
+#hud:not([data-style="full"]).familiar:not(.showcase)
+  #vehicleControls
+  > :is(b, span) {
+  opacity: 0.48;
+}
+#hud:not([data-style="full"]).sighted
+  :is(
+    #weaponSlots,
+    #bottomHint,
+    #vehicleControls > span,
+    #vehicleControls > b
+  ) {
+  opacity: 0;
+}
+#hud:not([data-style="full"]).sighted :is(.equipment, .weapon-name) {
+  opacity: 0.65;
+}
+#hud:not([data-style="full"]).sighted
+  :is(.minimap-frame:not(.expanded), #fieldReadout) {
+  opacity: 0.4;
+}
+#hud:not([data-style="full"]).sighted :is(.compass, .kill-feed) {
+  opacity: 0.7;
+}
+#hud[data-style="focus"]
+  :is(
+    #killFeed > div:not(.personal),
+    #friendlyID,
+    .minimap-frame:not(.expanded),
+    #fieldReadout,
+    #bottomHint
+  ) {
+  display: none;
+}
+#hud[data-style="focus"]:not(.showcase) #vehicleControls > :is(b, span, br) {
+  display: none;
+}
+#hud[data-style="focus"]:not(:has(.planning))
+  :is(
+    .objective-marker:not(
+      .current,
+      .assigned,
+      .pinned,
+      .alarmed,
+      [id^="markerAid"],
+      #markerCrossfire,
+      #markerCourier,
+      #markerBreach,
+      #markerCargo,
+      #markerBank,
+      #markerLink,
+      #markerHome
+    )
+  )
+  small {
+  display: none;
+}
+#hud[data-style="focus"]:not(.mounted) #weaponSlots {
+  opacity: 0;
+}
+#hud[data-style="focus"]:not(.mounted)
+  :is(.weapon-name, .ammunition, #magazine, .reload-status) {
+  translate: 0 36px;
+}
+#hud[data-style="focus"]:not(.mounted) .equipment {
+  opacity: 0.72;
+}
+#hud[data-style="focus"] .hud-pause {
+  opacity: 0.65;
+}
+/* At full sight keep the bottom of the glass, not just the red dot, clear.
+   Only the award moves. The marker and number stay on the real impact. */
+#hud:not(.mounted) #payout {
+  transition: top 0.14s ease-out;
+}
+#hud.sighted:not(.mounted) #payout {
+  top: calc(50% + clamp(48px, 9.6vh, 134px));
+}
+#hud.sighted:not(.mounted) #stamps {
+  height: clamp(19px, 3.1vh, 35px);
+}
+#hud:not(.mounted).sighted .award-line {
+  padding-block: 2px;
+}
+#hud:not([data-style="full"]).sighted #captureStatus {
+  opacity: 0.87;
+}
+@media (max-height: 650px) {
+  #compass {
+    top: 100px;
+    height: 22px;
+  }
+  #compass b {
+    font-size: 11px;
+  }
+  #hud .match-header {
+    top: 13px;
+  }
+  #hud .ticket span {
+    font-size: 10px;
+  }
+  #hud .kill-feed {
+    top: 97px;
+  }
+  #hud:not(.mounted) .lower-right {
+    bottom: 25px;
+  }
+  #hud:not(.mounted) .ammunition strong {
+    font-size: 43px;
+  }
+  #hud .equipment {
+    font-size: 10px;
+  }
+  #hud .minimap-frame:not(.expanded) #mapCaption {
+    display: none;
+  }
+  #hud:not(.mounted) .minimap-frame:not(.expanded) {
+    width: 142px;
+    height: 142px;
+  }
+  #hud .vitals #lifeState {
+    font-size: 10px;
+  }
+  #hud #bearingHint {
+    top: 128px;
+  }
+  #hud .match-header .ticket small {
+    letter-spacing: 0;
+  }
+  #hud #friendlyID {
+    top: calc(50% - 67px);
+  }
+  #settingsMenu .bindings p,
+  #settingsMenu .bindings p span {
+    font-size: 12px;
+    line-height: 1.42;
+  }
+}
+@media (max-width: 800px) {
+  #hud .ticket span {
+    font-size: 8px;
+  }
+  #hud .equipment {
+    font-size: 10px;
+    gap: 12px;
+  }
+  #hud .match-center small {
+    font-size: 9px;
+  }
+  #hud .minimap-frame:not(.expanded) {
+    max-width: 128px;
+    max-height: 128px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #hud * {
+    transition: none !important;
+  }
+}

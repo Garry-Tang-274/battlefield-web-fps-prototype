@@ -53,9 +53,9 @@ Rotate the body and switch finishes in the locker, then deploy and press V to ch
 
 [airlift-view.js](../../src/airlift-view.js) assembles the Osprey bay at runtime. Deploy in Osprey in Full Escort and press I to frame the ramp. Use Z to check foot contact on disembarkation, pickup and jumps. Check the passenger count in both cockpit and rear displays.
 
-远景节点 `distant_<id>` 与近景同轴，单独绘制，不参与近景遮蔽烘焙。岩鲸与赤鸢各保留一个独立远景转轴。游隼的起落架在离地 3 至 9 米之间收放。野牛的 128 块履带板、14 只路轮，岩鲸的 152 块履带板、16 只路轮以及阿特拉斯的六只车轮在 [running-gear.js](../../src/running-gear.js) 内实例化；雨燕和越野车共用 `swift` 中的手套和袖口。验收时两种车把都应检查。
+远景节点 `distant_<id>` 与近景同轴，单独绘制，不参与近景遮蔽烘焙。远景岩鲸保留炮塔和炮管转轴，赤鸢保留机腹光电头和两层对转旋翼。验收时用车载 2×、4× 和 S-82 的 7× 观察同一目标，检查俯仰、后坐、测距光和旋翼相位。游隼的起落架在离地 3 至 9 米之间收放。野牛的 128 块履带板、14 只路轮，岩鲸的 152 块履带板、16 只路轮以及阿特拉斯的六只车轮在 [running-gear.js](../../src/running-gear.js) 内实例化；雨燕和越野车共用 `swift` 中的手套和袖口。验收时两种车把都应检查。
 
-Each `distant_<id>` shell shares the close-up origin but renders separately and does not occlude the detailed mesh during baking. Orca and Kite retain one independent pivot each at distance. Peregrine folds its landing gear between 3 and 9 metres above ground. [running-gear.js](../../src/running-gear.js) instances Bison's 128 track shoes and 14 wheels, Orca's 152 track shoes and 16 wheels, and Atlas's six wheels. Swift and Mako share the glove and sleeve sockets from `swift`; inspect both grips after editing them.
+Each `distant_<id>` shell shares the close-up origin but renders separately and does not occlude the detailed mesh during baking. Distant Orcas retain a traversing turret and an elevating barrel. Distant Kites retain the chin pod and both counter-rotating hubs. Observe the same target through the 2× and 4× vehicle sights and the 7× S-82 to check elevation, recoil, sight glint and rotor phase. Peregrine folds its landing gear between 3 and 9 metres above ground. [running-gear.js](../../src/running-gear.js) instances Bison's 128 track shoes and 14 wheels, Orca's 152 track shoes and 16 wheels, and Atlas's six wheels. Swift and Mako share the glove and sleeve sockets from `swift`; inspect both grips after editing them.
 
 `sculpt.mjs` 按转轴和材质合并几何体，`occlusion.mjs` 从多个方向烘焙顶点遮蔽。重复贴图的 UV 坐标超出 0–1，导出器跳过这部分坐标量化是预期行为。第三方扫描件和环境贴图已单独打包，不由此工具生成；来源见 [第三方说明](../../THIRD_PARTY_NOTICE.md)。
 

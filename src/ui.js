@@ -1,33 +1,72 @@
-import { MAPS } from "./maps.js?rev=20261216-r8";
-import { Feedback } from "./feedback.js?rev=20261216-r8";
-import { vehicleBrief } from "./locker.js?rev=20261216-r8";
-import { LIFT_HEIGHT } from "./airlift.js?rev=20261216-r8";
-import { KITS } from "./field-kit.js?rev=20261216-r8";
-import { salvageTarget } from "./salvage.js?rev=20261216-r8";
-import { stance } from "./movement.js?rev=20261216-r8";
-import { SIZES } from "./theatre.js?rev=20261216-r8";
-import { mobilePost } from "./transport.js?rev=20261216-r8";
-import { actionsOf } from "./drive-powers.js?rev=20261216-r8";
+import { MAPS } from "./maps.js?rev=20261220-r1";
+import { SHORTCUTS, WHEEL } from "./shortcuts.js?rev=20261220-r1";
+import { nearbyFrag } from "./danger.js?rev=20261220-r1";
+import { captions } from "./reports.js?rev=20261220-r1";
+import { isSquadCall } from "./dispatch.js?rev=20261220-r1";
+import { ledge } from "./mantle.js?rev=20261220-r1";
+import { flareWarning, landingTime } from "./canopy.js?rev=20261220-r1";
+import { selectSortie } from "./sorties.js?rev=20261220-r1";
+import { displayCourse } from "./range-course.js?rev=20261220-r1";
+import { Feedback } from "./feedback.js?rev=20261220-r1";
+import { createFieldDisplay } from "./field-display.js?rev=20261220-r1";
+import { SPEED, holdAngle } from "./ballistics.js?rev=20261220-r1";
+import {
+  armed,
+  fireLabels,
+  triggerMode,
+  spreadOf,
+  loadPhase,
+} from "./gunplay.js?rev=20261220-r1";
+import { vehicleBrief } from "./locker.js?rev=20261220-r1";
+import { LIFT_HEIGHT } from "./airlift.js?rev=20261220-r1";
+import { KITS } from "./field-kit.js?rev=20261220-r1";
+import { salvageTarget } from "./salvage.js?rev=20261220-r1";
+import { stance } from "./movement.js?rev=20261220-r1";
+import { SIZES } from "./theatre.js?rev=20261220-r1";
+import { mobilePost } from "./transport.js?rev=20261220-r1";
+import { actionsOf } from "./drive-powers.js?rev=20261220-r1";
+import {
+  AUX,
+  withAux,
+  gunReadyIn,
+  spreadAux,
+} from "./coaxial.js?rev=20261220-r1";
+import { GUNS } from "./ordnance.js?rev=20261220-r1";
+import {
+  chargeSource,
+  alarmHeading,
+  SHROUD_DELAY,
+  rack,
+  rackTime,
+} from "./shroud.js?rev=20261220-r1";
+import {
+  FLARE_HEIGHT,
+  FLARE_DELAY,
+  interference,
+  flareCharge,
+} from "./decoys.js?rev=20261220-r1";
+import { ranging } from "./gunnery.js?rev=20261220-r1";
 import {
   canDirect,
   commandPoint,
   crewFocus,
-} from "./squads.js?rev=20261216-r8";
-import { drawChart } from "./tactical-map.js?rev=20261216-r8";
-import { createDeployMap } from "./deploy-map.js?rev=20261216-r8";
+} from "./squads.js?rev=20261220-r1";
+import { drawChart } from "./tactical-map.js?rev=20261220-r1";
+import { createDeployMap } from "./deploy-map.js?rev=20261220-r1";
 import {
   AID_SECONDS,
   aidEnabled,
   canRevive,
   aided,
-} from "./rescue.js?rev=20261216-r8";
+} from "./rescue.js?rev=20261220-r1";
 import {
   isRange,
   MODES,
   activePoint,
   home,
   carries,
-} from "./modes.js?rev=20261216-r8";
+} from "./modes.js?rev=20261220-r1";
+import { BLACKOUT } from "./blackout.js?rev=20261220-r1";
 import {
   modePicker,
   missionHeader,
@@ -37,19 +76,63 @@ import {
   results,
   scoreDetail,
   vehicleReport,
-} from "./match-ui.js?rev=20261216-r8";
+} from "./match-ui.js?rev=20261220-r1";
 import {
   WEAPONS,
   GEAR,
+  RECOVER_AFTER,
   RIFT,
   DEFAULT_SETTINGS,
-} from "./config.js?rev=20261216-r8";
-import { clamp, distance, surfaceHeight } from "./core.js?rev=20261216-r8";
-import { weatherName } from "./weather.js?rev=20261216-r8";
-import { orderName, orderedMarker } from "./orders.js?rev=20261216-r8";
+} from "./config.js?rev=20261220-r1";
+import {
+  clamp,
+  distance,
+  surfaceHeight,
+  lineOfSight,
+} from "./core.js?rev=20261220-r1";
+import { screened } from "./smoke.js?rev=20261220-r1";
+import { weatherName } from "./weather.js?rev=20261220-r1";
+import { orderName, orderedMarker } from "./orders.js?rev=20261220-r1";
 
 export const $ = (id) => document.getElementById(id);
 export const show = (id, on = true) => $(id).classList.toggle("hidden", !on);
+const shortcuts = ["quickQ", "mouseBack", "mouseForward"];
+const plateLabels = {
+  front: "正面 / FRONT",
+  side: "侧面 / SIDE",
+  rear: "车尾 / REAR",
+};
+const tints = {
+  issue: null,
+  lime: "#b5ff25",
+  aqua: "#54f8ff",
+  gold: "#ffcb27",
+  rose: "#ff52bd",
+  white: "#fff",
+};
+
+function settingsPages() {
+  for (const id of [...shortcuts, "wheelCycle"]) {
+    const list = id === "wheelCycle" ? WHEEL : SHORTCUTS;
+    for (const [action, label] of Object.entries(list)) {
+      const key = action.replace(/^(?:Digit|Key)/, "");
+      $(id).add(
+        new Option((key.length === 1 ? key + " · " : "") + label, action),
+      );
+    }
+  }
+  const buttons = Array.from($("settingPages").children);
+  for (const tab of buttons) {
+    tab.onclick = () => {
+      for (const button of buttons) {
+        const active = button === tab;
+        button.setAttribute("aria-pressed", String(active));
+        $(button.getAttribute("aria-controls")).inert = !active;
+      }
+      $("settingsMenu").firstElementChild.scrollTop = 0;
+    };
+  }
+}
 export function readSettings() {
   let stored = {};
   try {
@@ -61,22 +144,47 @@ export function readSettings() {
     ["volume", 0, 1],
     ["music", 0, 1],
     ["sensitivity", 0.2, 2.5],
+    ["aimSensitivity", 0.4, 1.6],
     ["fov", 65, 105],
     ["shake", 0, 1],
     ["hudScale", 0.85, 1.2],
+    ["sightSize", 0.75, 2],
   ])
     if (Number.isFinite(stored[key])) s[key] = clamp(stored[key], min, max);
   for (const key of [
     "invertY",
     "rawInput",
+    "toggleAim",
+    "toggleSprint",
+    "toggleCrouch",
     "hitSound",
+    "hitValues",
+    "dispatchVoice",
     "showFps",
     "rain",
     "dynamicWeather",
+    "dusk",
   ])
     if (typeof stored[key] === "boolean") s[key] = stored[key];
   if (["high", "balanced", "low"].includes(stored.quality))
     s.quality = stored.quality;
+  if (["adaptive", "full", "focus"].includes(stored.hudStyle))
+    s.hudStyle = stored.hudStyle;
+  for (const id of shortcuts)
+    if (typeof stored[id] === "string" && Object.hasOwn(SHORTCUTS, stored[id]))
+      s[id] = stored[id];
+  if (
+    typeof stored.wheelCycle === "string" &&
+    Object.hasOwn(WHEEL, stored.wheelCycle)
+  )
+    s.wheelCycle = stored.wheelCycle;
+  if (["dynamic", "fixed", "dot"].includes(stored.sightShape))
+    s.sightShape = stored.sightShape;
+  if (
+    typeof stored.sightTint === "string" &&
+    Object.hasOwn(tints, stored.sightTint)
+  )
+    s.sightTint = stored.sightTint;
   if (
     matchMedia("(prefers-reduced-motion: reduce)").matches &&
     !("shake" in stored)
@@ -88,6 +196,7 @@ const stanceName = {
   canopy: "滑翔 / GLIDE",
   swim: "游泳 / SWIM",
   vault: "翻越 / VAULT",
+  mantle: "攀爬 / MANTLE",
   slide: "滑铲 / SLIDING",
   dive: "飞扑 / DIVE",
   prone: "卧倒 / PRONE",
@@ -219,19 +328,37 @@ function vehicleGauges(g, j) {
       alert: j.battery < 0.15,
       controls: "W + ⇧ 水上加速 / WATER BOOST　空格制动 / BRAKE",
     };
-  if (j.id === "orca") {
-    const wait = j.power.cooldown;
+  if (
+    j.id === "orca" ||
+    (j.id === "bison" && (isRange(g.mode) || j.power.aux.selected))
+  ) {
+    const wait = gunReadyIn(j, actionsOf(j));
+    const a = j.power.aux;
+    if (a.selected)
+      return {
+        ...readout,
+        label: "并列机枪 / COAX",
+        name: AUX[j.id].code,
+        value: Math.round(a.heat * 100),
+        unit: "%",
+        bar: a.heat,
+        alert: a.heat > 0.8 || a.lock,
+        status: a.lock ? "冷却 / COOLING" : "热量 / HEAT",
+        controls: "W/S 前后 · A/D 转向 · 鼠标独立瞄准 / AIM",
+      };
     return {
       ...readout,
-      value: wait > 0 ? wait.toFixed(1) : "就绪",
+      value: wait > 0 ? Math.max(0.1, wait).toFixed(1) : "就绪",
       unit: wait > 0 ? "s" : "RDY",
       text: wait <= 0,
-      label: "独立炮塔 / TURRET",
+      label: j.id === "orca" ? "独立炮塔 / TURRET" : "重击炮 / CRUSH",
       status: j.power.locked
         ? "回充 / RECHARGING"
         : wait > 0
           ? "重击冷却 / CYCLING"
-          : "重甲 / HEAVY ARMOR",
+          : j.id === "orca"
+            ? "重甲 / HEAVY ARMOR"
+            : "履带车 / BISON",
       bar: 1 - wait / actionsOf(j).interval,
       controls: "W/S 前后 · A/D 转向 · 鼠标独立瞄准 / AIM",
     };
@@ -314,9 +441,13 @@ export class Interface {
     this.settings = settings;
     this.callbacks = callbacks;
     this.weapon = 0;
+    this.builds = WEAPONS.map(() => 0);
     // A shared assault link preselects a sortie. Never start a match or
     // overwrite the player's saved scale and garage just by opening it.
     const query = new URLSearchParams(location.search);
+    this.savedDusk = settings.dusk;
+    const light = query.get("light");
+    if (light === "day" || light === "dusk") settings.dusk = light === "dusk";
     const ride = query.get("assault");
     this.assaultRide = [
       "osprey",
@@ -329,11 +460,15 @@ export class Interface {
       ? ride
       : null;
     const op = query.get("operation");
-    this.mode = Object.hasOwn(MODES, op)
-      ? op
-      : this.assaultRide
-        ? "breakthrough"
-        : "conquest";
+    this.blackout = op === "blackout";
+    this.attack = query.get("role") === "defend" ? -1 : 1;
+    this.mode = this.blackout
+      ? "breakthrough"
+      : Object.hasOwn(MODES, op)
+        ? op
+        : this.assaultRide
+          ? "breakthrough"
+          : "conquest";
     this.requestDrop =
       !this.assaultRide &&
       query.get("insertion") === "air" &&
@@ -352,6 +487,7 @@ export class Interface {
     }));
     this.map.scale(3, 3);
     this.landing = new window.THREE.Vector3();
+    this.spot = new window.THREE.Vector3();
     $("loadoutOptions").innerHTML = WEAPONS.map(
       (w, i) =>
         `<button class="loadout ${i === 0 ? "active" : ""}" data-weapon="${i}" aria-label="${w.name} ${w.zh} / ${w.en}" aria-pressed="${i === 0}"><small>0${i + 1}</small><i style="--pose:${i * 25}%" aria-hidden="true"></i></button>`,
@@ -360,11 +496,18 @@ export class Interface {
       (w, i) =>
         `<div class="weapon-slot" data-slot="${i}"><small>${i + 1}</small>${i === RIFT ? "反甲" : w.name}</div>`,
     ).join("");
+    this.instruments = createFieldDisplay();
     for (const button of document.querySelectorAll("[data-weapon]"))
       button.onclick = () => {
         this.selectWeapon(Number(button.dataset.weapon));
         callbacks.uiSound();
       };
+    $("lightSwitch").onclick = () => {
+      this.savedDusk = settings.dusk = !settings.dusk;
+      this.saveSettings();
+      callbacks.weatherChanged();
+      callbacks.uiSound();
+    };
     for (const button of document.querySelectorAll("[data-weather]")) {
       button.onclick = () => {
         settings.rain = button.dataset.weather === "squall";
@@ -387,7 +530,12 @@ export class Interface {
           ? size
           : 16;
     this.chooseField(Object.hasOwn(KITS, field) ? field : "medic");
-    const stage = query.get("map");
+    this.drill = this.mode === "training" && query.get("drill") === "1";
+    if (this.drill) {
+      this.assaultRide = "foot";
+      this.requestDrop = false;
+    }
+    const stage = selectSortie(this, query.get("sortie")) || query.get("map");
     this.bindMap(
       Object.hasOwn(MAPS, stage)
         ? stage
@@ -416,24 +564,37 @@ export class Interface {
     $("launchTopic").textContent = topic;
     $("launchTip").textContent = tip;
     $("launchDetail").textContent = detail;
+    settingsPages();
     for (const id of [
+      ...shortcuts,
+      "wheelCycle",
+      "sightSize",
+      "sightShape",
+      "sightTint",
+      "hitValues",
       "volume",
       "music",
       "sensitivity",
+      "aimSensitivity",
       "fov",
       "shake",
       "hudScale",
       "quality",
+      "hudStyle",
       "invertY",
       "rawInput",
+      "toggleAim",
+      "toggleSprint",
+      "toggleCrouch",
       "hitSound",
+      "dispatchVoice",
       "showFps",
     ]) {
       $(id).addEventListener("input", () => {
         settings[id] =
           $(id).type === "checkbox"
             ? $(id).checked
-            : id === "quality"
+            : $(id).tagName === "SELECT"
               ? $(id).value
               : Number($(id).value);
         this.saveSettings();
@@ -442,6 +603,7 @@ export class Interface {
     }
     $("resetSettings").onclick = () => {
       Object.assign(settings, DEFAULT_SETTINGS);
+      this.savedDusk = settings.dusk;
       this.saveSettings();
       callbacks.settingsChanged();
     };
@@ -456,6 +618,7 @@ export class Interface {
       medic: "M9 3h6v6h6v6h-6v6H9v-6H3V9h6Z",
       tech: "M7 3l4 4-4 4-4-4a6 6 0 0 0 7 7l6.6 6.6a2.8 2.8 0 0 0 4-4L14 10a6 6 0 0 0-7-7Z",
       recon: "M6 6a8.5 8.5 0 1 0 12 0M9 9a4.2 4.2 0 1 0 6 0M12 12l8-9",
+      post: "M6 21 12 5l6 16M9 15h6M8 19h8M8 3a5 5 0 0 0 0 6M16 3a5 5 0 0 1 0 6M4 1a9 9 0 0 0 0 10M20 1a9 9 0 0 1 0 10",
     };
     const buttons = [];
     const select = (id) => {
@@ -502,7 +665,7 @@ export class Interface {
     try {
       localStorage.setItem(
         "frontline.settings.v2",
-        JSON.stringify(this.settings),
+        JSON.stringify({ ...this.settings, dusk: this.savedDusk }),
       );
     } catch {
       $("settingsMenu").querySelector(".settings-note").textContent =
@@ -511,6 +674,10 @@ export class Interface {
     this.syncSettings();
   }
   syncSettings() {
+    const dusk = this.settings.dusk;
+    $("lightSwitch").setAttribute("aria-pressed", String(dusk));
+    $("localTime").textContent = (dusk ? "18:50" : "17:40") + " LOCAL";
+    $("menu").classList.toggle("dusk", dusk);
     for (const button of document.querySelectorAll("[data-weather]")) {
       button.setAttribute(
         "aria-pressed",
@@ -534,6 +701,15 @@ export class Interface {
       this.settings.hudScale,
     );
     show("performance", this.settings.showFps);
+    $("hud").dataset.style = this.settings.hudStyle;
+    $("damageTally").hidden = !this.settings.hitValues;
+    for (const target of [$("hud"), $("calibration")]) {
+      const tone = tints[this.settings.sightTint];
+      target.style.setProperty("--sight-size", this.settings.sightSize);
+      target.style.setProperty("--sight-ink", tone ?? "");
+      target.dataset.shape = this.settings.sightShape;
+      target.classList.toggle("tinted", !!tone);
+    }
   }
   selectWeapon(i) {
     this.weapon = i;
@@ -563,9 +739,9 @@ export class Interface {
     this.region = id;
     for (const b of document.querySelectorAll("[data-map]"))
       b.setAttribute("aria-pressed", String(b.dataset.map === id));
-    $("opName").textContent = "OPERATION " + m.number + " / " + m.en;
-    $("opTitle").innerHTML = m.title + '<span class="accent">。</span>';
-    $("opMotto").textContent = m.tagline;
+    $("opName").textContent = "战区 " + m.number + "　/　THEATRE " + m.number;
+    $("opTitle").textContent = m.name;
+    $("opMotto").textContent = m.en;
     const brief =
       this.fieldSize === 6 || id === "floodgate"
         ? m.brief
@@ -601,7 +777,10 @@ export class Interface {
       { id: "Link", symbol: "◆", name: "信标", en: "BEACON" },
       { id: "Home", symbol: "⌂", name: "接收区", en: "UPLINK" },
       { id: "Order", symbol: "T", name: "集结", en: "RALLY" },
+      { id: "Crossfire", symbol: "»", name: "火力掩护", en: "COVER" },
       { id: "Pin", symbol: "◆", name: "标记", en: "PIN" },
+      { id: "Courier", symbol: "+", name: "补给机", en: "SUPPLY" },
+      { id: "Breach", symbol: "»", name: "破障", en: "BREACH" },
       ...(mission?.escort?.lanes ?? []).map((q) => ({
         id: "Flight" + q.id,
         symbol: q.id,
@@ -647,7 +826,7 @@ export class Interface {
     }));
   }
   start(g) {
-    const [zh, en] = MODES[g.mode].title.split(" / ");
+    const [zh, en] = (g.blackout ? BLACKOUT : MODES[g.mode].title).split(" / ");
     $("reportTitle").innerHTML = zh + " <span>" + en + "</span>";
     const solo = isRange(g.mode),
       map = MAPS[this.region];
@@ -660,12 +839,19 @@ export class Interface {
     $("scoreboard").classList.toggle("battalion", !solo && g.teamSize === 32);
     this.reportAfter = 0;
     this.frontDisplay = {};
+    $("modeLabel").classList.remove("holding");
     $("spawnSelect").dataset.points = "";
     $("hud").classList.toggle("trial", g.mode === "challenge");
+    $("mapHint").textContent = g.radio ? "地图 · 支援 / MAP" : "全图 / MAP";
     this.update(0, g);
   }
   deployment(g, opening = true) {
+    if (opening) this.deniedPost = null;
     return this.deployMap(g, this.chart, opening, true);
+  }
+  blockPost(g, choice) {
+    this.deniedPost = { choice, until: g.time + 1.5 };
+    this.deployment(g, false);
   }
   results(g) {
     results(g);
@@ -673,19 +859,56 @@ export class Interface {
   // Aim-sensitive graphics run at render cadence, not the roster's 30 Hz.
   project(g, sight = null) {
     const p = g.player;
-    const heading = ((Math.round((-p.yaw * 180) / Math.PI) % 360) + 360) % 360;
-    if (this.heading !== heading) {
-      this.heading = heading;
-      const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
-      const index = Math.round(heading / 45);
-      $("compass").innerHTML =
-        `${dirs[(index + 7) % 8]}　╎　${(heading + 330) % 360}　╎　<b>${dirs[index % 8]}　${heading}°</b>　╎　${(heading + 30) % 360}　╎　${dirs[(index + 1) % 8]}`;
-    }
     const reticle = $("crosshair");
     const h = innerHeight,
       w = innerWidth;
-    if (sight || !isRange(g.mode) || g.guide.pin || p.para)
+    if (
+      sight ||
+      !isRange(g.mode) ||
+      g.guide.pin ||
+      g.spot ||
+      p.para ||
+      g.course
+    )
       g.camera.updateMatrixWorld();
+    displayCourse(g, this.landing);
+    const call = $("callFire"),
+      held = g.call && g.time - g.call.started > 0.1;
+    if (call.hidden === !!held) call.hidden = !held;
+    if (held)
+      call.firstElementChild.style.transform =
+        "scaleX(" +
+        clamp((g.time - g.call.started) / (g.call.due - g.call.started), 0, 1) +
+        ")";
+    const ping = $("spotMarker"),
+      spot = g.spot;
+    let display = false;
+    if (spot && !p.dead && !screened(g, g.camera.position, spot)) {
+      const at = this.spot.copy(spot);
+      if (spot.hull) at.y += 1.65;
+      if (lineOfSight(g.camera.position, at, g.world.colliders)) {
+        at.project(g.camera);
+        display =
+          at.z >= -1 &&
+          at.z < 1 &&
+          Math.abs(at.x) < 0.94 &&
+          at.y > -0.92 &&
+          at.y < 0.75;
+        if (display) {
+          ping.style.translate =
+            Math.round(at.x * w * 0.5) +
+            "px " +
+            Math.round(-at.y * h * 0.5) +
+            "px";
+          ping.style.opacity = Math.min(1, (spot.until - g.time) * 1.8);
+          const label =
+            (spot.hull ? "▰  " : "") + Math.round(distance(p, spot)) + " m";
+          if (ping.firstElementChild.textContent !== label)
+            ping.firstElementChild.textContent = label;
+        }
+      }
+    }
+    if (ping.hidden === display) ping.hidden = !display;
     const marker = $("landingPoint"),
       landing = p.canopyLanding;
     if (p.para && landing && p.canopyHeight > 3.5) {
@@ -726,14 +949,100 @@ export class Interface {
     if (sight || this.offsetSight) {
       const offset = sight ? `${aimX.toFixed(1)}px ${aimY.toFixed(1)}px` : "";
       reticle.style.translate = offset;
+      // Give a high bore and its label priority over the route ribbon.
+      $("bearingHint").style.visibility =
+        sight && Math.abs(aimX) < 200 && aimY + h * 0.5 < 255 ? "hidden" : "";
       this.offsetSight = !!sight;
     }
     this.feedback.project(p.yaw, reticle.style.translate);
+    // Convert the actual angular spread into the current lens in pixels.
+    const coax = !!p.ride?.power.aux.selected;
+    const bore = $("boreReadout");
+    const laid = p.ride?.laid;
+    const blocked = laid?.masked || laid?.limited;
+    const optic = p.sensor;
+    const optics = !!optic && !p.dead;
+    const lost =
+      !!sight &&
+      (sight.z > 1 ||
+        sight.z < -1 ||
+        Math.abs(sight.x) > 0.94 ||
+        Math.abs(sight.y) > 0.85);
+    const caution = laid?.masked ? "炮口遮挡 / BLOCKED" : "俯仰受限 / LIMIT";
+    const limit = $("opticLimit");
+    limit.hidden = !(lost && blocked && !p.dead);
+    if (!limit.hidden && limit.textContent !== caution)
+      limit.textContent = caution;
+    bore.hidden = !laid || coax || p.dead || optics;
+    if (!bore.hidden) {
+      const wait = gunReadyIn(p.ride, actionsOf(p.ride));
+      const line = laid.masked
+        ? "遮挡 / BLOCKED"
+        : laid.limited
+          ? "俯仰受限 / LIMIT"
+          : (p.ride.power.ap ? "AP" : "HE") +
+            " · " +
+            (laid.metres ?? "—") +
+            " m";
+      if (bore.textContent !== line) bore.textContent = line;
+      bore.classList.toggle("warn", blocked);
+      bore.classList.toggle("cycling", wait > 0);
+      bore.style.setProperty(
+        "--cycle",
+        100 * clamp(1 - wait / actionsOf(p.ride).interval, 0, 1) + "%",
+      );
+    }
+    const pixelsPerRad = h * 0.5 * g.camera.projectionMatrix.elements[5];
+    const fcs = $("gunSight");
+    $("opticMask").hidden = fcs.hidden = !optics;
+    reticle.classList.toggle("observing", optics);
+    if (optics) {
+      const { power, metres, lead, wait, heat, hot, masked, limited } = optic;
+      const mark = pixelsPerRad * lead;
+      const ticks = $("fcsLead");
+      ticks.hidden = mark < 4 || mark > 90;
+      if (!ticks.hidden) {
+        ticks.classList.toggle("inner", mark > 53);
+        ticks.style.setProperty("--ahead", mark.toFixed(2) + "px");
+        ticks.style.rotate = g.camera.rotation.z.toFixed(4) + "rad";
+      }
+      fcs.classList.toggle("alert", hot || masked || limited || heat > 0.8);
+      fcs.classList.toggle("loading", wait > 0);
+      const status = masked
+        ? "遮挡 / STOP"
+        : limited
+          ? "受限 / LIMIT"
+          : hot
+            ? "冷却 / HOT"
+            : heat != null
+              ? "热 " + Math.round(heat * 100) + "%"
+              : wait > 0
+                ? Math.max(0.1, wait).toFixed(1) + " s"
+                : "就绪 / RDY";
+      const range =
+        metres == null ? "— — —" : String(metres).padStart(3, "0") + " m";
+      const mag = power + "×" + (optic.ammo ? " · " + optic.ammo : "");
+      if ($("fcsPower").textContent !== mag) $("fcsPower").textContent = mag;
+      if ($("fcsRange").textContent !== range)
+        $("fcsRange").textContent = range;
+      if ($("fcsState").textContent !== status)
+        $("fcsState").textContent = status;
+      const level = heat ?? clamp(1 - wait / actionsOf(p.ride).interval, 0, 1);
+      $("fcsDrum").style.setProperty("--fill", Math.round(100 * level) + "%");
+    }
+    const spread = coax
+      ? spreadAux(p.ride) * pixelsPerRad
+      : p.vehicle
+        ? 6
+        : spreadOf(p) * pixelsPerRad;
+    reticle.classList.toggle("coax", coax);
+    reticle.classList.toggle("hot", coax && p.ride.power.aux.heat > 0.8);
     reticle.style.setProperty(
       "--gap",
-      `${4 + (1 - p.ads) * 5 + p.bloom * 450 + Math.hypot(p.vx, p.vz) * 0.6}px`,
+      clamp(3 + spread, 4, 48).toFixed(1) + "px",
     );
     reticle.classList.toggle("ads", p.ads > 0.6);
+    reticle.classList.toggle("resting", p.braced > 0.65);
     reticle.classList.toggle(
       "reflex",
       !p.vehicle && p.weapon < 2 && p.ads > 0.6,
@@ -743,11 +1052,31 @@ export class Interface {
     reticle.classList.toggle("rift", rift);
     const hull = p.contact;
     const mark = !!(hull && !hull.destroyed && (p.vehicle || rift));
-    reticle.classList.toggle("on-hull", mark);
+    const jam = rift && interference(g, hull);
+    reticle.classList.toggle("on-hull", mark && !jam);
     show("hullTarget", mark);
     if (mark) {
       const percent = Math.ceil((100 * hull.health) / hull.chassis.health);
       const tag = $("hullTarget");
+      const switchToAP =
+        !rift &&
+        !coax &&
+        p.ride?.chassis.tracked &&
+        hull.chassis.tracked &&
+        !p.ride.power.ap;
+      const hint = jam
+        ? "干扰 / FLARES　" + jam.toFixed(1) + " s"
+        : (plateLabels[p.aspect] ?? (switchToAP ? "R　穿甲 / AP" : ""));
+      if (tag.dataset.face !== hint) tag.dataset.face = hint;
+      tag.classList.toggle("vulnerable", p.aspect === "rear");
+      const fault = hull.power?.fault;
+      const sub = fault
+        ? (fault.kind === "feed" ? "供弹 / FEED" : "动力 / DRIVE") +
+          " ↓ " +
+          Math.ceil(fault.left) +
+          " s"
+        : "";
+      if (tag.dataset.fault !== sub) tag.dataset.fault = sub;
       const label = hull.chassis.code + "　" + percent + "%";
       if (tag.firstElementChild.textContent !== label) {
         tag.firstElementChild.textContent = label;
@@ -756,18 +1085,57 @@ export class Interface {
     }
     const scoped = p.weapon === 3 && p.ads > 0.85 && !p.vehicle;
     show("scope", !p.dead && scoped);
+    if (scoped && !p.dead) {
+      const pixels = h * 0.5 * g.camera.projectionMatrix.elements[5];
+      const instant = g.mode === "challenge";
+      const ruler = $("scopeRuler");
+      ruler.style.display = instant ? "none" : "";
+      if (!instant) {
+        ruler.style.setProperty(
+          "--unit",
+          (pixels * holdAngle(200, p.pitch + p.recoil)).toFixed(2) + "px",
+        );
+        ruler.style.setProperty(
+          "--lead",
+          ((pixels * 4) / SPEED).toFixed(2) + "px",
+        );
+        ruler.style.rotate = g.camera.rotation.z.toFixed(3) + "rad";
+      }
+      const dial = $("scopeReadout");
+      const metres =
+        p.reading == null ? "---" : String(p.reading).padStart(3, "0");
+      const text = instant ? "TRIAL" : metres + " m";
+      if (dial.textContent !== text) dial.textContent = text;
+      const data = $("scopePower");
+      const label = p.zoom + "× / " + (instant ? "S-82" : "Z 100");
+      if (data.textContent !== label) data.textContent = label;
+      const focus = $("scopeFocus");
+      const hint =
+        (p.braced > 0.65 ? "⊥　" : "") +
+        (p.exhausted
+          ? "恢复 / REST"
+          : p.focus > 0.54
+            ? "屏息 / STEADY"
+            : "⇧ 屏息 / FOCUS");
+      if (focus.textContent !== hint) focus.textContent = hint;
+      focus.classList.toggle("held", p.focus > 0.54);
+      focus.style.setProperty("--breath", p.stamina / 100);
+    }
     show(
       "crosshair",
-      !p.para &&
+      !lost &&
+        !p.para &&
         !p.dead &&
         !p.vault &&
         !p.dive &&
         !(p.fieldTime > 0.16) &&
         !p.rescuing &&
+        !p.operating &&
+        !p.prepare &&
         !scoped &&
         p.inspect < 0.16,
     );
-    updateArrow(g);
+    this.instruments.updateTape(p.yaw, updateArrow(g));
     const pin = g.guide.pin;
     const markers =
       (!isRange(g.mode) || !!pin) && !scoped && !p.dead && p.inspect < 0.32;
@@ -783,6 +1151,38 @@ export class Interface {
       if (point.id === "Pin") {
         target = pinned ? pin.at : null;
         if (target) height = surfaceHeight(target.x, target.z) + 2.6;
+      } else if (point.id === "Crossfire") {
+        target = g.coverFire;
+        if (target) {
+          height = target.y + 1.6;
+          el.classList.add("owned");
+        }
+      } else if (point.id === "Breach") {
+        const f = g.radio?.flight;
+        target = f?.kind === "breach" && !f.arrived ? f : null;
+        if (target) {
+          height = f.y + 3.9;
+          el.classList.add("owned");
+          const label =
+            "破障 / BREACH　" +
+            Math.max(0, Math.ceil(f.arrival - g.time)) +
+            " s";
+          if (el.children[1].textContent !== label)
+            el.children[1].textContent = label;
+        }
+      } else if (point.id === "Courier") {
+        const f = g.radio?.flight;
+        target = f?.kind === "supply" && g.time < f.end ? f : null;
+        if (target) {
+          height = f.y + 5.25;
+          el.classList.add("owned");
+          const label =
+            (f.arrived ? "补给 / REFILL " : "补给机 / ETA ") +
+            Math.ceil((f.arrived ? f.end : f.arrival) - g.time) +
+            " s";
+          if (el.children[1].textContent !== label)
+            el.children[1].textContent = label;
+        }
       } else if (point.index != null) {
         const b = g.bots[point.index];
         target =
@@ -858,6 +1258,24 @@ export class Interface {
           if (caption.textContent !== label) caption.textContent = label;
         }
       } else if (!activePoint(g, point)) target = null;
+      else if (g.blackout) {
+        target = point.panel;
+        if (target.state === "off") target = null;
+        else {
+          height = target.y + Math.min(4.9, 2.4 + 0.037 * distance(p, target));
+          const armed = target.state === "armed";
+          el.classList.toggle("alarmed", armed);
+          const caption = armed
+            ? (g.attack === 1 ? "掩护 / GUARD " : "修复 / CLEAR ") +
+              Math.ceil(target.left) +
+              " s"
+            : g.attack === 1
+              ? "入侵 / HACK"
+              : "保护 / GUARD";
+          if (el.children[1].textContent !== caption)
+            el.children[1].textContent = caption;
+        }
+      }
       if (!target) {
         item.visible = false;
         if (!el.hidden) el.hidden = true;
@@ -870,7 +1288,12 @@ export class Interface {
         v.z < 1 &&
         Math.abs(v.x) < 1 &&
         Math.abs(v.y) < 0.97 &&
-        d > (point.symbol ? 1.7 : (point.radius ?? 8) - 0.15);
+        d >
+          (point.symbol
+            ? 1.7
+            : point.panel
+              ? 2.86
+              : (point.radius ?? 8) - 0.15);
       if (el.hidden === item.visible) el.hidden = !item.visible;
       if (!item.visible) continue;
       item.x = clamp(w * 0.5 * (1 + v.x), 24, w - 24);
@@ -878,15 +1301,18 @@ export class Interface {
       // A nearer but unrelated flag should not hide the squad's next stop.
       el.classList.toggle("assigned", point.id === assigned);
       el.classList.toggle("pinned", pinned);
-      item.priority = pinned
-        ? 4
-        : point.id === assigned
-          ? 3
-          : point.symbol
-            ? 2
-            : el.classList.contains("current")
-              ? 1
-              : 0;
+      item.priority =
+        point.id === "Crossfire"
+          ? 5
+          : pinned
+            ? 4
+            : point.id === assigned
+              ? 3
+              : point.symbol
+                ? 2
+                : el.classList.contains("current")
+                  ? 1
+                  : 0;
       if (
         item.priority &&
         Math.abs(w * 0.5 - item.x) < 35 &&
@@ -962,6 +1388,99 @@ export class Interface {
     this.damageTime = 0.7;
     this.feedback.incoming(angle);
   }
+  // The bearing and the audio alarm sample the same acquisition tick.
+  updateLock(g) {
+    const p = g.player,
+      jeep = p.ride,
+      air = jeep?.chassis.air;
+    const arc = chargeSource(g);
+    const lock = arc ?? ranging(g);
+    show("arcAlarm", !!lock);
+    if (lock) {
+      const alert = $("arcAlarm");
+      alert.firstElementChild.style.rotate = alarmHeading(p, lock) + "rad";
+      const label = arc
+        ? "裂甲蓄能 / RIFT LOCK"
+        : lock.chassis.air
+          ? "武直瞄准 / GUNSHIP"
+          : lock.power.ap
+            ? "穿甲弹瞄准 / AP AIMING"
+            : "敌炮测距 / GUN AIMING";
+      const title = alert.children[1];
+      if (title.textContent !== label) title.textContent = label;
+      const counter = alert.lastElementChild;
+      const action = air ? "Y　干扰弹 / FLARES" : "Y　烟幕 / SMOKE";
+      if (counter.textContent !== action) counter.textContent = action;
+      counter.hidden = air
+        ? !arc || jeep.altitude < FLARE_HEIGHT || flareCharge(g, jeep) > 0
+        : p.ride
+          ? !rack(p.ride) || rackTime(g, p.ride) > 0
+          : !p.smokes ||
+            !!(p.para || p.vault || p.dive || p.prepare || p.grenadeTime > 0);
+    }
+    return lock;
+  }
+  showCondition(g, dt) {
+    const p = g.player,
+      v = p.ride,
+      health = v ? v.health : p.health;
+    const percent = clamp(
+      v ? (100 * health) / v.chassis.health : health,
+      0,
+      100,
+    );
+    const focus = v ?? p;
+    if (focus !== this.vitalSubject || p.dead || percent > this.lastVital) {
+      this.vitalSubject = focus;
+      this.wound = percent;
+    }
+    if (percent < this.lastVital) this.woundAt = g.time;
+    this.lastVital = percent;
+    if (g.time - this.woundAt > 0.26)
+      this.wound = Math.max(percent, this.wound - dt * 86);
+    const critical = percent < 32 && !p.dead;
+    const pulse = critical
+      ? (0.54 + 0.46 * Math.cos(g.time * 9)) ** 3 * this.settings.shake
+      : 0;
+    $("damageVignette").style.opacity = p.dead
+      ? 0
+      : Math.max(
+          this.damageTime * 0.77,
+          critical ? 0.15 + 0.28 * (1 - percent / 32) + 0.15 * pulse : 0,
+        );
+    $("healthValue").textContent = Math.ceil(health);
+    $("healthDelta").style.width = this.wound + "%";
+    $("healthBar").style.width = percent + "%";
+    const timer = RECOVER_AFTER - (g.time - p.lastDamage);
+    const healing = !v && timer <= 0 && !p.dead && health < 100;
+    const root = $("vitals");
+    root.classList.toggle("critical", critical);
+    root.classList.toggle("mending", healing);
+    const fault = v?.power?.fault;
+    const label = p.dead
+      ? ""
+      : fault
+        ? (fault.kind === "feed" ? "主炮回充 / MAIN" : "驱动动力 / DRIVE") +
+          " ↓　" +
+          (Math.ceil(fault.left * 10) / 10).toFixed(1) +
+          " s"
+        : p.invulnerable > 0 && !isRange(g.mode)
+          ? "保护 / SHIELD　" + Math.ceil(p.invulnerable) + " s"
+          : v
+            ? critical
+              ? "装甲告急 / CRITICAL"
+              : ""
+            : healing
+              ? "恢复中 / HEALING"
+              : health < 100
+                ? "恢复 / REGEN　" + Math.ceil(timer) + " s"
+                : p.pressure > 0.52
+                  ? "受压制 / PINNED"
+                  : "";
+    const hint = $("recovery");
+    hint.hidden = !label;
+    if (hint.textContent !== label) hint.textContent = label;
+  }
   kill(killer, victim, team, weapon, head = false) {
     const el = document.createElement("div"),
       a = document.createElement("span"),
@@ -974,15 +1493,19 @@ export class Interface {
     icon.className = "kill-icon";
     icon.textContent = `[ ${weapon} ]`;
     el.append(a, icon, b);
-    if (killer === "你 / YOU") el.classList.add("personal");
+    const personal = killer === "你 / YOU";
+    if (personal) el.classList.add("personal");
     if (head) {
       const h = document.createElement("small");
       h.textContent = "◎";
       el.append(h);
     }
     $("killFeed").append(el);
-    this.feed.push({ el, time: 5.5 });
-    if (this.feed.length > 5) this.feed.shift().el.remove();
+    this.feed.push({ el, time: personal ? 5.5 : 4.2, personal });
+    if (this.feed.length > 5) {
+      const k = this.feed.findIndex((f) => !f.personal);
+      this.feed.splice(k < 0 ? 0 : k, 1)[0].el.remove();
+    }
   }
   // First-use raster pipelines for rings, clip paths and inset shadows can
   // stall the GPU on the first aim or hit. Draw both HUD states underneath
@@ -998,7 +1521,12 @@ export class Interface {
     $("crosshair").classList.add("ads", "reflex");
     this.hit();
     this.damage(Math.PI / 4);
+    // The thin graze arc and pressure tint use separate raster pipelines.
+    // Distinct bearings keep the active hit from swallowing the graze.
+    this.feedback.graze(-Math.PI / 4);
     this.update(0, game);
+    this.feedback.project(game.player.yaw, "");
+    $("nearFire").style.opacity = 0.4;
     show("scope");
     await paint();
     await paint();
@@ -1009,6 +1537,10 @@ export class Interface {
     hud.inert = false;
   }
   resetLife() {
+    this.instruments?.reset();
+    this.vitalSubject = null;
+    this.woundAt = -1;
+    this.lastVital = 0;
     this.scoreTime = this.damageTime = 0;
     this.feedback.reset();
     $("scorePop").textContent = "";
@@ -1016,18 +1548,41 @@ export class Interface {
   reset() {
     this.messageTime = 0;
     this.resetLife();
+    show("arcAlarm", false);
     for (const f of this.feed) f.el.remove();
     this.feed = [];
     $("message").textContent = "";
   }
   update(dt, g) {
+    const p = g.player;
+    const voice = this.callbacks.transmission();
+    const radio = $("dispatchCall");
+    if (voice !== this.lastVoice) {
+      this.lastVoice = voice;
+      radio.hidden = !voice;
+      if (voice) {
+        const [zh, en] = captions[voice];
+        const squad = isSquadCall(voice);
+        radio.querySelector("b").textContent =
+          voice === "inbound"
+            ? "空中支援　/　AIR"
+            : voice === "lock" && p.vehicle
+              ? "座舱　/　CREW"
+              : squad
+                ? "小队　/　SQUAD"
+                : "指挥台　/　CONTROL";
+        radio.querySelector("span").textContent = zh;
+        radio.lastElementChild.textContent = en;
+      }
+    }
+    const fading = this.messageTime > 0;
     this.messageTime = Math.max(0, this.messageTime - dt);
     this.scoreTime = Math.max(0, this.scoreTime - dt);
     this.feedback.step(dt, g);
     this.damageTime = Math.max(0, this.damageTime - dt);
-    if (this.messageTime < 0.34)
+    if (fading && this.messageTime < 0.34)
       $("message").style.opacity = this.messageTime / 0.34;
-    if (!this.messageTime) $("message").textContent = "";
+    if (fading && !this.messageTime) $("message").textContent = "";
     $("scorePop").style.opacity = this.scoreTime > 0 ? "1" : "0";
     for (let i = this.feed.length - 1; i >= 0; i--) {
       this.feed[i].time -= dt;
@@ -1036,44 +1591,57 @@ export class Interface {
         this.feed.splice(i, 1);
       }
     }
-    const p = g.player,
-      w = GEAR[p.weapon],
+    const w = GEAR[p.weapon],
       ammo = p.inventory[p.weapon],
       jeep = p.ride,
       air = !!jeep?.chassis.air,
       dial = p.vehicle ? vehicleGauges(g, jeep) : null;
-    $("damageVignette").style.opacity = Math.max(
-      this.damageTime * 0.5,
-      p.health < 35 && !p.dead ? (35 - p.health) / 70 : 0,
-    );
-    $("healthValue").textContent = Math.ceil(
-      p.vehicle ? jeep.health : p.health,
-    );
-    $("healthBar").style.width =
-      `${clamp(p.vehicle ? (jeep.health / jeep.chassis.health) * 100 : p.health, 0, 100)}%`;
-    $("healthBar").style.background =
-      p.health < 30 && !p.vehicle ? "#eaa28a" : "";
+    this.showCondition(g, dt);
     $("staminaBar").style.width = `${p.stamina}%`;
     $("lifeState").textContent = p.vehicle
       ? jeep.chassis.name
       : p.dead
         ? "失去信号 / DOWN"
-        : p.focus > 0.5
-          ? "屏息 / FOCUS"
-          : stanceName[stance(p)];
+        : p.braced > 0.65
+          ? p.focus > 0.5
+            ? "依托屏息 / STEADY"
+            : "依托 / BRACED"
+          : p.focus > 0.5
+            ? "屏息 / FOCUS"
+            : stanceName[stance(p)];
     $("ammoValue").textContent = dial ? dial.value : ammo.mag;
     $("reserveValue").textContent = dial ? dial.unit : ammo.reserve;
-    $("weaponName").textContent = dial ? dial.name : w.name;
+    $("weaponName").textContent = dial
+      ? dial.name
+      : w.name + (armed(p).hushed ? " · HUSH" : "");
     $("fireMode").textContent = dial
       ? dial.label
-      : p.weapon === RIFT
-        ? "反装甲 / ANTI-ARMOR"
-        : w.auto
-          ? "全自动 / AUTO"
-          : w.id === "sg"
-            ? "泵动 / PUMP"
-            : "半自动 / SEMI";
+      : w.id === "dmr"
+        ? "N　" + p.zoom + "×　/　SEMI"
+        : (w.auto ? "N　" : "") + fireLabels[triggerMode(p)];
     $("grenadeCount").textContent = p.grenades;
+    $("smokeCount").textContent = p.smokes;
+    const risk = nearbyFrag(g),
+      badge = $("fragWarning");
+    badge.hidden = !risk;
+    if (risk) {
+      badge.firstElementChild.style.transform = "rotate(" + risk.angle + "rad)";
+      badge.classList.toggle("ready", risk.canReturn);
+      badge.querySelector("b").textContent =
+        (Math.ceil(risk.prop.fuse * 10) / 10).toFixed(1) + " s";
+      badge.lastElementChild.textContent = risk.canReturn
+        ? "V 击回 / RETURN"
+        : "避开 / EVADE";
+    }
+    const guide = $("throwHint");
+    guide.hidden = !(p.prepare && g.time - p.prepare.start >= 0.14);
+    if (!guide.hidden)
+      guide.textContent =
+        (p.prepare.smoke ? "烟幕 / SMOKE" : "手雷 / FRAG") +
+        "　·　松开投掷 / RELEASE　 X 取消 / CANCEL";
+    $("nearFire").style.opacity = p.dead
+      ? 0
+      : Math.min(1, p.pressure * (0.4 + 0.6 * this.settings.shake));
     const ammoDisplay = document.querySelector(".ammunition");
     ammoDisplay.classList.toggle(
       "low",
@@ -1087,19 +1655,19 @@ export class Interface {
         !!jeep?.chassis.walker ||
         !!jeep?.chassis.foil,
     );
-    for (const slot of document.querySelectorAll("[data-slot]"))
-      slot.classList.toggle(
-        "active",
-        Number(slot.dataset.slot) === p.weapon && !p.vehicle,
-      );
-    const reload = p.reloadTime > 0 ? 1 - p.reloadTime / w.reload : 0;
+    this.instruments.update(g, w, ammo);
+    const reload = loadPhase(p);
     const status = $("reloadStatus");
     status.querySelector("span").textContent = dial
       ? dial.status
       : p.reloadTime > 0
         ? p.weapon === RIFT
           ? "能量重置 / RECHARGING"
-          : "换弹中 / RELOADING"
+          : w.id === "sg"
+            ? "逐发装填 / LOADING　" + ammo.mag + " / " + w.mag
+            : p.tacticalLoad
+              ? "战术换弹 / TACTICAL"
+              : "换弹中 / RELOADING"
         : ammo.mag === 0
           ? ammo.reserve > 0
             ? "R 换弹 / RELOAD"
@@ -1121,11 +1689,16 @@ export class Interface {
     if (foot) {
       const id = at?.id ?? field.kit,
         def = KITS[id];
-      const status = at
-        ? Math.ceil(at.end - g.time) + " s · " + at.count
-        : cooldown
-          ? Math.ceil(cooldown) + " s"
-          : "就绪 / RDY";
+      const status =
+        at?.id === "post" && at.jammed
+          ? at.overrun > 0
+            ? "受袭 " + Math.round(at.overrun * 100) + "%"
+            : "受扰 / JAM"
+          : at
+            ? Math.ceil(at.end - g.time) + " s · " + at.count
+            : cooldown
+              ? Math.ceil(cooldown) + " s"
+              : "就绪 / RDY";
       if (readout.dataset.kit !== id) {
         readout.dataset.kit = id;
         readout.children[1].textContent = def.label;
@@ -1187,11 +1760,6 @@ export class Interface {
       if (panel.textContent !== "Z ⇄　" + station)
         panel.textContent = "Z ⇄　" + station;
     }
-    show(
-      "arcAlarm",
-      p.vehicle &&
-        g.bots.some((b) => b.alive && b.arc > 0 && b.target === jeep),
-    );
     show("flightTape", air && !p.dead);
     if (air) {
       $("flightTape").firstElementChild.style.transform =
@@ -1206,16 +1774,31 @@ export class Interface {
     $("hud").classList.toggle("glide", p.para);
     $("hud").classList.toggle("showcase", !!g.showcase);
     if (p.para) {
-      $("glideMode").textContent =
-        p.canopyDive > 0.45
-          ? "俯冲 / DIVE"
-          : p.canopyDive < -0.45
-            ? "减速 / BRAKE"
-            : "滑翔 / GLIDE";
+      const warning = flareWarning(p);
+      $("glideReadout").classList.toggle("flare", !!warning);
+      $("glideAction").textContent = warning
+        ? "下坠过快 / HIGH SINK RATE"
+        : p.reefing
+          ? "松开空格展翼 / RELEASE TO FLARE"
+          : p.canopyFold > 0.13
+            ? "展翼减速 / REOPENING"
+            : p.canopyHeight >= 14
+              ? "按住空格速降 / HOLD SPACE"
+              : "准备着陆 / LANDING";
+      $("glideMode").textContent = p.reefing
+        ? "收翼 / DROP"
+        : p.canopyFold > 0.13
+          ? "展翼 / FLARE"
+          : p.canopyDive > 0.45
+            ? "俯冲 / DIVE"
+            : p.canopyDive < -0.45
+              ? "减速 / BRAKE"
+              : "滑翔 / GLIDE";
       $("glideHeight").textContent = Math.ceil(p.canopyHeight);
       $("glideSink").textContent = Math.max(0, -p.vy).toFixed(1);
-      const eta = p.canopyLanding?.eta;
-      $("glideETA").textContent = eta ? "约 " + eta.toFixed(1) + " s" : "";
+      const eta = landingTime(p);
+      $("glideETA").textContent =
+        eta !== null ? "约 " + eta.toFixed(1) + " s" : "";
       $("bankStrip").firstElementChild.style.left =
         50 + 48 * p.canopyBank + "%";
     }
@@ -1254,22 +1837,77 @@ export class Interface {
         : dial.controls;
       $("scoutView").textContent = g.showcase
         ? "I 退出 / EXIT　F 复位 / RESET　H 界面 / HUD"
-        : (p.chase
-            ? g.windowed
-              ? "V 车内 / SEAT　Q 瞄准 / AIM"
-              : "V 车内 / SEAT　右键瞄准 / RMB AIM"
-            : "V 车外视角 / CHASE CAM") + "　I 跟拍 / CAM";
+        : p.sensor
+          ? "滚轮 · + / −　变倍 / ZOOM　2× · 4×"
+          : (p.chase
+              ? g.windowed
+                ? "V 车内 / SEAT　Q 瞄准 / AIM"
+                : "V 车内 / SEAT　右键瞄准 / RMB AIM"
+              : "V 车外视角 / CHASE CAM") + "　I 跟拍 / CAM";
       if (g.showcase)
         $("orbitStatus").textContent = g.showcase.reach
           ? "跟拍 / TRACKING　" + g.showcase.reach.toFixed(1) + " m"
           : "空间受阻 / BLOCKED";
       const actions = actionsOf(jeep),
         scout = jeep === g.world.jeep;
+      const armed = withAux(jeep),
+        a = jeep.power.aux;
+      const hasRack = rack(jeep);
+      $("driveSmoke").hidden = !hasRack && !air;
+      if (air) {
+        const burn = interference(g, jeep),
+          wait = flareCharge(g, jeep);
+        const prompt = burn
+          ? "生效 " + burn.toFixed(1) + " s"
+          : wait
+            ? Math.ceil(wait) + " s"
+            : jeep.altitude < FLARE_HEIGHT
+              ? "↑ " + FLARE_HEIGHT + " m"
+              : "";
+        driveMeter(
+          "driveSmoke",
+          "干扰弹 / FLARES",
+          1 - wait / FLARE_DELAY,
+          false,
+          prompt,
+        );
+      } else if (hasRack) {
+        const remaining = rackTime(g, jeep);
+        driveMeter(
+          "driveSmoke",
+          "烟幕 / SMOKE",
+          1 - remaining / SHROUD_DELAY,
+          false,
+          remaining ? Math.ceil(remaining) + " s" : "",
+        );
+      }
+      const wait = scout ? 0 : gunReadyIn(jeep, actions);
+      const primary = $("drivePrimary"),
+        side = $("driveAux");
+      side.hidden = !armed;
+      primary.classList.toggle("chosen", armed && !a.selected);
+      primary.firstElementChild.textContent = a.selected ? "N" : "左键 / LMB";
+      if (armed) {
+        side.firstElementChild.textContent = a.selected ? "左键 / LMB" : "N";
+        side.classList.toggle("chosen", a.selected);
+        driveMeter(
+          "driveAux",
+          AUX[jeep.id].code + "　机枪 / COAX",
+          a.heat,
+          a.lock || a.heat > 0.8,
+          a.lock ? "冷却 / CD" : "热 " + Math.round(a.heat * 100) + "%",
+        );
+      }
       driveMeter(
         "drivePrimary",
-        actions.primary,
+        GUNS[jeep.id]
+          ? jeep.power.ap
+            ? "穿甲 / AP　R 换弹"
+            : "高爆 / HE　R 换弹"
+          : actions.primary,
         scout ? 1 - jeep.heat : jeep.power.energy,
         scout ? jeep.overheated : jeep.power.locked,
+        wait > 0 ? Math.max(0.1, wait).toFixed(1) + " s" : "",
       );
       const nova = jeep.chassis.jet && jeep.power.charge === 1;
       const count = jeep.power.marks?.length ?? 0;
@@ -1285,9 +1923,33 @@ export class Interface {
     }
     show("weaponSlots", !p.vehicle);
     missionHeader(g, this.frontDisplay);
-    show("interaction", !!g.interaction && !p.dead);
-    if (g.interaction)
-      $("interaction").querySelector("span").textContent = g.interaction;
+    const mantle =
+      !g.interaction &&
+      !p.dead &&
+      !p.vehicle &&
+      !p.para &&
+      p.grounded &&
+      !p.crouched &&
+      !p.vault &&
+      !p.prepare &&
+      !p.rescuing &&
+      !p.operating &&
+      !p.reloadTime &&
+      p.ads < 0.15 &&
+      p.stamina >= 17 &&
+      p.close > 0.1 &&
+      ledge(p, g.world.obstacles, true);
+    show("interaction", !!(g.interaction || mantle) && !p.dead);
+    if (g.interaction || mantle) {
+      $("interaction").querySelector("kbd").textContent = mantle
+        ? "W + SPACE"
+        : p.towing
+          ? "E + S"
+          : "E";
+      $("interaction").querySelector("span").textContent = mantle
+        ? "按住攀爬 / HOLD TO CLIMB"
+        : g.interaction;
+    }
     if ($("scoreboard").classList.contains("hidden")) this.reportAfter = 0;
     else if (g.time >= this.reportAfter) {
       this.reportAfter = g.time + 0.2;
@@ -1296,6 +1958,10 @@ export class Interface {
     if (!p.dead || g.teamSize <= 6 || isRange(g.mode)) this.drawMap(g);
     if (p.dead) {
       const bayReady = this.deployMap(g, this.chart);
+      const stopped =
+        this.deniedPost?.until > g.time &&
+        $("combatBays").dataset.selected === "foot" &&
+        $("spawnSelect").value === this.deniedPost.choice;
       show("medicState", !!p.medic);
       show("aidReturn", aided(p));
       if (p.medic)
@@ -1313,15 +1979,17 @@ export class Interface {
                 " m");
       $("respawnTimer").textContent =
         p.respawn > 0 ? Math.ceil(p.respawn) + " s" : "就绪 / READY";
-      $("redeployButton").disabled = p.respawn > 0 || !bayReady;
+      $("redeployButton").disabled = p.respawn > 0 || !bayReady || stopped;
       $("redeployButton").textContent =
         p.respawn > 0
           ? "等待增援 / AWAITING REINFORCEMENT"
-          : !bayReady
-            ? "暂不可用 · 请改选 / CHOOSE ANOTHER"
-            : redeployByAir()
-              ? "伞降增援 / AIR DROP ↗"
-              : "重新部署 / REDEPLOY ↗";
+          : stopped
+            ? "部署区受阻 · 请改选 / POST BLOCKED"
+            : !bayReady
+              ? "暂不可用 · 请改选 / CHOOSE ANOTHER"
+              : redeployByAir()
+                ? "伞降增援 / AIR DROP ↗"
+                : "空格 · 重新部署 / SPACE · REDEPLOY ↗";
     }
   }
   roster(g) {
@@ -1388,6 +2056,9 @@ export class Interface {
         : "");
   }
   drawMap(g) {
+    // The initial HUD pass precedes survey. Boot draws the real chart as
+    // soon as it is available, before enabling deployment.
+    if (g.phase === "menu" && !this.chart) return;
     const expanded = $("minimap").parentElement.classList.contains("expanded");
     if (expanded) {
       const { pin, metres } = g.guide;
@@ -1419,6 +2090,6 @@ export class Interface {
       this.mapExpanded = expanded;
       $("mapHint").textContent = expanded ? "收起 / CLOSE" : "全图 / MAP";
     }
-    drawChart(this.map, this.chart, g, expanded);
+    drawChart(this.map, this.chart, g, expanded, this.callbacks.chartLens());
   }
 }

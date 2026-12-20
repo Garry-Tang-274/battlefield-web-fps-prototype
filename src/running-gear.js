@@ -1,5 +1,6 @@
-import { clamp } from "./core.js?rev=20261216-r8";
-import { sides } from "./scenery.js?rev=20261216-r8";
+import { clamp } from "./core.js?rev=20261220-r1";
+import { sides } from "./scenery.js?rev=20261220-r1";
+import { trackTravel } from "./vehicle-pose.js?rev=20261220-r1";
 
 const T = window.THREE;
 // Keep glTF's quantized payload and dequantization transform. One instance
@@ -133,19 +134,37 @@ export function crawler(g, heavy = false) {
     arc = Math.PI * r;
   const circumference = 4 * end + 2 * arc,
     spacing = circumference / count;
-  const phases = [0, 0];
-  let yaw = 0;
+  const phases = [0, 0],
+    offsets = new Float32Array(rollers),
+    wheelbase = (2 * end) / (rollers - 1);
+  let yaw = 0,
+    pitch = 0,
+    roll = 0,
+    bump = 0;
   return {
     contactPatch: sides.map((s) => ({ x: s * span, z: end })),
     animate(j, dt) {
       const angle = dt ? j.yaw - yaw : 0;
       const turn = Math.atan2(Math.sin(angle), Math.cos(angle));
       yaw = j.yaw;
-      if (dt && !j.speed && !turn) return;
+      if (
+        dt &&
+        !j.speed &&
+        !j.drift &&
+        !turn &&
+        Math.abs(j.pitch - pitch) < 0.001 &&
+        Math.abs(j.roll - roll) < 0.001 &&
+        Math.abs(j.bump - bump) < 0.003
+      )
+        return;
+      pitch = j.pitch;
+      roll = j.roll;
+      bump = j.bump;
       let i = 0,
         b = 0;
       for (let lane = 0; lane < 2; lane++) {
         const x = span * sides[lane];
+        trackTravel(j, x, end, offsets);
         // Inside and outside runs travel different distances. A stationary
         // pivot counter-rotates them without advancing the hull.
         const pass = dt ? phases[lane] + j.speed * dt + turn * x : 0;
@@ -155,12 +174,15 @@ export function crawler(g, heavy = false) {
           const d = start + k * spacing;
           let y, z, a;
           if (d < 2 * end) {
-            a = 0;
-            y = -r;
+            const index = Math.min(rollers - 2, Math.floor(d / wheelbase));
+            const rise = offsets[index + 1] - offsets[index];
+            a = -Math.atan(rise / wheelbase);
+            y = -r + offsets[index] + rise * (d / wheelbase - index);
             z = d - end;
           } else if (d < 2 * end + arc) {
             a = -(d - 2 * end) / r;
             y = -r * Math.cos(a);
+            y += offsets[rollers - 1] * (0.5 - y / (2 * r));
             z = end - r * Math.sin(a);
           } else if (d < 4 * end + arc) {
             a = -Math.PI;
@@ -169,6 +191,7 @@ export function crawler(g, heavy = false) {
           } else {
             a = -Math.PI - (d - 4 * end - arc) / r;
             y = -r * Math.cos(a);
+            y += offsets[0] * (0.5 - y / (2 * r));
             z = -end - r * Math.sin(a);
           }
           shoes.set(i++, x, center + y, z, a);
@@ -177,7 +200,7 @@ export function crawler(g, heavy = false) {
           hubs.set(
             b++,
             x,
-            hubHeight,
+            hubHeight + offsets[k],
             end * ((2 * k) / (rollers - 1) - 1),
             (sides[lane] * pass) / rollerRadius,
             x > 0 ? Math.PI : 0,

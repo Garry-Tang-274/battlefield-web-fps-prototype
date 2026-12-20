@@ -8,8 +8,9 @@ import {
   indexWalls,
   moveScout,
   yieldToPlayer,
-} from "./core.js?rev=20261216-r8";
-import { stepAir, suspension } from "./vehicles.js?rev=20261216-r8";
+} from "./core.js?rev=20261220-r1";
+import { stepAir, suspension } from "./vehicles.js?rev=20261220-r1";
+import { driveScale } from "./hull-fault.js?rev=20261220-r1";
 
 // All posts are map-space parking locations, not shortcuts for moving units.
 // Only a fresh spawn can move up to the next post. Empty seats stay empty.
@@ -45,19 +46,19 @@ const posts = {
       [0, -129],
     ],
     [
-      [0, 148],
+      [32, 148],
       [0, -96],
       [0, -232],
     ],
   ],
   pilotRoad: [
     [
-      [-11, 234],
+      [-2.6, 234],
       [-14, 130],
       [0, -114],
     ],
     [
-      [-10, 140],
+      [-2.6, 140],
       [0, -114],
       [11, -235],
     ],
@@ -82,12 +83,12 @@ export function combatPost(v, mode, attack, band = 0) {
     const [x, z] =
       d > 0
         ? [
-            [7, 240],
+            [2.6, 240],
             [-8, 141],
             [-29, -117],
           ][band]
         : [
-            [6, 140],
+            [2.6, 140],
             [-27, -131],
             [-7, -244],
           ][band];
@@ -105,6 +106,10 @@ export function combatPost(v, mode, attack, band = 0) {
   }
   const key = (v.ai ? "ai" : "pilot") + (air ? "Air" : "Road");
   const [x, z] = posts[key][d > 0 ? 0 : 1][band];
+  // Both A terminals have a clear approach behind the barricade. Starting
+  // on that flank also keeps the defending tank off the opposing runway.
+  if (key === "aiRoad" && d < 0 && band === 0 && v.route?.west)
+    return { x: -x, z, yaw };
   return { x, z, yaw };
 }
 
@@ -185,7 +190,12 @@ function patrol(g, v, r) {
     return { x: [0, 210, -210][lane], z: 0 };
   }
   const belt =
-    g.mode === "breakthrough" ? flags.filter((q) => q.band === line(g)) : flags;
+    g.mode === "breakthrough"
+      ? flags.filter(
+          (q) =>
+            q.band === line(g) && (!g.blackout || q.panel?.state !== "off"),
+        )
+      : flags;
   let best,
     cost = Infinity;
   for (const q of belt) {
@@ -193,6 +203,7 @@ function patrol(g, v, r) {
     const score =
       distance(q, v) -
       (q.contested ? 235 : 0) +
+      (g.blackout && q.panel?.state === "armed" ? -235 : 0) +
       (q.owner === v.team ? 62 : 0) +
       (q === r.goal && !q.contested ? 358 : 0) +
       (Math.abs(q.x) < 100 ? 54 : east ? -65 : 0);
@@ -204,12 +215,77 @@ function patrol(g, v, r) {
   return best;
 }
 
+// Project both rotor discs, not just the heading of the nose: on station
+// the pilot is crabbing sideways almost the entire time.
+function crossing(v, other) {
+  const x = other.x - v.x,
+    z = other.z - v.z;
+  if (Math.abs(x) > 112 || Math.abs(z) > 112) return false;
+  if (x * x + z * z < 30 * 30) return true;
+  const a = Math.sin(v.yaw),
+    b = Math.cos(v.yaw);
+  const c = Math.sin(other.yaw),
+    d = Math.cos(other.yaw);
+  const dx =
+    a * v.speed - b * v.airDrift - c * other.speed + d * other.airDrift;
+  const dz =
+    b * v.speed + a * v.airDrift - d * other.speed - c * other.airDrift;
+  const t = clamp(
+    -(x * dx + z * dz) / Math.max(0.01, dx * dx + dz * dz),
+    0,
+    1.65,
+  );
+  return (x + t * dx) ** 2 + (z + t * dz) ** 2 < 24 * 24;
+}
+
+// Neither team permanently owns the high slot. Break up and out of a
+// lock, then descend to cover the infantry. Assign the upper slot once
+// per crossing by altitude, breaking a tie by position, not faction.
+function flightLane(g, v, r) {
+  const elapsed = g.time - (v.power?.decoys?.at ?? -Infinity);
+  r.breaking = elapsed < 3.8;
+  const ride = g.player.ride;
+  const reserved =
+    ride?.id === "kite" && ride.crewSeat === 1 && distance(v, ride) < 64;
+  const other = g.world.fleet.find(
+    (u) => u !== v && u.ai && u.chassis.air && u.enabled && !u.destroyed,
+  );
+  if (other && crossing(v, other)) {
+    if (r.passing == null) {
+      // The first aircraft may already have advanced one tick. Ignore
+      // those centimetres when deciding which pilot is above the other.
+      const rank =
+        Math.abs(v.y - other.y) > 0.3
+          ? v.y - other.y
+          : Math.abs(v.x - other.x) > 1
+            ? v.x - other.x
+            : v.z - other.z;
+      r.passing = other.route.passing == null ? rank > 0 : !other.route.passing;
+    }
+    r.clearAt = g.time + 0.85;
+  } else if (!other || g.time >= r.clearAt) r.passing = null;
+  if (reserved) {
+    // Leave the player's delegated orbit at 53 m clear. A pilot already
+    // above it can split upward without flying down through that orbit.
+    if (v.y > 53) return r.passing && other?.y > 53 ? 67 : 60;
+    return r.passing === false && other?.y <= 53 ? 39 : 46;
+  }
+  return (r.passing ?? r.breaking) ? 60 : 46;
+}
+
 function fly(g, v, r, dt) {
-  if (!r.goal || r.goal.locked || r.band !== line(g) || g.time >= r.next) {
+  if (
+    !r.goal ||
+    r.goal.locked ||
+    r.band !== line(g) ||
+    (g.blackout && r.goal.panel?.state === "off") ||
+    g.time >= r.next
+  ) {
     r.band = line(g);
     r.goal = patrol(g, v, r);
     r.next = g.time + 23;
   }
+  r.level = flightLane(g, v, r);
   stepAir(v, noKeys, dt, g.world.rain?.value ?? 0, g.time, g.bots, r.goal);
 }
 
@@ -228,7 +304,7 @@ function approach(v, r, i) {
     flank = Math.sign(q.x);
   return d === s
     ? { x: flank * (alternate ? 12 : 20), z: s * 188 }
-    : { x: flank * (alternate ? 40 : 28), z: s * 180 };
+    : { x: flank * (alternate ? 40 : 28), z: q.id === "A" ? 166 : s * 180 };
 }
 // The gantry in Breakwater has a signed bypass narrower than a full
 // pivot. Approach in line, steer around the base and straighten up.
@@ -254,6 +330,17 @@ function bypass(g, v, r, nav, mobile) {
   return tail.length ? bend.concat(tail) : null;
 }
 const pedestrianGap = 4.65;
+function sweep(v, x, z, dx, dz) {
+  const probe = {
+    x,
+    z,
+    yaw: Math.atan2(dx, dz),
+    limit: v.limit,
+    chassis: v.chassis,
+  };
+  const { hitX, hitZ } = moveScout(probe, dx, dz, 0, v.obstacles);
+  return !hitX && !hitZ;
+}
 // On the short central patrol the driver may be too close to a pedestrian
 // to enter the padded route grid. Pull back, pivot onto the free shoulder,
 // pass and rejoin the lane. Probe every pivot before committing to the turn.
@@ -277,17 +364,6 @@ function shoulder(v, p, stop) {
   const radius = Math.hypot(v.chassis.halfWidth, v.chassis.halfLength) + 0.08;
   const clear = (u, z) =>
     circleFree(u, z, radius, v.obstacles, v.y, v.chassis.roof);
-  function sweep(x, z, dx, dz) {
-    const probe = {
-      x,
-      z,
-      yaw: Math.atan2(dx, dz),
-      limit: v.limit,
-      chassis: v.chassis,
-    };
-    const { hitX, hitZ } = moveScout(probe, dx, dz, 0, v.obstacles);
-    return !hitX && !hitZ;
-  }
   for (const side of p.x < 0 ? [1, -1] : [-1, 1]) {
     const x = p.x + side * gap;
     if (Math.abs(x) > 5.5) continue;
@@ -298,7 +374,7 @@ function shoulder(v, p, stop) {
         const z = p.z + d * span;
         if ((z - stop.z) * dir > 2.5) break;
         if (!clear(0, z) || !clear(x, z)) continue;
-        if (!sweep(x, p.z, 0, z - p.z)) break;
+        if (!sweep(v, x, p.z, 0, z - p.z)) break;
         return [
           { x, z },
           { x: 0, z },
@@ -314,8 +390,8 @@ function shoulder(v, p, stop) {
         clear(x, z) &&
         clear(x + dx, z + dz) &&
         clear(0, z + dz) &&
-        sweep(x, p.z, 0, z - p.z) &&
-        sweep(x, z, dx, dz)
+        sweep(v, x, p.z, 0, z - p.z) &&
+        sweep(v, x, z, dx, dz)
       )
         return [
           { x, z },
@@ -334,6 +410,33 @@ function shoulder(v, p, stop) {
   // No room to turn. Hold short of the obstruction and keep the route
   // reversible instead of entering the player's padded navigation cell.
   return hold();
+}
+
+// Parked vehicles leave room to roll between the bays but not to pivot
+// there. Back out on the centre line, turn in the loading square and
+// make one straight crossing to the eastern loop. Use the full padded
+// graph at each turn and sweep both legs against live obstacles.
+function apronExit(v, p, stop, nav, mobile) {
+  if (Math.abs(v.x) > 0.15 || v.z < 39 || v.z > 65) return [];
+  const corner = { x: 0, z: 69.2, crossing: true };
+  const exit = { x: 24, z: corner.z, crossing: true };
+  if (
+    !nav.clear(corner, corner, mobile) ||
+    !nav.clear(exit, exit, mobile) ||
+    !sweep(v, v.x, v.z, -v.x, corner.z - v.z) ||
+    !sweep(v, 0, corner.z, exit.x, 0)
+  )
+    return [];
+  if (
+    !p.dead &&
+    !p.vehicle &&
+    Math.abs(p.y - v.y) < 3 &&
+    (Math.hypot(p.x, p.z - clamp(p.z, v.z, corner.z)) < pedestrianGap ||
+      Math.hypot(p.x - clamp(p.x, 0, exit.x), p.z - corner.z) < pedestrianGap)
+  )
+    return [];
+  const path = nav.route(exit, stop, mobile);
+  return path.length ? [corner, exit, ...path] : [];
 }
 function route(g, v, r) {
   const nav = roads.get(g.world.fleet);
@@ -373,6 +476,17 @@ function route(g, v, r) {
   }
   for (let i = 0; i < 2; i++) {
     const stop = approach(v, r, i);
+    // Swing off the runway towards A before pivoting. The mesh planner's
+    // shorter corner is in the middle of two through lanes. Reserve the
+    // entire bend only if both swept edges are free of live traffic.
+    if (r.goal.id === "A" && v.z > 210 && r.direction > 0) {
+      const turn = { x: Math.sign(stop.x) * 9.75, z: 184 };
+      if (nav.clear(v, turn, mobile) && nav.clear(turn, stop, mobile)) {
+        r.path = [turn, stop];
+        r.blocked = 0;
+        return;
+      }
+    }
     const path = nav.route(v, stop, mobile);
     if (
       path.length &&
@@ -385,14 +499,22 @@ function route(g, v, r) {
       return;
     }
   }
-  r.next = g.time + 1.8;
+  if (g.mode === "conquest" && r.goal.id === "G")
+    r.path = apronExit(v, p, approach(v, r, 0), nav, mobile);
+  if (!r.path.length) r.next = g.time + 1.8;
 }
 
 function roll(g, v, r, dt) {
   const goal = centre(g, v);
-  if (r.goal !== goal) {
+  // Finish the straight crossing before turning for a changed objective.
+  // A fresh hull must always discard its predecessor's route.
+  if (!r.goal || (r.goal !== goal && !r.path?.[0]?.crossing)) {
     r.goal = goal;
-    r.east = goal.id === "D" && (r.direction < 0 ? v.z > 30 : v.z < -65);
+    r.east =
+      goal.id === "D" &&
+      (r.direction < 0
+        ? v.z > 30
+        : v.z < -65 || (g.mode === "conquest" && v.x > 23 && v.z < 90));
     r.next =
       g.time +
       (r.direction > 0 && g.mode === "breakthrough" && g.stage === 1 ? 4.5 : 0);
@@ -412,15 +534,20 @@ function roll(g, v, r, dt) {
     z = v.z,
     previous = v.speed;
   const steer = clamp(heading, -dt * v.chassis.turn, dt * v.chassis.turn);
+  const thrust = driveScale(v);
   const ideal =
     Math.abs(heading) < 0.07
       ? (reverse ? -1 : 1) *
         Math.min(
-          reverse ? v.chassis.reverse : v.chassis.top * 0.92,
+          reverse ? v.chassis.reverse : v.chassis.top * 0.92 * thrust,
           Math.sqrt(range * 14),
         )
       : 0;
-  v.speed += clamp(ideal - v.speed, -dt * 9, dt * 7);
+  v.speed += clamp(
+    ideal - v.speed,
+    -dt * 9,
+    dt * 7 * (previous < 0 ? 1 : thrust),
+  );
   v.braking = Math.abs(ideal) < Math.abs(previous);
   v.throttle = damp(v.throttle, ideal / v.chassis.top, 6, dt);
   v.steering = clamp(steer / dt, -1, 1);
@@ -471,7 +598,9 @@ function roll(g, v, r, dt) {
     v.speed = 0;
     v.braking = true;
     r.blocked += dt;
-    if (r.blocked > 0.85) {
+    // The corridor has no room to replan a pivot. Wait for moving
+    // traffic instead of dropping the only safe straight segment.
+    if (r.blocked > 0.85 && !dest?.crossing) {
       r.blockedLane = true;
       r.path = [];
       r.blocked = 0;
@@ -498,6 +627,7 @@ export function formationStep(g, v, dt) {
   if (v.dummy) return;
   if (v.destroyed) {
     v.route.goal = null;
+    v.route.passing = null;
     v.route.next = 0;
     if (g.mode === "breakthrough")
       v.base = combatPost(v, g.mode, g.attack, line(g));

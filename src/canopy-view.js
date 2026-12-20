@@ -1,7 +1,7 @@
 // Only the straps within arm's reach belong in the foreground pass. The
 // canopy lives in the world; changing this pose never changes the camera.
-import { canvasMap, srgb, tile } from "./art.js?rev=20261216-r8";
-import { clamp } from "./core.js?rev=20261216-r8";
+import { canvasMap, srgb, tile } from "./art.js?rev=20261220-r1";
+import { clamp } from "./core.js?rev=20261220-r1";
 
 const T = globalThis.THREE;
 const smooth = T.MathUtils.smoothstep;
@@ -194,7 +194,12 @@ export function placeGrip({ frame, grip, web, side }, p, camera, shake) {
   const age = p.canopyAge ?? 1,
     turn = side * (p.canopyBank ?? 0),
     dive = p.canopyDive ?? 0,
-    pull = clamp(turn * (turn > 0 ? 1 : 0.34) - 0.9 * dive, -0.89, 1.26),
+    fold = p.canopyFold ?? 0,
+    pull = clamp(
+      (turn * (turn > 0 ? 1 : 0.34) - 0.9 * dive) * (1 - fold) + 1.18 * fold,
+      -0.89,
+      1.26,
+    ),
     loose = 1 - smooth(age, 0, 0.32),
     pitch = Math.sin(p.pitch ?? 0);
   const aspect = camera.aspect,
@@ -209,8 +214,17 @@ export function placeGrip({ frame, grip, web, side }, p, camera, shake) {
   frame.position.set(
     side *
       halfWidth *
-      (0.636 - 0.087 * Math.max(0, pull) + 0.028 * loose + 0.007 * wave),
-    0.062 - 0.065 * pitch - 0.084 * pull - 0.266 * loose + wave * 0.009,
+      (0.636 -
+        0.087 * Math.max(0, pull) +
+        0.028 * loose +
+        0.007 * wave +
+        0.107 * fold),
+    0.062 -
+      0.065 * pitch -
+      0.084 * pull -
+      0.266 * loose +
+      wave * 0.009 -
+      0.105 * fold,
     -depth,
   );
   grip.rotation.set(

@@ -1,0 +1,80 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createCourse, courseEvent } from "../src/range-course.js";
+import { SORTIES, selectSortie } from "../src/sorties.js";
+import { newRound } from "../src/modes.js";
+
+test("briefings reset conflicting deployment choices while leaving weapon, field kit and other settings alone", () => {
+  const ui = {
+    settings: { dusk: false, rain: true },
+    assaultRide: "bison",
+    weapon: 2,
+    attack: -1,
+    fieldKit: "tech",
+  };
+  assert.equal(selectSortie(ui, "__proto__"), false);
+  assert.equal(ui.attack, -1);
+  for (const id of [
+    "wind",
+    "first",
+    "ember",
+    "steel",
+    "wind",
+    "ember",
+    "first",
+  ]) {
+    const map = selectSortie(ui, id);
+    const g = newRound(ui.mode, ui.attack, ui.teamSize, map);
+    assert.equal(ui.attack, 1);
+    assert.equal(ui.fieldKit, "tech");
+    assert.equal(ui.weapon, 2);
+    assert.ok(ui.settings.rain);
+    assert.equal(ui.drill, id === "first");
+    assert.equal(ui.requestDrop, id === "ember");
+    assert.equal(ui.blackout, id === "ember");
+    assert.equal(g.mode, SORTIES[id].mode);
+    assert.equal(ui.assaultRide, { wind: "kite", steel: "orca" }[id] ?? "foot");
+    assert.equal(ui.settings.dusk, id === "wind" || id === "ember");
+    assert.equal(ui.teamSize, id === "steel" || id === "ember" ? 32 : 16);
+    assert.equal(
+      map,
+      { steel: "railhead", ember: "floodgate" }[id] ?? "breakwater",
+    );
+  }
+});
+test("the full range counts real tasks once, even when completed out of order", () => {
+  const g = { course: createCourse(true), time: 12 };
+  const c = g.course;
+  assert.equal(c.current, "plate");
+  assert.equal(courseEvent(g, "slide"), false);
+  assert.equal(courseEvent(g, "slide"), false);
+  assert.equal(courseEvent(g, "coax"), false);
+  assert.equal(c.done.size, 1);
+  assert.ok(courseEvent(g, "plate"));
+  assert.equal(c.current, "armor");
+  assert.ok(courseEvent(g, "armor"));
+  assert.ok(courseEvent(g, "smoke"));
+  assert.equal(c.current, "board");
+  assert.ok(courseEvent(g, "board"));
+  assert.equal(courseEvent(g, "coax"), false);
+  g.time = 60;
+  assert.equal(courseEvent(g, "coax"), true);
+  assert.equal(c.current, null);
+  assert.equal(c.skipped, 0);
+  assert.equal(c.changed, 60);
+  assert.equal(courseEvent(g, "skip"), false);
+  assert.equal(c.done.size, 6);
+});
+test("skipping a drill cannot award completion; close range never demands an unavailable tank", () => {
+  assert.equal(courseEvent({}, "plate"), false);
+  const g = { course: createCourse(false), time: 0 };
+  assert.equal(courseEvent(g, "armor"), false);
+  assert.equal(courseEvent(g, "coax"), false);
+  assert.ok(courseEvent(g, "skip"));
+  assert.equal(g.course.current, "smoke");
+  assert.ok(courseEvent(g, "smoke"));
+  assert.ok(courseEvent(g, "slide"));
+  assert.equal(g.course.current, null);
+  assert.equal(g.course.skipped, 1);
+  assert.equal(g.course.done.size - g.course.skipped, 2);
+});

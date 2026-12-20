@@ -1,5 +1,6 @@
-import { box, clamp, distance } from "./core.js?rev=20261216-r8";
-import { course, overhead, period } from "./flight.js?rev=20261216-r8";
+import { box, clamp, distance } from "./core.js?rev=20261220-r1";
+import { clothNormals } from "./fabric.js?rev=20261220-r1";
+import { course, overhead, period } from "./flight.js?rev=20261220-r1";
 import {
   group,
   cube,
@@ -9,10 +10,10 @@ import {
   half,
   finish,
   batchScenery,
-} from "./scenery.js?rev=20261216-r8";
-import { srgb, glowMap, tile } from "./art.js?rev=20261216-r8";
-import { contact } from "./ground.js?rev=20261216-r8";
-import { smokeTexture } from "./atmosphere.js?rev=20261216-r8";
+} from "./scenery.js?rev=20261220-r1";
+import { srgb, glowMap, tile } from "./art.js?rev=20261220-r1";
+import { contact } from "./ground.js?rev=20261220-r1";
+import { smokeTexture } from "./atmosphere.js?rev=20261220-r1";
 
 const T = window.THREE;
 const { sin, cos, PI } = Math;
@@ -71,7 +72,12 @@ function parachute(scene) {
   cloth.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
   cloth.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
   cloth.setIndex(triangles);
-  cloth.computeVertexNormals();
+  cloth.setAttribute(
+    "normal",
+    new T.BufferAttribute(new Float32Array(positions.array.length), 3).setUsage(
+      T.DynamicDrawUsage,
+    ),
+  );
   positions.setUsage(T.DynamicDrawUsage);
   const linen = tile("weave", 0xffffff, 0.95, 0, 0.24);
   linen.side = T.DoubleSide;
@@ -131,7 +137,7 @@ function parachute(scene) {
       );
     }
     positions.needsUpdate = true;
-    cloth.computeVertexNormals();
+    clothNormals(cloth);
     for (const [i, [k, x, z]] of lines.entries()) {
       cord.setXYZ(i * 2, x, 1.12 * (1 - collapse) + collapse * 0.053, z);
       cord.setXYZ(

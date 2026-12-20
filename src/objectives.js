@@ -1,50 +1,25 @@
 // One physical standard per site. A and B on the close operation are not
 // A and B on the full island chain; the shared large-map sites reuse meshes.
-import { canvasMap, glowMap, srgb } from "./art.js?rev=20261216-r8";
-import { smokeTexture } from "./atmosphere.js?rev=20261216-r8";
-import { group, tube, half } from "./scenery.js?rev=20261216-r8";
-import { skipHidden } from "./staging.js?rev=20261216-r8";
-import { activePoint, HOLD_SECONDS } from "./modes.js?rev=20261216-r8";
+import { glowMap, srgb } from "./art.js?rev=20261220-r1";
+import { smokeTexture } from "./atmosphere.js?rev=20261220-r1";
+import { group, half } from "./scenery.js?rev=20261220-r1";
+import { skipHidden } from "./staging.js?rev=20261220-r1";
+import { activePoint, HOLD_SECONDS } from "./modes.js?rev=20261220-r1";
+import { REACH } from "./blackout.js?rev=20261220-r1";
+import { twilight } from "./daylight.js?rev=20261220-r1";
+import {
+  signalMast,
+  signalHeight,
+  HALYARD,
+} from "./signal-mast.js?rev=20261220-r1";
+import { pennant, wave } from "./pennant.js?rev=20261220-r1";
 
 const T = window.THREE;
-const banners = new Map();
 const blue = srgb(0x58e6ce),
   red = srgb(0xff764c),
   neutral = srgb(0xf1d79d),
   warning = srgb(0xffbe55);
 const tint = (team) => (team === 1 ? blue : team === -1 ? red : neutral);
-
-function pennant(id) {
-  if (!banners.has(id)) {
-    const map = canvasMap(512, 256, (c) => {
-      c.fillStyle = "#fafafa";
-      c.fillRect(0, 0, 512, 256);
-      c.fillStyle = "#12262b";
-      c.fillRect(0, 8, 512, 9);
-      c.fillRect(0, 239, 512, 9);
-      c.fillRect(0, 0, 19, 256);
-      c.font = "900 194px Arial";
-      c.textAlign = "center";
-      c.fillText(id, 160, 195);
-      for (let i = 0; i < 3; i++)
-        c.fillRect(289, 87 + i * 31, 157 - i * 17, 15);
-    });
-    banners.set(id, map);
-  }
-  const cloth = new T.Mesh(
-    new T.PlaneGeometry(1.87, 1, 20, 5),
-    new T.MeshStandardMaterial({
-      side: T.DoubleSide,
-      map: banners.get(id),
-      roughness: 1,
-      emissiveMap: banners.get(id),
-      emissiveIntensity: 0.12,
-    }),
-  );
-  cloth.castShadow = cloth.receiveShadow = true;
-  cloth.geometry.attributes.position.setUsage(T.DynamicDrawUsage);
-  return cloth;
-}
 
 function paint(radius, width) {
   return new T.Mesh(
@@ -79,13 +54,10 @@ export function objective(root, point, covered = false) {
     point.z + (point.id === "C" ? 4.65 : 2.2),
   );
   skipHidden(flag);
-  tube(flag, 0, height / 2, 0, 0.061, height, 0x687474);
-  tube(flag, 0, 0.19, 0, 0.28, 0.39, 0x45483e);
-  tube(flag, 0, height, 0, 0.097, 0.16, 0xd6ad73);
-  const cloth = pennant(point.id);
+  const mast = signalMast(flag, height);
   const scale = height / 5.3;
-  cloth.scale.setScalar(scale);
-  cloth.position.set(0.99 * scale, height - 0.67 * scale, 0);
+  const cloth = pennant(point.id, scale, HALYARD);
+  cloth.position.y = height - 0.215 - 0.5 * scale;
   flag.add(cloth);
 
   const glow = new T.Sprite(
@@ -96,7 +68,7 @@ export function objective(root, point, covered = false) {
       transparent: true,
     }),
   );
-  glow.position.y = height + 0.06;
+  glow.position.y = height;
   flag.add(glow);
   const smoke = group(flag, 0, covered ? 7.64 : height, 0);
   if (large) {
@@ -118,6 +90,7 @@ export function objective(root, point, covered = false) {
     radius: r,
     ring,
     flag,
+    mast,
     cloth,
     arc,
     glow,
@@ -128,50 +101,109 @@ export function objective(root, point, covered = false) {
   };
 }
 
-function wave(q, time, camera) {
-  // A remote standard occupies only a few pixels. Stagger its cloth work
-  // and never rebuild the normals of a hidden or as-yet inactive flag.
-  const far = camera.position.distanceToSquared(q.flag.position) > 92 ** 2;
-  const cloth = q.cloth;
-  const tick = Math.floor(time * 12 + q.x * 0.374);
-  if (far && cloth.userData.tick === tick) return;
-  cloth.userData.tick = tick;
-  const geometry = cloth.geometry,
-    v = geometry.attributes.position,
-    uv = geometry.attributes.uv;
-  for (let j = 0; j < v.count; j++) {
-    const t = uv.getX(j),
-      phase = t * 8 - time * 4 + uv.getY(j) * 0.7 + q.x;
-    v.setZ(j, t * (0.23 * Math.sin(phase) + 0.066 * Math.cos(phase * 2.31)));
-    v.setY(j, uv.getY(j) - 0.5 - t * 0.13 + t * 0.062 * Math.cos(phase));
+// Close breakthrough has no neutral step. The defending flag runs down
+// throughout the push; only a completed attack hauls the new colours up.
+function hoist(g, q, secured, continuing) {
+  const { flag, cloth, mast, owner } = q;
+  const s = flag.userData,
+    time = g.time;
+  if (!continuing || time < s.time) {
+    s.confirmed = -99;
+    s.from = 1;
+    q.smoke.visible = false;
+  } else if ((owner && owner !== s.owner) || (secured && !s.secured)) {
+    s.confirmed = time;
+    s.from = s.height;
   }
-  v.needsUpdate = true;
-  geometry.computeVertexNormals();
+  const age = time - s.confirmed;
+  const close = g.mode === "breakthrough" && !g.front;
+  s.height = secured
+    ? T.MathUtils.lerp(s.from, 1, T.MathUtils.smoothstep(age, 0, 1.22))
+    : close
+      ? 1 - q.pressure
+      : Math.abs(q.progress);
+  s.time = time;
+  s.owner = owner;
+  s.secured = secured;
+  const scale = cloth.scale.y;
+  cloth.position.y = (4.8 - (1 - s.height) * 1.72) * scale - 0.215;
+  signalHeight(mast, s.height);
+  const distance = g.camera.position.distanceToSquared(flag.position);
+  mast.frame.geometry = distance > 62 ** 2 ? mast.far : mast.near;
+  wave(q, time, distance > 92 ** 2);
+  // Two brief acknowledgements, never an idle strobe or a map-wide flash.
+  return age < 1.1 ? Math.sin((age * 2 * Math.PI) / 1.1) ** 2 : 0;
 }
 
 function plume(smoke, time, color, strength) {
-  smoke.visible = strength > 0;
-  if (!smoke.visible) return;
-  // Signals drift with the coastal wind, above eye level and out of the lane.
+  if (!smoke.children.length || (!strength && !smoke.visible)) return;
+  // Emit from the mast, not simultaneously along the whole column. Already
+  // airborne wisps keep their colour after the fight or the signal ends.
+  const stream = smoke.userData;
+  if (!smoke.visible) {
+    stream.start = time;
+    for (const puff of smoke.children) puff.userData.born = null;
+  }
+  smoke.visible = false;
+  const cycle = 2.85;
   for (let i = 0; i < smoke.children.length; i++) {
-    const puff = smoke.children[i];
-    const f = (time * 0.24 + i * 0.2) % 1;
+    const puff = smoke.children[i],
+      s = puff.userData;
+    const slot = stream.start + (i * cycle) / smoke.children.length;
+    const born = slot + Math.floor((time - slot) / cycle) * cycle;
+    puff.visible = born >= stream.start && (strength > 0 || s.born === born);
+    if (!puff.visible) continue;
+    smoke.visible = true;
+    if (s.born !== born) {
+      s.born = born;
+      s.power = strength;
+      puff.material.color.copy(color);
+    }
+    const f = (time - born) / cycle;
     puff.position.set(
-      7.2 * f * f,
-      0.6 + f * 12,
-      2.1 * f + 0.44 * Math.sin(i * 2.7),
+      4.7 * f * f + f * 0.38 * Math.sin(i * 2.4 + time),
+      0.26 + f * 8.1,
+      1.53 * f + 0.58 * f * Math.cos(i * 2.7),
     );
-    puff.scale.setScalar(1.66 + 6.7 * f);
+    puff.scale.setScalar(0.97 + 6.7 * f);
     puff.material.rotation = i * 2.41 + time * 0.28;
-    puff.material.opacity = strength * (1 - f) * Math.min(1, f * 9);
-    puff.material.color.copy(color);
+    puff.material.opacity = s.power * (1 - f) * Math.min(1, 0.24 + f * 10);
   }
 }
 
 export function showObjective(g, q) {
   const live = g.phase === "active";
-  const secured = g.front && q.band < g.stage && q.owner === g.attack;
   const { ring, flag, cloth, arc, glow, smoke } = q;
+  if (g.blackout) {
+    // The painted circle is exactly the interaction envelope, not a zone.
+    const t = q.panel;
+    flag.visible = false;
+    ring.visible = !!(live && t && activePoint(g, q) && t.state !== "off");
+    if (!ring.visible) return;
+    ring.position.set(t.x, t.y + 0.058, t.z);
+    ring.scale.setScalar(REACH / q.radius);
+    ring.material.color.copy(t.state === "armed" ? warning : tint(q.owner));
+    ring.material.opacity = 0.86;
+    arc.visible = !!(t.work || t.state === "armed");
+    if (arc.visible) {
+      arc.geometry.setDrawRange(
+        0,
+        Math.round(144 * (t.work || q.pressure)) * 6,
+      );
+      arc.material.color.copy(t.work ? neutral : tint(g.attack));
+      arc.material.opacity = 1;
+    }
+    return;
+  }
+  if (ring.scale.x !== 1) {
+    ring.position.set(q.x, 0.048, q.z);
+    ring.scale.setScalar(1);
+  }
+  const continuing = flag.visible;
+  const secured =
+    g.mode === "breakthrough" &&
+    q.owner === g.attack &&
+    (g.front ? q.band < g.stage : q !== g.world.points[g.stage]);
   ring.visible = live && activePoint(g, q);
   flag.visible = ring.visible || !!(live && secured);
   if (!flag.visible) return;
@@ -182,43 +214,62 @@ export function showObjective(g, q) {
   const pulse = 0.5 + 0.5 * Math.sin(time * 5.8);
   const holding =
     g.front && ring.visible && q.owner === g.attack && g.front.hold > 0;
+  const confirm = hoist(g, q, secured, continuing);
   cloth.material.color.copy(color);
-  cloth.material.emissive.copy(color);
-  const scale = cloth.scale.y;
-  const control = secured || q.radius === 8 ? 1 : Math.abs(q.progress);
-  cloth.position.y = (4.63 - (1 - control) * 1.89) * scale;
-  wave(q, time, g.camera);
+  cloth.material.emissiveIntensity = 0.055 + 0.079 * twilight.value;
+  // Fabric and perimeter show ownership. The pair of pilot lamps can
+  // separately show an approaching side or flash amber during a contest.
+  const signal = contested ? warning : tint(q.owner || Math.sign(q.progress));
+  q.mast.lamps.material.color
+    .copy(signal)
+    .multiplyScalar(
+      contested
+        ? 0.4 + 1.6 * pulse
+        : holding
+          ? 0.86 + 0.46 * pulse
+          : 1 + confirm,
+    );
 
   ring.material.color.copy(contested ? warning : color);
-  ring.material.opacity = contested ? 0.58 + pulse * 0.26 : 0.53;
-  // A second, inner arc records the attacker's advance. Once two sites are
-  // held it becomes the shared twelve-second clock on both captured sites.
-  arc.visible = !!(
-    g.front &&
-    ring.visible &&
-    (holding || (q.pressure > 0 && q.pressure < 1))
-  );
+  ring.material.opacity = contested
+    ? 0.58 + pulse * 0.26
+    : 0.53 + 0.36 * confirm;
+  // An inner trace follows the locally controlling side in conquest, the
+  // push in breakthrough and the shared clock once two sites are held.
+  const conquest = g.mode === "conquest";
+  const amount = holding
+    ? g.front.hold / HOLD_SECONDS
+    : conquest
+      ? Math.abs(q.progress)
+      : q.pressure;
+  arc.visible = !!(ring.visible && (holding || (amount > 0 && amount < 1)));
   if (arc.visible) {
-    const amount = holding ? g.front.hold / HOLD_SECONDS : q.pressure;
     arc.geometry.setDrawRange(0, Math.round(144 * amount) * 6);
-    arc.material.color.copy(holding ? neutral : tint(g.attack));
+    arc.material.color.copy(
+      holding ? neutral : tint(conquest ? Math.sign(q.progress) : g.attack),
+    );
     arc.material.opacity = 0.88;
   }
   glow.visible = q.radius > 8 && ring.visible;
   if (glow.visible) {
-    glow.material.color.copy(contested ? warning : color);
+    glow.material.color.copy(signal);
     glow.scale.setScalar(
-      contested ? 2.43 + pulse * 1.65 : holding ? 1.46 + pulse : 1.23,
+      contested
+        ? 1.14 + pulse * 1.62
+        : holding
+          ? 1.31 + pulse
+          : 1.06 + 1.48 * confirm,
     );
   }
   const rally =
-    secured && q.band === g.stage - 1
+    g.front && secured && q.band === g.stage - 1
       ? Math.max(0, 1 - (time - g.front.lastAdvance) / 7)
       : 0;
+  const capture = time - flag.userData.confirmed < 0.72;
   plume(
     smoke,
-    time + q.z * 0.001 + 1,
+    time,
     contested ? warning : color,
-    !g.front ? 0 : contested ? 0.63 : holding ? 0.44 : rally * 0.57,
+    g.front && contested ? 0.68 : capture ? 0.84 : holding ? 0.47 : rally * 0.6,
   );
 }

@@ -1,43 +1,71 @@
-import { positionFleet } from "./transport.js?rev=20261216-r8";
-import { districts } from "./districts.js?rev=20261216-r8";
-import { objective } from "./objectives.js?rev=20261216-r8";
+import { positionFleet } from "./transport.js?rev=20261220-r1";
+import { districts } from "./districts.js?rev=20261220-r1";
+import { reservePanel, setPanelWalls } from "./blackout.js?rev=20261220-r1";
+import { breachCover, sections } from "./breach.js?rev=20261220-r1";
+import {
+  ROW,
+  stackAt,
+  restoreStack,
+  hitStack,
+  settleStack,
+} from "./cargo.js?rev=20261220-r1";
+import { breachView, scar } from "./breach-view.js?rev=20261220-r1";
+import {
+  barrierBase,
+  barrierHeight,
+  markRun,
+} from "./road-kit.js?rev=20261220-r1";
+import { objective } from "./objectives.js?rev=20261220-r1";
 import {
   largePoints,
   assaultPoints,
   channelBlocks,
   flooded,
   fieldLimit,
-} from "./theatre.js?rev=20261216-r8";
-import { skipHidden } from "./staging.js?rev=20261216-r8";
-import { createFleet } from "./fleet.js?rev=20261216-r8";
-import { drivetrain, FLEET } from "./vehicles.js?rev=20261216-r8";
-import { createTracks } from "./tracks.js?rev=20261216-r8";
-import { createAirdrop } from "./airdrop.js?rev=20261216-r8";
-import { createSquall } from "./squall.js?rev=20261216-r8";
-import { fitOut } from "./interiors.js?rev=20261216-r8";
-import { box, surfaceHeight, indexWalls } from "./core.js?rev=20261216-r8";
-import { MAPS, TRACKS, railSurface } from "./maps.js?rev=20261216-r8";
-import { breakwater } from "./breakwater.js?rev=20261216-r8";
-import { railhead } from "./railhead.js?rev=20261216-r8";
-import { floodgate } from "./floodgate.js?rev=20261216-r8";
-import { resetGate } from "./gates.js?rev=20261216-r8";
-import { relaySite } from "./escort.js?rev=20261216-r8";
-import { model, glowMap, srgb, rainfall } from "./art.js?rev=20261216-r8";
-import { atmosphere, sunlight } from "./atmosphere.js?rev=20261216-r8";
+} from "./theatre.js?rev=20261220-r1";
+import { paint, skipHidden } from "./staging.js?rev=20261220-r1";
+import { prepareFields } from "./terrain-fields.js?rev=20261220-r1";
+import { createFleet } from "./fleet.js?rev=20261220-r1";
+import { riderDeck } from "./console-rig.js?rev=20261220-r1";
+import { drivetrain, FLEET } from "./vehicles.js?rev=20261220-r1";
+import { createTracks } from "./tracks.js?rev=20261220-r1";
+import { createAirdrop } from "./airdrop.js?rev=20261220-r1";
+import { createSquall } from "./squall.js?rev=20261220-r1";
+import { fitOut } from "./interiors.js?rev=20261220-r1";
+import {
+  box,
+  surfaceHeight,
+  indexWalls,
+  local,
+} from "./core.js?rev=20261220-r1";
+import { MAPS, TRACKS, railSurface } from "./maps.js?rev=20261220-r1";
+import { breakwater } from "./breakwater.js?rev=20261220-r1";
+import { railhead } from "./railhead.js?rev=20261220-r1";
+import { floodgate } from "./floodgate.js?rev=20261220-r1";
+import { resetGate } from "./gates.js?rev=20261220-r1";
+import { relaySite } from "./escort.js?rev=20261220-r1";
+import { model, glowMap, srgb, rainfall } from "./art.js?rev=20261220-r1";
+import {
+  atmosphere,
+  prepareSky,
+  sunlight,
+} from "./atmosphere.js?rev=20261220-r1";
+import { portLights } from "./harbour-light.js?rev=20261220-r1";
+import { firingRange } from "./range-view.js?rev=20261220-r1";
 import {
   makeGround,
   contact,
   grassCover,
   paved,
-} from "./ground.js?rev=20261216-r8";
-import { vegetation } from "./nature.js?rev=20261216-r8";
+} from "./ground.js?rev=20261220-r1";
+import { vegetation } from "./nature.js?rev=20261220-r1";
 import {
   station,
   freight,
   harbour,
   pad,
   checkpoint,
-} from "./outpost.js?rev=20261216-r8";
+} from "./outpost.js?rev=20261220-r1";
 import {
   group as subgroup,
   cube,
@@ -50,10 +78,41 @@ import {
   half,
   batchScenery,
   drawRegion,
-} from "./scenery.js?rev=20261216-r8";
+} from "./scenery.js?rev=20261220-r1";
 const T = window.THREE;
 
-export function buildWorld(parent, renderer, map = MAPS.breakwater, sharedAir) {
+// Opening deployment has its own loading screen and can paint between
+// construction stages. Later map switches run synchronously: the menu's
+// live renderer must never see a half-built, unbatched island.
+export function stageWorld(renderer) {
+  prepareFields();
+  const sky = prepareSky(renderer, rainfall);
+  return async (parent, map, progress) => {
+    const stages = assembleWorld(parent, renderer, map, null, sky);
+    for (;;) {
+      const stage = stages.next();
+      if (stage.done) return stage.value;
+      progress?.(stage.value);
+      await paint();
+    }
+  };
+}
+
+export function buildWorld(parent, renderer, map, sharedAir) {
+  const stages = assembleWorld(parent, renderer, map, sharedAir);
+  for (;;) {
+    const stage = stages.next();
+    if (stage.done) return stage.value;
+  }
+}
+
+function* assembleWorld(
+  parent,
+  renderer,
+  map = MAPS.breakwater,
+  sharedAir,
+  sky,
+) {
   const scene = subgroup(parent);
   scene.matrixAutoUpdate = false;
   const colliders = [],
@@ -63,7 +122,8 @@ export function buildWorld(parent, renderer, map = MAPS.breakwater, sharedAir) {
   const root = subgroup(scene);
   const rain = rainfall,
     clock = { value: 0 };
-  const air = sharedAir || atmosphere(parent, renderer, rain);
+  const air = sharedAir || atmosphere(parent, renderer, rain, sky);
+  yield 0.14;
   function solid(x, z, w, h, d, surface = "concrete", y = 0) {
     const b = box(x, z, w, h, d, y, { surface });
     colliders.push(b);
@@ -72,25 +132,24 @@ export function buildWorld(parent, renderer, map = MAPS.breakwater, sharedAir) {
   }
   let serial = 203;
   function container(x, z, d, color) {
-    solid(x, z, 5, 3.1, d, "metal");
+    solid(x, z, 5, 3.1, d, "metal").freight = true;
     freight(root, x, z, 5, d, color, serial++);
   }
   const pallets = subgroup(scene),
     crates = [],
+    barricades = [],
     breakables = [];
   const baseShade = contact(pallets, 1, 1, 0.019, 0.69);
   pallets.remove(baseShade);
   let revision = 0;
+  const falling = new Set();
   function crate(x, z, w = 1.4, count = 2) {
-    const collider = box(x, z, w, 0.526 * count, w, 0, { surface: "wood" });
+    const item = stackAt(x, z, w, count);
     const shade = baseShade.clone();
     shade.scale.set(2.15 * w, 2.15 * w, 1);
     pallets.add(shade);
     shade.position.set(x, surfaceHeight(x, z) + 0.018, z);
-    const item = { x, z, collider, health: 0, max: count * 48 };
-    item.health = item.max;
-    collider.crate = item;
-    colliders.push(collider);
+    colliders.push(item.collider);
     crates.push(item);
     const index = breakables.push(item) - 1;
     Object.assign(shade.userData, { detail: "fixed", coverIndex: index });
@@ -100,7 +159,7 @@ export function buildWorld(parent, renderer, map = MAPS.breakwater, sharedAir) {
           pallets,
           "cargo",
           x,
-          level * 0.526,
+          level * ROW,
           z + s * w * 0.25,
           w,
           0.525,
@@ -108,9 +167,25 @@ export function buildWorld(parent, renderer, map = MAPS.breakwater, sharedAir) {
           s === 1 ? 0 : Math.PI,
         );
         row.traverse((part) => {
-          if (part.isMesh) part.userData.coverIndex = index;
+          if (part.isMesh)
+            Object.assign(part.userData, { coverIndex: index, row: level });
         });
       }
+  }
+  function hitCargo(item, amount, height) {
+    const broken = hitStack(item, amount, height);
+    if (broken) {
+      if (item.collider.pieces) falling.add(item);
+      else falling.delete(item);
+      revision++;
+    }
+    return broken;
+  }
+  function stepCargo(dt) {
+    if (!falling.size) return;
+    for (const item of falling)
+      if (!settleStack(item, dt)) falling.delete(item);
+    revision++;
   }
   function breakCover(item) {
     item.collider.disabled = true;
@@ -228,44 +303,71 @@ export function buildWorld(parent, renderer, map = MAPS.breakwater, sharedAir) {
     supplies.push({ x, z, group });
   }
 
+  function registerCover(item, g) {
+    const { collider: b, span } = item;
+    const shade = baseShade.clone();
+    shade.scale.set(span * 1.77, item.kind === "barrier" ? 2.13 : 1.67, 1);
+    shade.position.set(0, 0.018, 0);
+    shade.userData.detail = "fixed";
+    g.add(shade);
+    colliders.push(b);
+    barricades.push(item);
+    const index = breakables.push(item) - 1;
+    g.traverse((part) => {
+      if (!part.isMesh) return;
+      part.userData.detail ??= "fixed";
+      part.userData.coverIndex = index;
+    });
+  }
   function barrier(x, z, w, along = false) {
-    const n = Math.round(w / 2.25);
-    solid(x, z, along ? 0.86 : w, 1.15, along ? w : 0.86);
-    for (let i = 0; i < n; i++) {
-      const shift = ((i + 0.5) / n - 0.5) * w;
+    const pieces = sections(x, z, w, along);
+    markRun(pieces);
+    for (const [i, item] of pieces.entries()) {
+      const g = subgroup(pallets, item.x, item.y, item.z, along ? half : 0);
       place(
-        root,
+        g,
         "barrier",
-        x + (along ? 0 : shift),
-        -0.025,
-        z + (along ? shift : 0),
-        w / n - 0.022,
-        1.175,
+        0,
+        barrierBase,
+        0,
+        item.span - 0.022,
+        barrierHeight,
         0.86,
-        (along ? half : 0) + (i % 2) * Math.PI,
+        (i % 2) * Math.PI,
       );
+      registerCover(item, g);
     }
   }
   function revetment(x, z, along = false) {
-    const count = 6;
-    const g = subgroup(root, x, 0, z, along ? half : 0);
-    solid(x, z, along ? 0.66 : 4.5, 0.92, along ? 4.5 : 0.66, "sand");
-    for (let j = 0; j < 5; j++) {
-      const n = count - (j % 2);
-      for (let k = 0; k < n; k++) {
-        const wave = Math.sin((k * 7 + j * 13 + x) * 2.412);
-        place(
-          g,
-          "sack",
-          (k - n * 0.5 + 0.5) * 0.746,
-          j * 0.178 - 0.024,
-          wave * 0.053,
-          0.624,
-          0.221,
-          0.766,
-          half + wave * 0.095 + (k % 2) * Math.PI,
-        );
+    for (const [i, item] of sections(x, z, 4.5, along, true).entries()) {
+      const g = subgroup(pallets, item.x, item.y, item.z, along ? half : 0);
+      for (let j = 0; j < 5; j++) {
+        // Stagger the seams within each bay. No bag bridges two independent
+        // colliders, so losing either half doesn't leave a floating row.
+        const widths =
+          j % 2
+            ? i
+              ? [0.51, 0.87, 0.87]
+              : [0.87, 0.87, 0.51]
+            : [0.75, 0.75, 0.75];
+        let edge = -item.span / 2;
+        for (const [k, w] of widths.entries()) {
+          const wave = Math.sin((i * 17 + k * 7 + j * 13 + x) * 2.412);
+          place(
+            g,
+            "sack",
+            edge + w / 2,
+            j * 0.178 - (j ? 0.024 : 0.046),
+            wave * 0.053,
+            0.624,
+            j ? 0.221 : 0.243,
+            w + 0.014,
+            half + wave * 0.095 + (k % 2) * Math.PI,
+          );
+          edge += w;
+        }
       }
+      registerCover(item, g);
     }
   }
   function workshop(x, z, angle) {
@@ -317,22 +419,12 @@ export function buildWorld(parent, renderer, map = MAPS.breakwater, sharedAir) {
     workshop,
     revetment,
   });
+  yield 0.28;
 
-  // Range lane and two full-height backstops.
-  cube(root, -65, 0.02, 13, 16, 0.045, 73, finish("slab", 0xc2c1b8, 5), false);
-  for (const [x, z, w, h, d] of [
-    [-74, 12, 0.7, 2.8, 76],
-    [-65, -26, 18, 4, 0.7],
-  ]) {
-    solid(x, z, w, h, d);
-    cube(root, x, h * 0.5, z, w, h, d, finish("bunker", 0xe8e1d2, 4.8));
-    cube(root, x, h, z, w + 0.18, 0.128, d + 0.21, 0x4c5757);
-  }
-  sign(root, "RANGE  /  50 M", -65, 3.14, -25.602, 9, 0.884);
-  for (let z = -20; z < 46; z += 10) {
-    cube(root, -65, 0.046, z, 14, 0.006, 0.093, 0xb5874f, false);
-    sign(root, String(50 - z) + " M", -73.6, 1.38, z, 1.58, 0.52, half);
-  }
+  // Only the two original full-height backstops stop shots or movement.
+  solid(-74, 12, 0.7, 2.8, 76);
+  solid(-65, -26, 18, 4, 0.7);
+  firingRange(root, rain);
 
   harbour(root, solid);
   const roomsDetail = rooms.map((room) =>
@@ -373,6 +465,7 @@ export function buildWorld(parent, renderer, map = MAPS.breakwater, sharedAir) {
     },
     fronts,
   );
+  yield 0.42;
   // The northern combat pad lies in the coastal grove. Reserve its rotor
   // clearance as well as the road and the main hangars before planting.
   if (map === MAPS.floodgate) exclusions.push(box(-28, -114, 13, 5, 15));
@@ -380,17 +473,41 @@ export function buildWorld(parent, renderer, map = MAPS.breakwater, sharedAir) {
     const { x, z } = relaySite(lane, map.id);
     return box(x, z, 12.5, 2, 12.5);
   });
+  // The southern field can host all three rotorcraft, even the wide tilt
+  // rotor. Keep tall seed heads out of its painted touchdown circle.
+  const tilt = FLEET.osprey;
+  aprons.push(box(tilt.x, tilt.z, 2 * tilt.rotor, 2, 2 * tilt.rotor));
   const flora = vegetation(scene, colliders, [...rooms, ...exclusions], aprons);
+  yield 0.65;
   makeGround(scene, colliders, rain, clock);
+  yield 0.76;
   const small = map.points.map((p) => objective(scene, p)),
     large = sectors.map((p) => objective(scene, p, yard && p.id === "D")),
     assault = fronts.map((p, i) =>
       i < large.length ? { ...large[i], ...p } : objective(scene, p),
     );
+  const circuits = [...small, ...assault];
+  for (const q of circuits) reservePanel(q, colliders);
   let points = small;
   const drawBounds = drawRegion(sunlight);
+  const lamps = portLights(root, scene, parent);
   const selectDetail = batchScenery(root, null, true);
-  const selectPallets = batchScenery(pallets, breakables, true);
+  const selectPallets = batchScenery(pallets, breakables, true, scar);
+  yield 0.86;
+  const rubble = breachView(pallets, colliders, rain, barricades.length);
+  function breach(at, strength, radius, refresh) {
+    return breachCover(
+      colliders,
+      at,
+      strength,
+      radius,
+      refresh,
+      (item, origin, power) => {
+        revision++;
+        rubble.scatter(item, origin, power);
+      },
+    );
+  }
   // Newly batched meshes have frozen transforms. Propagate their room
   // offsets once, or the furniture draws at the origin instead of indoors.
   scene.updateMatrixWorld(true);
@@ -404,7 +521,8 @@ export function buildWorld(parent, renderer, map = MAPS.breakwater, sharedAir) {
   const showers = createSquall(scene, colliders, clock);
   indexWalls(colliders);
   const navigable = indexWalls([...colliders, ...channelBlocks()]);
-  const garage = createFleet(scene, jeep, colliders);
+  const garage = createFleet(scene, jeep, colliders, drawBounds);
+  yield 0.98;
   for (const v of garage.fleet) {
     skipHidden(v.group);
     if (v.group.distant) skipHidden(v.group.distant);
@@ -423,7 +541,7 @@ export function buildWorld(parent, renderer, map = MAPS.breakwater, sharedAir) {
     for (const m of siteSigns)
       m.visible = m.userData.largeField === teamSize > 6;
     limit = fieldLimit(teamSize);
-    positionFleet(garage.fleet, teamSize, mode, selected, attack);
+    positionFleet(garage.fleet, teamSize, mode, selected, attack, fronts[0]);
   }
   function indoors({ x, z, y = 0 }) {
     return rooms.some(
@@ -432,6 +550,20 @@ export function buildWorld(parent, renderer, map = MAPS.breakwater, sharedAir) {
   }
   function floorAt(point) {
     const { x, z } = point;
+    if (point.y > 0.43 && !point.chassis) {
+      for (const b of local(colliders, x - 0.3, z - 0.3, x + 0.3, z + 0.3)) {
+        if (
+          !b.disabled &&
+          (b.crate || b.freight) &&
+          Math.abs(b.maxY - point.y) < 0.07 &&
+          x + 0.3 > b.minX &&
+          x - 0.3 < b.maxX &&
+          z + 0.3 > b.minZ &&
+          z - 0.3 < b.maxZ
+        )
+          return b.surface;
+      }
+    }
     if (flooded(x, z)) return "water";
     if (indoors(point)) return "slab";
     const pad = pads.find(
@@ -448,27 +580,40 @@ export function buildWorld(parent, renderer, map = MAPS.breakwater, sharedAir) {
   const tracks = createTracks(scene, { rain, floorAt, indoors });
   function update(time, dt, camera, high, active = false) {
     clock.value = time;
+    lamps(renderer.capabilities.isWebGL2 && renderer.shadowMap.enabled);
     showers(rain.value, high);
     // The menu visor and orthographic survey need the whole island.
     const view = active ? drawBounds(camera) : null;
     selectDetail(camera, high, 0, view);
     selectPallets(camera, high, revision, view);
+    rubble.update(dt, camera);
     for (const detail of roomsDetail) detail(camera, high);
     air.update(time, camera, active ? tracks.clock.value : time, garage.fleet);
-    flora.update(time, camera, high, view);
+    flora.update(time, camera, high, view, garage.fleet);
     layout.update(time, dt);
     animate(time);
   }
   function reset(refresh) {
+    lamps.power();
+    setPanelWalls(circuits, false, refresh);
     tracks.reset();
+    rubble.reset();
     airdrop.reset(refresh);
+    falling.clear();
     for (const gate of layout.gates ?? []) resetGate(gate, refresh);
     for (const item of breakables) {
+      if (item.rows) {
+        const removed = item.collider.disabled;
+        restoreStack(item);
+        if (removed) refresh(item.collider);
+        continue;
+      }
       if (item.collider.disabled) {
         item.collider.disabled = false;
         refresh(item.collider);
       }
       item.health = item.max;
+      if (item.collider.barricade) item.hit = null;
       if (item.collider.barrel) item.exploded = false;
     }
     revision++;
@@ -481,6 +626,7 @@ export function buildWorld(parent, renderer, map = MAPS.breakwater, sharedAir) {
   }
   return {
     layer: scene,
+    panelLighting: lamps.power,
     air,
     map,
     root,
@@ -507,6 +653,10 @@ export function buildWorld(parent, renderer, map = MAPS.breakwater, sharedAir) {
     vents: layout.vents ?? null,
     pallets,
     crates,
+    hitCargo,
+    stepCargo,
+    barricades,
+    breach,
     breakCover,
     jeep,
     sun: air.sun,
@@ -601,6 +751,7 @@ function createJeep(scene, rain) {
   contact(footprint, 4.07, 6.43, 0.032, 0.86);
   contact(footprint, 3.08, 5.11, 0.042, 0.71);
   const collider = box(10, 61, 2.7, 2.15, 4.5, 0, { surface: "metal" });
+  const scoutView = riderDeck(group, FLEET.scout, turret);
   const state = {
     id: "scout",
     team: 1,
@@ -641,9 +792,11 @@ function createJeep(scene, rain) {
       for (const wheel of wheels) wheel.rotation.set(0, 0, 0, "YXZ");
       flash.visible = false;
       this.group.visible = this.enabled;
+      scoutView(null);
       this.sync();
     },
-    lights() {
+    lights(p, exterior) {
+      scoutView(p?.ride === this && !exterior ? p : null);
       footprint.visible = this.enabled && !this.destroyed;
       const reverse = this.speed < -0.4;
       tail.color.setHex(this.braking ? 0xff3211 : 0x912008);

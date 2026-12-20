@@ -1,27 +1,28 @@
 // Tide control plant. The two service roads are short, reversible shortcuts.
 // The causeway and the route under the bridge are always open.
-import { box } from "./core.js?rev=20261216-r8";
+import { box } from "./core.js?rev=20261220-r1";
+import { span } from "./line-span.js?rev=20261220-r1";
 import {
   createGate,
   GATE_WIDTH,
   GATE_DEPTH,
   GATE_RISE,
-} from "./gates.js?rev=20261216-r8";
+} from "./gates.js?rev=20261220-r1";
 import {
   group,
   cube,
   tube,
   material,
+  watchGlass,
   sign,
   finish,
   lamp,
   beam,
-  cable,
   place,
   sides,
   half,
   batchScenery,
-} from "./scenery.js?rev=20261216-r8";
+} from "./scenery.js?rev=20261220-r1";
 const T = window.THREE;
 const steel = 0x31464d,
   rust = 0xc4532b,
@@ -107,6 +108,7 @@ function fan(root, y, vane, side) {
   }
   batchScenery(rotor);
   wheel.userData.dynamic = true;
+  wheel.userData.sweep = 5.35;
   for (const r of [2.5, 3.72]) hoop(frame, 0, 0, 0.65, r, 0.029, steel);
   for (let i = 0; i < 8; i++) {
     const rib = group(frame);
@@ -147,6 +149,8 @@ function tower({ root, solid }, dir, vane, rotors) {
       cube(face, 4.65 * a, 1.8, 5.69, 0.81, 3.61, 0.24, steel);
       cube(face, 4.65 * a, 1.93, 5.82, 0.62, 2.74, 0.05, rust);
       lamp(face, a * 6.05, 19.56, 5.36, 0xff5420, 1.5);
+      lamp(face, a * 4.65, 3.92, 5.97, 0x85e2f1, 1.23);
+      lamp(face, a * 3.65, 15.89, 5.95, 0x95efff, 1.62);
     }
     rails(face, 0, 18.25, 5.38, 12.9);
     cube(face, 0, 16.12, 5.28, 12.99, 0.26, 1.43, steel);
@@ -221,7 +225,7 @@ function bridge({ root, solid }) {
       cube(b, d * 4.7, 7.17, 2.63, 1.6, 0.13, 0.37, 0xffefc9);
       lamp(b, d * 4.7, 7.115, 2.63, 0xffecbb, 1.42);
     }
-    cable(
+    span(
       b,
       [
         [-8, 13.8, 1.82],
@@ -230,7 +234,7 @@ function bridge({ root, solid }) {
       ],
       0.041,
     );
-    cable(
+    span(
       b,
       [
         [-8, 13.8, 1.86],
@@ -320,6 +324,7 @@ function shutter({ root, solid, pads }, dir, draws) {
   );
   batchScenery(door);
   moving.userData.dynamic = true;
+  moving.userData.sweep = Math.hypot(GATE_WIDTH / 2, GATE_RISE * 2) + 0.5;
   const update = (time) => {
     moving.position.y = gate.lift;
     light.color.setHex(
@@ -352,7 +357,7 @@ function abutment({ root, solid }, dir) {
     rails(f, 0, 8.09, 3.83, w);
     for (let i = 0; i < w - 1; i += 1.2) {
       const x = i - w / 2 + 0.91;
-      cube(f, x, 5.77, 3.87, 1.14, 1.86, 0.18, 0x283c46);
+      cube(f, x, 5.77, 3.87, 1.14, 1.86, 0.18, watchGlass(0x283c46));
       cube(f, x, 5.43, 3.974, 1.14, 0.052, 0.092, zinc, false);
     }
     for (const a of sides) {
@@ -362,12 +367,14 @@ function abutment({ root, solid }, dir) {
     }
     sign(f, "POWER    /   AF", 0, 3.24, 3.88, 3.36, 0.73, 0, navy);
     lamp(f, -w / 2 + 0.1, 8.24, 3.74, 0xffb452, 0.95);
-    cable(
+    // Land on the existing two handrails, including the wider east apron.
+    const reach = (dir * 26 - x) * s;
+    span(
       f,
       [
-        [0, 9.22, 3],
-        [dir * s * -5.74, 9.05, 1.76],
-        [dir * s * -10.49, 11.76, 1.47],
+        [0, 9.23, 3.83],
+        [reach * 0.5, 9.38, 2.95],
+        [reach, 11.92, 1.69],
       ],
       0.035,
     );

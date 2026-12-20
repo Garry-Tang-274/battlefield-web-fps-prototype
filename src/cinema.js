@@ -1,4 +1,9 @@
-import { sunlight } from "./atmosphere.js?rev=20261216-r8";
+import { sunlight } from "./atmosphere.js?rev=20261220-r1";
+import { twilight } from "./daylight.js?rev=20261220-r1";
+import { practicalPass } from "./harbour-light.js?rev=20261220-r1";
+import { CLOUD_HEIGHT, MAX_CLOUDS } from "./smoke.js?rev=20261220-r1";
+import { WATER } from "./theatre.js?rev=20261220-r1";
+import { queuePrograms } from "./staging.js?rev=20261220-r1";
 const T = window.THREE;
 const vertexShader = `
   varying vec2 tex;
@@ -14,7 +19,8 @@ const depth = `
   uniform vec2 pixel;
   uniform vec2 clip;
   uniform vec2 extent;
-  uniform vec3 solar;
+  uniform vec3 solar,vertical;
+  uniform float eyeHeight;
   float distanceAt(vec2 coord){
     float d=textureLod(depthMap,coord,0.).x;
     return clip.x/(1.-d*clip.y);
@@ -25,13 +31,43 @@ const depth = `
 const ambientShader =
   depth +
   `
+  #include <packing>
+  uniform mat4 shadowFromEye;
+  uniform sampler2D sunDepth;
+  uniform float hasSun;
+  uniform int count;
+  uniform vec4 clouds[${MAX_CLOUDS}];
+  uniform float density[${MAX_CLOUDS}];
+  // Smoke slices blend over colour without writing depth. Attenuate only
+  // effects *behind* smoke, using the same flattened ellipsoid as sight.
+  // The extra dot product stretches the vertical axis in eye space.
+  float throughSmoke(vec3 p){
+    if(count==0)return 1.;
+    float scale=${1 / (CLOUD_HEIGHT * CLOUD_HEIGHT) - 1};
+    float h=dot(p,vertical),len=length(p);
+    float a=dot(p,p)+scale*h*h;
+    float veil=0.;
+    for(int i=0;i<${MAX_CLOUDS};i++){
+      if(i>=count)break;
+      vec3 q=clouds[i].xyz;
+      float y=dot(q,vertical);
+      float t=(dot(q,p)+scale*y*h)/a;
+      float d2=max(0.,dot(q,q)+scale*y*y-t*t*a);
+      float r2=clouds[i].w*clouds[i].w;
+      if(d2>=r2)continue;
+      float span=sqrt((r2-d2)/a);
+      float path=max(0.,min(1.,t+span)-max(0.,t-span))*len;
+      veil+=path*density[i]*min(1.,2.4*(1.-d2/r2));
+    }
+    return 1.-smoothstep(.035,2.1,veil);
+  }
   vec3 pointAt(vec2 coord){
     return vec3((coord*2.-1.)*extent,-1.)*distanceAt(coord);
   }
-  float obscurance(vec3 p){
+  float obscurance(vec3 p,vec2 centre){
     if(p.z < -77.)return 0.;
     vec2 x=vec2(pixel.x,0.),y=vec2(0.,pixel.y);
-    vec3 e=pointAt(tex+x)-p,w=p-pointAt(tex-x),n=pointAt(tex+y)-p,s=p-pointAt(tex-y);
+    vec3 e=pointAt(centre+x)-p,w=p-pointAt(centre-x),n=pointAt(centre+y)-p,s=p-pointAt(centre-y);
     vec3 normal=normalize(cross(abs(e.z)<abs(w.z)?e:w,abs(n.z)<abs(s.z)?n:s));
     float shade=0.;
     float spin=6.283185*fract(dot(floor(gl_FragCoord.xy),vec2(.25,.5625)));
@@ -39,7 +75,7 @@ const ambientShader =
     vec2 radius=clamp(.62/(-p.z*extent.y),pixel.y*5.,.22)*vec2(extent.y/extent.x,1.);
     for(int i=0;i<14;i++){
       float f=(float(i)+1.)/14.;
-      vec2 q=tex+spoke*radius*(.032+f*f*.968);
+      vec2 q=centre+spoke*radius*(.032+f*f*.968);
       vec3 delta=pointAt((floor(q/pixel)+.5)*pixel)-p;
       float d2=dot(delta,delta);
       float slope=dot(normal,delta)*inversesqrt(.00004+d2);
@@ -48,52 +84,107 @@ const ambientShader =
     }
     return min(1.,shade*.236)*(1.-smoothstep(48.,77.,-p.z));
   }
-  void main(){
-    vec3 p=pointAt(tex);
-    float occ=obscurance(p);
-    // Atmospheric shafts: only rays that reach the open sky contribute.
-    vec2 toward=solar.xy-tex;
-    float air=0.;
-    if(solar.z>0.){
-      vec2 delta=toward*.044;
-      vec2 uv=tex+delta*fract(dot(gl_FragCoord.xy,vec2(.382,.647)));
-      for(int i=0;i<13;i++){
-        float sky=step(.99997,textureLod(depthMap,uv,0.).x);
-        air+=sky;
-        uv+=delta;
-      }
-      air*=.07692*solar.z;
+  // Integrate low sea mist from the lens to the first opaque surface. Sample
+  // the actual sun shadow map, so a roof or a moving rotor can cut a shaft
+  // even when both the caster and the sun are outside the player's view.
+  vec2 airLight(vec3 p){
+    float reach=length(p);
+    vec3 ray=p*min(1.,72./reach);
+    vec3 entry=shadowFromEye[3].xyz;
+    vec3 span=mat3(shadowFromEye)*ray;
+    float climb=dot(ray,vertical);
+    float shift=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00583))));
+    vec2 air=vec2(0.);
+    for(int i=0;i<14;i++){
+      float t=(float(i)+shift)/14.;
+      vec3 s=entry+t*span;
+      float haze=1./(1.+.078*max(0.,eyeHeight+climb*t));
+      float open=step(s.z-.00014,unpackRGBAToDepth(textureLod(sunDepth,s.xy,0.)));
+      // Beyond the focused shadow map blend back to open air. Never
+      // stretch the last row of texels up into the sky from a high cockpit.
+      vec3 edge=abs(s-.5);
+      float outside=smoothstep(.45,.50,max(edge.x,max(edge.y,edge.z)));
+      air+=vec2(mix(open,1.,outside),1.)*haze;
     }
-    vec3 c=texture2D(colour,tex).rgb;
-    float bright=smoothstep(.76,1.,dot(c,vec3(.32,.56,.12)));
-    gl_FragColor=vec4(occ,air,bright,clamp(-p.z/80.,0.,1.));
+    return air*(min(1.,reach/72.)/14.);
+  }
+  void main(){
+    // At half resolution the interpolated UV falls *between* depth texels.
+    // Sampling neighbours from there can hit the same pixel twice and paint
+    // horizontal bands of false occlusion across sloping sand or open water.
+    vec2 centre=min((2.*gl_FragCoord.xy+.5)*pixel,1.-.5*pixel);
+    vec3 p=pointAt(centre);
+    float pass=throughSmoke(p);
+    if(pass<=0.){
+      gl_FragColor=vec4(0.,0.,0.,clamp(-p.z/80.,0.,1.));
+      return;
+    }
+    vec2 air=hasSun>.5 ? airLight(p) : vec2(0.);
+    gl_FragColor=vec4(vec3(obscurance(p,centre),air)*pass,clamp(-p.z/80.,0.,1.));
+  }
+`;
+
+// A small colour pyramid keeps sparks amber, beacons red and sun glints
+// white. Threshold before downsampling so a thin brilliant edge survives.
+const highlights = `
+  varying vec2 tex;
+  uniform sampler2D colour;
+  uniform vec2 pixel;
+  uniform float dusk;
+  vec3 pick(vec2 offset){
+    vec3 c=texture2D(colour,tex+offset*pixel).rgb;
+    float hot=max(max(c.r,c.b),c.g);
+    return c*c*smoothstep(.74-.083*dusk,1.,.66*hot+.34*dot(c,vec3(.24,.63,.13)));
+  }
+  void main(){
+    vec3 light=pick(vec2(-1.,-1.))+pick(vec2(-1.,1.))+
+               pick(vec2(1.,-1.))+pick(vec2(1.,1.));
+    gl_FragColor=vec4(light*.25,1.);
+  }
+`;
+const diffuse = `
+  varying vec2 tex;
+  uniform sampler2D source;
+  uniform vec2 stepSize;
+  void main(){
+    vec3 sum=vec3(0.);
+    for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){
+      vec2 tap=vec2(float(x),float(y));
+      float weight=(2.-abs(tap.x))*(2.-abs(tap.y));
+      sum+=weight*texture2D(source,tex+tap*stepSize).rgb;
+    }
+    gl_FragColor=vec4(sum/16.,1.);
   }
 `;
 const composeShader =
   depth +
   `
-  uniform sampler2D ambient;
-  uniform vec3 vertical;
-  uniform float eyeHeight;
+  uniform sampler2D ambient,halation;
   uniform float inspection;
-  uniform float rain;
-  // Puddles only. March the reflected ray against this frame's resolved
-  // scene depth. Outside the view the ground keeps its sky-probe reflection.
-  vec3 puddle(vec3 base,float amount,float depth){
-    if(amount<.056||depth>48.)return base;
+  uniform float rain,dusk;
+  // Pick up the *local* scenery in the sea and wet asphalt from this frame's
+  // resolved depth, leaving the coast mirror and probes intact off screen.
+  vec3 reflection(vec3 base,float amount,float depth){
+    if(amount<.056||depth>76.)return base;
     vec3 p=vec3((tex*2.-1.)*extent,-1.)*depth;
-    // The alpha channel also carries subpixel foliage coverage. Only
-    // asphalt on the zero-height plateau is part of the reflection mask.
-    if(abs(eyeHeight+dot(p,vertical))>.046)return base;
+    // The alpha channel also carries subpixel foliage coverage.
+    float h=eyeHeight+dot(p,vertical);
+    bool ocean=abs(h-(${WATER}))<.16 && amount>.42;
+    if(!ocean&&(abs(h)>.046||depth>48.))return base;
     vec3 eye=normalize(p);
     vec3 ray=reflect(eye,vertical);
+    if(ocean){
+      float slope=.72-amount;
+      ray=normalize(ray+slope*(.54*vertical+.21*cross(eye,vertical)));
+      amount=.82*(1.-smoothstep(44.,76.,depth));
+    }
     float incidence=dot(ray,vertical);
-    if(incidence<=.013)return base;
+    if(incidence<=.013||incidence>.924)return base;
     float side=0.,last=.0;
     vec2 uv=tex;
     for(int i=0;i<24;i++){
       float k=(float(i)+1.)/24.;
-      float t=.075+(.24+depth*.026)*float(i)+k*k*48.;
+      float t=.075+(.24+depth*.026)*float(i)+k*k*(ocean?72.:48.);
       vec3 q=p+ray*t;
       if(q.z>-.12)break;
       uv=.5-q.xy/(2.*extent*q.z);
@@ -112,7 +203,8 @@ const composeShader =
         uv=.5-q.xy/(2.*extent*q.z);
         float diff=abs(-q.z-distanceAt(uv));
         float fade=(1.-smoothstep(.414,.497,max(abs(uv.x-.5),abs(uv.y-.5))))*
-          (1.-smoothstep(.27,1.37,diff))*(1.-smoothstep(23.,62.,t));
+          (1.-smoothstep(.27,1.37,diff))*(1.-smoothstep(23.,ocean?89.:62.,t));
+        if(ocean)fade*=smoothstep(.088,.41,t*incidence);
         vec2 blur=pixel*min(3.1,.44+hi*.074);
         vec3 reflected=textureLod(colour,uv,0.).rgb*.5;
         reflected+=textureLod(colour,uv+blur,0.).rgb*.25;
@@ -128,7 +220,7 @@ const composeShader =
   void main(){
     vec4 result=texture2D(colour,tex);
     float metres=distanceAt(tex);
-    vec3 c=puddle(result.rgb,1.-result.a,metres);
+    vec3 c=reflection(result.rgb,1.-result.a,metres);
     // Briefly rack focus to the independently rendered foreground. Keep
     // target tracking and ordinary aimed or hip-fire frames perfectly sharp.
     if(inspection>.025){
@@ -151,31 +243,41 @@ const composeShader =
       vec2 off=vec2(float(i),float(j));
       vec4 s=texture2D(ambient,tex+pixel*off*2.32);
       float w=1./(1.+abs(z-s.a)*190.+.41*dot(off,off));
-      light.x+=s.r*w;
+      light+=s.rgb*w;
       total+=w;
-      light.y+=s.g;
-      light.z+=texture2D(ambient,tex+pixel*off*5.63).b;
     }
-    float occ=light.x/total;
-    c*=1.-occ*.49;
-    vec2 relative=(tex-solar.xy)*vec2(extent.x/extent.y,1.);
-    float radius=dot(relative,relative);
-    float haze=light.y*.11111*exp(-radius*2.76);
-    c+=vec3(.152,.097,.046)*haze*(1.-c*.55);
-    c+=vec3(.056,.043,.026)*light.z*.11111;
-    // Cool light in the shade; warmer highlights on sun-facing surfaces.
+    light/=total;
+    c*=1.-light.x*(.51-.082*dusk);
+    vec3 view=normalize(vec3((tex*2.-1.)*extent,-1.));
+    float facing=max(0.,dot(view,solar));
+    float scatter=.034+.209*pow(facing,8.)+.115*pow(facing,39.);
+    vec3 shafts=mix(vec3(1.,.606,.263),vec3(1.05,.394,.109),dusk)*scatter*light.y*(1.-.965*rain);
+    vec3 mist=mix(vec3(.026,.043,.061),vec3(.051,.077,.095),rain)*light.z;
+    mist*=mix(vec3(1.),vec3(.74,.73,.93),dusk);
+    c+=(mist+shafts)*(1.-c*.81);
+    vec2 lobe=pixel*8.;
+    vec3 spill=texture2D(halation,tex).rgb*.56;
+    spill+=(texture2D(halation,tex+lobe).rgb+texture2D(halation,tex-lobe).rgb+
+      texture2D(halation,tex+vec2(lobe.x,-lobe.y)).rgb+
+      texture2D(halation,tex+vec2(-lobe.x,lobe.y)).rgb)*.11;
+    c+=spill*(.164+.072*dusk)*(1.-c*.76);
+    // A gentle shoulder retains shape in backlit clouds. The weapon is
+    // rendered separately and the centre stays free of distortion or blur.
     float luma=dot(c,vec3(.24,.62,.14));
-    c=mix(vec3(luma),c,.96);
-    c=(c-.432)*1.087+.424;
-    c+=mix(vec3(-.012,.014,.026),vec3(.025,.008,-.014),smoothstep(.17,.84,luma));
-    c=mix(c,(c-.32)*vec3(1.019,1.045,1.071)+vec3(.311,.325,.34),rain);
+    c=mix(vec3(luma),c,1.013-.073*rain);
+    c=(c-.40)*(1.093-.047*dusk)+.387;
+    c+=mix(vec3(-.019,.013,.032),vec3(.027,.009,-.008),smoothstep(.19,.79,luma));
+    c=mix(c,(c-.32)*vec3(1.027,1.036,1.05)+vec3(.304,.329,.341),rain);
+    vec3 peak=max(vec3(0.),c-.77);
+    c-=peak*peak*1.06;
+    c=max(c,vec3(.012,.021,.03));
     vec2 v=tex*2.-1.;
-    c*=1.-.112*smoothstep(.32,1.85,dot(v,v));
+    c*=1.-.103*smoothstep(.36,1.85,dot(v,v));
     gl_FragColor=vec4(c,1.);
   }
 `;
 const backdropShader = `
-  uniform float rain;
+  uniform float rain,dusk;
   uniform float studio;
   varying vec2 tex;
   uniform sampler2D colour;
@@ -196,9 +298,10 @@ const backdropShader = `
     vec3 c=total/weight;
     float y=dot(c,vec3(.23,.69,.08));
     c=mix(vec3(y),c,.81);
-    c=mix(c,vec3(.065,.19,.241),.257);
+    c=mix(c,mix(vec3(.065,.19,.241),vec3(.05,.095,.201),dusk),.257);
     vec2 d=tex-vec2(.408,.71);
-    c+=mix(vec3(.27,.136,.04),vec3(.094,.14,.18),rain)*exp(-dot(d,d)*14.);
+    vec3 key=mix(vec3(.27,.136,.04),vec3(.094,.14,.18),rain);
+    c+=key*mix(vec3(1.),vec3(1.13,.7,.73),dusk)*exp(-dot(d,d)*14.);
     c*=.61+.45*smoothstep(.04,.67,tex.y);
     if(studio>.5) {
       vec2 rel=(tex-vec2(.35,.52))*vec2(1.94,1.48);
@@ -210,13 +313,19 @@ const backdropShader = `
   }
 `;
 
-export function createCinema(renderer, rain) {
+export function createCinema(renderer, rain, lamp) {
   const post = new T.Scene(),
     quad = new T.Mesh(new T.PlaneGeometry(2, 2), null);
   const ortho = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   post.add(quad);
   quad.frustumCulled = false;
+  let finish,
+    linkedHigh = false;
   const draw = (material, target = null) => {
+    if (finish) {
+      finish();
+      finish = null;
+    }
     quad.material = material;
     renderer.setRenderTarget(target);
     renderer.render(post, ortho);
@@ -235,15 +344,24 @@ export function createCinema(renderer, rain) {
   const defocus = shader(
     {
       rain,
+      dusk: twilight,
       studio: { value: 0 },
       colour: { value: back.texture },
       pixel: { value: new T.Vector2() },
     },
     backdropShader,
   );
-  const size = new T.Vector2(),
-    sun = new T.Vector3();
-  let output, light, ambient, compose, uniforms;
+  const size = new T.Vector2();
+  let output,
+    light,
+    ambient,
+    compose,
+    uniforms,
+    bright,
+    glow,
+    extract,
+    blur,
+    lamps;
   if (renderer.capabilities.isWebGL2) {
     const depthMap = new T.DepthTexture(1, 1, T.UnsignedIntType);
     output = new T.WebGLMultisampleRenderTarget(1, 1, {
@@ -255,23 +373,49 @@ export function createCinema(renderer, rain) {
       depthBuffer: false,
       stencilBuffer: false,
     });
+    bright = light.clone();
+    glow = light.clone();
     uniforms = {
       depthMap: { value: depthMap },
+      dusk: twilight,
       colour: { value: output.texture },
       solar: { value: new T.Vector3() },
+      vertical: { value: new T.Vector3() },
+      eyeHeight: { value: 0 },
       pixel: { value: new T.Vector2() },
       clip: { value: new T.Vector2() },
       extent: { value: new T.Vector2() },
     };
-    ambient = shader(uniforms, ambientShader);
+    ambient = shader(
+      {
+        ...uniforms,
+        shadowFromEye: { value: new T.Matrix4() },
+        sunDepth: { value: null },
+        hasSun: { value: 0 },
+        clouds: {
+          value: Array.from({ length: MAX_CLOUDS }, () => new T.Vector4()),
+        },
+        density: { value: new Float32Array(MAX_CLOUDS) },
+        count: { value: 0 },
+      },
+      ambientShader,
+    );
+    extract = shader(uniforms, highlights);
+    lamps = practicalPass(renderer, uniforms, rain, light.texture);
+    blur = shader(
+      {
+        source: { value: bright.texture },
+        stepSize: { value: new T.Vector2() },
+      },
+      diffuse,
+    );
     compose = shader(
       {
         ...uniforms,
         rain,
         inspection: { value: 0 },
-        eyeHeight: { value: 0 },
-        vertical: { value: new T.Vector3() },
         ambient: { value: light.texture },
+        halation: { value: glow.texture },
       },
       composeShader,
     );
@@ -293,6 +437,30 @@ export function createCinema(renderer, rain) {
         high ? Math.ceil(size.y / 2) : 1,
       );
       uniforms.pixel.value.set(1 / size.x, 1 / size.y);
+      bright.setSize(Math.ceil(light.width / 2), Math.ceil(light.height / 2));
+      glow.setSize(Math.ceil(bright.width / 2), Math.ceil(bright.height / 2));
+      blur.uniforms.stepSize.value.set(1.5 / bright.width, 1.5 / bright.height);
+    }
+    // Begin linking the real passes during island staging. The ambient,
+    // highlight and blur targets are linear; the final two use the canvas.
+    // A player starting on Performance may enable shadows in the menu.
+    // Queue the additional passes there, not on the first frame in combat.
+    if (finish === undefined || (high && !linkedHigh)) {
+      finish?.();
+      finish = queuePrograms(renderer, () => {
+        quad.material = high ? [compose, defocus] : defocus;
+        renderer.compile(post, ortho);
+        if (!high) return;
+        const previous = renderer.getRenderTarget();
+        try {
+          renderer.setRenderTarget(light);
+          quad.material = [ambient, extract, blur];
+          renderer.compile(post, ortho);
+        } finally {
+          renderer.setRenderTarget(previous);
+        }
+      });
+      linkedHigh = high;
     }
   }
   function menu(scene, camera, portrait, time) {
@@ -310,7 +478,7 @@ export function createCinema(renderer, rain) {
     renderer.render(portrait.scene, portrait.camera);
     renderer.autoClear = true;
   }
-  function battlefield(scene, camera, inspect = 0) {
+  function battlefield(scene, camera, inspect = 0, smoke = []) {
     lastBackground = -1;
     if (!high) {
       renderer.render(scene, camera);
@@ -326,19 +494,36 @@ export function createCinema(renderer, rain) {
       0.16,
       0.96,
     );
-    compose.uniforms.eyeHeight.value = camera.position.y;
-    compose.uniforms.vertical.value
+    uniforms.eyeHeight.value = camera.position.y;
+    uniforms.vertical.value
       .set(0, 1, 0)
       .transformDirection(camera.matrixWorldInverse);
-    sun.copy(sunlight).transformDirection(camera.matrixWorldInverse);
-    const facing = Math.max(0, -sun.z);
-    const strength =
-      T.MathUtils.smoothstep(facing, 0.24, 0.94) * (1 - rain.value * 0.899);
-    if (facing > 0.24) sun.applyMatrix4(camera.projectionMatrix);
-    else sun.set(0, 0, 0);
-    uniforms.solar.value.set(0.5 + sun.x * 0.5, 0.5 + sun.y * 0.5, strength);
+    uniforms.solar.value
+      .copy(sunlight)
+      .transformDirection(camera.matrixWorldInverse);
+    const u = ambient.uniforms;
+    u.count.value = Math.min(MAX_CLOUDS, smoke.length);
+    for (let i = 0; i < u.count.value; i++) {
+      const c = smoke[i];
+      const v = u.clouds.value[i];
+      v.set(c.x, c.y, c.z, 1).applyMatrix4(camera.matrixWorldInverse);
+      v.w = c.radius;
+      u.density.value[i] = c.density;
+    }
+    const shadow = lamp?.castShadow && lamp.shadow;
+    ambient.uniforms.hasSun.value = shadow?.map ? 1 : 0;
+    if (shadow?.map) {
+      ambient.uniforms.sunDepth.value = shadow.map.texture;
+      ambient.uniforms.shadowFromEye.value.multiplyMatrices(
+        shadow.matrix,
+        camera.matrixWorld,
+      );
+    }
     draw(ambient, light);
+    draw(extract, bright);
+    draw(blur, glow);
     draw(compose);
+    lamps(scene, camera);
   }
   return { menu, battlefield, resize };
 }

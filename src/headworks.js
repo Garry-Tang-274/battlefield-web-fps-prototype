@@ -1,7 +1,8 @@
 // The northern shore has two working industrial sites. Keep machines and
 // their solids in the same local metre grid, with clear entrances off the
 // ring road and a through route to the houses behind each compound.
-import { box } from "./core.js?rev=20261216-r8";
+import { box } from "./core.js?rev=20261220-r1";
+import { span } from "./line-span.js?rev=20261220-r1";
 import {
   batchScenery,
   beam,
@@ -16,7 +17,7 @@ import {
   sides,
   sign,
   tube,
-} from "./scenery.js?rev=20261216-r8";
+} from "./scenery.js?rev=20261220-r1";
 
 const T = window.THREE;
 const steel = 0x414d4c,
@@ -221,7 +222,7 @@ function relay({ base, block, paving }) {
   }
   lamp(mast, 0, 24.12, 0, 0xff4226, 2.21);
   for (const s of sides)
-    cable(
+    span(
       base,
       [
         [x + s, 11.68, z],
@@ -319,7 +320,7 @@ function cableStation(kit, q) {
   cube(bay, 1.74, 5.48, 1.68, 3.41, 0.78, 3.38, zinc);
   reflector(bay, 1.74, 7.13, 1.68, 0.54, -0.56);
   block(x + 0.71, z + 2.81, 4.78, 4.65, 4.78, 5.14);
-  cable(
+  span(
     base,
     [
       [13.74, 6.13, 2.88],

@@ -1,33 +1,27 @@
-import { relief, WATER } from "./theatre.js?rev=20261216-r8";
-import { rng } from "./core.js?rev=20261216-r8";
+import { rainSize, terrainFields } from "./terrain-fields.js?rev=20261220-r1";
+import { rng } from "./core.js?rev=20261220-r1";
 const T = window.THREE;
 
 // Project roofs and cover into a small height map. A nearest sample keeps
 // doorways sharp. Repaint it only when movable cover appears or breaks.
-let terrain;
-function rainTerrain(n, k) {
-  const data = new Uint8Array(n * n * 4);
-  for (let y = 0; y < n; y++)
-    for (let x = 0; x < n; x++) {
-      const h = Math.max(WATER, relief(x / k - 320, y / k - 320));
-      data[(y * n + x) * 4] = Math.round((h + 2) * 8);
-    }
-  return data;
-}
 function rainShadow(walls) {
-  const n = 1280,
+  const n = rainSize,
     k = n / 640;
-  const field = (terrain ??= rainTerrain(n, k));
+  const field = terrainFields().rain;
   const data = new Uint8Array(field.length);
   const mask = new T.DataTexture(data, n, n, T.RGBAFormat);
   mask.minFilter = mask.magFilter = T.NearestFilter;
-  const props = walls.filter((b) => b.crate || b.barrel || b.airdrop);
+  const props = walls.filter(
+    (b) => b.crate || b.barrel || b.airdrop || b.barricade,
+  );
   const blocked = [];
+  // Track lost rows, not every falling millimetre of a collapsing pallet.
+  const coverState = (b) => (b.disabled ? 0 : (b.crate?.restHeight ?? 1));
   function refresh() {
-    if (!props.some((b, i) => blocked[i] !== !b.disabled) && mask.version > 0)
+    if (!props.some((b, i) => blocked[i] !== coverState(b)) && mask.version > 0)
       return;
     props.forEach((b, i) => {
-      blocked[i] = !b.disabled;
+      blocked[i] = coverState(b);
     });
     data.set(field);
     for (const b of walls) {
@@ -41,7 +35,7 @@ function rainShadow(walls) {
           const at = 4 * (j * n + i);
           data[at] = Math.max(
             data[at],
-            Math.min(255, Math.ceil(8 * (b.maxY + 2))),
+            Math.min(255, Math.ceil(8 * ((b.crate?.restHeight ?? b.maxY) + 2))),
           );
         }
     }

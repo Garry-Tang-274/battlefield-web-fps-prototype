@@ -1,6 +1,16 @@
 // Presentation only. Never turn the unit or move its combat capsule to fit
 // an animation. Source and footprint directions are resolved at contact.
-import { circleFree, clamp, lerp } from "./core.js?rev=20261216-r8";
+import { circleFree, clamp, lerp } from "./core.js?rev=20261220-r1";
+
+// Choose by apparent size, not just metres: a magnified target should still
+// have a face and legible kit. Hysteresis keeps the same rig around a cutoff.
+export function soldierDetail(d2, fov, previous) {
+  const projection = clamp(Math.tan((fov * Math.PI) / 360) / 0.754, 0.32, 1.26);
+  const range = d2 * projection * projection;
+  if (range < (previous === 0 ? 21 : 17) ** 2) return 0;
+  if (range < (previous === 2 ? 43 : 49) ** 2) return 1;
+  return 2;
+}
 
 export function reaction(bot, source, amount, head, walls) {
   const c = Math.cos(bot.yaw),
@@ -57,6 +67,272 @@ export function turnRate(yaw, previous, dt) {
 function ease(t, start, end) {
   const u = clamp((t - start) / (end - start), 0, 1);
   return u * u * (3 - 2 * u);
+}
+
+// The simulation owns the timer and may stop a task between two frames. All
+// phases are sampled from that same clock, never advanced by presentation.
+const idleMagazine = Object.freeze({
+  ready: 0,
+  grip: 0,
+  draw: 0,
+  stow: 0,
+  seat: 0,
+});
+export function reloadPose(remaining = 0) {
+  if (remaining <= 0 || remaining >= 2.4) return idleMagazine;
+  const t = 2.4 - remaining;
+  return {
+    ready: ease(t, 0, 0.31) - ease(t, 1.95, 2.4),
+    grip: ease(t, 0.08, 0.45) - ease(t, 1.74, 2.15),
+    draw: ease(t, 0.47, 0.82) - ease(t, 1.43, 1.68),
+    stow: ease(t, 0.76, 1.06) - ease(t, 1.12, 1.43),
+    seat: ease(t, 1.55, 1.68) - ease(t, 1.68, 1.81),
+  };
+}
+
+// A shot travels through the shoulder before the head follows. Keep a
+// short counter-motion instead of freezing the pose when the flash ends.
+export function impulses(time, lastFired, hit) {
+  const age = time - (lastFired ?? -Infinity);
+  const kick =
+    age >= 0 && age < 0.185
+      ? 1 -
+        ease(age, 0.016, 0.118) -
+        0.12 * (ease(age, 0.06, 0.112) - ease(age, 0.112, 0.185))
+      : 0;
+  const t = time - (hit?.at ?? -Infinity);
+  if (t < 0 || t >= 0.42) return { kick, body: 0, head: 0, dip: 0 };
+  const wave = (u) =>
+    ease(u, 0, 0.045) -
+    ease(u, 0.044, 0.205) -
+    0.17 * (ease(u, 0.11, 0.222) - ease(u, 0.222, 0.368));
+  return {
+    kick,
+    body: hit.force * wave(t),
+    head: hit.force * (hit.head ? 0.36 : 0.14) * wave(hit.head ? t : t - 0.032),
+    dip: hit.force * (ease(t, 0, 0.09) - ease(t, 0.09, 0.42)),
+  };
+}
+
+export function fieldAction(bot) {
+  const action = bot.coverTime > 0 && bot.coverDest?.kind;
+  const escape = !!bot.evade || action === "break" || action === "shelter";
+  const operate = !!bot.operating && !escape;
+  const rushing = escape || (action === "bound" && bot.moving);
+  const pressure = Math.max(
+    ease(bot.pressure || 0, 0.16, 0.83),
+    0.47 * ease(bot.underFire || 0, 0, 0.8),
+  );
+  return { operate, rushing, pressure };
+}
+
+export const supportElbow = [-0.242, 1.192, -0.301];
+export const throwingShoulder = [0.218, 1.442, -0.078],
+  throwingElbow = [0.328, 1.183, -0.178];
+// Solve a bent sleeve from the palm back to the shoulder. The watch and
+// fingers ride the forearm instead of stretching when the hand moves inward.
+function armSolver(socket, wrist, shoulder, elbow, palm, bend) {
+  const T = globalThis.THREE;
+  const upper = elbow.clone().sub(shoulder),
+    lower = palm.clone().sub(elbow);
+  const a = upper.length(),
+    b = lower.length();
+  upper.normalize();
+  lower.normalize();
+  const reach = new T.Vector3(),
+    pole = new T.Vector3(),
+    aim = new T.Vector3();
+  const inverse = new T.Quaternion();
+  return (target, fold, twist = 0) => {
+    reach.copy(target).sub(shoulder);
+    const d = clamp(reach.length(), Math.abs(a - b) + 0.001, a + b - 0.001);
+    reach.normalize();
+    const along = (a * a - b * b + d * d) / (2 * d);
+    pole.copy(upper).lerp(bend, fold);
+    pole.addScaledVector(reach, -pole.dot(reach)).normalize();
+    aim
+      .copy(reach)
+      .multiplyScalar(along)
+      .addScaledVector(pole, Math.sqrt(Math.max(0, a * a - along * along)));
+    socket.quaternion.setFromUnitVectors(upper, aim.normalize());
+    inverse.copy(socket.quaternion).invert();
+    reach
+      .multiplyScalar(d)
+      .addScaledVector(aim, -a)
+      .applyQuaternion(inverse)
+      .normalize();
+    wrist.quaternion.setFromUnitVectors(lower, reach);
+    if (twist)
+      wrist.quaternion.multiply(inverse.setFromAxisAngle(lower, twist));
+  };
+}
+export function supportArm(rig) {
+  const T = globalThis.THREE;
+  const palm = new T.Vector3(0.077, 1.417, -0.676);
+  const reach = new T.Vector3(),
+    aim = new T.Vector3();
+  const { magazine, wrist, uplink } = rig;
+  const solve = armSolver(
+    rig.elbow,
+    wrist,
+    new T.Vector3(-0.218, 1.442, -0.078),
+    new T.Vector3(...supportElbow),
+    palm,
+    new T.Vector3(-0.56, -1, 0.94),
+  );
+  let active = false;
+  function reset() {
+    active = false;
+    rig.elbow.quaternion.identity();
+    wrist.quaternion.identity();
+    magazine.position.set(0, 0, 0);
+    uplink.visible = false;
+  }
+  function apply(load, aid, panel, time) {
+    if (!load.grip && aid < 0.001 && panel < 0.001) {
+      if (active) reset();
+      return;
+    }
+    active = true;
+    const { grip, draw, stow } = load;
+    // Lift out of the well, exchange at the chest rig, then seat the new
+    // magazine along the same guide before reaching back to the handguard.
+    magazine.position.set(
+      -0.018 * draw - 0.094 * stow,
+      -0.189 * draw - 0.089 * stow,
+      -0.035 * draw + 0.193 * stow,
+    );
+    const v = magazine.position;
+    aim.set(0.091 + v.x, 1.323 + v.y, -0.521 + v.z);
+    reach.copy(palm).lerp(aim, grip);
+    reach.x -= 0.075 * Math.sin(Math.PI * grip);
+    if (aid > 0) {
+      const push = Math.cos(time * 9.5);
+      reach.lerp(
+        aim.set(-0.548, 1.725 + 0.039 * push, -0.742 + 0.037 * push),
+        aid,
+      );
+    }
+    uplink.visible = panel > 0.35;
+    if (panel > 0) {
+      const tap = Math.sin(time * 12);
+      reach.lerp(
+        aim.set(
+          -0.232 + 0.021 * Math.sin(time * 4),
+          1.836 + 0.015 * tap,
+          -0.292 - 0.017 * tap,
+        ),
+        panel,
+      );
+      uplink.position.copy(reach);
+      uplink.rotation.set(0.67 + 0.048 * tap, 0.52, -0.445);
+    }
+    // Fold the elbow back as the hand reaches the belt. Using the original
+    // pointing direction here would flip it above the shoulder.
+    solve(reach, draw * 0.78 + stow * 0.22, -1.26 * panel - 1.83 * aid);
+  }
+  return { apply, reset };
+}
+
+// At t=0 the projectile belongs to the simulation. Keep the empty hand
+// moving forward through release, then return to the rifle grip.
+export function castPose(bot, time) {
+  const cast = bot.screenCast;
+  if (!cast) return null;
+  const t = time - cast.at;
+  if (t <= -0.48 || t >= 0.34) return null;
+  const weight = ease(t, -0.48, -0.34) - ease(t, 0.13, 0.34);
+  const wind = ease(t, -0.34, -0.14);
+  const swing = clamp(1 + t / 0.14, 0, 1) ** 1.45;
+  const follow = 1 - clamp(1 - t / 0.14, 0, 1) ** 2;
+  const angle = Math.atan2(bot.x - cast.x, bot.z - cast.z) - bot.yaw;
+  return {
+    weight,
+    wind,
+    swing,
+    follow,
+    angle,
+    pitch: cast.pitch ?? 0,
+    frag: cast.kind === "frag",
+    duck: bot.duck || 0,
+    held: t >= -0.39 && t < 0,
+  };
+}
+
+export function castingArm(rig) {
+  const T = globalThis.THREE;
+  const at = (name) => rig.right.getObjectByName(name);
+  const upper = at("castUpper"),
+    lower = at("castLower"),
+    smoke = at("canister"),
+    frag = at("fragmentation");
+  const palm = new T.Vector3(0.109, 1.357, -0.403);
+  const solve = armSolver(
+    upper.parent,
+    lower.parent,
+    new T.Vector3(...throwingShoulder),
+    new T.Vector3(...throwingElbow),
+    palm,
+    new T.Vector3(1, -0.29, 0.62),
+  );
+  const hand = new T.Vector3(),
+    aim = new T.Vector3(),
+    inv = new T.Quaternion();
+  function reset() {
+    rig.right.visible = true;
+    upper.visible = lower.visible = smoke.visible = frag.visible = false;
+  }
+  function apply({
+    weight,
+    wind,
+    swing,
+    follow,
+    angle,
+    pitch,
+    duck,
+    held,
+    frag: armed,
+  }) {
+    const { torso, carrier, arms } = rig;
+    rig.right.visible = false;
+    upper.visible = lower.visible = true;
+    const can = armed ? frag : smoke;
+    frag.visible = held && armed;
+    smoke.visible = held && !armed;
+    const f = 1 - swing;
+    const x = lerp(0.33, 0.523, wind) * f - 0.139 * follow;
+    const y =
+      lerp(1.16, 1.69, wind) * f +
+      (1.4 + 0.65 * Math.sin(pitch)) * swing +
+      1.32 * f * swing -
+      0.209 * follow;
+    const z =
+      lerp(-0.277, 0.133, wind) * f -
+      0.65 * Math.cos(pitch) * swing -
+      0.71 * f * swing +
+      0.19 * follow;
+    // Convert the throw's world bearing back into the moving shoulder
+    // frame. Never use the camera orientation or change the projectile.
+    const c = Math.cos(angle),
+      s = Math.sin(angle);
+    aim
+      .set(c * x + s * z, y - duck, c * z - s * x)
+      .sub(torso.position)
+      .applyQuaternion(inv.copy(torso.quaternion).invert())
+      .sub(carrier.parent.position)
+      .sub(carrier.position)
+      .applyQuaternion(inv.copy(carrier.quaternion).invert())
+      .sub(arms.position);
+    hand.copy(palm).lerp(aim, weight);
+    solve(hand, weight, weight * (0.32 - 0.69 * swing));
+    can.position.copy(hand);
+    can.rotation.set(
+      0.36 + wind * 0.4 + swing * 0.61,
+      0.24,
+      -0.15 - 0.64 * wind,
+    );
+  }
+  return { apply, reset };
 }
 
 // A short ramp exit, timed from line deployment rather than frame count.
@@ -244,6 +520,9 @@ export function collapse(rig, hit, id) {
     start = rig.torso.rotation.clone(),
     face = rig.head.rotation.clone(),
     elbow = rig.elbow?.rotation.clone(),
+    wrist = rig.wrist?.quaternion.clone(),
+    rest = wrist?.clone().identity(),
+    magazine = rig.magazine?.position.clone(),
     hands = rig.carrier.rotation.clone();
   const legs = rig.legs.map((leg) => ({
     thigh: leg.upper.rotation.clone(),
@@ -303,6 +582,9 @@ export function collapse(rig, hit, id) {
         (elbow?.y || 0) * (1 - arms) + 0.77 * rise,
         (elbow?.z || 0) * (1 - arms) - 0.13 * rise,
       );
+    if (wrist) active.wrist.quaternion.copy(wrist).slerp(rest, arms);
+    if (magazine)
+      active.magazine.position.copy(magazine).multiplyScalar(1 - arms);
     for (let i = 0; i < 2; i++) {
       const leg = active.legs[i],
         initial = legs[i],

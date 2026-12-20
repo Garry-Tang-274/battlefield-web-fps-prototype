@@ -1,15 +1,17 @@
 // Pure match rules. game.js owns the live round and dispatches returned events.
-import { MATCH_SECONDS, START_TICKETS } from "./config.js?rev=20261216-r8";
-import { newEscort, escortStep } from "./escort.js?rev=20261216-r8";
-import { newSalvage, salvageStep } from "./salvage.js?rev=20261216-r8";
-import { newField } from "./field-kit.js?rev=20261216-r8";
-import { combatLog } from "./commendations.js?rev=20261216-r8";
+import { MATCH_SECONDS, START_TICKETS } from "./config.js?rev=20261220-r1";
+import { blackoutStep } from "./blackout.js?rev=20261220-r1";
+import { newEscort, escortStep } from "./escort.js?rev=20261220-r1";
+import { newSalvage, salvageStep } from "./salvage.js?rev=20261220-r1";
+import { newField } from "./field-kit.js?rev=20261220-r1";
+import { newRadio } from "./radio-support.js?rev=20261220-r1";
+import { combatLog } from "./commendations.js?rev=20261220-r1";
 import {
   clamp,
   distance,
   ticketDrain,
   updateCapture,
-} from "./core.js?rev=20261216-r8";
+} from "./core.js?rev=20261220-r1";
 
 export const MODES = {
   conquest: {
@@ -136,6 +138,14 @@ export function newRound(mode, attack = 1, teamSize = 6, map) {
     bank,
     goal: scoreLimit(mode, teamSize),
     stage: 0,
+    blackout: null,
+    splits:
+      mode === "challenge"
+        ? Array.from({ length: MODES.challenge.seconds / 10 }, () => ({
+            targets: 0,
+            score: 0,
+          }))
+        : null,
     axis: 0,
     front:
       large && mode === "breakthrough"
@@ -149,6 +159,7 @@ export function newRound(mode, attack = 1, teamSize = 6, map) {
     escort: mode === "escort" ? newEscort(teamSize, map) : null,
     salvage: mode === "salvage" ? newSalvage(teamSize) : null,
     field: newField(),
+    radio: isRange(mode) ? null : newRadio(),
     combat: combatLog(),
     order: null,
     intel: { blue: null, red: null },
@@ -164,11 +175,18 @@ export function newRound(mode, attack = 1, teamSize = 6, map) {
       escorted: 0,
       relays: 0,
       deployments: 0,
+      requests: 0,
+      serviced: 0,
       healed: 0,
       repaired: 0,
       support: 0,
       airlifts: 0,
       spotAssists: 0,
+      spots: 0,
+      suppressions: 0,
+      hacks: 0,
+      clears: 0,
+      cuts: 0,
       pickups: 0,
       streak: 0,
       bestStreak: 0,
@@ -177,6 +195,7 @@ export function newRound(mode, attack = 1, teamSize = 6, map) {
       assists: 0,
       revives: 0,
       vehicles: 0,
+      disruptions: 0,
       vehicleHits: 0,
       armorHits: 0,
       crewKills: 0,
@@ -204,6 +223,7 @@ export function setupPoints(g, points) {
     Object.assign(q, {
       owner,
       progress: owner,
+      panel: null,
       contested: false,
       pressure: 0,
       blue: 0,
@@ -226,13 +246,19 @@ export function casualty(g, team, player = false) {
   if (g.mode === "skirmish") g.tickets[teamKey(-team)]++;
 }
 
-export function scorePlate(stats, head) {
+export function scorePlate(stats, head, time, splits) {
   stats.streak++;
   stats.bestStreak = Math.max(stats.bestStreak, stats.streak);
   stats.kills++;
   if (head) stats.headshots++;
   const earned = 100 + (head ? 50 : 0) + Math.min(10, stats.streak - 1) * 10;
   stats.score += earned;
+  if (splits) {
+    const bin =
+      splits[Math.min(splits.length - 1, Math.floor((time + 1e-6) / 10))];
+    bin.targets++;
+    bin.score += earned;
+  }
   return earned;
 }
 
@@ -503,6 +529,8 @@ export function tickRound(g, dt, reachable) {
     return g.remaining <= 0
       ? { winner: 0, reason: "60 秒移动靶 / 60-SECOND TRIAL" }
       : null;
+  if (g.blackout)
+    return blackoutStep(g, dt, reachable, countZone, FRONT_BONUS, LINES);
   if (g.mode === "breakthrough")
     return g.front ? lineStep(g, dt) : frontStep(g, dt);
   if (g.escort) return escortStep(g, dt);

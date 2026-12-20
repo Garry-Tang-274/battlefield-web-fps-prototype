@@ -1,16 +1,19 @@
 // Original foley etched into mono buffers at load time. Each contact is
 // one source at runtime, including its grip, grit, after-rattle and release.
 // Relative resonances and micro-delays are more distinctive than pitch alone.
-import { rng } from "./core.js?rev=20261216-r8";
+import { rng } from "./core.js?rev=20261220-r1";
+import { combatBank, quietBank } from "./combat-audio.js?rev=20261220-r1";
+import { coastalBank } from "./coast-audio.js?rev=20261220-r1";
 
 const hz = 32000;
 const tau = (2 * Math.PI) / hz;
 
-function take(length, random, paint) {
+function take(length, random, paint, noise, rate) {
+  const radians = (Math.PI * 2) / rate;
   const buffer = new AudioBuffer({
     numberOfChannels: 1,
-    length: Math.ceil(length * hz),
-    sampleRate: hz,
+    length: Math.ceil(length * rate),
+    sampleRate: rate,
   });
   const row = buffer.getChannelData(0);
 
@@ -19,15 +22,15 @@ function take(length, random, paint) {
     let phase = 0,
       pitch = start,
       level = gain;
-    const decay = Math.exp(-6 / (duration * hz)),
-      drop = Math.exp(-14 / (duration * hz)),
-      from = Math.round(at * hz),
-      to = Math.min(row.length, from + duration * hz);
+    const decay = Math.exp(-6 / (duration * rate)),
+      drop = Math.exp(-14 / (duration * rate)),
+      from = Math.round(at * rate),
+      to = Math.min(row.length, from + duration * rate);
     for (let i = from; i < to; i++) {
-      phase += pitch * tau;
+      phase += pitch * radians;
       pitch += (end - pitch) * (1 - drop);
       row[i] +=
-        Math.sin(phase) * level * Math.min(1, (i - from) / (attack * hz));
+        Math.sin(phase) * level * Math.min(1, (i - from) / (attack * rate));
       level *= decay;
     }
   }
@@ -35,21 +38,22 @@ function take(length, random, paint) {
   // Difference of low passes. Normalize the excitation so a low rumble
   // doesn't lose all its level compared with a bright snap.
   function rub(at, duration, lo, hi, gain, attack = 0.001) {
-    const l = 1 - Math.exp(-lo * tau),
-      h = 1 - Math.exp(-hi * tau),
-      decay = Math.exp(-4.9 / (duration * hz)),
-      from = Math.round(at * hz),
-      to = Math.min(row.length, from + duration * hz);
-    let top = 0,
+    const l = 1 - Math.exp(-lo * radians),
+      h = 1 - Math.exp(-hi * radians),
+      decay = Math.exp(-4.9 / (duration * rate)),
+      from = Math.round(at * rate),
+      to = Math.min(row.length, from + duration * rate);
+    let cursor = Math.floor(random() * noise.length),
+      top = 0,
       base = 0,
       soft = 0,
       level = gain * Math.sqrt((2 - h) / h);
     for (let i = from; i < to; i++) {
-      const x = random() * 2 - 1;
+      const x = noise[cursor++ & (noise.length - 1)];
       top += (x - top) * h;
       base += (x - base) * l;
       soft += (top - base - soft) * h;
-      row[i] += soft * level * Math.min(1, (i - from) / (attack * hz));
+      row[i] += soft * level * Math.min(1, (i - from) / (attack * rate));
       level *= decay;
     }
   }
@@ -67,12 +71,12 @@ function take(length, random, paint) {
       );
     }
   }
-  paint(ring, rub, grit, row);
+  paint(ring, rub, grit, row, rate);
   for (let i = 0; i < row.length; i++) row[i] = Math.tanh(row[i]);
   return buffer;
 }
 
-function boots(bank, random) {
+function boots(add, random) {
   for (const surface of [
     "sand",
     "grass",
@@ -83,21 +87,23 @@ function boots(bank, random) {
   ]) {
     const hard = ["slab", "metal", "pavement"].includes(surface);
     const wet = surface === "water";
-    bank[surface] = Array.from({ length: 3 }, () =>
-      take(wet ? 0.55 : 0.34, random, (ring, rub, grit) => {
-        const toe = 0.058 + random() * 0.027;
+    add(
+      surface,
+      wet ? 0.55 : 0.34,
+      (ring, rub, grit) => {
+        const toe = 0.049 + random() * 0.036;
         // Heel, sole flex, toe. The small jingle is the loose buckle.
         ring(
           0.005,
           0.157,
-          hard ? 154 : 122,
-          hard ? 79 : 56,
-          wet ? 0.16 : 0.58,
-          0.003,
+          (hard ? 152 : 114) * (0.78 + 3.4 * toe),
+          hard ? 72 : 54,
+          wet ? 0.16 : hard ? 0.49 : 0.423,
+          hard ? 0.005 : 0.009,
         );
-        rub(0, 0.18, 45, hard ? 620 : 360, 0.62, 0.003);
-        rub(toe, 0.132, 150, 783, 0.37, 0.005);
-        ring(toe + 0.054, 0.055, 1850, 1662, 0.046);
+        rub(0, 0.192, 51, hard ? 648 : 387, 0.655, hard ? 0.006 : 0.01);
+        rub(toe, 0.189, 161, 846, 0.44, 0.014);
+        ring(toe + 0.062, 0.076, 1850, 1662, 0.032, 0.002);
         switch (surface) {
           case "water":
             rub(0, 0.37, 72, 1410, 0.73, 0.023);
@@ -115,24 +121,92 @@ function boots(bank, random) {
             ring(toe, 0.13, 674, 653, 0.15);
             break;
           case "slab":
-            rub(0.008, 0.064, 600, 4100, 0.45);
+            rub(0.008, 0.077, 600, 4100, 0.47, 0.003);
             ring(0.018, 0.19, 378, 285, 0.21);
-            rub(toe, 0.092, 410, 3160, 0.31);
+            rub(toe, 0.135, 410, 3160, 0.34, 0.011);
             break;
           case "pavement":
-            rub(0, 0.095, 690, 4130, 0.35, 0.004);
-            grit(toe, 0.099, 19, 3400, 0.22);
+            rub(0, 0.139, 690, 4130, 0.38, 0.008);
+            grit(toe, 0.138, 19, 3130, 0.19);
             break;
           case "grass":
-            rub(0.011, 0.28, 1360, 6400, 0.45, 0.018);
-            grit(toe, 0.165, 32, 5050, 0.17);
+            rub(0.009, 0.313, 1090, 5760, 0.42, 0.036);
+            grit(toe, 0.207, 32, 5050, 0.153);
             break;
           case "sand":
-            rub(0, 0.26, 150, 1320, 0.54, 0.016);
-            grit(0, 0.26, 50, 2000, 0.26);
+            rub(0, 0.289, 150, 1320, 0.52, 0.026);
+            grit(toe * 0.33, 0.248, 50, 2370, 0.224);
             break;
         }
-      }),
+      },
+      3,
+    );
+  }
+}
+
+// A small timber deck over an air gap. The plank answers the first
+// knock, then the loose slat slips a little as the foot rolls forward.
+function freight(add, random) {
+  add(
+    "wood",
+    0.36,
+    (ring, rub, grit) => {
+      const toe = 0.058 + random() * 0.025;
+      const plank = 0.92 + random() * 0.16;
+      ring(0.004, 0.145, 139, 72, 0.386, 0.002);
+      rub(0, 0.14, 58, 689, 0.43, 0.002);
+      rub(0.001, 0.066, 730, 4410, 0.685);
+      ring(0.001, 0.151, 232 * plank, 202 * plank, 0.458);
+      ring(0.003, 0.106, 528 * plank, 512 * plank, 0.31);
+      ring(0.002, 0.064, 1020 * plank, 911 * plank, 0.248);
+      rub(0.028, 0.043, 740, 4870, 0.55);
+      ring(0.028, 0.097, 722, 682, 0.293);
+      ring(0.028, 0.082, 1551, 1497, 0.161);
+      rub(toe, 0.133, 134, 901, 0.308, 0.005);
+      ring(toe, 0.102, 423, 395, 0.211);
+      rub(toe + 0.011, 0.133, 839, 3120, 0.23, 0.011);
+      grit(toe + 0.024, 0.138, 15, 1630, 0.166);
+      const settle = toe + 0.038 + 0.027 * random();
+      for (let i = 0; i < 4; i++) {
+        const at = settle + i * 0.009 + 0.005 * random();
+        const note = plank * (764 + random() * 520);
+        ring(at, 0.034, note, note * 0.97, 0.068);
+        rub(at, 0.028, 687, 3910, 0.172);
+      }
+      ring(settle, 0.105, 249 * plank, 215 * plank, 0.181);
+      ring(toe + 0.071, 0.064, 1661, 1532, 0.048);
+    },
+    3,
+  );
+
+  // The palm hits the rim, then the glove slides under load. The knee
+  // and the final footfall are separate contacts from the movement arc.
+  for (const steel of [false, true]) {
+    add(
+      steel ? "gripMetal" : "gripWood",
+      0.356,
+      (ring, rub, grit) => {
+        rub(0, 0.069, 174, 2960, 0.61);
+        ring(0.001, 0.121, 273, 137, 0.33);
+        rub(0.037, 0.294, 311, steel ? 3960 : 1832, 0.57, 0.042);
+        if (steel) {
+          for (const f of [223, 541, 1182, 1920])
+            ring(0.002, 0.307, f * 1.026, f, f > 650 ? 0.267 : 0.302);
+          rub(0.002, 0.053, 1829, 7510, 0.427);
+          ring(0.104, 0.129, 1314, 993, 0.129, 0.013);
+        } else {
+          ring(0.003, 0.138, 374, 315, 0.543);
+          ring(0.004, 0.098, 864, 771, 0.361);
+          ring(0.023, 0.127, 537, 468, 0.498);
+          grit(0.069, 0.216, 19, 2171, 0.293);
+          for (let i = 0; i < 5; i++) {
+            const at = 0.074 + 0.008 * i + i * i * 0.002;
+            ring(at, 0.043, 579 + random() * 247, 661, 0.115);
+            rub(at, 0.061, 684, 3420, 0.194);
+          }
+        }
+      },
+      2,
     );
   }
 }
@@ -141,14 +215,17 @@ function signals(add) {
   // One dry attack reads through an action transient; the delayed clack
   // and ringing tine stay audible when the next report masks the attack.
   for (const head of [false, true]) {
-    add(head ? "precise" : "hit", 0.132, (ring, rub) => {
-      rub(0, 0.039, 1100, 10100, 0.83);
-      ring(0, 0.064, 383, 258, 0.36);
-      rub(0.018, 0.061, 780, 5650, 0.76);
-      ring(0.018, 0.069, 1553, 1458, 0.24);
-      if (head) ring(0.023, 0.103, 2354, 2324, 0.29);
+    add(head ? "precise" : "hit", 0.178, (ring, rub) => {
+      rub(0, 0.049, 1100, 10100, 0.94);
+      ring(0, 0.088, 383, 159, 0.51);
+      rub(0.017, 0.088, 420, 4050, 1.19);
+      ring(0.019, 0.076, 1553, 1458, 0.31);
+      if (head) {
+        ring(0.031, 0.146, 2354, 2324, 0.47);
+        ring(0.032, 0.103, 3493, 3486, 0.18);
+      }
     });
-    add(head ? "precisionDown" : "down", 0.374, (ring, rub, grit) => {
+    add(head ? "precisionDown" : "down", 0.493, (ring, rub, grit) => {
       rub(0, 0.058, 340, 4420, 0.95);
       ring(0, 0.231, 147, 63, 0.65);
       grit(0.006, 0.141, 28, 4700, 0.43);
@@ -157,21 +234,43 @@ function signals(add) {
       ring(0.041, 0.193, 673, 635, 0.25);
       ring(0.056, 0.113, 1750, 1716, 0.22);
       rub(0.073, 0.09, 1250, 5800, 0.47);
-      ring(0.079, 0.156, 1462, 1445, 0.134);
-      grit(0.09, 0.145, 23, 6180, 0.21);
+      // A short, upward answer cuts through the next round in a burst.
+      // The chain pitch moves both parts together, without starting music.
+      ring(0.079, 0.23, 1479, 1466, 0.31);
+      ring(0.083, 0.371, 738, 733, 0.264, 0.007);
+      rub(0.085, 0.175, 216, 2105, 0.68);
+      grit(0.09, 0.23, 23, 6180, 0.27);
       if (head) {
-        ring(0.025, 0.227, 2170, 2154, 0.25);
-        ring(0.024, 0.204, 3307, 3293, 0.116);
-        ring(0.048, 0.239, 2583, 2570, 0.15);
+        ring(0.025, 0.261, 2209, 2199, 0.31);
+        ring(0.024, 0.204, 3307, 3293, 0.183);
+        ring(0.113, 0.377, 2211, 2199, 0.29, 0.006);
+        ring(0.115, 0.364, 1106, 1099, 0.26, 0.011);
       }
     });
-    add(head ? "bullseye" : "plate", 0.365, (ring, rub) => {
-      rub(0, 0.075, 618, 6320, 0.91);
-      ring(0, 0.28, 231, 169, 0.55);
-      for (const f of [568, 934, 2003]) ring(0.027, 0.263, f * 1.019, f, 0.24);
-      if (head) ring(0.089, 0.194, 1860, 1860, 0.22);
+    add(head ? "bullseye" : "plate", 0.489, (ring, rub) => {
+      // A dropped plate hits its stop a moment after the strike. The
+      // small centre section carries a brighter pair of ringing modes.
+      rub(0, 0.075, 618, 6320, 1.01);
+      ring(0, 0.28, 231, 169, 0.59);
+      for (const f of [568, 934, 2003]) ring(0.007, 0.263, f * 1.019, f, 0.29);
+      ring(0.073, 0.126, 487, 263, 0.421);
+      ring(0.074, 0.115, 1913, 1731, 0.211);
+      ring(0.074, 0.226, 948, 934, 0.274);
+      if (head) {
+        ring(0.034, 0.4, 1767, 1760, 0.431, 0.004);
+        ring(0.097, 0.38, 2657, 2640, 0.327, 0.003);
+        ring(0.097, 0.341, 1331, 1320, 0.261, 0.005);
+      }
     });
   }
+  // First contact on a plate still standing. Keep this separate from
+  // hull damage, even if the next round knocks the plate over.
+  add("plateTap", 0.207, (ring) => {
+    ring(0, 0.064, 3172, 2419, 0.371, 0.00019);
+    for (const f of [568, 934, 2003, 3125])
+      ring(0.002, 0.201, f * 1.017, f, 0.329);
+    ring(0.029, 0.171, 2017, 2003, 0.36);
+  });
   add("hull", 0.19, (ring, rub) => {
     rub(0, 0.058, 1060, 7900, 0.64);
     for (const f of [332, 708, 1803]) ring(0.021, 0.159, f * 1.08, f, 0.34);
@@ -197,6 +296,43 @@ function signals(add) {
 // Three distinct devices. The map gives a dry stylus tap, the squad
 // channel keys a radio, and the relay closes a much heavier contact.
 function communications(add, random) {
+  // Spot, dispatch and on-station share a radio squelch, but not a call
+  // sign. The short spot confirmation remains legible during a reply.
+  for (const [kind, first, second, gap] of [
+    ["spot", 1218, 1588, 0.058],
+    ["send", 472, 943, 0.113],
+    ["arrive", 1416, 943, 0.158],
+  ]) {
+    add(kind, gap + 0.314, (ring, rub, grit) => {
+      rub(0, 0.063, 521, 3198, 0.98);
+      ring(0.002, 0.077, 564, 414, 0.47);
+      rub(0.01, 0.22 + gap, 689, 3650, 0.66, 0.043);
+      for (const [at, f] of [
+        [0.03, first],
+        [gap + 0.027, second],
+      ]) {
+        ring(at, 0.183, f * 1.006, f, 0.623, 0.005);
+        ring(at, 0.172, f * 2.051, f * 2.031, 0.166, 0.002);
+      }
+      if (kind === "arrive") ring(gap + 0.126, 0.15, 949, 943, 0.55, 0.003);
+      grit(gap + 0.164, 0.12, 19, 3060, 0.32);
+      rub(gap + 0.175, 0.136, 760, 3750, 0.813);
+    });
+  }
+  for (const armed of [true, false]) {
+    add(armed ? "arm" : "clear", 0.54, (ring, rub, grit) => {
+      rub(0, 0.127, 210, 3600, 0.74);
+      ring(0, 0.184, 236, 141, 0.73);
+      grit(0.013, 0.19, 18, 3750, 0.31);
+      for (let i = 0; i < 3; i++) {
+        const f = 551 * (armed ? 2 + i : 4 - i),
+          t = 0.061 + 0.103 * i;
+        rub(t, 0.064, 840, 4600, 0.61);
+        ring(t, 0.224, f * 1.008, f, 0.58, 0.003);
+        ring(t, 0.27, f * 0.501, f * 0.5, 0.23, 0.007);
+      }
+    });
+  }
   for (const pin of [true, false]) {
     add(pin ? "pin" : "unpin", 0.174, (ring, rub) => {
       rub(0, 0.049, 584, 4870, 0.84);
@@ -470,16 +606,18 @@ function airlift(add, latch) {
 export function foleyBank() {
   const random = rng(4943),
     bank = {};
-  const add = (id, length, paint) => {
-    bank[id] = [take(length, random, paint)];
+  // Draw an independent window for each band instead of generating white
+  // noise per sample on the loading frame. Longer than the longest take;
+  // the shared scratch buffer can be released once the bank is painted.
+  const noise = new Float32Array(1 << 18);
+  for (let i = 0; i < noise.length; i++) noise[i] = random() * 2 - 1;
+  const add = (id, length, paint, count = 1, rate = hz) => {
+    bank[id] = Array.from({ length: count }, () =>
+      take(length, random, paint, noise, rate),
+    );
   };
-  boots(bank, random);
+  boots(add, random);
   signals(add);
-  add("clang", 0.327, (ring, rub, grit) => {
-    rub(0, 0.071, 906, 4880, 0.98);
-    for (const f of [666, 1055, 2213]) ring(0, 0.293, f * 1.041, f, 0.19);
-    grit(0.032, 0.18, 12, 6095, 0.32);
-  });
   add("cloth", 0.31, (ring, rub, grit) => {
     rub(0, 0.248, 210, 1310, 0.72, 0.027);
     rub(0.067, 0.184, 510, 3570, 0.44, 0.029);
@@ -573,6 +711,171 @@ export function foleyBank() {
   communications(add, random);
   parachute(add, random);
   airlift(add, bank.latch[0].getChannelData(0));
+  combatBank(add, random);
+  coastalBank(add, random);
+  // The hit has already sounded. Follow it with sling travel and the
+  // weight of a soft pack hitting the ground, then a small loose fitting.
+  add("fallKit", 0.863, (ring, rub, grit) => {
+    rub(0.012, 0.44, 133, 1490, 1.13, 0.088);
+    rub(0.129, 0.274, 513, 2600, 0.52, 0.054);
+    grit(0.108, 0.197, 17, 2460, 0.177);
+    rub(0.241, 0.423, 47, 364, 1.36, 0.017);
+    ring(0.249, 0.346, 123, 48, 0.894, 0.013);
+    rub(0.279, 0.236, 132, 1108, 0.683, 0.041);
+    rub(0.315, 0.504, 317, 2611, 0.85, 0.083);
+    grit(0.319, 0.354, 31, 2670, 0.155);
+    ring(0.369, 0.095, 854, 758, 0.221);
+    ring(0.373, 0.136, 1733, 1682, 0.124);
+    ring(0.451, 0.092, 1186, 1033, 0.159);
+    rub(0.506, 0.34, 238, 1751, 0.44, 0.044);
+  });
+  // A short intake of air under a cloth pull. The buckle closes as the
+  // body comes upright, with no artificial "health restored" chime.
+  add("riseKit", 0.858, (ring, rub, grit, row) => {
+    // Shape a single rush of air through two moving mouth resonances.
+    for (const [lo, hi, width, level] of [
+      [443, 782, 294, 0.239],
+      [1141, 1820, 405, 0.142],
+    ]) {
+      const pole = Math.exp(-0.5 * tau * width);
+      const gain = level * Math.sqrt(1 - pole * pole);
+      let y = 0,
+        z = 0;
+      for (let i = 0; i < 0.492 * hz; i++) {
+        const u = i / (0.492 * hz);
+        const at = lo + (hi - lo) * u * (2 - u);
+        const v =
+          noise[i] + 2 * pole * Math.cos(tau * at) * y - pole * pole * z;
+        const env = Math.min(1, 4.1 * u) * (1 - u * u) ** 2;
+        row[i] += (v - z) * gain * env;
+        z = y;
+        y = v;
+      }
+    }
+    rub(0, 0.322, 610, 2450, 0.408, 0.073);
+    rub(0.147, 0.371, 940, 3128, 0.378, 0.107);
+    rub(0.264, 0.442, 171, 1133, 1.064, 0.098);
+    rub(0.357, 0.383, 522, 2893, 0.76, 0.056);
+    grit(0.361, 0.219, 32, 2340, 0.178);
+    ring(0.492, 0.114, 680, 523, 0.189);
+    ring(0.499, 0.088, 1280, 1079, 0.114);
+    rub(0.494, 0.117, 293, 2167, 0.391);
+    rub(0.529, 0.315, 193, 1170, 0.45, 0.048);
+  });
+  freight(add, random);
+  quietBank(add, random);
+  // Electric traverse, two lugs passing under load, then the stop. The
+  // closing thunk is a separate take: feed damage can delay it in play.
+  add("rammer", 0.73, (ring, rub, grit) => {
+    rub(0, 0.146, 220, 2850, 0.78);
+    ring(0.009, 0.181, 1120, 596, 0.25);
+    ring(0.019, 0.18, 183, 120, 0.51);
+    rub(0.07, 0.59, 105, 930, 0.8, 0.065);
+    ring(0.074, 0.48, 275, 353, 0.12, 0.035);
+    for (let i = 0; i < 9; i++) {
+      const t = 0.095 + i * 0.046;
+      rub(t, 0.13, 502, 2360, 0.22, 0.014);
+      ring(t, 0.115, 162 + 17 * i, 182 + 14 * i, 0.16);
+    }
+    grit(0.091, 0.383, 22, 3600, 0.18);
+    for (const t of [0.271, 0.463]) {
+      rub(t, 0.15, 230, 5902, 0.69);
+      ring(t + 0.012, 0.214, 537, 410, 0.28);
+      ring(t + 0.015, 0.209, 1979, 1864, 0.076);
+      rub(t + 0.023, 0.179, 66, 493, 0.74);
+    }
+  });
+  add("breech", 0.375, (ring, rub, grit) => {
+    rub(0, 0.151, 403, 5300, 0.94);
+    ring(0.006, 0.16, 1226, 762, 0.32);
+    rub(0.022, 0.253, 72, 850, 1.11);
+    ring(0.021, 0.327, 157, 72, 0.98);
+    grit(0.029, 0.178, 18, 3703, 0.325);
+    ring(0.082, 0.205, 1012, 941, 0.14);
+  });
+  add("plateRing", 0.68, (ring, rub, grit) => {
+    rub(0, 0.085, 1010, 8490, 1.34);
+    ring(0.002, 0.255, 4271, 3443, 0.35);
+    ring(0.004, 0.46, 2108, 2043, 0.46);
+    rub(0.008, 0.341, 113, 1111, 1.34);
+    ring(0.014, 0.51, 780, 634, 0.49);
+    ring(0.018, 0.58, 268, 109, 0.86);
+    grit(0.054, 0.507, 37, 4881, 0.29);
+  });
+  // The traverse drive turns continuously, independently of the rammer.
+  // Integer orders keep the hum in phase across a one-second loop.
+  add(
+    "slew",
+    1,
+    (_ring, _rub, _grit, row) => {
+      let low = 0,
+        mid = 0;
+      for (let i = 0; i < row.length; i++) {
+        const t = (i * Math.PI * 2) / row.length;
+        const tooth = 23 * t + 0.32 * Math.sin(t * 6);
+        const shaft = 174 * t + 0.17 * Math.sin(tooth);
+        const hiss = random() * 2 - 1;
+        low += (hiss - low) * 0.074;
+        mid += (hiss - mid) * 0.34;
+        const edge = Math.min(1, i / 224, (row.length - i) / 224);
+        row[i] =
+          0.153 * Math.sin(shaft) +
+          0.098 * Math.sin(shaft * 3 + 0.43 * Math.sin(t * 5)) +
+          0.042 * Math.sin(shaft * 6) +
+          edge *
+            (1 + 0.24 * Math.sin(tooth)) *
+            (0.71 * low + 0.41 * (mid - low));
+      }
+    },
+    1,
+    16000,
+  );
+  add("slewStop", 0.167, (ring, rub) => {
+    rub(0, 0.112, 162, 941, 0.87, 0.006);
+    ring(0.006, 0.153, 168, 86, 0.61, 0.004);
+    rub(0.022, 0.091, 492, 3870, 0.627);
+    ring(0.024, 0.103, 835, 774, 0.137);
+  });
+  // Heavy assemblies: a low body blow followed by progressively
+  // smaller panels twisting and skipping. This is not a second blast.
+  add("airframe", 1.84, (ring, rub, grit) => {
+    rock(ring, rub, 0.001, 1.87);
+    rub(0, 0.102, 386, 6680, 1.19, 0.0011);
+    rub(0.011, 0.74, 34, 293, 2.13, 0.013);
+    ring(0.018, 0.74, 91, 47, 0.94, 0.019);
+    rub(0.047, 1.52, 51, 427, 1.39, 0.058);
+    for (const t of [0.013, 0.057, 0.094, 0.194, 0.337, 0.592, 0.934]) {
+      const power = 1.12 - 0.79 * t;
+      rub(t, 0.21, 186, 2804, 1.39 * power);
+      ring(t, 0.305, 247, 134 + t * 47, 0.82 * power);
+      ring(t + 0.008, 0.29, 858 + 544 * t, 569 + 437 * t, 0.49 * power);
+      ring(t + 0.011, 0.41, 1658, 1307 + t * 173, 0.29 * power);
+      grit(t + 0.023, 0.173, 15, 5950, 0.59 * power);
+    }
+    rub(0.11, 0.89, 560, 4300, 0.71, 0.046);
+    grit(0.31, 1.43, 118, 3420, 0.42);
+    rub(0.46, 1.37, 67, 781, 0.69, 0.103);
+  });
+  // A water strike has a softer initial slap and a much longer curtain
+  // of falling spray. Keep it distinct from swimmers and shore wash.
+  add("ditching", 2.39, (ring, rub, grit) => {
+    ring(0.001, 0.45, 187, 42, 1.06, 0.003);
+    rub(0.002, 0.34, 55, 893, 1.57, 0.004);
+    rub(0.016, 0.35, 395, 5572, 0.88, 0.016);
+    rub(0.02, 1.07, 32, 194, 1.35, 0.029);
+    rub(0.069, 1.57, 144, 1370, 1.33, 0.06);
+    rub(0.122, 1.13, 1057, 8524, 1.06, 0.09);
+    grit(0.12, 1.05, 179, 7710, 0.46);
+    rub(0.35, 1.56, 315, 5560, 1.21, 0.16);
+    rub(0.59, 1.79, 231, 3691, 1.17, 0.2);
+    grit(0.67, 1.62, 147, 5990, 0.34);
+    for (let i = 0; i < 48; i++) {
+      const t = 0.28 + random() ** 1.56 * 1.57,
+        f = 227 + random() * 828;
+      ring(t, 0.14, f, f * 1.58, 0.28 * (1.94 - t), 0.001);
+      rub(t, 0.19, 187, 3871, 0.48 * (1.94 - t), 0.007);
+    }
+  });
   return bank;
 }
 

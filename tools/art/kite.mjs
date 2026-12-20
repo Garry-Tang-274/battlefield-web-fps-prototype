@@ -977,11 +977,13 @@ function distant(root) {
     "paint",
   );
   block(d, 0, 1.978, 4.622, 2.195, 0.135, 0.536, ash, 0, [], "paint");
-  block(d, 0, 0.738, -3.191, 0.364, 0.435, 0.886, seal, 0, [], "paint");
+  const pod = stage("distant_iris", root, 0, 0.752, -3.195);
+  drum(pod, 0, 0, 0, 0.257, 0.481, seal, "x", 8, "paint");
+  for (const s of both)
+    drum(pod, 0.132 * s, 0, -0.42, 0.112, 0.541, steel, "z", 6, "paint");
   block(d, 0, 3.098, 0, 0.24, 0.883, 0.24, dusk, 0, [], "paint");
   drum(d, 0, 0.186, -2.031, 0.186, 0.286, ink, "x", 8, "paint");
   link(d, [0, 0.807, -1.925], [0, 0.181, -2.04], 0.071, steel, "paint", 6);
-  const r = stage("distant_rotor", root, 0, 3.289, 0);
   for (const s of both) {
     block(
       d,
@@ -1086,9 +1088,18 @@ function distant(root) {
       "paint",
       6,
     );
+    const r = stage(
+      s < 0 ? "distant_rotor" : "distant_counter",
+      root,
+      0,
+      s < 0 ? 3.052 : 3.472,
+      0,
+    );
+    drum(r, 0, 0, 0, 0.259, 0.136, dusk, "y", 8, "alloy");
     for (let i = 0; i < 3; i++) {
-      const b = stage("", r, 0, s * 0.204, 0, [0, (tau * i) / 3 + s * 0.349]);
-      block(b, 2.771, 0, 0, 5.27, 0.047, 0.247, dusk, 0, [], "alloy");
+      const b = stage("", r, 0, 0, 0, [0, (tau * i) / 3 + s * 0.349]);
+      block(b, 2.555, 0, 0, 4.71, 0.047, 0.247, dusk, 0, [], "alloy");
+      block(b, 5.151, 0, 0, 0.495, 0.05, 0.239, vermilion, 0, [], "alloy");
     }
   }
 }

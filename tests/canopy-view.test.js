@@ -2,8 +2,28 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import "../vendor/three.min.js";
 import { placeGrip } from "../src/canopy-view.js";
+import { clothNormals } from "../src/fabric.js";
 
 const T = globalThis.THREE;
+test("cloth normals match r128 on a curved, then collapsed wing without retaining the previous pose", () => {
+  const g = new T.PlaneGeometry(8, 3, 78, 11);
+  const p = g.attributes.position;
+  const n = g.attributes.normal;
+  for (const gain of [0.61, 0, 0.072, 1]) {
+    for (let i = 0; i < p.count; i++) {
+      p.setZ(i, gain * Math.sin(3 * p.getX(i) + p.getY(i)));
+    }
+    const reference = g.clone();
+    reference.computeVertexNormals();
+    const v = n.version;
+    clothNormals(g);
+    assert.equal(n.version, v + 1);
+    assert.deepEqual(n.array, reference.attributes.normal.array);
+  }
+  p.array.fill(0);
+  clothNormals(g);
+  assert.ok(n.array.every((x) => x === 0));
+});
 const standard = new T.PerspectiveCamera(59, 1.6, 0.012, 6);
 function pose(side, state = {}, camera = standard, shake = 0) {
   const frame = new T.Group(),

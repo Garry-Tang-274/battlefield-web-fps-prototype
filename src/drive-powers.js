@@ -1,5 +1,7 @@
 // Vehicle actions use game-only pulse, echo and charge rules. One capacitor
 // belongs to one hull, so changing seats cannot bypass a recharge.
+import { newAux, coolAux, rechargeRate } from "./coaxial.js?rev=20261220-r1";
+import { tickFault } from "./hull-fault.js?rev=20261220-r1";
 export const POWERS = {
   bastion: {
     primary: "斥力 / REPULSE",
@@ -117,6 +119,14 @@ export function actionsOf(v) {
 }
 export function freshPower() {
   return {
+    aux: newAux(),
+    ap: false,
+    chamber: 0,
+    shroudAt: 0,
+    decoys: null,
+    fault: null,
+    faultLock: 0,
+    cycling: false,
     charge: 1,
     energy: 1,
     locked: false,
@@ -133,22 +143,22 @@ export function freshPower() {
   };
 }
 
-export function refillPower(v, dt) {
+export function refillPower(v, dt, now) {
   const s = v.power,
     spec = actionsOf(v);
+  const cycle = tickFault(v, dt, now);
+  coolAux(s.aux, dt);
   s.flash = Math.max(0, s.flash - dt * 4.5);
   s.specialFlash = Math.max(0, s.specialFlash - dt * 1.35);
   const wasReady = s.charge === 1;
-  s.cooldown = Math.max(0, s.cooldown - dt);
+  s.cooldown = Math.max(0, s.cooldown - cycle);
+  s.chamber = Math.max(0, s.chamber - cycle);
   s.charge = Math.min(1, s.charge + dt / spec.recharge);
   if (s.charge > 1 - 1e-8) s.charge = 1;
   if (spec.restore) {
-    const free = Math.max(0, dt - s.recovery);
-    s.recovery = Math.max(0, s.recovery - dt);
-    const bonus =
-      (v.id === "ray" && v.afloat) ||
-      ((v.chassis.boost || v.chassis.jet) && v.sport);
-    s.energy = Math.min(1, s.energy + free * spec.restore * (bonus ? 1.6 : 1));
+    const free = Math.max(0, cycle - s.recovery);
+    s.recovery = Math.max(0, s.recovery - cycle);
+    s.energy = Math.min(1, s.energy + free * rechargeRate(v, spec));
     if (s.energy >= 0.56) s.locked = false;
   }
   return !wasReady && s.charge === 1;

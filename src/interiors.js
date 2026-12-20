@@ -1,5 +1,7 @@
-import { canvasMap, maps, srgb, tile } from "./art.js?rev=20261216-r8";
-import { rng } from "./core.js?rev=20261216-r8";
+import { canvasMap, maps } from "./art.js?rev=20261220-r1";
+import { sealedFloor, traffic } from "./bay-floor.js?rev=20261220-r1";
+import { rng } from "./core.js?rev=20261220-r1";
+import { labelFace } from "./workshop-art.js?rev=20261220-r1";
 import {
   group,
   cube,
@@ -13,13 +15,12 @@ import {
   sides,
   half,
   batchScenery,
-} from "./scenery.js?rev=20261216-r8";
+} from "./scenery.js?rev=20261220-r1";
 const T = window.THREE;
 const black = 0x222a2c,
   zinc = 0x88887d,
   ochre = 0xd6983b,
   frame = 0x515853;
-const ice = new T.MeshBasicMaterial({ color: 0xe1edda, toneMapped: false });
 
 // Bottle-green instrument glass. The plotted shore is a fictional weather
 // chart, deliberately different from the live overhead tactical map.
@@ -111,7 +112,7 @@ function weatherGlass() {
 function workbench(root, x, z, obstacle) {
   const bench = group(root, x, 0, z);
   obstacle(x, z, 3.72, 1.85, 0.94);
-  const finishMat = finish("patina", 0x677b74, 1.9);
+  const finishMat = finish("patina", 0x8e9a91, 1.9);
   for (const s of sides) {
     cube(bench, s * 1.33, 0.486, 0, 0.89, 0.866, 0.78, finishMat);
     for (let j = 0; j < 4; j++) {
@@ -128,48 +129,79 @@ function workbench(root, x, z, obstacle) {
       cube(bench, s * 1.33, 0.206 + j * 0.205, 0.429, 0.41, 0.031, 0.053, zinc);
     }
     cube(bench, s * 1.28, 1.31, -0.164, 0.746, 0.61, 0.483, black);
-    for (let j = 0; j < 5; j++)
+    labelFace(bench, "radio", s * 1.28, 1.309, 0.09, 0.723, 0.512);
+    for (const k of sides) {
+      cube(
+        bench,
+        s * 1.28 + k * 0.362,
+        1.31,
+        0.089,
+        0.038,
+        0.59,
+        0.076,
+        frame,
+        false,
+      );
       cube(
         bench,
         s * 1.28,
-        1.159 + j * 0.074,
-        0.099,
-        0.61,
-        0.031,
+        1.31 + k * 0.275,
+        0.089,
+        0.732,
+        0.035,
         0.079,
-        zinc,
+        frame,
         false,
       );
-    for (let j = 0; j < 4; j++)
-      cube(
-        bench,
-        s * 1.28 - 0.207 + j * 0.109,
-        1.538,
-        0.099,
-        0.064,
-        0.036,
-        0.047,
-        j < 2 ? ochre : ice,
-        false,
-      );
+    }
+    cube(bench, s * 1.28, 1.02, 0.259, 0.704, 0.053, 0.282, black, false);
+    const strip = labelFace(
+      bench,
+      "caution",
+      s * 1.28,
+      1.052,
+      0.259,
+      0.447,
+      0.141,
+    );
+    strip.rotation.x = -half;
   }
   cube(bench, 0, 0.948, 0, 3.76, 0.095, 0.943, finishMat);
   cube(bench, 0, 1.449, -0.172, 1.56, 0.886, 0.18, black);
   cube(bench, 0, 1.45, -0.071, 1.45, 0.782, 0.011, weatherGlass(), false);
-  cube(bench, 0, 1.044, 0.243, 0.926, 0.068, 0.338, black, false).rotation.x =
-    0.158;
-  for (let i = 0; i < 4; i++)
-    cube(
-      bench,
-      0,
-      1.064 + i * 0.011,
-      0.369 - i * 0.062,
-      0.846,
-      0.046,
-      0.042,
-      zinc,
-      false,
-    ).rotation.x = 0.151;
+  const keys = group(bench, 0, 1.044, 0.243);
+  keys.rotation.x = 0.147;
+  cube(keys, 0, 0, 0, 0.926, 0.068, 0.338, black, false);
+  labelFace(keys, "keys", 0, 0.038, 0, 0.898, 0.317).rotation.x = -half;
+  const notes = labelFace(bench, "log", -0.701, 1.004, 0.218, 0.251, 0.354);
+  notes.rotation.set(-half, 0, 0.173);
+  cube(
+    bench,
+    -0.665,
+    1.017,
+    0.209,
+    0.014,
+    0.022,
+    0.198,
+    ochre,
+    false,
+  ).rotation.y = -0.231;
+  const receiver = group(bench, 0.678, 1.042, 0.234, 0.24);
+  cube(receiver, 0, 0, 0, 0.128, 0.063, 0.318, black, false);
+  for (const s of sides)
+    cube(receiver, 0, 0.016, 0.128 * s, 0.142, 0.124, 0.096, frame, false);
+  cable(
+    bench,
+    [
+      [0.718, 1.056, 0.394],
+      [0.828, 1.017, 0.357],
+      [0.9, 1.04, -0.054],
+      [1.023, 1.083, -0.195],
+    ],
+    0.011,
+    black,
+    9,
+  );
   for (const s of sides)
     cable(
       bench,
@@ -197,6 +229,8 @@ function rack(root, x, z, side, obstacle, hangar) {
     const y = 0.149 + j * 0.94;
     cube(bay, 0, y, 0, 3.818, 0.084, 0.944, frame);
     cube(bay, 0, y, 0.53, 3.845, 0.119, 0.088, ochre);
+    labelFace(bay, "stripe", -1.308, y, 0.58, 0.669, 0.109);
+    labelFace(bay, j % 2 ? "service" : "freight", 1.302, y, 0.58, 0.49, 0.114);
     if (j === 3) continue;
     for (const s of sides) {
       const id =
@@ -239,21 +273,17 @@ function lockers(root, x, z, angle, obstacle) {
   for (let j = 0; j < 5; j++) {
     const a = (j - 2) * 0.53;
     cube(bank, a, 1.092, 0.334, 0.509, 1.816, 0.042, j === 3 ? frame : paint);
+    labelFace(
+      bank,
+      j === 3 ? "tagged" : "locker",
+      a,
+      1.092,
+      0.36,
+      0.487,
+      1.795,
+    );
     cube(bank, a - 0.173, 1.18, 0.388, 0.042, 0.209, 0.051, black, false);
     cube(bank, a - 0.173, 1.155, 0.412, 0.028, 0.106, 0.028, zinc, false);
-    for (let i = 0; i < 5; i++)
-      cube(
-        bank,
-        a,
-        1.693 + i * 0.053,
-        0.374,
-        0.351,
-        0.024,
-        0.045,
-        black,
-        false,
-      );
-    cube(bank, a, 1.506, 0.374, 0.257, 0.074, 0.023, 0xc7c5ab, false);
   }
   cube(bank, 0, 2.075, 0, 2.692, 0.106, 0.668, zinc);
 }
@@ -292,6 +322,22 @@ function hoist(root, w, d) {
   sign(root, "FREIGHT    /    03", 0, 3.786, 2.78, 3.62, 0.416);
   cube(root, 4.86, 3.44, 2, 1.29, 0.394, 1.49, red);
   for (const s of sides) {
+    const carriage = group(
+      root,
+      4.86,
+      3.514,
+      2 + s * 0.765,
+      s > 0 ? 0 : Math.PI,
+    );
+    cube(carriage, 0, 0, 0, 1.557, 0.592, 0.102, frame, false);
+    labelFace(carriage, "stripe", 0, -0.173, 0.06, 1.486, 0.183);
+    labelFace(carriage, "service", 0, 0.104, 0.062, 0.703, 0.164);
+    for (const k of sides) {
+      tube(carriage, 0.594 * k, 0.092, 0.063, 0.131, 0.104, black).rotation.x =
+        half;
+      tube(carriage, 0.594 * k, 0.092, 0.121, 0.074, 0.055, zinc).rotation.x =
+        half;
+    }
     cable(
       root,
       [
@@ -318,7 +364,6 @@ function hoist(root, w, d) {
 }
 
 function roomFloor(shell, w, d, hangar, x, z, colliders) {
-  const m = tile("slab", 0xf4eedf, 0.78, 0, 0.73);
   const n = 1024;
   const diffuse = canvasMap(n, n, (c) => {
     c.scale(n / w, n / d);
@@ -327,7 +372,6 @@ function roomFloor(shell, w, d, hangar, x, z, colliders) {
     for (let i = 0; i < w; i += 5.4)
       for (let j = 0; j < d; j += 5.4)
         c.drawImage(texture, i - w / 2, j - d / 2, 5.406, 5.406);
-    const r = rng(212);
     const span = w * 0.14;
     c.fillStyle = "#dba73ebd";
     for (const s of sides) {
@@ -343,21 +387,7 @@ function roomFloor(shell, w, d, hangar, x, z, colliders) {
     c.fillStyle = "#e6debbc3";
     c.fillText(hangar ? "H   03" : "01", 0, d * 0.149);
     c.restore();
-    for (const s of sides) {
-      c.save();
-      c.translate(s * (span - 0.776), -d / 2);
-      for (let k = 0; k < 110; k++) {
-        c.translate(0.026 * (r() - 0.48), d * 0.01);
-        c.fillStyle = "rgba(28,24,18," + (0.072 + 0.15 * r()) + ")";
-        c.fillRect(0, 0, 0.32, 0.106);
-      }
-      c.restore();
-    }
-    // Sand scratches and scuffs in the bay markings.
-    for (let j = 0; j < 4970; j++) {
-      c.fillStyle = j % 3 ? "#32261644" : "#cbc7b427";
-      c.fillRect((r() - 0.5) * w, (r() - 0.5) * d, 0.016 + r() * 0.16, 0.032);
-    }
+    traffic(c, w, d);
     c.fillStyle = "rgba(4,14,20,.23)";
     c.fillRect(-w / 2, -d / 2, w, d);
     c.globalCompositeOperation = "screen";
@@ -366,8 +396,8 @@ function roomFloor(shell, w, d, hangar, x, z, colliders) {
         const u = s * w * 0.27,
           v = -d * 0.38 + j * d * 0.25;
         const g = c.createRadialGradient(u, v, 0.1, u, v, w * 0.275);
-        g.addColorStop(0, "#e5fbf081");
-        g.addColorStop(0.34, "#cdebe446");
+        g.addColorStop(0, "#e5fbf06f");
+        g.addColorStop(0.34, "#cdebe43a");
         g.addColorStop(1, "#aecbb900");
         c.fillStyle = g;
         c.fillRect(-w / 2, -d / 2, w, d);
@@ -381,7 +411,7 @@ function roomFloor(shell, w, d, hangar, x, z, colliders) {
       if (i === 1 || i === bays - 1) continue;
       const v = -d / 2 + (i * d) / bays;
       for (let k = 0; k < 4; k++) {
-        c.fillStyle = "#ffdfa370";
+        c.fillStyle = "#ffdfa359";
         c.fillRect(
           3.83,
           v + 0.088 + (k * d) / bays / 4,
@@ -419,23 +449,7 @@ function roomFloor(shell, w, d, hangar, x, z, colliders) {
       }
     }
   });
-  diffuse.encoding = T.sRGBEncoding;
-  m.map = m.emissiveMap = diffuse;
-  m.emissive = srgb(0xc5dedf);
-  m.emissiveIntensity = 0.68;
-  const hook = m.onBeforeCompile;
-  m.customProgramCacheKey = () => "bay" + w;
-  m.onBeforeCompile = (sh) => {
-    hook(sh);
-    sh.fragmentShader = sh.fragmentShader.replace(
-      "texture2D(normalMap,vUv)",
-      "texture2D(normalMap,vUv*vec2(" +
-        (w / 5.4).toFixed(4) +
-        "," +
-        (d / 5.4).toFixed(4) +
-        "))",
-    );
-  };
+  const m = sealedFloor(diffuse, w, d);
   const floor = new T.Mesh(new T.PlaneGeometry(w, d), m);
   floor.rotation.x = -half;
   floor.position.y = 0.028;
@@ -477,17 +491,7 @@ export function fitOut(scene, room, colliders, solid) {
         frame,
       );
       if (j === 1 || j === panels - 1) continue;
-      cube(
-        wall,
-        offset,
-        2.94,
-        0.029,
-        d / panels - 0.22,
-        1.15,
-        0.065,
-        ice,
-        false,
-      );
+      labelFace(wall, "glass", offset, 2.94, 0.061, d / panels - 0.22, 1.15);
       for (let k = -1; k <= 1; k++)
         cube(
           wall,
@@ -525,8 +529,9 @@ export function fitOut(scene, room, colliders, solid) {
           false,
         ).rotation.x = -0.33;
     }
-    for (let i = 0; i < panels - 1; i++) {
-      const t = (i / (panels - 1) - 0.5) * d;
+    for (let i = 0; i < panels; i++) {
+      const t = (i / panels - 0.5) * d;
+      cube(wall, t, 4.109, 0.29, 0.072, 0.085, 0.574, zinc, false);
       cable(
         wall,
         [
@@ -536,6 +541,7 @@ export function fitOut(scene, room, colliders, solid) {
         ],
         0.026,
         black,
+        8,
       );
     }
     const over = group(interior, s * w * 0.377, 0, d * 0.5 - 0.371, Math.PI);
@@ -567,7 +573,7 @@ export function fitOut(scene, room, colliders, solid) {
     workbench(interior, 0, -6.51, obstacle);
     lockers(interior, -3.53, -6.71, 0, obstacle);
     rack(interior, -4.545, -3.38, -1, obstacle, false);
-    sign(interior, "FORECAST   /   01", 0, 2.969, -7.196, 4.112, 0.692);
+    sign(interior, "WATCH   /   01", 0, 2.723, -7.196, 2.637, 0.496);
   }
   for (const s of sides)
     for (let i = 0; i < 3; i++) {
@@ -576,7 +582,7 @@ export function fitOut(scene, room, colliders, solid) {
       cable(
         interior,
         [
-          [t, 1.425, v],
+          [t, hangar ? 1.917 : 2.156, v],
           [t, 3.425, v],
           [t + s * 0.24, 3.732, v],
           [s * (w / 2 - 0.49), 3.732, v],
@@ -585,7 +591,7 @@ export function fitOut(scene, room, colliders, solid) {
         i === 2 ? ochre : zinc,
       );
     }
-  const detail = batchScenery(interior);
+  const detail = batchScenery(interior, null, true);
   // Calculate contact shadows after all solid objects in this room exist.
   roomFloor(interior, w, d, hangar, x, z, colliders);
   return (camera, high) => {

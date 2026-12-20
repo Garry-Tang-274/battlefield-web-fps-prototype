@@ -25,6 +25,30 @@ export const MERITS = [
       ["vehicles", 2, "摧毁载具", "Vehicles down"],
     ],
   },
+  {
+    name: ["极光", "AURORA"],
+    palette: ["#152340", "#36418c", "#8275d7", "#4bdcca", "#c1ffe9"],
+    goals: [
+      ["cuts", 1, "亲手断电", "Cut power"],
+      ["clears", 1, "修复终端", "Clear hack"],
+    ],
+  },
+  {
+    name: ["碎浪", "SHATTER"],
+    palette: ["#213137", "#455964", "#a8c1c3", "#ebead9", "#fa941e"],
+    goals: [
+      ["disruptions", 2, "部件干扰", "Disruptions"],
+      ["armorHits", 4, "裂甲命中", "RIFT hits"],
+    ],
+  },
+  {
+    name: ["夜巡", "NIGHTJAR"],
+    palette: ["#101f20", "#243b33", "#3c6456", "#82b996", "#efc579"],
+    goals: [
+      ["spotAssists", 2, "侦察助攻", "Spot assists"],
+      ["suppressions", 3, "压制助攻", "Suppressions"],
+    ],
+  },
 ];
 
 export function bests(saved) {
@@ -39,19 +63,71 @@ export function bests(saved) {
 export const earned = (book, row) =>
   row.goals.some(([key, target]) => book[key] >= target);
 
+function progress(mode, stats, key) {
+  if (key === "banked")
+    return mode === "salvage" ? Math.floor(stats.deliveries || 0) : 0;
+  return Math.floor(stats[key] || 0);
+}
+
+// One relevant route per finish, using this round only. Progress from a
+// different match can mark a finish as owned but never fill a live bar.
+export function meritBoard(g, book) {
+  if (g.mode === "training" || g.mode === "challenge") return [];
+  const enemyArmor = g.world.fleet.some((v) => v.enabled && v.team === -1);
+  const available = (key) => {
+    switch (key) {
+      case "banked":
+        return !!g.salvage;
+      case "escorted":
+        return !!g.escort;
+      case "cuts":
+        return !!g.blackout && g.attack === 1;
+      case "clears":
+        return !!g.blackout && g.attack === -1;
+      case "disruptions":
+      case "armorHits":
+      case "vehicles":
+        return enemyArmor;
+      default:
+        return true;
+    }
+  };
+  const board = [];
+  for (const [index, row] of MERITS.entries()) {
+    let item;
+    for (const [key, target, zh, en, unit = ""] of row.goals) {
+      if (!available(key)) continue;
+      const count = progress(g.mode, g.stats, key);
+      const fraction = Math.min(1, count / target);
+      if (item && fraction <= item.fraction) continue;
+      item = {
+        index,
+        name: row.name,
+        owned: earned(book, row),
+        key,
+        zh,
+        en,
+        count,
+        target,
+        unit,
+        fraction,
+      };
+    }
+    if (item) board.push(item);
+  }
+  return board.sort(
+    (a, b) => Number(a.owned) - Number(b.owned) || b.fraction - a.fraction,
+  );
+}
+
 export function recordMerits(book, mode, stats) {
   const unlocked = [];
   if (mode === "challenge" || mode === "training") return unlocked;
   for (const row of MERITS) {
     const before = earned(book, row);
     for (const [key] of row.goals) {
-      const value =
-        key === "banked"
-          ? mode === "salvage"
-            ? stats.deliveries
-            : 0
-          : stats[key];
-      if (value > book[key]) book[key] = Math.floor(value);
+      const value = progress(mode, stats, key);
+      if (value > book[key]) book[key] = value;
     }
     if (!before && earned(book, row)) unlocked.push(row);
   }

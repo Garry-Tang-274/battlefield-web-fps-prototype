@@ -5,11 +5,12 @@ import {
   moveScout,
   circleFree,
   distance,
-} from "./core.js?rev=20261216-r8";
-import { WATER, flooded } from "./theatre.js?rev=20261216-r8";
-import { swellAt } from "./swell.js?rev=20261216-r8";
-import { walkDrive, walkCycle } from "./walker.js?rev=20261216-r8";
-export { stepAir, landable } from "./aviation.js?rev=20261216-r8";
+} from "./core.js?rev=20261220-r1";
+import { WATER, flooded } from "./theatre.js?rev=20261220-r1";
+import { swellAt } from "./swell.js?rev=20261220-r1";
+import { walkDrive, walkCycle } from "./walker.js?rev=20261220-r1";
+import { driveScale } from "./hull-fault.js?rev=20261220-r1";
+export { stepAir, landable } from "./aviation.js?rev=20261220-r1";
 
 // Positions are the compact-operation bays. The all-island operation stores
 // its own home position and heading on each instance, never on this catalogue.
@@ -357,6 +358,7 @@ export function drivetrain() {
     jetProbe: 0,
     jetFloor: 0,
     airDrift: 0,
+    flare: 0,
     holdHeight: null,
     blocked: false,
     warning: 0,
@@ -377,6 +379,8 @@ export function drivetrain() {
     bank: 0,
     bump: 0,
     spring: 0,
+    jolt: null,
+    yawRate: 0,
     horn: 0,
     impactLock: 0,
   };
@@ -586,9 +590,14 @@ export function suspension(j, x, z, previous, ground, dt, time, wet = 0) {
   if (j.afloat) {
     const weight = j.draft * (1 - 0.63 * j.foil);
     const at = (dx, dz) => swellAt(j.x + dx, j.z + dz, time, wet) * weight;
+    const bow = at(-s * v, -c * v),
+      stern = at(s * v, c * v),
+      port = at(-c * u, s * u),
+      starboard = at(c * u, -s * u);
     lift = at(0, 0);
-    pitch = (at(-s * v, -c * v) - at(s * v, c * v)) / (2 * v);
-    bank = (at(c * u, -s * u) - at(-c * u, s * u)) / (2 * u);
+    if (!j.ai) lift = (4 * lift + bow + stern + port + starboard) / 8;
+    pitch = (bow - stern) / (2 * v);
+    bank = (starboard - port) / (2 * u);
   }
   const target = j.afloat
     ? lift + 0.022 * j.draft
@@ -604,19 +613,40 @@ export function suspension(j, x, z, previous, ground, dt, time, wet = 0) {
   );
   j.y = h;
   const transfer = clamp((previous - j.speed) / dt, -21, 31);
+  // The fins bank into a turn under lateral load. A sliding hull keeps
+  // banking after the rudder centres, unlike a wheeled chassis.
   const roll = bike
     ? Math.atan(0.054 * j.steering * Math.min(speed, 13))
-    : j.steering * speed * (tracked ? -0.0017 : amphibious ? 0.0062 : -0.0039);
+    : amphibious && !j.ai
+      ? clamp(
+          j.drift * (j.chassis.foil ? 0.022 : 0.013) * j.draft,
+          -0.208,
+          0.208,
+        )
+      : j.steering *
+        speed *
+        (tracked ? -0.0017 : amphibious ? 0.0062 : -0.0039);
+  // Absolute simulation time lets the rebound expire while dismounted.
+  if (j.jolt) {
+    const age = time - j.jolt.time;
+    if (age >= 0.4 || age < 0) j.jolt = null;
+    else {
+      const pulse = Math.exp(-age * 9) * Math.sin(age * 23);
+      pitch -= j.jolt.forward * pulse;
+      bank -= j.jolt.side * pulse;
+    }
+  }
+  const response = amphibious && !j.ai ? 6.5 : 12;
   j.pitch = damp(
     j.pitch,
     j.grade - transfer * 0.0025 + rough * Math.cos(j.z * 2.6) + pitch,
-    12,
+    response,
     dt,
   );
   j.roll = damp(
     j.roll,
     j.bank + roll + rough * Math.sin(j.x * 3.5) + bank,
-    bike ? 7.8 : 12,
+    bike ? 7.8 : response,
     dt,
   );
 }
@@ -643,15 +673,22 @@ function wheelDrive(j, keys, dt, ground, wet) {
   j.braking = !!(brake || opposing);
   // Dismounting stops the chassis. Reboarding must not replay its last
   // pedal position and roll a parked vehicle away without input.
-  if (!forward && !j.speed) j.throttle = 0;
+  if (brake || forward * j.throttle < 0 || (!forward && !j.speed))
+    j.throttle = 0;
   j.throttle = damp(
     j.throttle,
     brake ? 0 : forward,
     opposing ? 24 : tracked || amphibious ? 7 : 15,
     dt,
   );
+  // Damage leaves steering, braking torque and reverse available for a
+  // fighting withdrawal. The speed cap below sheds momentum progressively.
+  const thrust = driveScale(j);
   const accel =
-    frame.accel * (j.sport ? 1.36 : 1) * (foil && j.afloat ? 1.48 : 1);
+    frame.accel *
+    (j.sport ? 1.36 : 1) *
+    (foil && j.afloat ? 1.48 : 1) *
+    (j.throttle > 0 ? thrust : 1);
   j.speed += j.throttle * (opposing ? 21 : accel) * ground * dt;
   // Static friction holds a parked vehicle and lets it back up a bank
   // while reverse torque is still building.
@@ -664,11 +701,13 @@ function wheelDrive(j, keys, dt, ground, wet) {
   if (Math.abs(j.speed) < 0.04 && (!forward || brake)) j.speed = 0;
   const limit =
     ground * (j.sport ? frame.sprint : j.afloat ? frame.waterSpeed : frame.top);
-  j.speed = clamp(
-    j.speed,
-    -frame.reverse,
-    Math.max(limit, previous - dt * (foil && !j.afloat ? 23 : 7.5)),
-  );
+  // Landing a fast foil sheds its excess water speed quickly. Do not
+  // apply that shoreline drag to a power loss on an otherwise dry road.
+  const cap =
+    foil && !j.afloat && previous > limit
+      ? Math.max(limit, previous - dt * 23)
+      : Math.max(limit * thrust, previous - dt * 7.5);
+  j.speed = clamp(j.speed, -frame.reverse, cap);
   j.steering = damp(j.steering, steer, boost ? 12 : amphibious ? 4.6 : 9.5, dt);
   const speed = Math.abs(j.speed);
   // Differential tracks and independently vectored fans can pivot from rest.
@@ -718,32 +757,34 @@ export function stepRoad(j, keys, dt, terrain, wet, time) {
     heading = j.yaw;
   const s = Math.sin(j.yaw + turn),
     c = Math.cos(j.yaw + turn);
-  const { hitX, hitZ } = moveScout(
-    j,
-    (-s * j.speed + c * j.drift) * dt,
-    (-c * j.speed - s * j.drift) * dt,
-    turn,
-    j.obstacles,
-  );
+  const vx = -s * j.speed + c * j.drift,
+    vz = -c * j.speed - s * j.drift;
+  const { hitX, hitZ } = moveScout(j, vx * dt, vz * dt, turn, j.obstacles);
   const wall = hitX || hitZ;
   let impact = 0;
-  if (walker && wall) {
-    // A sideways obstruction should leave the forward component intact.
-    const dx = -s * j.speed + c * j.drift,
-      dz = -c * j.speed - s * j.drift;
-    impact = Math.hypot(hitX ? dx : 0, hitZ ? dz : 0);
-    j.speed = -(hitX ? 0 : dx * s) - (hitZ ? 0 : dz * c);
-    j.drift = (hitX ? 0 : dx * c) - (hitZ ? 0 : dz * s);
-  } else if (wall) {
-    impact = wall.crate
-      ? speed
-      : Math.max(
-          hitX ? Math.abs(s) * speed : 0,
-          hitZ ? Math.abs(c) * speed : 0,
-        );
-    if (wall.crate && impact > 4.8) j.speed *= boost ? 0.62 : 0.82;
-    else j.speed *= 1 - clamp(impact / Math.max(0.1, speed), 0.08, 0.88);
+  if (wall?.crate && !walker && speed > 4.8) {
+    impact = speed;
+    j.speed *= boost ? 0.62 : 0.82;
     j.drift *= 0.25;
+  } else if (wall) {
+    // Lose only the normal velocity, including a sideways skid. Resolve
+    // against the actual heading: a wall can also have rejected the yaw.
+    const nx = hitX ? vx : 0,
+      nz = hitZ ? vz : 0;
+    const sin = Math.sin(j.yaw),
+      cos = Math.cos(j.yaw);
+    impact = wall.crate && !walker ? speed : Math.hypot(nx, nz);
+    j.speed = -(vx - nx) * sin - (vz - nz) * cos;
+    j.drift = (vx - nx) * cos - (vz - nz) * sin;
+    if (impact > 2.5 && (!j.jolt || time - j.jolt.time > 0.22)) {
+      const scale = Math.min(0.014, 0.21 / impact);
+      j.jolt = {
+        time,
+        forward: -(nx * sin + nz * cos) * scale,
+        side: (nx * cos - nz * sin) * scale,
+      };
+      j.spring -= Math.min(0.8, impact * 0.05);
+    }
   }
   j.blocked = !amphibious && !dryFootprint(j.x, j.z, j.yaw, frame);
   if (j.blocked) {
@@ -757,9 +798,9 @@ export function stepRoad(j, keys, dt, terrain, wet, time) {
     Math.max(Math.abs(j.x), Math.abs(j.z)) >= (j.limit ?? 83) - 4 &&
     travel < dt * speed * 0.1
   ) {
-    j.speed = 0;
-    if (walker) j.drift = 0;
+    j.speed = j.drift = 0;
   }
+  j.yawRate = (j.yaw - heading) / dt;
   if (walker) walkCycle(j, j.x - x, j.z - z, j.yaw - heading, dt);
   const revs = Math.max(
     (walker ? Math.hypot(j.speed, j.drift) : Math.abs(j.speed)) /

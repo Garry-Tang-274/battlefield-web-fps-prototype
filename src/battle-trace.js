@@ -1,14 +1,14 @@
 // Tactical debrief, not a video. Own only numbers and display strings: no
 // references back to actors, WebGL objects, saved settings or the live match.
-import { activePoint, home, isRange } from "./modes.js?rev=20261216-r8";
-import { clamp } from "./core.js?rev=20261216-r8";
+import { activePoint, home, isRange, LINES } from "./modes.js?rev=20261220-r1";
+import { clamp } from "./core.js?rev=20261220-r1";
 
 const PERIOD = 0.5;
 const STRIDE = 3;
 export function beginTrace(g) {
   if (isRange(g.mode)) return null;
   const tape = new BattleTrace(g);
-  tape.mark(g.time, "部署出击 / DEPLOY", g.player);
+  tape.mark(g.time, "部署出击 / DEPLOY", g.player, 1, "", null, "deploy");
   tape.sample(g);
   return tape;
 }
@@ -25,11 +25,57 @@ export function beforeTime(list, time) {
   return low - 1;
 }
 
+// Pick different chapters rather than three notices from the same burst.
+// Keep indices: a score, a kill and a win can have identical timestamps.
+export function featuredMoments(events) {
+  const order = [
+    "objective",
+    "fight",
+    "armor",
+    "rescue",
+    "support",
+    "advance",
+    "turn",
+    "down",
+    "post",
+    "deploy",
+  ];
+  const chosen = [];
+  const sorted = events
+    .map((_, i) => i)
+    .filter((i) => events[i].cue)
+    .sort(
+      (a, b) =>
+        order.indexOf(events[a].cue) - order.indexOf(events[b].cue) ||
+        events[b].grade - events[a].grade ||
+        b - a,
+    );
+  for (const distinct of [true, false]) {
+    for (const i of sorted) {
+      if (chosen.length === 3) break;
+      const e = events[i];
+      if (
+        chosen.some(
+          (j) =>
+            Math.abs(e.time - events[j].time) < 3 ||
+            (distinct && events[j].cue === e.cue),
+        )
+      )
+        continue;
+      if (e.cue === "deploy" && chosen.length) continue;
+      chosen.push(i);
+    }
+  }
+  return chosen.sort((a, b) => a - b);
+}
+
 class BattleTrace {
   constructor(g) {
     this.mode = g.mode;
     this.size = g.teamSize;
     this.attack = g.attack;
+    this.lines = g.front ? LINES : g.world.points.length;
+    this.blackout = !!g.blackout;
     this.map = g.world.map.name + " / " + g.world.map.en;
     this.frames = [];
     this.events = [];
@@ -41,7 +87,16 @@ class BattleTrace {
         : [];
   }
 
-  mark(time, label, at, team = 1, detail = "", from = null) {
+  mark(
+    time,
+    label,
+    at,
+    team = 1,
+    detail = "",
+    from = null,
+    cue = "",
+    grade = 0,
+  ) {
     const personal = from && { x: from.x, z: from.z };
     this.events.push({
       time,
@@ -49,6 +104,8 @@ class BattleTrace {
       team,
       detail,
       personal,
+      cue,
+      grade,
       x: at?.x,
       z: at?.z,
     });
@@ -62,15 +119,24 @@ class BattleTrace {
         "防线突破 / LINE TAKEN",
         event.point,
         g.attack,
-        g.stage + " / 3",
+        g.stage + " / " + this.lines,
+        null,
+        "advance",
       );
     if (event.type === "overtime")
-      this.mark(g.time, "加时 / OVERTIME", null, 0);
-    if (event.type === "deposit")
-      this.mark(g.time, "黑匣入库 / BANKED", g.player, 1, "×" + event.count);
+      this.mark(g.time, "加时 / OVERTIME", null, 0, "", null, "turn");
     if (event.type === "pickup")
-      this.mark(g.time, "拾取信标 / PICKUP", g.signal, event.team);
-    if (event.type === "capture" || event.type === "dock") this.next = g.time;
+      this.mark(
+        g.time,
+        "拾取信标 / PICKUP",
+        g.signal,
+        event.team,
+        "",
+        null,
+        g.signal.carrier === g.player ? "support" : "",
+      );
+    if (["capture", "dock", "delivery", "deposit"].includes(event.type))
+      this.next = g.time;
   }
 
   sample(g) {
@@ -101,19 +167,43 @@ class BattleTrace {
       if (v.enabled && !v.destroyed && v.ai)
         put(g.bots.length + i + 1, v, v.team * (v.chassis.air ? 3 : 2));
     });
+    const finished = mode === "breakthrough" && g.stage === this.lines;
     const flags = (
-      g.escort?.lanes ?? w.points.filter((q) => activePoint(g, q))
-    ).map(({ x, z, id, owner, locked, contested, span, relay }) => ({
-      x,
-      z,
-      id,
-      owner,
-      locked,
-      contested,
-      span,
-      relay:
-        relay && !locked ? { x: relay.x, z: relay.z, team: relay.team } : null,
-    }));
+      g.escort?.lanes ??
+      w.points.filter((q, i) =>
+        finished ? (g.front ? q.band : i) === g.stage - 1 : activePoint(g, q),
+      )
+    ).map(
+      ({
+        x,
+        z,
+        id,
+        owner,
+        locked,
+        contested,
+        span,
+        relay,
+        panel,
+        present,
+        radius,
+      }) => ({
+        x: panel?.x ?? x,
+        z: panel?.z ?? z,
+        state: panel?.state,
+        left: panel?.left,
+        id,
+        owner,
+        locked,
+        present,
+        radius,
+        contested,
+        span,
+        relay:
+          relay && !locked
+            ? { x: relay.x, z: relay.z, team: relay.team }
+            : null,
+      }),
+    );
     const frame = {
       time,
       positions,
@@ -122,6 +212,8 @@ class BattleTrace {
       red: Math.ceil(tickets.red),
       kills: s.kills,
       deaths: s.deaths,
+      deliveries: s.deliveries,
+      captures: s.captures,
       score: s.score,
       stage: g.stage,
       sprint: g.escort?.sprint && { ...g.escort.sprint },
@@ -134,20 +226,71 @@ class BattleTrace {
       gates: w.gates.map(({ x, z, progress }) => ({ x, z, progress })),
     };
     if (prev && prev.time !== time) {
+      // The last deposit or uplink can return a win, not a progress event.
+      // Use credit from the resulting frame, including that last tick.
+      const delivered = s.deliveries - prev.deliveries;
+      if (mode === "salvage" && delivered > 0)
+        this.mark(
+          time,
+          "黑匣入库 / BANKED",
+          p,
+          1,
+          "×" + delivered,
+          null,
+          "objective",
+          delivered,
+        );
+      if (
+        mode === "breakthrough" &&
+        !g.front &&
+        !g.blackout &&
+        s.captures > prev.captures
+      ) {
+        const q = w.points[g.stage - 1];
+        this.mark(time, "占领据点 / CAPTURE", q, 1, q.id, null, "objective");
+      }
       for (const q of flags) {
         const old = prev.flags.find((a) => a.id === q.id);
         if (!old) continue;
         if (q.locked && !old.locked)
-          this.mark(time, "航标送达 / DOCKED", q, q.locked, q.id);
-        if (!g.escort && q.owner && q.owner !== old.owner)
-          this.mark(time, "控制据点 / SECURED", q, q.owner, q.id);
+          this.mark(
+            time,
+            "航标送达 / DOCKED",
+            q,
+            q.locked,
+            q.id,
+            null,
+            q.locked === 1 && q.present ? "objective" : "turn",
+          );
+        if (!g.escort && !g.blackout && q.owner && q.owner !== old.owner)
+          this.mark(
+            time,
+            "控制据点 / SECURED",
+            q,
+            q.owner,
+            q.id,
+            null,
+            q.owner === 1 &&
+              s.captures > prev.captures &&
+              Math.hypot(p.x - q.x, p.z - q.z) < (q.radius ?? 8)
+              ? "objective"
+              : "post",
+          );
       }
       if (frame.sprint && !prev.sprint)
-        this.mark(time, "决胜航标 / SPRINT", null, 0);
+        this.mark(time, "决胜航标 / SPRINT", null, 0, "", null, "turn");
       for (const side of ["blue", "red"]) {
         const team = side === "blue" ? 1 : -1;
         if (mode === "signal" && frame[side] > prev[side])
-          this.mark(time, "信标送达 / UPLINK", home(team), team);
+          this.mark(
+            time,
+            "信标送达 / UPLINK",
+            home(team),
+            team,
+            "",
+            null,
+            team === 1 && delivered ? "objective" : "turn",
+          );
         if (mode === "skirmish" || mode === "salvage") {
           const step = Math.floor((4 * frame[side]) / g.goal);
           if (step > Math.floor((4 * prev[side]) / g.goal) && step < 4)
@@ -159,6 +302,8 @@ class BattleTrace {
               null,
               team,
               frame[side] + " / " + g.goal,
+              null,
+              "turn",
             );
         }
       }
@@ -183,6 +328,18 @@ class BattleTrace {
   }
 }
 
+// Shared by interpolation and the route overlay. In particular, don't
+// draw a connecting line from a death to the next deployment.
+export function continuous(a, b, i, delta) {
+  const type = a[i + 2];
+  if (!type || type !== b[i + 2]) return false;
+  const dx = b[i] - a[i],
+    dz = b[i + 1] - a[i + 1];
+  return (
+    dx * dx + dz * dz < (15 + delta * (Math.abs(type) === 3 ? 1500 : 510)) ** 2
+  );
+}
+
 // Interpolate motion only. Never tween across respawns, vehicle changes,
 // transfers or discontinuities in position.
 export function readTrace(tape, time) {
@@ -200,13 +357,7 @@ export function readTrace(tape, time) {
     if (i && !type) continue;
     const dx = b[i] - a[i],
       dz = b[i + 1] - a[i + 1];
-    const weight =
-      type &&
-      type === b[i + 2] &&
-      dx * dx + dz * dz <
-        (15 + delta * (Math.abs(type) === 3 ? 1500 : 510)) ** 2
-        ? mix
-        : 0;
+    const weight = continuous(a, b, i, delta) ? mix : 0;
     positions.push({
       x: (a[i] + dx * weight) / 10,
       z: (a[i + 1] + dz * weight) / 10,

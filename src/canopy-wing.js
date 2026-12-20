@@ -1,5 +1,6 @@
-import { canvasMap, rainfall, srgb } from "./art.js?rev=20261216-r8";
-import { clamp } from "./core.js?rev=20261216-r8";
+import { canvasMap, rainfall, srgb } from "./art.js?rev=20261220-r1";
+import { clamp } from "./core.js?rev=20261220-r1";
+import { clothNormals } from "./fabric.js?rev=20261220-r1";
 
 const T = globalThis.THREE;
 const smooth = T.MathUtils.smoothstep;
@@ -230,7 +231,8 @@ export function canopyView(scene) {
       flare = 1 - smooth(p.canopyHeight ?? 20, 0, 3.2),
       wind = 0.013 + 0.022 * rainfall.value,
       gust = wind * Math.sin(time * 2.23),
-      inflation = smooth(age, 0, 0.64);
+      inflation = smooth(age, 0, 0.64),
+      fold = p.canopyFold ?? 0;
     // Trim the airfoil as a unit; only the suspension endpoints need the
     // matching rotation on the CPU. The player and camera stay independent.
     hull.rotation.set(
@@ -244,10 +246,15 @@ export function canopyView(scene) {
       const u = (i * 2) / span - 1,
         a = Math.abs(u),
         b = u * u,
-        air = smooth(age, 0.06 + 0.25 * a, 0.47 + 0.28 * a),
+        ear = fold * smooth(a, 0.37, 1),
+        air = smooth(age, 0.06 + 0.25 * a, 0.47 + 0.28 * a) * (1 - 0.94 * ear),
         lobe = Math.sin(((i % steps) * Math.PI) / steps),
-        x = 4.11 * u * (0.33 + 0.67 * inflation),
-        y = 6.53 - 1.66 * b - (1 - air) * (0.77 + 1.26 * b),
+        x =
+          4.11 *
+          u *
+          (0.33 + 0.67 * inflation) *
+          (1 - 0.085 * fold - 0.49 * ear),
+        y = 6.53 - 1.66 * b - (1 - air) * (0.77 + 1.26 * b) + 0.44 * ear,
         flutter = (wind + 0.1 * (1 - air)) * Math.sin(13 * u + time * 6.26),
         pull = clamp(u * bank - dive + flare * 0.55, 0, 1.35);
       for (let j = 0; j < chord; j++) {
@@ -274,7 +281,7 @@ export function canopyView(scene) {
       );
     }
     pos.needsUpdate = true;
-    skin.computeVertexNormals();
+    clothNormals(skin);
     n = 0;
     for (const side of [-1, 1]) {
       // Keep the near risers outside the foreground grip and downward frustum.

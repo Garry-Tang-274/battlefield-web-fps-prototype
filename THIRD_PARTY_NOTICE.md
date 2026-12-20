@@ -21,12 +21,12 @@ The bundled `vendor/three.min.js` modifies r128 with two optional `debug.deferLi
 
 The following models, surfaces and sky photographs are [Poly Haven assets](https://polyhaven.com/license) released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Credits refer to the source artists. The local names describe in-game uses.
 
-- `assets/models/*.glb`：重新确定比例、简化网格、压缩并内嵌贴图。部分模型包含两级细节；树冠由原树的纹理和叶簇重建。植被遮罩保留透明通道。
-- Models were resized, decimated and packed with embedded textures. Selected props have two detail levels. The island tree uses a rebuilt canopy; cutout foliage retains transparency.
+- `assets/models/`：下表中的 16 个扫描模型经缩放、网格简化和压缩，贴图已内嵌。部分模型包含两级细节；树冠由原树的纹理和叶簇重建。植被遮罩保留透明通道。
+- The 16 scans listed below were resized, decimated and packed with embedded textures. Selected props have two detail levels. The island tree uses a rebuilt canopy; cutout foliage retains transparency.
 - `assets/surfaces/*.webp`：每项包含色彩贴图和后缀为 `-nr` 的法线 XY／粗糙度贴图。织物、皮革和金属底色经中性化以便染色。
 - Surfaces pair a colour map with a packed normal XY/roughness map (`-nr`). Fabric, leather and metal base colours were neutralized for tinting.
-- `assets/*.jpg`：两张环境全景由 HDR 源图转换。载入图和文档截图取自游戏引擎。
-- The two sky panoramas were converted from HDR originals. The loading image and documentation screenshots are renders of the game.
+- `assets/cloudbreak.jpg`、`assets/squall.jpg`：两张天空全景由 HDR 源图转换。
+- The two sky panoramas were converted from HDR originals.
 
 | 游戏资源 / Game asset   | 原始素材 / Source                                                            | 作者 / Artists                       |
 | ----------------------- | ---------------------------------------------------------------------------- | ------------------------------------ |
@@ -61,14 +61,37 @@ The following models, surfaces and sky photographs are [Poly Haven assets](https
 
 ## 管弦乐采样 / Orchestral samples
 
-《北行》使用 [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e) 中的单音采样，按 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) 提供。演奏采样库 / Sample library: Sam Gossner & Simon Dalzell. 采样剪辑 / Sample cutting: Elan Hickler (Soundemote).
+[《北行》](tools/music/)的作曲与编曲均为本项目原创。管弦乐部分使用 [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE/tree/440300901dfe9275fd84e0b7763af1f8443ae62e) 的[乐器单音](tools/music/orchestra.json)。采样按 [CC0 1.0](https://github.com/sgossner/VSCO-2-CE/blob/440300901dfe9275fd84e0b7763af1f8443ae62e/LICENSE) 提供。录音：Sam Gossner、Simon Dalzell；采样剪辑：Elan Hickler（Soundemote）。
 
-*Northbound* uses the CC0 instrument notes listed in [orchestra.json](tools/music/orchestra.json). The game ships six rendered audio tracks, not the source sample library.
+[*Northbound*](tools/music/) was composed and arranged for this project. Its orchestral parts use the [listed instrument notes](tools/music/orchestra.json) from VSCO 2 Community Edition (CC0 1.0), recorded by Sam Gossner and Simon Dalzell and cut by Elan Hickler (Soundemote).
+
+[编曲脚本](tools/music/score.py)将采样与合成的钢索拨弦、低音簧片、底鼓和浮标钟声混合。`assets/music/` 收录六段独立乐句和一条末线分轨[《破浪》](assets/music/crest.ogg)，不附原始采样库。
+
+The [arrangement](tools/music/score.py) mixes these samples with synthesized steel strings, bass reeds, kick and buoy bells. The game ships six standalone cues and one final-line stem, [*Crest*](assets/music/crest.ogg), without the source sample library.
+
+## 普通话语音 / Mandarin voice lines
+
+[游戏语音](assets/radio/dispatch.ogg)包含 16 句指挥台通报和 9 句小队、空中支援及车内通话。原创台词使用 [MyShell.ai · MeloTTS-Chinese](https://huggingface.co/myshell-ai/MeloTTS-Chinese/blob/af5d207a364ea4208c6f589c89f57f88414bdd16/README.md) 的内置音色 `ZH`，通过 [csukuangfj 的 ONNX 转换版](https://huggingface.co/csukuangfj/vits-melo-tts-zh_en/blob/a0d5c6a264c0ef92d70d8661d8cc502d79627cd6/README.md) 和 [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) 离线合成。原模型卡标明 MIT，转换版保留了 [MyShell.ai 的 MIT 许可](tools/radio/MELO-LICENSE.txt)。
+
+The [in-game reel](assets/radio/dispatch.ogg) contains 16 Control calls and nine squad, air support and cockpit lines. The project synthesized its own dialogue offline using the built-in `ZH` voice of MyShell.ai’s MeloTTS-Chinese, csukuangfj’s ONNX conversion and sherpa-onnx. The original model card lists MIT; the conversion retains the [MyShell.ai MIT notice](tools/radio/MELO-LICENSE.txt).
+
+[台词与混音工具](tools/radio/)附两条剪辑后的合成干声：[指挥台](tools/radio/dispatch.flac)和[小队](tools/radio/squad.flac)。仓库不包含模型权重、推理软件或真人参考录音。
+
+The [script and mixing tools](tools/radio/) include two edited dry masters of the synthesized speech: [Control](tools/radio/dispatch.flac) and [squad](tools/radio/squad.flac). No model weights, inference software or human reference recordings ship with the repository.
 
 ## 项目原创 / Original work
 
-角色、手套与手表、六套手持装备、十三款可驾驶载具、铁路车辆、运输机和货轮的建模源码见 [tools/art](tools/art/)。电站与闸门、护送航标、黑匣、支援站、海岛、棕榈、降落伞、植被摆动、界面和 Web Audio 声音由本项目实现。模型表面使用上表所列材质及程序化纹理。
+[建模工作间](tools/art/)提供 27 个原创模型的源码，包括角色、手套与手表、六套手持装备、十三款可驾驶载具、铁路车辆、运输机和货轮。模型表面使用上表所列材质及程序化纹理。
 
-The [modelling sources](tools/art/) cover the characters, gloves and watch, six hand-held props, thirteen playable vehicles, rolling stock, supply aircraft and coaster. The game generates the plant and gates, escort drones, cases, field stations, island terrain, palms, parachute, vegetation motion, interface and Web Audio soundscape. Model finishes combine the credited materials above with procedural textures.
+The [model workshop](tools/art/) contains sources for 27 original models: characters, gloves and watch, six hand-held props, thirteen playable vehicles, rolling stock, supply aircraft and a coaster. Model finishes combine the credited materials above with procedural textures.
 
-原创配乐与编曲 / Original score and arrangement: [Northbound · 北行](tools/music/).
+| 资源 / Assets | 来源 / Production |
+| --- | --- |
+| `assets/loadout.webp` | [从五件首发装备模型绘制的剪影 / Silhouettes rendered from the five starting weapons](tools/art/silhouettes.mjs) |
+| `assets/sorties/` | 「精选行动」的四张简报图，取自游戏实景 / Four Featured Ops briefing stills captured in-engine |
+| `assets/sights/` | 靶场腰射和开镜画面，用于准星预览 / Hip-fire and aimed views captured at the range for the reticle preview |
+| `assets/breakwater.jpg`、`assets/screenshots/` | 载入图和文档截图，取自游戏实景 / Loading image and documentation screenshots captured in-engine |
+
+本项目在运行时生成海岛、棕榈、植被摆动、电站与闸门、风机、架空线、靶场、护送航标、黑匣、支援站、降落伞、残骸特效和界面。交火、动作、载具和海岸环境音效由项目代码通过 Web Audio 合成。
+
+The game generates the islands, palms, vegetation motion, power plant and gates, wind turbines, overhead cables, firing range, escort drones, black boxes, field stations, parachutes, wreck effects and interface at runtime. Project code synthesizes combat, movement, vehicle and coastal sound effects with Web Audio.

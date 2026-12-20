@@ -1,7 +1,8 @@
-import { noise } from "./ground.js?rev=20261216-r8";
+import { noise } from "./ground.js?rev=20261220-r1";
+import { span } from "./line-span.js?rev=20261220-r1";
 import {
   group,
-  material,
+  watchGlass,
   finish,
   sign,
   cube,
@@ -11,9 +12,12 @@ import {
   lamp,
   sides,
   half,
-} from "./scenery.js?rev=20261216-r8";
-import { tile, canvasMap } from "./art.js?rev=20261216-r8";
-import { rng } from "./core.js?rev=20261216-r8";
+} from "./scenery.js?rev=20261220-r1";
+import { tile, stencilMap } from "./art.js?rev=20261220-r1";
+import { rng } from "./core.js?rev=20261220-r1";
+import { stationDetails } from "./service-bay.js?rev=20261220-r1";
+import { labelFace } from "./workshop-art.js?rev=20261220-r1";
+import { plate } from "./yard-finish.js?rev=20261220-r1";
 
 const T = window.THREE;
 const steel = 0x555952,
@@ -253,10 +257,11 @@ export function station(
   marker = hangar ? "C" : "A",
 ) {
   const shell = group(parent, x, 0, z);
+  const heading = stationDetails(shell, w, d, hangar, title);
   const wall = finish("bunker", hangar ? 0xe2ebe3 : 0xfff1d0, 5.6);
   const roof = finish("oxide", hangar ? 0x849796 : 0x9d9c8d);
   const skirt = finish("patina", hangar ? 0x45585c : 0x43616a, 2.3);
-  const glass = material(0x21333c, 0.76, 0.17);
+  const glass = watchGlass();
   const lip = d / 2 + 0.3,
     front = group(shell, 0, 0, lip);
   cube(shell, 0, 4.63, 0, w + 1, 0.34, d + 1, roof);
@@ -340,19 +345,49 @@ export function station(
     cube(front, offset, 1.06, 0, w * 0.36, 2.1, 0.058, skirt);
     cube(front, offset, 2.15, 0, w * 0.36, 0.11, 0.076, hangar ? yellow : red);
     cube(front, offset, 3.285, 0, w * 0.36, 2, 0.064, roof);
-    cube(front, s * w * 0.14, 1.69, 0.055, 0.137, 3.38, 0.21, zinc);
-    sign(
+    const ventWidth = Math.min(w * 0.21, 2.27);
+    cube(
       front,
-      "///",
+      offset,
+      0.918,
+      0.067,
+      ventWidth + 0.127,
+      1.172,
+      0.131,
+      shadow,
+      false,
+    );
+    plate(front, "vent", offset, 0.887, 0.141, ventWidth, 1.013);
+    cube(
+      front,
+      offset,
+      1.516,
+      0.125,
+      ventWidth + 0.25,
+      0.088,
+      0.269,
+      zinc,
+      false,
+    );
+    for (const k of sides) {
+      const side = offset + k * (w * 0.18 - 0.359);
+      cube(front, side, 2.205, 0.039, 0.129, 4.363, 0.137, steel, false);
+      for (const h of [0.346, 2.092, 3.9])
+        cube(front, side, h, 0.093, 0.194, 0.082, 0.101, zinc, false);
+    }
+    if (hangar)
+      plate(front, "fan", offset + s * 2.223, 1.137, 0.067, 1.446, 1.446);
+    labelFace(front, "caution", offset, 1.806, 0.051, 0.855, 0.216);
+    cube(front, s * w * 0.14, 1.69, 0.055, 0.137, 3.38, 0.21, zinc);
+    labelFace(
+      front,
+      "stripe",
       s * w * 0.14,
       1.28,
       0.169,
-      0.134,
       1.51,
-      0,
-      "#1e2222",
-      "#e9ae48",
-    ).rotation.z = Math.PI;
+      0.134,
+    ).rotation.z = s * half;
     siteSign(
       front,
       s === -1 ? marker : "AF",
@@ -365,18 +400,6 @@ export function station(
       0,
       navy,
     );
-    for (let j = 0; j < 5; j++)
-      cube(
-        front,
-        offset,
-        0.45 + j * 0.176,
-        0.095,
-        Math.min(w * 0.21, 2.27),
-        0.098,
-        0.148,
-        steel,
-        false,
-      ).rotation.x = -0.21;
     cube(front, s * w * 0.17, 3.665, 0.16, 0.31, 0.32, 0.36, shadow);
     lamp(front, s * w * 0.17, 3.65, 0.374, 0xffa442, 1.55);
     cube(shell, 0, 4.47, s * (d * 0.5 + 0.438), w + 0.93, 0.36, 0.16, skirt);
@@ -415,13 +438,22 @@ export function station(
         s * (d * 0.5 + 0.52),
         s === 1 ? 0 : Math.PI,
       );
-      sign(rear, "03   /   AVIATION", 0, 6.52, 0, 7.77, 1.48, 0, navy);
+      sign(rear, "03   /   " + heading, 0, 6.52, 0, 7.77, 1.48, 0, navy);
       sign(rear, "///", 0, 5.54, 0, 7.77, 0.19, 0, "#222327", "#e89931");
       lamp(rear, 0, 9.04, 0, 0xff4522, 1.65);
     }
   } else {
     cube(shell, 0, 6.06, -0.8, w * 0.68, 2.69, d * 0.49, wall);
-    cube(shell, 0, 6.73, -0.8, w * 0.714, 1.076, d * 0.514, glass);
+    cube(
+      shell,
+      0,
+      6.73,
+      -0.8,
+      w * 0.714,
+      1.076,
+      d * 0.514,
+      watchGlass(0x21333c, 5),
+    );
     for (const s of sides)
       for (let k = -3; k <= 3; k++) {
         cube(
@@ -451,7 +483,7 @@ export function station(
     outsideUnit(shell, 2.43, 4.875, 4.23);
     outsideUnit(shell, 0.8, 4.875, 4.23);
     fence(shell, [-w * 0.46, d * 0.478], [w * 0.46, d * 0.478], 4.83, 1.1);
-    sign(front, "METEOROLOGY", 0, 5.61, -4.413, 4.2, 0.54);
+    sign(front, heading, 0, 5.61, -4.413, 4.2, 0.54);
   }
 }
 
@@ -635,7 +667,7 @@ export function wires(root, a, b) {
   for (let j = 0; j < 4; j++) {
     const offset = [-1, 0, 1, -1][j],
       y = j === 3 ? -0.88 : 0;
-    cable(
+    span(
       root,
       [
         [a[0] + offset, a[2] + 0.19 + y, a[1]],
@@ -647,7 +679,6 @@ export function wires(root, a, b) {
         [b[0] + offset, b[2] + 0.19 + y, b[1]],
       ],
       0.023,
-      shadow,
     );
   }
 }
@@ -661,7 +692,7 @@ export function pad(root, x, z) {
   slab.position.set(x, 0.055, z);
   slab.receiveShadow = true;
   root.add(slab);
-  const map = canvasMap(1024, 1024, (c) => {
+  const map = stencilMap("pad-stencil", 1024, 1024, (c) => {
     c.translate(512, 512);
     c.strokeStyle = "#ead2a1";
     c.lineWidth = 15;
@@ -769,7 +800,7 @@ export function harbour(root, solid) {
     }
     cube(p, 0, h * 0.716, 0, 7, 0.83, 6.2, steel);
     cube(p, 0, h * 0.72 + 1.636, -1.13, 3.3, 2.45, 2.45, 0xbab69f);
-    cube(p, 0, h * 0.72 + 2.04, -1.13, 3.4, 1.2, 2.52, 0x283c46);
+    cube(p, 0, h * 0.72 + 2.04, -1.13, 3.4, 1.2, 2.52, watchGlass(0x283c46, 4));
     cube(p, -6, h * 0.695, 0, 5.6, 2.6, 3.1, paint);
     const jib = group(p, 0, h * 0.77, 0);
     jib.rotation.z = 0.071;
@@ -786,11 +817,34 @@ export function harbour(root, solid) {
           true,
         );
       beam(p, [0, h * 0.73, s * 2], [1, h, s * 0.97], 0.251, red, true);
-      beam(p, [1, h, s * 0.97], [21, h * 0.854, s * 0.85], 0.049, steel);
-      beam(p, [1, h, s * 0.97], [-9, h * 0.771, s * 0.85], 0.049, steel);
+      span(
+        p,
+        [
+          [1, h, s * 0.97],
+          [21, h * 0.854, s * 0.85],
+        ],
+        0.049,
+        true,
+      );
+      span(
+        p,
+        [
+          [1, h, s * 0.97],
+          [-9, h * 0.771, s * 0.85],
+        ],
+        0.049,
+        true,
+      );
     }
     for (const x of [13, 14])
-      beam(p, [x, h * 0.779 + 1, 0], [x, h * 0.47, 0], 0.031, shadow);
+      span(
+        p,
+        [
+          [x, h * 0.779 + 1, 0],
+          [x, h * 0.47, 0],
+        ],
+        0.031,
+      );
     cube(p, 13.5, h * 0.48, 0, 1.54, 0.62, 0.53, red);
     lamp(p, 1, h + 0.18, 1, 0xff5d18, 2.34);
   }

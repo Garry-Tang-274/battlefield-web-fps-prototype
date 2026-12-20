@@ -1,8 +1,8 @@
 // Recover a cache on foot, then carry it back. Loose cargo is neutral:
 // a risky extra pickup may hand the entire stack to the other team.
-import { distance, surfaceHeight } from "./core.js?rev=20261216-r8";
-import { STRIP, flooded } from "./theatre.js?rev=20261216-r8";
-import { laneName, laneCode } from "./escort.js?rev=20261216-r8";
+import { distance, surfaceHeight } from "./core.js?rev=20261220-r1";
+import { STRIP, flooded } from "./theatre.js?rev=20261220-r1";
+import { laneName, laneCode } from "./escort.js?rev=20261220-r1";
 
 export const PACK_LIMIT = 4;
 export const BANK_TIME = 1.25;

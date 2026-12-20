@@ -1,7 +1,7 @@
-import { BUILD } from "./config.js?rev=20261216-r8";
-import { rng } from "./core.js?rev=20261216-r8";
-import { FLEET } from "./vehicles.js?rev=20261216-r8";
-import { streamAssets } from "./asset-stream.js?rev=20261216-r8";
+import { BUILD } from "./config.js?rev=20261220-r1";
+import { rng } from "./core.js?rev=20261220-r1";
+import { FLEET } from "./vehicles.js?rev=20261220-r1";
+import { streamAssets } from "./asset-stream.js?rev=20261220-r1";
 
 const T = globalThis.THREE;
 export const loadout = ["ar", "vx", "m12", "s82", "p17"];
@@ -64,9 +64,32 @@ export function artFiles() {
   ];
 }
 
+// TextureLoader's load event does not guarantee decoded pixels. On a cold
+// start the first sea reflection and survey would decode entire panoramas
+// and terrain sheets inside texImage2D. Run that work in our bounded asset
+// queue instead. WebGL ignores UNPACK_FLIP_Y for ImageBitmap sources.
+async function decodeSheet(blob) {
+  if (typeof createImageBitmap === "function") {
+    const image = await createImageBitmap(blob, {
+      imageOrientation: "flipY",
+      premultiplyAlpha: "none",
+      colorSpaceConversion: "none",
+    });
+    const texture = new T.Texture(image);
+    texture.flipY = false;
+    texture.needsUpdate = true;
+    return texture;
+  }
+  const url = URL.createObjectURL(blob);
+  try {
+    return await new T.TextureLoader().loadAsync(url);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
 export async function loadArt(progress) {
   const gltf = new T.GLTFLoader().setMeshoptDecoder(window.MeshoptDecoder);
-  const texture = new T.TextureLoader();
   const files = artFiles();
   let done = 0;
   async function read(path, signal) {
@@ -83,10 +106,7 @@ export async function loadArt(progress) {
       );
       models.set(key, scene);
     } else {
-      const objectURL = URL.createObjectURL(data);
-      const map = await texture
-        .loadAsync(objectURL)
-        .finally(() => URL.revokeObjectURL(objectURL));
+      const map = await decodeSheet(data);
       map.wrapS = T.RepeatWrapping;
       if (key !== "cloudbreak" && key !== "squall") {
         map.wrapT = T.RepeatWrapping;
@@ -314,15 +334,24 @@ export function applyFinish(mat, key, strength, pattern) {
   return mat;
 }
 
-export function canvasMap(w, h, paint, repeat = false) {
+export function canvasMap(w, h, paint, repeat = false, options) {
   const c = document.createElement("canvas");
   c.width = w;
   c.height = h;
-  paint(c.getContext("2d"), w, h);
+  paint(c.getContext("2d", options), w, h);
   const map = new T.CanvasTexture(c);
   if (repeat) map.wrapS = map.wrapT = T.RepeatWrapping;
   map.anisotropy = 4;
   return map;
+}
+
+// A readback on a GPU-backed canvas waits for the queued island render.
+// Only the two seeded stencils edit pixels; keep their paint on the CPU
+// and reuse the finished textures when another island is assembled.
+export function stencilMap(key, w, h, paint) {
+  if (!maps.has(key))
+    maps.set(key, canvasMap(w, h, paint, false, { willReadFrequently: true }));
+  return maps.get(key);
 }
 
 function camouflage() {

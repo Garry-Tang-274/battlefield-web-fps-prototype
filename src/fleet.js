@@ -1,8 +1,8 @@
-import { model, canvasMap } from "./art.js?rev=20261216-r8";
-import { contact } from "./ground.js?rev=20261216-r8";
-import { box, clamp, surfaceHeight } from "./core.js?rev=20261216-r8";
-import { FLEET, drivetrain } from "./vehicles.js?rev=20261216-r8";
-import { WATER } from "./theatre.js?rev=20261216-r8";
+import { model, canvasMap } from "./art.js?rev=20261220-r1";
+import { contact } from "./ground.js?rev=20261220-r1";
+import { box, clamp, surfaceHeight } from "./core.js?rev=20261220-r1";
+import { FLEET, drivetrain } from "./vehicles.js?rev=20261220-r1";
+import { WATER } from "./theatre.js?rev=20261220-r1";
 import {
   group,
   lamp,
@@ -10,18 +10,33 @@ import {
   sides,
   half,
   material,
-} from "./scenery.js?rev=20261216-r8";
+} from "./scenery.js?rev=20261220-r1";
 import {
   trailBike,
   sixWheeler,
   crawler,
-} from "./running-gear.js?rev=20261216-r8";
-import { windscreen } from "./windscreen.js?rev=20261216-r8";
-import { commandView } from "./command-view.js?rev=20261216-r8";
-import { littoralView } from "./littoral-view.js?rev=20261216-r8";
-import { peregrineView } from "./peregrine-view.js?rev=20261216-r8";
-import { canopyView } from "./canopy-wing.js?rev=20261216-r8";
-import { airliftView } from "./airlift-view.js?rev=20261216-r8";
+} from "./running-gear.js?rev=20261220-r1";
+import { windscreen } from "./windscreen.js?rev=20261220-r1";
+import { commandView } from "./command-view.js?rev=20261220-r1";
+import {
+  referenceSpan,
+  sightSpan,
+  projectedSpan,
+  proxyHull,
+  contactGain,
+} from "./fleet-detail.js?rev=20261220-r1";
+import { littoralView } from "./littoral-view.js?rev=20261220-r1";
+import { peregrineView } from "./peregrine-view.js?rev=20261220-r1";
+import { canopyView } from "./canopy-wing.js?rev=20261220-r1";
+import { airliftView } from "./airlift-view.js?rev=20261220-r1";
+import { AUX } from "./coaxial.js?rev=20261220-r1";
+import { mountView, bisonTurret } from "./coax-view.js?rev=20261220-r1";
+import {
+  attitudeHood,
+  repeater,
+  riderDeck,
+  sightCradle,
+} from "./console-rig.js?rev=20261220-r1";
 
 const T = window.THREE;
 const full = Math.PI * 2;
@@ -163,7 +178,13 @@ function display(parent, x, y, z, quad = false, horizon = false) {
     new T.MeshBasicMaterial({ map, toneMapped: false }),
   );
   panel.position.set(x, y, z);
-  panel.rotation.x = quad ? -0.56 : parent.name === "bridge" ? -0.096 : 0.08;
+  panel.rotation.x = quad
+    ? -0.56
+    : parent.name === "bridge"
+      ? -0.096
+      : horizon
+        ? -0.16
+        : 0.08;
   parent.add(panel);
   const ctx = map.image.getContext("2d");
   let last = -1;
@@ -307,6 +328,7 @@ function quadView(g) {
     sign(g, "M A K O", 0.738 * x, 0.792, 0.7, 0.32, 0.093, x * half, "#162227");
   }
   sign(g, "MK  02", 0, 1.161, 1.136, 0.381, 0.101, 0, "#1f2626");
+  const follow = riderDeck(g, FLEET.mako);
   return {
     wheels,
     rider,
@@ -318,6 +340,7 @@ function quadView(g) {
         head.rotation.y = clamp(Math.sin(p.yaw - j.yaw) * 0.83, -1, 1);
       bars.rotation.y = j.steering * 0.33;
       hands(seated, exterior);
+      follow(seated && !exterior ? p : null);
       if (seated && !exterior) dial(j, t);
     },
   };
@@ -361,13 +384,17 @@ function airView(g) {
   }
   const nav = lamp(hull, 0, 3.323, 4.762, 0xff3820, 0.83);
   const dials = sides.map((s) => display(cockpit, s * 0.399, 1.048, -1.674));
+  dials.push(display(attitudeHood(cockpit), 0, 0, 0.007, false, true));
   const glass = windscreen(cockpit, "petrel");
+  const eye = new T.Vector3(0, FLEET.petrel.eye, FLEET.petrel.eyeZ);
+  const follow = sightCradle(g, cockpit, eye, 0.125, true);
   const signal = lamp(hull, 0, 0.74, -2.19, 0xffe5ab, 0.92);
   return {
     wheels: [],
     draw(j, t, dt, p, exterior) {
       const pilot = p?.ride === j && !exterior;
       if (pilot) {
+        follow(j, p);
         glass(t);
         for (const dial of dials) dial(j, t);
       }
@@ -377,8 +404,8 @@ function airView(g) {
       tail.rotation.x += dt * j.rpm * 33;
       blur.rotation.y = main.rotation.y;
       fin.rotation.x = tail.rotation.x;
-      main.visible = tail.visible = j.rpm < 0.72;
-      blur.visible = fin.visible = !main.visible;
+      main.visible = tail.visible = !pilot && j.rpm < 0.72;
+      blur.visible = fin.visible = !pilot && !main.visible;
       nav.visible = t % 1.64 < 0.097 || (t % 1.64 > 0.15 && t % 1.64 < 0.24);
       signal.visible = j.rpm > 0.02;
     },
@@ -404,6 +431,7 @@ function bikeView(g) {
       s * half,
       "#273638",
     );
+  const follow = riderDeck(g, FLEET.swift);
   return {
     rider,
     contactPatch,
@@ -413,6 +441,7 @@ function bikeView(g) {
       rider.visible = seated && exterior;
       torso.rotation.z = -j.roll * 0.193;
       hands(seated, exterior);
+      follow(seated && !exterior ? p : null);
       head.rotation.y = seated
         ? clamp(Math.sin(p.yaw - j.yaw) * 0.88, -1, 1)
         : 0;
@@ -531,6 +560,11 @@ function bridgeView(g, key, team) {
   const { contactPatch, animate } = station.gear(g);
   const dials = team ? [] : [display(bridge, 0, -0.472, -0.725)];
   const glass = team ? null : windscreen(bridge, key);
+  const eye = new T.Vector3(0, FLEET[key].eye, FLEET[key].eyeZ);
+  const follow = team
+    ? null
+    : sightCradle(g, bridge, eye, key === "bison" ? -0.079 : 0, true);
+  const panel = !team && key === "bison" ? repeater(bridge, key, -0.26) : null;
   const bay = key === "osprey" ? airliftView(body, bridge) : null;
   if (key === "osprey")
     for (const s of sides)
@@ -583,13 +617,20 @@ function bridgeView(g, key, team) {
     beacon = lamp(body, 0, 3.347, 0.678, 0xff3427, 0.96);
   }
   if (key === "ray") beacon = lamp(body, 0, 2.341, 0.279, 0xffb259, 0.68);
+  // The running gear (and the tilt pods or marine drives) are siblings of
+  // the hull. Leaving those visible cuts across a rotated window.
+  const outer = group(g);
+  for (const m of [...g.children])
+    if (m !== outer && m !== bridge) outer.add(m);
   return {
     contactPatch,
     draw(j, t, dt, p, exterior) {
       const pilot = p?.ride === j && !exterior;
       bridge.visible = pilot;
-      body.visible = !pilot;
+      outer.visible = !pilot;
       if (pilot) {
+        follow(j, p);
+        panel?.(j, t);
         if (helm) {
           helm.quaternion.setFromAxisAngle(
             steeringAxis,
@@ -612,6 +653,18 @@ function bridgeView(g, key, team) {
 }
 
 const views = { petrel: airView, mako: quadView, swift: bikeView };
+function hullBounds(chassis) {
+  return new T.Sphere(
+    new T.Vector3(),
+    2 +
+      Math.max(
+        chassis.rotor ?? 0,
+        chassis.wing ?? 0,
+        Math.hypot(chassis.halfWidth, chassis.halfLength, chassis.roof / 2),
+      ),
+  );
+}
+
 function makeRide(scene, key, team = 0) {
   const chassis = FLEET[key],
     g = model(key);
@@ -628,8 +681,9 @@ function makeRide(scene, key, team = 0) {
   const pad =
     chassis.air && !chassis.jet && !team ? landingMark(scene, chassis) : null;
   const distant = g.getObjectByName("distant_" + key);
-  const cutoff =
-    chassis.tilt || chassis.jet ? 163 : 49 + chassis.halfLength * 11;
+  const span = referenceSpan(chassis);
+  const bounds = hullBounds(chassis);
+  let remote = false;
   if (distant) {
     // The lower-cost assembly lives beside the showcase, so inspecting
     // a previously distant or disabled vehicle always gets full geometry.
@@ -681,6 +735,8 @@ function makeRide(scene, key, team = 0) {
     g.traverse(identify);
     distant.traverse(identify);
   }
+  const aux = !team && AUX[key] ? mountView(g, key) : null;
+  const cupola = key === "bison" ? bisonTurret(g, team, distant) : null;
   const state = {
     id: key,
     chassis,
@@ -705,6 +761,7 @@ function makeRide(scene, key, team = 0) {
         holdPosition: false,
         aimYaw: yaw,
         aimPitch: 0,
+        laid: null,
         speed: 0,
         health: chassis.health,
         braking: false,
@@ -724,12 +781,13 @@ function makeRide(scene, key, team = 0) {
         pad.rotation.y = yaw;
         pad.visible = this.enabled;
       }
+      remote = false;
       if (distant) distant.visible = false;
       if (!this.enabled) this.draw(this, 0, 0, null, false);
       this.sync();
       this.lights(0, 0, null, false);
     },
-    lights(time, dt, player, exterior) {
+    lights(time, dt, player, exterior, lens) {
       if (!this.enabled || this.destroyed) {
         this.collider.disabled = true;
         if (pad) pad.visible = this.enabled;
@@ -737,28 +795,51 @@ function makeRide(scene, key, team = 0) {
         if (distant) distant.visible = false;
         return;
       }
-      if (distant) {
-        // Keep detail when the player narrows the field of view.
-        const radius =
-          cutoff * (1 + 2 * (player?.ads ?? 0)) + (distant.visible ? -5 : 5);
-        const far =
-          !!player &&
-          (player.x - this.x) ** 2 + (player.z - this.z) ** 2 > radius * radius;
-        g.visible = !far;
-        distant.visible = far;
-        if (far) {
-          distant.position.copy(g.position);
-          distant.quaternion.copy(g.quaternion);
-          parts.far?.(this, time, dt);
-          ground.visible = false;
+      let size = Infinity;
+      if (lens && player?.ride !== this) {
+        const { center } = bounds;
+        center.copy(g.position);
+        center.y += chassis.roof / 2;
+        const seen = !lens.view || lens.view.visible(bounds, false);
+        // The shared region includes the entire projected shadow sweep.
+        // Hiding a rig is not despawning it: preserve the collider and the
+        // last detail band for re-entry, even on a fast mouse turn.
+        if (!seen && !lens.view.visible(bounds, true)) {
+          g.visible = ground.visible = false;
+          if (distant) distant.visible = false;
           return;
         }
+        const depth = seen
+          ? center.dot(lens.forward) - lens.plane
+          : center.distanceTo(lens.eye);
+        // Magnifying a gun sight should not enlarge off-screen casters.
+        const width = seen
+          ? sightSpan(span, chassis, this.collider, lens)
+          : span;
+        size = projectedSpan(width, depth, seen ? lens.focal : 1, lens.density);
       }
-      ground.visible = this.altitude < 4 && !this.afloat;
-      shade.material.opacity = 0.82 * clamp(1 - this.altitude / 4, 0, 1);
-      ground.position.set(this.x, surfaceHeight(this.x, this.z), this.z);
-      ground.rotation.set(this.grade, this.yaw, this.bank, "YXZ");
-      this.draw(this, time, dt, player, exterior);
+      remote = !!distant && proxyHull(size, remote);
+      g.visible = !remote;
+      if (distant) distant.visible = remote;
+      const outside = player?.ride !== this || exterior;
+      cupola?.(this, outside, time, remote);
+      const shadeGain = this.afloat
+        ? 0
+        : contactGain(size) * clamp(1 - this.altitude / 4, 0, 1);
+      ground.visible = shadeGain > 0.001;
+      if (ground.visible) {
+        shade.material.opacity = 0.82 * shadeGain;
+        ground.position.set(this.x, surfaceHeight(this.x, this.z), this.z);
+        ground.rotation.set(this.grade, this.yaw, this.bank, "YXZ");
+      }
+      if (remote) {
+        distant.position.copy(g.position);
+        distant.quaternion.copy(g.quaternion);
+        parts.far?.(this, time, dt);
+      } else {
+        this.draw(this, time, dt, player, exterior);
+        aux?.(this, outside);
+      }
     },
     sync() {
       const { halfWidth: w, halfLength: l, roof } = chassis;
@@ -791,7 +872,7 @@ function makeRide(scene, key, team = 0) {
   return state;
 }
 
-export function createFleet(scene, jeep, staticWalls) {
+export function createFleet(scene, jeep, staticWalls, drawBounds) {
   const { canopy, drawCanopy } = canopyView(scene);
   const fleet = [jeep];
   for (const id of Object.keys(FLEET))
@@ -810,7 +891,13 @@ export function createFleet(scene, jeep, staticWalls) {
     canopy.visible = false;
     for (const rig of pair) if (rig) rig.canopy.visible = false;
   }
-  function vehicles(time, dt, p, exterior, squad) {
+  const scout = hullBounds(jeep.chassis);
+  const lens = {
+    forward: new T.Vector3(),
+    right: new T.Vector3(),
+    up: new T.Vector3(),
+  };
+  function vehicles(time, dt, p, exterior, squad, camera) {
     canopy.visible = !!p?.para && !p.dead;
     if (canopy.visible) drawCanopy(time, p);
     for (let i = 0; i < 2; i++) {
@@ -835,9 +922,26 @@ export function createFleet(scene, jeep, staticWalls) {
       rig.canopy.scale.set(1 - t * 0.81, 1 - t * 0.95, 1 - t * 0.92);
       if (t) rig.canopy.translateZ(t * 1.8);
     }
-    jeep.lights();
+    lens.view = camera && drawBounds?.(camera);
+    if (camera) {
+      lens.eye = camera.position;
+      lens.forward.set(0, 0, -1).applyQuaternion(camera.quaternion);
+      lens.right.set(1, 0, 0).applyQuaternion(camera.quaternion);
+      lens.up.set(0, 1, 0).applyQuaternion(camera.quaternion);
+      lens.plane = lens.eye.dot(lens.forward);
+      lens.focal = camera.projectionMatrix.elements[5];
+      lens.density = scene.parent?.fog?.density ?? 0;
+    }
+    // Scout has no proxy rig but still casts a full-detail moving shadow.
+    scout.center.copy(jeep.group.position);
+    scout.center.y += jeep.chassis.roof / 2;
+    jeep.group.visible =
+      jeep.enabled &&
+      !jeep.destroyed &&
+      (p?.ride === jeep || !lens.view || lens.view.visible(scout, true));
+    jeep.lights(p, exterior);
     for (let i = 1; i < fleet.length; i++)
-      fleet[i].lights(time, dt, p, exterior);
+      fleet[i].lights(time, dt, p, exterior, camera ? lens : null);
   }
   return { fleet, mobile, obstacles, vehicles, canopy, stowCanopies };
 }
