@@ -6,9 +6,9 @@ import {
   distance,
   lineOfSight,
   surfaceHeight,
-} from "./core.js?rev=20261226-r2";
-import { flooded } from "./theatre.js?rev=20261226-r2";
-import { applyPressure } from "./contact.js?rev=20261226-r2";
+} from "./core.js?rev=20261226-r3";
+import { flooded } from "./theatre.js?rev=20261226-r3";
+import { applyPressure } from "./contact.js?rev=20261226-r3";
 
 export const RUN_RADIUS = 9,
   PASS_SPEED = 54,

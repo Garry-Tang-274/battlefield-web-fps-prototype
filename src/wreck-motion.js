@@ -3,10 +3,10 @@ import {
   local,
   moveCircle,
   surfaceHeight,
-} from "./core.js?rev=20261226-r2";
-import { FIXED_DT } from "./config.js?rev=20261226-r2";
-import { FULL_LIMIT, WATER } from "./theatre.js?rev=20261226-r2";
-import { swellAt } from "./swell.js?rev=20261226-r2";
+} from "./core.js?rev=20261226-r3";
+import { FIXED_DT } from "./config.js?rev=20261226-r3";
+import { FULL_LIMIT, WATER } from "./theatre.js?rev=20261226-r3";
+import { swellAt } from "./swell.js?rev=20261226-r3";
 
 // A wreck is a set of light, independent assemblies, never a vehicle
 // collider. World geometry can stop one, not the other way around.

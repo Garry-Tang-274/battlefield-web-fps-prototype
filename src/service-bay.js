@@ -7,9 +7,9 @@ import {
   finish,
   sides,
   half,
-} from "./scenery.js?rev=20261226-r2";
-import { plate } from "./yard-finish.js?rev=20261226-r2";
-import { labelFace } from "./workshop-art.js?rev=20261226-r2";
+} from "./scenery.js?rev=20261226-r3";
+import { plate } from "./yard-finish.js?rev=20261226-r3";
+import { labelFace } from "./workshop-art.js?rev=20261226-r3";
 
 const iron = 0x323e3e,
   black = 0x202828,

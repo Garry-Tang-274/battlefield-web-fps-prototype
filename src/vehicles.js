@@ -5,12 +5,12 @@ import {
   moveScout,
   circleFree,
   distance,
-} from "./core.js?rev=20261226-r2";
-import { WATER, flooded } from "./theatre.js?rev=20261226-r2";
-import { swellAt } from "./swell.js?rev=20261226-r2";
-import { walkDrive, walkCycle } from "./walker.js?rev=20261226-r2";
-import { driveScale } from "./hull-fault.js?rev=20261226-r2";
-export { stepAir, landable } from "./aviation.js?rev=20261226-r2";
+} from "./core.js?rev=20261226-r3";
+import { WATER, flooded } from "./theatre.js?rev=20261226-r3";
+import { swellAt } from "./swell.js?rev=20261226-r3";
+import { walkDrive, walkCycle } from "./walker.js?rev=20261226-r3";
+import { driveScale } from "./hull-fault.js?rev=20261226-r3";
+export { stepAir, landable } from "./aviation.js?rev=20261226-r3";
 
 // Positions are the compact-operation bays. The all-island operation stores
 // its own home position and heading on each instance, never on this catalogue.

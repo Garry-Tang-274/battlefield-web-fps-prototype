@@ -1,16 +1,16 @@
 // Original foley etched into mono buffers at load time. Each contact is
 // one source at runtime, including its grip, grit, after-rattle and release.
 // Relative resonances and micro-delays are more distinctive than pitch alone.
-import { rng } from "./core.js?rev=20261226-r2";
+import { rng } from "./core.js?rev=20261226-r3";
 import {
   combatBank,
   quietBank,
   returnBank,
-} from "./combat-audio.js?rev=20261226-r2";
-import { coastalBank } from "./coast-audio.js?rev=20261226-r2";
-import { navalBank } from "./audio-naval.js?rev=20261226-r2";
-import { barrageBank } from "./audio-barrage.js?rev=20261226-r2";
-import { rainlineBank } from "./audio-rainline.js?rev=20261226-r2";
+} from "./combat-audio.js?rev=20261226-r3";
+import { coastalBank } from "./coast-audio.js?rev=20261226-r3";
+import { navalBank } from "./audio-naval.js?rev=20261226-r3";
+import { barrageBank } from "./audio-barrage.js?rev=20261226-r3";
+import { rainlineBank } from "./audio-rainline.js?rev=20261226-r3";
 
 const hz = 32000;
 const tau = (2 * Math.PI) / hz;

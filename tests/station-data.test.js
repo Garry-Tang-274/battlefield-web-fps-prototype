@@ -55,6 +55,11 @@ test("a damaged feed, energy lock, or blocked line never lights ready", () => {
   refillPower(v, gunReadyIn(v, actionsOf(v)) + 0.001);
   assert.equal(lamps(v).mode, "ready");
   assert.ok(spendPower(v, false));
+  assert.equal(v.power.locked, false);
+  assert.equal(lamps(v).mode, "cycle");
+  refillPower(v, gunReadyIn(v, actionsOf(v)) + 0.001);
+  assert.equal(lamps(v).mode, "ready");
+  assert.ok(spendPower(v, false));
   assert.ok(v.power.locked);
   assert.equal(lamps(v).mode, "alert");
   refillPower(v, gunReadyIn(v, actionsOf(v)) + 0.001);

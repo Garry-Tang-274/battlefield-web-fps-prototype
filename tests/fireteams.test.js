@@ -231,8 +231,38 @@ test("magazines, voices, trigger timing and damage scaling follow the selected w
   assert.equal(damageAtRange(infantryWeapon(g, optic), 80), 30);
   g.difficulty = "veteran";
   for (const b of kits)
-    assert.ok(damageAtRange(infantryWeapon(g, b), 1, true) < 50);
+    assert.ok(damageAtRange(infantryWeapon(g, b, g.player), 1, true) < 50);
   assert.equal(infantryWeapon(g, { ...optic, team: 1 }).damage, 30);
+});
+
+test("difficulty changes enemy duels with the player, not the strength of either AI army", () => {
+  const levels = ["recruit", "regular", "veteran"];
+  function duel(level, human) {
+    const { g, add } = lane(20);
+    g.difficulty = level;
+    g.player.dead = !human;
+    const b = add(0);
+    const enemy = human ? g.player : add(0, 0, -20, 1);
+    assert.equal(acquire(g, b), enemy);
+    b.track = { x: 4, z: 0, since: 9 };
+    b.recalled = { kind: "sight", time: g.time };
+    const { gun, spread } = volley(g, b, enemy, false);
+    assert.deepEqual(infantryWeapon(g, b), gun);
+    g.player.ride = { x: 0, z: -20 };
+    assert.equal(
+      infantryWeapon(g, b, g.player.ride).damage,
+      15 * { recruit: 0.65, regular: 1, veteran: 1.2 }[level],
+    );
+    assert.equal(infantryWeapon(g, b, { x: 0, z: -20 }).damage, 15);
+    return [b.reaction, spread, gun.damage, predictedPoint(g, b, b, enemy).x];
+  }
+  const bots = levels.map((l) => duel(l, false));
+  assert.deepEqual(bots[0], bots[1]);
+  assert.deepEqual(bots[1], bots[2]);
+  const [low, normal, high] = levels.map((l) => duel(l, true));
+  assert.deepEqual(normal, bots[1]);
+  for (const i of [0, 1]) assert.ok(low[i] > normal[i] && normal[i] > high[i]);
+  for (const i of [2, 3]) assert.ok(low[i] < normal[i] && normal[i] < high[i]);
 });
 
 test("different sight ranges and handling change contact, not just labels", () => {

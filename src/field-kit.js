@@ -3,15 +3,16 @@ import {
   distance,
   lineOfSight,
   surfaceHeight,
-} from "./core.js?rev=20261226-r2";
-import { flooded } from "./theatre.js?rev=20261226-r2";
-import { screened } from "./smoke.js?rev=20261226-r2";
-import { repairSystem } from "./hull-fault.js?rev=20261226-r2";
+} from "./core.js?rev=20261226-r3";
+import { flooded } from "./theatre.js?rev=20261226-r3";
+import { screened } from "./smoke.js?rev=20261226-r3";
+import { supplyPulse } from "./resupply.js?rev=20261226-r3";
+import { repairSystem } from "./hull-fault.js?rev=20261226-r3";
 import {
   linkPost,
   updatePost,
   insideObjective,
-} from "./forward-post.js?rev=20261226-r2";
+} from "./forward-post.js?rev=20261226-r3";
 
 // A shared clock survives redeployment and a change of role. The current
 // beacon keeps its original job until it goes dark.
@@ -28,7 +29,8 @@ export const KITS = {
   tech: {
     name: "工程 / TECH",
     label: "维修站 / REPAIR",
-    hint: "恢复友方载具耐久，补充弹药。 / Repair hulls and resupply.",
+    riftLimit: 2,
+    hint: "修车补弹，实战每站最多补 2 发裂甲。 / Repair & resupply · 2 RIFT in combat.",
     radius: 13,
     life: 16,
     interval: 2,
@@ -151,17 +153,13 @@ export function medicalBoost(g) {
 }
 
 function resupply(g, unit, gear) {
-  if (unit === g.player) {
-    let supplied = false;
-    for (let i = 0; i < unit.inventory.length; i++) {
-      const ammo = unit.inventory[i],
-        cap = gear[i];
-      if (ammo.reserve >= cap.reserve) continue;
-      ammo.reserve = Math.min(cap.reserve, ammo.reserve + cap.mag);
-      supplied = true;
-    }
-    return supplied;
-  }
+  if (unit === g.player)
+    return supplyPulse(
+      unit,
+      gear,
+      g.field.station,
+      g.mode === "training" ? Infinity : KITS.tech.riftLimit,
+    );
   const capacity = unit.gun?.mag ?? 24;
   if (unit.mag >= capacity || unit.reloadTime > 0) return false;
   unit.mag = capacity;

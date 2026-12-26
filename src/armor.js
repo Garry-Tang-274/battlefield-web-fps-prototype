@@ -2,15 +2,33 @@ import {
   castWorld,
   lineOfSight,
   surfaceHeight,
-} from "./core.js?rev=20261226-r2";
-import { GEAR, RIFT } from "./config.js?rev=20261226-r2";
-import { screened } from "./smoke.js?rev=20261226-r2";
-import { hullFace } from "./hull-fault.js?rev=20261226-r2";
-import { interference } from "./decoys.js?rev=20261226-r2";
+} from "./core.js?rev=20261226-r3";
+import { GEAR, RIFT } from "./config.js?rev=20261226-r3";
+import { screened } from "./smoke.js?rev=20261226-r3";
+import { hullFace } from "./hull-fault.js?rev=20261226-r3";
+import { interference } from "./decoys.js?rev=20261226-r3";
 
 // Arcade damage classes. Every route, including AI, goes through this rule.
 // Light hits can make sparks, but they cannot chip away a heavy health bar.
 export const heavyHull = (v) => !!(v.chassis.armored || v.chassis.combat);
+
+// Resolve the mount before the target's armour. Area damage keeps its full
+// effect on light vehicles, but cannot replace deliberately loading AP.
+// Use the seat recorded at launch, including a Kite's independent gunner.
+export function mountedLoss(cast, target, amount) {
+  if (cast.ap) return amount;
+  const impact = amount * 1.24;
+  if (cast.rack || !heavyHull(target)) return impact;
+  const { id, chassis } = cast.v;
+  // Light pulses have their own reduction in hullLoss. Keep the two
+  // dedicated rocket barrages separate from rapid direct-fire weapons.
+  if (!chassis.combat || (chassis.artillery && cast.special)) return impact;
+  if (cast.special) return impact * 0.48;
+  if (chassis.artillery || (id === "kite" && !cast.forwardSeat))
+    return impact * 0.62;
+  return impact * 0.75;
+}
+
 // A blocked round sheds a brief, harmless metal streak. Clip it against the
 // actual walls and relief rather than drawing a second shot through cover.
 export function deflection(at, incoming, normal, walls) {
@@ -102,15 +120,21 @@ export function riftSight(g, origin, dir) {
       dz = pt.z - origin.z;
     const depth = dir.x * dx + dir.y * dy + dir.z * dz;
     if (depth < 1 || depth > range) continue;
-    const sin =
-      Math.hypot(dx - dir.x * depth, dy - dir.y * depth, dz - dir.z * depth) /
-      depth;
+    // A constant angle alone lets a 190 m shot lock eight metres off
+    // centre. Cap only the assist; a direct silhouette hit still wins.
+    const miss = Math.hypot(
+      dx - dir.x * depth,
+      dy - dir.y * depth,
+      dz - dir.z * depth,
+    );
+    const angle = miss / depth;
     if (
-      sin < error &&
+      miss <= 3.5 &&
+      angle < error &&
       !screened(g, origin, pt) &&
       lineOfSight(origin, pt, v.obstacles)
     ) {
-      error = sin;
+      error = angle;
       best = v;
     }
   }

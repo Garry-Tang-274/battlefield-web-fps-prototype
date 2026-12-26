@@ -1,7 +1,7 @@
 // A flight is a continuous tug of war. No actor is moved when a drone docks.
 // Positive progress always points north (the allied delivery direction).
-import { STRIP } from "./theatre.js?rev=20261226-r2";
-import { clamp, distance } from "./core.js?rev=20261226-r2";
+import { STRIP } from "./theatre.js?rev=20261226-r3";
+import { clamp, distance } from "./core.js?rev=20261226-r3";
 
 export const DOCK_HEIGHT = 4.06;
 export const SPRINT_METRES = 100;
@@ -217,7 +217,12 @@ export function escortStep(g, dt) {
       q.clear = Math.min(SURGE_TIME, q.clear + dt);
     q.owner = owner;
     const pace = g.teamSize > 6 ? 2.15 : 1.32;
-    const speed = pace * (1 + 0.21 * Math.min(3, Math.abs(advantage) - 1));
+    // On a single short route one casualty used to move the drone as
+    // fast as an uncontested push. Keep the majority moving, but make a
+    // narrow fight slower than clearing the circle. Full lanes use relays.
+    const margin = clamp(Math.abs(advantage) - 1, 0, 3);
+    const weight = g.teamSize === 6 && q.contested ? 0.55 : 1;
+    const speed = pace * (1 + 0.21 * margin) * weight;
     // An opponent in the ring cancels the uncontested surge. A separate
     // relay assists its owner and brakes a counter-push, never stops it.
     const cruise = q.clear >= SURGE_TIME ? SURGE_SPEED : speed;

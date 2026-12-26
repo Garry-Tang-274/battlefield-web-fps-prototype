@@ -1,22 +1,22 @@
 // Pure match rules. game.js owns the live round and dispatches returned events.
-import { MATCH_SECONDS, START_TICKETS } from "./config.js?rev=20261226-r2";
-import { blackoutStep } from "./blackout.js?rev=20261226-r2";
+import { MATCH_SECONDS, START_TICKETS } from "./config.js?rev=20261226-r3";
+import { blackoutStep } from "./blackout.js?rev=20261226-r3";
 import {
   newBroadside,
   broadsideStep,
   carriedLink,
-} from "./broadside.js?rev=20261226-r2";
-import { newEscort, escortStep } from "./escort.js?rev=20261226-r2";
-import { newSalvage, salvageStep } from "./salvage.js?rev=20261226-r2";
-import { newField } from "./field-kit.js?rev=20261226-r2";
-import { newRadio } from "./radio-support.js?rev=20261226-r2";
-import { combatLog } from "./commendations.js?rev=20261226-r2";
+} from "./broadside.js?rev=20261226-r3";
+import { newEscort, escortStep } from "./escort.js?rev=20261226-r3";
+import { newSalvage, salvageStep } from "./salvage.js?rev=20261226-r3";
+import { newField } from "./field-kit.js?rev=20261226-r3";
+import { newRadio } from "./radio-support.js?rev=20261226-r3";
+import { combatLog } from "./commendations.js?rev=20261226-r3";
 import {
   clamp,
   distance,
   ticketDrain,
   updateCapture,
-} from "./core.js?rev=20261226-r2";
+} from "./core.js?rev=20261226-r3";
 
 export const MODES = {
   broadside: {
@@ -117,6 +117,7 @@ export const teamKey = (team) => (team === 1 ? "blue" : "red");
 export const home = (team) => ({ x: 0, z: 46 * team });
 export const FRONT_BONUS = 90;
 export const HOLD_SECONDS = 12;
+export const LAST_PUSH = 60;
 export const LINES = 3;
 export const UPLINK_TIME = 1.5;
 export const HOME_RADIUS = 5;
@@ -228,19 +229,16 @@ export function newRound(mode, attack = 1, teamSize = 6, map) {
   };
 }
 export function setupPoints(g, points) {
+  const [allied, enemy] = points.length > 3 ? ["AB", "FG"] : ["A", "C"];
   for (const q of points) {
     const owner =
       g.mode === "breakthrough"
         ? -g.attack
         : g.mode !== "conquest"
           ? 0
-          : points.length > 3
-            ? "AB".includes(q.id)
-              ? 1
-              : "FG".includes(q.id)
-                ? -1
-                : 0
-            : q.id === "C"
+          : allied.includes(q.id)
+            ? 1
+            : enemy.includes(q.id)
               ? -1
               : 0;
     Object.assign(q, {
@@ -262,11 +260,18 @@ export function activePoint(g, q) {
   );
 }
 
-export function casualty(g, team, player = false) {
+export function casualty(g, team) {
   const key = teamKey(team);
-  if (g.mode === "conquest")
-    g.tickets[key] = Math.max(0, g.tickets[key] - (player ? 3 : 1));
+  if (g.mode === "conquest") g.tickets[key] = Math.max(0, g.tickets[key] - 1);
   if (g.mode === "skirmish") g.tickets[teamKey(-team)]++;
+}
+
+// Only a completed field recovery saves the replacement. An offered
+// revive, a cancelled hold or a normal deployment never returns a ticket.
+export function saveTicket(g, team) {
+  if (g.mode !== "conquest") return;
+  const key = teamKey(team);
+  g.tickets[key] = Math.min(g.bank, g.tickets[key] + 1);
 }
 
 export function scorePlate(stats, head, time, splits) {
@@ -298,6 +303,7 @@ export function countZone(g, q) {
     !g.player.dead &&
     g.player.y < 3 &&
     !g.player.para &&
+    (!g.player.ride?.chassis?.air || g.player.ride.altitude < 0.3) &&
     distance(g.player, q) < radius;
   if (present) blue++;
   q.blue = blue;
@@ -315,13 +321,16 @@ function frontStep(g, dt) {
   const holding = g.attack === 1 ? q.red : q.blue;
   const advantage = advancing - holding;
   q.contested = !!(advancing && holding);
-  if (advantage > 0)
-    q.pressure = Math.min(
+  // A defending majority can undo the same push in the same time.
+  // Even a full squad leaves nearly eight seconds to counter a rush.
+  if (advantage !== 0) {
+    const strength = Math.min(1.4, 1 + 0.1 * (Math.abs(advantage) - 1));
+    q.pressure = clamp(
+      q.pressure + (dt * Math.sign(advantage) * strength) / 11,
+      0,
       1,
-      q.pressure + (dt * Math.min(1.8, 1 + 0.2 * (advantage - 1))) / 11,
     );
-  else if (advantage < 0)
-    q.pressure = Math.max(0, q.pressure - dt * (advancing ? 0.028 : 0.065));
+  }
   q.progress = g.attack * (q.pressure * 2 - 1);
   if (q.pressure >= 1) {
     q.owner = g.attack;
@@ -333,20 +342,21 @@ function frontStep(g, dt) {
     }
     if (g.stage === g.world.points.length)
       return { winner: g.attack, reason: "全线突破 / ALL SECTORS TAKEN" };
-    g.remaining += FRONT_BONUS;
+    g.remaining = (g.overtime ? 0 : g.remaining) + FRONT_BONUS;
     g.grace = 0;
     g.overtime = false;
     return { type: "advance", point: q };
   }
-  if (g.remaining > 0) return null;
+  if (!g.overtime && g.remaining > 0) return null;
   // A live push can finish after zero. Four seconds to re-enter before the
   // last push collapses. There is no overtime for a deserted sector.
   if (!g.overtime && advancing) {
     g.overtime = true;
+    g.remaining = LAST_PUSH;
     g.grace = 4;
     return { type: "overtime" };
   }
-  g.grace = advancing ? 4 : Math.max(0, g.grace - dt);
+  g.grace = Math.min(g.remaining, advancing ? 4 : Math.max(0, g.grace - dt));
   if (g.grace <= 0)
     return {
       winner: -g.attack,
@@ -426,7 +436,7 @@ function lineStep(g, dt) {
   if (!g.overtime && (pushing || held >= 2)) {
     g.overtime = true;
     g.grace = 4;
-    f.extra = 60;
+    f.extra = LAST_PUSH;
     return { type: "overtime" };
   }
   f.extra = Math.max(0, f.extra - dt);

@@ -1,6 +1,6 @@
-import { routes, deployment } from "./routes.js?rev=20261226-r2";
-import { MAPS } from "../src/maps.js?rev=20261226-r2";
-import { BUILD } from "../src/config.js?rev=20261226-r2";
+import { routes, deployment } from "./routes.js?rev=20261226-r3";
+import { MAPS } from "../src/maps.js?rev=20261226-r3";
+import { BUILD } from "../src/config.js?rev=20261226-r3";
 
 const $ = id => document.getElementById(id);
 const ordinal = n => String(n).padStart(2, "0");

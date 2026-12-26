@@ -4,10 +4,10 @@ import {
   lineOfSight,
   surfaceHeight,
   moveCircle,
-} from "./core.js?rev=20261226-r2";
-import { flooded } from "./theatre.js?rev=20261226-r2";
-import { carries } from "./modes.js?rev=20261226-r2";
-import { medicalBoost } from "./field-kit.js?rev=20261226-r2";
+} from "./core.js?rev=20261226-r3";
+import { flooded } from "./theatre.js?rev=20261226-r3";
+import { carries, saveTicket } from "./modes.js?rev=20261226-r3";
+import { medicalBoost } from "./field-kit.js?rev=20261226-r3";
 
 export const AID_SECONDS = 1.65;
 export const PULL_SECONDS = 3.5;
@@ -180,6 +180,7 @@ export function tendAlly(g, walls, holding, dt, backwards = false) {
 }
 
 function recover(g, b) {
+  saveTicket(g, b.team);
   releaseRescue(b);
   if (b.helper) releaseRescue(b.helper);
   Object.assign(b, {

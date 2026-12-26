@@ -1,7 +1,7 @@
 // Metres, seconds, unit directions. Every infantry weapon has its own
 // muzzle velocity and zero. Once a round is in flight nothing steers it.
-import { screened } from "./smoke.js?rev=20261226-r2";
-import { WEAPONS } from "./config.js?rev=20261226-r2";
+import { screened } from "./smoke.js?rev=20261226-r3";
+import { WEAPONS } from "./config.js?rev=20261226-r3";
 // The ranging optic is calibrated specifically for the S-82.
 export const { velocity: SPEED, zero: ZERO } = WEAPONS.find(
   (w) => w.id === "dmr",

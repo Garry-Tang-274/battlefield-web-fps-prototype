@@ -1,8 +1,8 @@
 // Adjust information density, never aim, controls or movement. Shared state
 // is sampled at HUD cadence; the bearing tape follows the view each frame.
-import { isRange } from "./modes.js?rev=20261226-r2";
-import { sightProbe } from "./hit-volume.js?rev=20261226-r2";
-import { screened } from "./smoke.js?rev=20261226-r2";
+import { isRange } from "./modes.js?rev=20261226-r3";
+import { sightProbe } from "./hit-volume.js?rev=20261226-r3";
+import { screened } from "./smoke.js?rev=20261226-r3";
 
 const degrees = 180 / Math.PI;
 const compassPoints = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];

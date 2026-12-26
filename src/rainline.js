@@ -7,10 +7,10 @@ import {
   distance,
   lineOfSight,
   surfaceHeight,
-} from "./core.js?rev=20261226-r2";
-import { flooded, WATER } from "./theatre.js?rev=20261226-r2";
-import { trajectory } from "./barrage.js?rev=20261226-r2";
-import { carries } from "./modes.js?rev=20261226-r2";
+} from "./core.js?rev=20261226-r3";
+import { flooded, WATER } from "./theatre.js?rev=20261226-r3";
+import { trajectory } from "./barrage.js?rev=20261226-r3";
+import { carries } from "./modes.js?rev=20261226-r3";
 
 export const RAINLINE = {
   tubes: 12,
@@ -21,6 +21,7 @@ export const RAINLINE = {
   practice: 10,
   min: 30,
   max: 420,
+  minSweep: 22,
   swath: 84,
   radius: 6.7,
   zoom: [1, 2, 4],
@@ -127,7 +128,10 @@ export function recallRainline(g) {
 export function pattern(start, end = start) {
   const span = distance(start, end),
     sweep = span >= 5;
-  const len = Math.min(span, RAINLINE.swath);
+  // A sweep must cover a lane. Expand a short gesture about its midpoint,
+  // rather than stacking twelve hits or moving the aim off the reticle.
+  const len = clamp(span, RAINLINE.minSweep, RAINLINE.swath);
+  const inset = Math.max(0, len - span) / 2;
   const dx = sweep ? (end.x - start.x) / span : 0,
     dz = sweep ? (end.z - start.z) / span : -1;
   const marks = [];
@@ -135,7 +139,7 @@ export function pattern(start, end = start) {
     // A woven sweep keeps succeeding impacts moving down the selected
     // lane. The area pattern distributes three rows over the same patch.
     const a = sweep
-      ? (i * len) / (RAINLINE.tubes - 1)
+      ? (i * len) / (RAINLINE.tubes - 1) - inset
       : (Math.floor(i / 4) - 1) * 5.1;
     const d = sweep
       ? (i % 2 ? 1 : -1) * Math.min(3.45, 2 + len * 0.025)

@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { FLEET } from "../src/vehicles.js";
+import { GEAR, RIFT } from "../src/config.js";
 import { freshPower } from "../src/drive-powers.js";
 import {
   releaseFlares,
@@ -110,14 +111,18 @@ test("gunship reacts to a sustained lock only; a decoy is visible, not lockable 
   assert.equal(riftFocus(g, eye, dir), v);
   assert.equal(reactToCharge(g, v), null);
   b.arc = 0.59;
+  const released = g.time;
   assert.equal(reactToCharge(g, v).broken, 1);
   assert.equal(riftSight(g, eye, dir), v);
+  assert.equal(riftFocus(g, eye, dir), null);
+  g.time += GEAR[RIFT].reload;
+  assert.ok(interference(g, v) >= 0.5);
   assert.equal(riftFocus(g, eye, dir), null);
   v.obstacles = [box(0, -10, 4, 6, 2, 23)];
   g.world.obstacles.push(...v.obstacles);
   assert.equal(riftSight(g, eye, dir), null);
   g.world.obstacles.pop();
   v.obstacles = [];
-  g.time += FLARE_BURN + 0.01;
+  g.time = released + FLARE_BURN + 0.01;
   assert.equal(riftFocus(g, eye, dir), v);
 });

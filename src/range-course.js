@@ -1,7 +1,7 @@
-import { GEAR, RIFT } from "./config.js?rev=20261226-r2";
-import { distance } from "./core.js?rev=20261226-r2";
-import { screened } from "./smoke.js?rev=20261226-r2";
-import { hullCenter } from "./armor.js?rev=20261226-r2";
+import { GEAR, RIFT } from "./config.js?rev=20261226-r3";
+import { distance } from "./core.js?rev=20261226-r3";
+import { screened } from "./smoke.js?rev=20261226-r3";
+import { hullCenter } from "./armor.js?rev=20261226-r3";
 
 // Progress comes from actual contacts, movement and equipment events.
 // Nothing is scripted onto the island: complete drills early, skip one,

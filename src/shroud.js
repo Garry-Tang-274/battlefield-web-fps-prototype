@@ -1,7 +1,7 @@
 // Armour smoke is real concealment, not damage immunity. An oncoming
 // projectile or a second spotter at the flank is still a live threat.
-import { castWorld, surfaceHeight } from "./core.js?rev=20261226-r2";
-import { releaseSmoke, screened } from "./smoke.js?rev=20261226-r2";
+import { castWorld, surfaceHeight } from "./core.js?rev=20261226-r3";
+import { releaseSmoke, screened } from "./smoke.js?rev=20261226-r3";
 
 export const SHROUD_DELAY = 28;
 export const rack = (v) =>
@@ -56,15 +56,20 @@ export function eject(g, v, threat = null) {
 
 // AI returns a screen after serious damage. React to the impact's
 // bearing, not a hidden enemy's new location or a player's input.
-export function rallyScreen(g, v, origin, loss) {
+export function rallyScreen(g, v, origin, loss, cast = null) {
+  if (!v.ai || !origin || !rack(v) || !v.health || rackTime(g, v) > 0)
+    return null;
+  // Count a short burst of direct fire as one threat. Splash and barrage
+  // hits still need to pass the original threshold on their own.
+  if (loss < 55) {
+    if (!cast?.v || cast.special || cast.rack) return null;
+    const hits = v.power.shroudHits;
+    while (hits.length && g.time - hits[0].time > 0.5) hits.shift();
+    hits.push({ time: g.time, loss });
+    if (hits.reduce((sum, hit) => sum + hit.loss, 0) < 55) return null;
+  }
   if (
-    !v.ai ||
-    !origin ||
-    !rack(v) ||
-    !v.health ||
-    loss < 55 ||
     v.health > v.chassis.health * 0.55 ||
-    rackTime(g, v) > 0 ||
     g.smoke.some((c) => Math.hypot(v.x - c.x, v.z - c.z) < 10) ||
     screened(g, { x: v.x, y: v.y + v.chassis.roof * 0.56, z: v.z }, origin)
   )

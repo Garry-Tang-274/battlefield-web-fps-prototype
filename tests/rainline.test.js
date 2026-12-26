@@ -198,6 +198,33 @@ test("area covers the reticle; sweep endpoints define a directional strip, never
   for (let i = 0; i < 12; i++)
     assert.ok(distance(line.marks[i], reverse.marks[11 - i]) < 0.001);
 });
+test("a compressed sweep remains a full strip centred on the reticle in either direction", () => {
+  const left = { x: -3, z: -66 },
+    right = { x: 3, z: -66 };
+  const short = pattern(left, right);
+  assert.equal(short.span, 22);
+  assert.equal(short.marks[0].x, -11);
+  assert.equal(short.marks.at(-1).x, 11);
+  assert.deepEqual(short.marks, pattern(right, left).marks.reverse());
+  assert.equal(pattern(left, at).sweep, false);
+
+  const { g } = runRange();
+  deployRainline(g);
+  enterSight(g, 1.6);
+  const s = g.rainline.sight;
+  patternKey(g, "KeyR", 1.6);
+  for (let i = 0; i < 30; i++) patternKey(g, "BracketLeft", 1.6);
+  assert.equal(s.length, RAINLINE.minSweep);
+  const plot = sightPlot(g);
+  assert.ok(distance(plot.centre, s.aim) < 1e-8);
+  assert.equal(plot.marks.length, 12);
+  assert.ok(Math.abs(plot.span - 22) < 1e-8);
+  assert.equal(commitSight(g), true);
+  assert.deepEqual(
+    g.rockets.map((r) => r.end),
+    plot.marks,
+  );
+});
 test("reframe shows the ordered strip, not a moving target, and cannot repeat a salvo", () => {
   const { g, run } = runRange();
   g.mode = "training";

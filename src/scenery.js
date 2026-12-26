@@ -7,12 +7,12 @@ import {
   glowMap,
   maps,
   rainfall,
-} from "./art.js?rev=20261226-r2";
-import { rng } from "./core.js?rev=20261226-r2";
-import { twilight, portTime, glowInMist } from "./daylight.js?rev=20261226-r2";
-import { powerUniforms, powerVertex } from "./line-power.js?rev=20261226-r2";
-import { prepareSpan, spanMaterial } from "./line-span.js?rev=20261226-r2";
-import { casterBounds, drawRanges } from "./draw-ranges.js?rev=20261226-r2";
+} from "./art.js?rev=20261226-r3";
+import { rng } from "./core.js?rev=20261226-r3";
+import { twilight, portTime, glowInMist } from "./daylight.js?rev=20261226-r3";
+import { powerUniforms, powerVertex } from "./line-power.js?rev=20261226-r3";
+import { prepareSpan, spanMaterial } from "./line-span.js?rev=20261226-r3";
+import { casterBounds, drawRanges } from "./draw-ranges.js?rev=20261226-r3";
 const T = window.THREE;
 const unit = new T.BoxGeometry(1, 1, 1);
 const pipe = new T.CylinderGeometry(1, 1, 1, 14);

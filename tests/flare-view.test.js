@@ -79,7 +79,7 @@ test("three audible beats open mirrored ports; flight paths survive turns, pause
     assert.ok(draw(1.7)[0].y < mid[0].y);
     assert.equal(draw(FLARE_BURN + 0.01).length, 0);
     assert.ok(mesh.visible); // Smoke first, then a completely idle pass.
-    draw(4);
+    draw(FLARE_BURN + 1.6);
     assert.equal(mesh.visible, false);
   }
 });

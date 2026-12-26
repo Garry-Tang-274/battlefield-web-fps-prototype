@@ -1,7 +1,9 @@
 // The light pairs break RIFT guidance only. An aircraft remains visible
 // to spotters, gunners and shells, and already applied damage stands.
 export const FLARE_HEIGHT = 4;
-export const FLARE_BURN = 2.4;
+// A gunship that responds to the first hit must still have a short
+// escape window when the attacker's automatic reload finishes.
+export const FLARE_BURN = 3.2;
 export const FLARE_DELAY = 23;
 
 export function flareCharge(g, v) {

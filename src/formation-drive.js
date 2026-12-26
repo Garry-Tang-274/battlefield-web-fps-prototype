@@ -8,10 +8,10 @@ import {
   indexWalls,
   moveScout,
   yieldToPlayer,
-} from "./core.js?rev=20261226-r2";
-import { stepAir, suspension } from "./vehicles.js?rev=20261226-r2";
-import { driveScale } from "./hull-fault.js?rev=20261226-r2";
-import { navalPatrol } from "./broadside-tactics.js?rev=20261226-r2";
+} from "./core.js?rev=20261226-r3";
+import { stepAir, suspension } from "./vehicles.js?rev=20261226-r3";
+import { driveScale } from "./hull-fault.js?rev=20261226-r3";
+import { navalPatrol } from "./broadside-tactics.js?rev=20261226-r3";
 
 // All posts are map-space parking locations, not shortcuts for moving units.
 // Only a fresh spawn can move up to the next post. Empty seats stay empty.

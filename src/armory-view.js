@@ -1,8 +1,8 @@
 // Small optional fittings built in model space, not HUD overlays. They are
 // shared with the turntable and never replace the original livery materials.
-import { applyFinish, canvasMap, srgb } from "./art.js?rev=20261226-r2";
-import { BUILDS, profile } from "./gunplay.js?rev=20261226-r2";
-import { rng } from "./core.js?rev=20261226-r2";
+import { applyFinish, canvasMap, srgb } from "./art.js?rev=20261226-r3";
+import { BUILDS, profile } from "./gunplay.js?rev=20261226-r3";
+import { rng } from "./core.js?rev=20261226-r3";
 
 const T = window.THREE;
 

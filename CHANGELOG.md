@@ -1,5 +1,22 @@
 # 更新记录 / Changelog
 
+## v0.8.2 · 战场平衡 / Field Balance
+
+- **步兵。** VX-9 更适合边移动边腰射，AR-4 保留开镜点射精度。M12 近身弹群更紧，超过 11 米开始衰减。P-17 近距三发躯干可击倒满血敌人，S-82 满伤距离延至 200 米。部署页改为显示实际基础伤害、理论射速和满伤距离。
+- **Infantry.** The VX-9 favours mobile hip fire; the AR-4 retains its aimed precision. M12 pellets group more tightly up close but lose damage beyond 11 m. The P-17 needs three close torso hits against 100 HP. The S-82 deals full damage to 200 m. Deployment now shows base damage, cyclic rate and full-damage range.
+- **装甲与反制。** 高爆弹清步兵，穿甲弹打重甲。削弱范围技能、赤鸢炮手与暴雨链炮对重甲的伤害。野牛满电可连打三发主炮。AI 会根据装甲选弹，连续直击也能触发烟幕。干扰弹延长到 3.2 秒。裂甲远距锁定辅助收窄，直接瞄中车身优先。
+- **Armour and counters.** Use HE against infantry and AP against heavy hulls. Area abilities, Kite’s gunner and Squall’s chain gun do less damage to heavy armour. A full Bison charge buys three shots. AI crews select shells by armour and can screen against rapid hits. Flares last 3.2 s. Rift prioritises direct aim with less long-range assistance.
+- **雷幕。** 沿线扫射改为 22–84 米，防止十二枚压在一个车位。默认集中覆盖、右键俯瞰、WASD 移动和左键连射均保留。
+- **Rainline.** A sweep spans 22–84 m to prevent stacking twelve rockets on one parking spot. The default cluster and RMB → WASD → LMB controls stay the same.
+- **难度与争夺。** 难度只改变敌方步兵面对玩家或其座驾时的表现。6 对 6 据点争夺从双方各守一端开始，争夺中立 B 点。倒地统一扣一张增援票，原地救起返还一张。悬空的飞行器不能占点。
+- **Difficulty and Conquest.** Difficulty affects enemy infantry facing you or your vehicle, not remote AI duels. In 6v6 each side holds one home flag and B starts neutral. Going down costs one ticket; a field revive restores it. Aircraft must land to capture.
+- **小队与节奏。** 近距舰队决战中，队友可用烟幕掩护持箱者越线架设。近距护送中，双方同圈时人多的一方以 55% 速度推进。近距推进中守军会回防，夺回进度与进攻同速。普通推进加时上限统一为 60 秒。信标夺运中 AI 持标者瞄准时减速，追兵会利用射击间歇跟进。
+- **Squad play.** In 6v6, allies can screen a transmitter run with smoke and contested escorts move at 55% speed for the majority. Close Breakthrough defenders fall back to the flag and can roll back gains at the same rate as attackers. Flag overtime is capped at 60 s on all sizes. Signal carriers slow to aim; pursuing AI can close between bursts.
+- **补给。** 实战绿箱共用 12 秒冷却，受击后 2 秒内只补弹。维修站和补给机每次部署分别最多补 2 发和 3 发裂甲。橙烟空投单独领取，自由靶场仍可反复补给。
+- **Supplies.** Green crates share a 12 s cooldown in combat and only issue ammo for 2 s after a hit. Each repair station supplies at most two Rift rounds and each resupply flight three. Orange drops remain independent. Free Range practice remains unrestricted.
+
+[6 对 6 抢 B / Race for B](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261226-r3&map=breakwater&operation=conquest&size=6) · [火控器攻防 / Single-link Broadside](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261226-r3&map=shipbreak&operation=broadside&size=6) · [实测方法与结果 / Playtests](docs/PLAYTEST.md)
+
 ## v0.8.1 · 俯瞰齐射 / Overhead salvos
 
 - **右键直达战场上空。** 雷幕和暴雨都用实时 3D 俯视画面。WASD 或方向键移动整片落区，按下左键锁定并连续发射。无需打开 M 地图、标点或拖线。点右键切换视角，默认也可按住瞄准、松开返回。

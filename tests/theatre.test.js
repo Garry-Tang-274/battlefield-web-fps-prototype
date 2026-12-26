@@ -386,7 +386,9 @@ test("the forward post follows a second grounded arrival, not a lone scout or a 
 
 test("a squad sends one local helper, releases them under pressure, and leaves player-led rescues alone", () => {
   for (const team of [1, -1]) {
-    const g = platoons();
+    const g = platoons(32, "conquest");
+    const key = team === 1 ? "blue" : "red";
+    casualty(g, team);
     const [down, helper, other] = g.bots.filter((b) => b.team === team);
     g.bots = [down, helper, other];
     Object.assign(down, { alive: false, respawn: 6, fallTime: 1 });
@@ -399,6 +401,7 @@ test("a squad sends one local helper, releases them under pressure, and leaves p
     helper.underFire = 1;
     assert.equal(tendSquad(g, helper, [], 1), null);
     assert.ok(!down.helper && !helper.assisting && !down.alive);
+    assert.equal(g.tickets[key], g.bank - 1);
     g.time++;
     if (team === 1) {
       g.player.rescuing = down;
@@ -412,6 +415,7 @@ test("a squad sends one local helper, releases them under pressure, and leaves p
     assert.equal(tendSquad(g, other, [], AID_SECONDS), down);
     assert.ok(down.alive && down.revived && !down.helper && !other.assisting);
     assert.equal(g.columns.saves, 1);
+    assert.equal(g.tickets[key], g.bank);
     assert.equal(g.stats.revives, 0);
     Object.assign(down, { alive: false, respawn: 5, fallTime: 1 });
     assert.equal(canRevive(down, team), false);

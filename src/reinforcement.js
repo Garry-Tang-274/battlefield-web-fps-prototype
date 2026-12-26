@@ -1,7 +1,7 @@
-import { circleFree, distance, surfaceHeight } from "./core.js?rev=20261226-r2";
-import { carries, isRange } from "./modes.js?rev=20261226-r2";
-import { flooded } from "./theatre.js?rev=20261226-r2";
-import { insideObjective, unsafe } from "./forward-post.js?rev=20261226-r2";
+import { circleFree, distance, surfaceHeight } from "./core.js?rev=20261226-r3";
+import { carries, isRange } from "./modes.js?rev=20261226-r3";
+import { flooded } from "./theatre.js?rev=20261226-r3";
+import { insideObjective, unsafe } from "./forward-post.js?rev=20261226-r3";
 
 // A rejoin is a new infantry life, never a move command. Probe the short
 // walk out from a squadmate so a nearby wall cannot put the two apart.

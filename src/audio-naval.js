@@ -1,8 +1,8 @@
 // The reports, motor and collapsing hull are spatial effects, independent of
 // the score. The motor follows the same physical trajectory as the missile.
-import { clamp } from "./core.js?rev=20261226-r2";
-import { salvoPoint } from "./flotilla.js?rev=20261226-r2";
-import { FLIGHT_TIME } from "./broadside.js?rev=20261226-r2";
+import { clamp } from "./core.js?rev=20261226-r3";
+import { salvoPoint } from "./flotilla.js?rev=20261226-r3";
+import { FLIGHT_TIME } from "./broadside.js?rev=20261226-r3";
 
 export function navalBank(add, random) {
   add("cell", 1.968, (ring, rub, grit) => {

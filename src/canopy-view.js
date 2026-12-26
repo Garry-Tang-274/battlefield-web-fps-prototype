@@ -1,7 +1,7 @@
 // Only the straps within arm's reach belong in the foreground pass. The
 // canopy lives in the world; changing this pose never changes the camera.
-import { canvasMap, srgb, tile } from "./art.js?rev=20261226-r2";
-import { clamp } from "./core.js?rev=20261226-r2";
+import { canvasMap, srgb, tile } from "./art.js?rev=20261226-r3";
+import { clamp } from "./core.js?rev=20261226-r3";
 
 const T = globalThis.THREE;
 const smooth = T.MathUtils.smoothstep;

@@ -225,3 +225,74 @@ test("an unengaged lead squad can keep pace without sprint-firing or overriding 
   ])
     assert.equal(pace(change), jog);
 });
+
+test("aiming slows a signal courier like any rifleman, without changing salvage", () => {
+  const aim = (g, b) =>
+    Object.assign(b, { target: {}, gun: { mobility: 0.9 } });
+  const carrying = pace((g, b) => (g.signal.carrier = b));
+  const engaged = pace((g, b) => {
+    g.signal.carrier = b;
+    aim(g, b);
+  });
+  assert.ok(engaged < carrying);
+  assert.equal(engaged, pace(aim));
+  assert.equal(
+    pace((g, b) => {
+      g.signal = null;
+      g.salvage = {};
+      b.haul = 1;
+      aim(g, b);
+    }),
+    carrying,
+  );
+});
+
+function pursuit(side, player, change) {
+  const g = match();
+  const b = g.bots.find((u) => u.team === -side && !u.squad && u.slot === 2);
+  const carrier = player ? g.player : g.bots.find((u) => u.team === side);
+  Object.assign(carrier, { x: 0, z: 18 * side });
+  Object.assign(g.signal, { carrier, side, x: 0, z: carrier.z });
+  Object.assign(b, {
+    z: 0,
+    dest: { x: 0, z: 32 * side, stop: 1 },
+    target: carrier,
+    burstPause: 1.1,
+    pressure: 0,
+    underFire: 0,
+  });
+  g.bots = [b];
+  change?.(g, b);
+  const speeds = [];
+  for (let i = 1; i <= 120; i++) {
+    b.burstPause -= FIXED_DT;
+    walkRoute(g, b, b.dest, [], FIXED_DT);
+    g.time += FIXED_DT;
+    if (i % 60 === 0) speeds.push(Math.abs(b.strideZ));
+  }
+  return speeds;
+}
+
+test("lead pursuers close on a known courier only between bursts, on either team", () => {
+  for (const [side, player] of [
+    [1, true],
+    [1, false],
+    [-1, false],
+  ]) {
+    const [running, planted] = pursuit(side, player);
+    assert.ok(running > 5.8 && running < 6);
+    assert.ok(planted > 2.9 && planted < 3.1);
+  }
+  for (const change of [
+    (g, b) => (b.target = {}),
+    (g, b) => (b.burstPause = 0),
+    (g, b) => (b.underFire = 1),
+    (g, b) => (b.pressure = 0.5),
+    (g, b) => (b.z = -14),
+    (g, b) => (b.z = -20),
+    (g) => (g.order = { kind: "guard" }),
+  ]) {
+    const [speed] = pursuit(-1, false, change);
+    assert.ok(speed > 2.9 && speed < 3.1);
+  }
+});

@@ -1,6 +1,6 @@
 // Distances are metres, time seconds, and angles radians.
-export const VERSION = "0.8.1";
-export const BUILD = "20261226-r2";
+export const VERSION = "0.8.2";
+export const BUILD = "20261226-r3";
 export const FIXED_DT = 1 / 120;
 export const RECOVER_AFTER = 6;
 export const MATCH_SECONDS = 480;
@@ -22,7 +22,7 @@ export const WEAPONS = [
     reload: 2.05,
     auto: true,
     pellets: 1,
-    spread: 0.012,
+    spread: 0.016,
     adsSpread: 0.0018,
     recoil: 0.014,
     range: 180,
@@ -31,9 +31,8 @@ export const WEAPONS = [
     color: "#9fd6c2",
     sound: "rifle",
     mobility: 1,
-    bars: [65, 78, 75],
     description:
-      "稳定连射，中距离全能。 / Versatile, controlled automatic fire.",
+      "中距离开镜，用短点射控制枪口。 / Aim and fire short bursts at mid-range.",
   },
   {
     id: "smg",
@@ -44,13 +43,13 @@ export const WEAPONS = [
     en: "SUBMACHINE GUN",
     mag: 36,
     reserve: 216,
-    damage: 20,
+    damage: 21,
     head: 1.8,
     interval: 0.066,
     reload: 1.65,
     auto: true,
     pellets: 1,
-    spread: 0.017,
+    spread: 0.01,
     adsSpread: 0.004,
     recoil: 0.011,
     range: 110,
@@ -59,8 +58,8 @@ export const WEAPONS = [
     color: "#b8d7a0",
     sound: "smg",
     mobility: 1.08,
-    bars: [44, 97, 55],
-    description: "高射速，适合近距离突入。 / Fast handling for close quarters.",
+    description:
+      "近身横移，腰射追击。 / Strafe and fire from the hip up close.",
   },
   {
     id: "sg",
@@ -77,18 +76,17 @@ export const WEAPONS = [
     reload: 2.7,
     auto: false,
     pellets: 9,
-    spread: 0.047,
-    adsSpread: 0.033,
+    spread: 0.0435,
+    adsSpread: 0.0315,
     recoil: 0.065,
     range: 70,
-    falloff: 16,
+    falloff: 11,
     adsFov: 58,
     color: "#e6ba87",
     sound: "shotgun",
     mobility: 0.96,
-    bars: [95, 20, 22],
     description:
-      "九弹丸散射，近身威力强劲。 / Nine-pellet, close-range stopping power.",
+      "每发九颗弹丸，瞄准能收紧弹群。 / Nine pellets. Aim for a tighter group.",
   },
   {
     id: "dmr",
@@ -109,13 +107,13 @@ export const WEAPONS = [
     adsSpread: 0.00045,
     recoil: 0.055,
     range: 320,
-    falloff: 165,
+    falloff: 200,
     adsFov: 24,
     color: "#a9c9dc",
     sound: "sniper",
     mobility: 0.92,
-    bars: [90, 25, 99],
-    description: "4× / 7× 测距瞄具，百米归零。 / Dual optic, 100 m zero.",
+    description:
+      "4×、7× 测距瞄具，可调归零。 / 4× or 7× scope. Adjustable zero.",
   },
   {
     id: "pistol",
@@ -126,8 +124,8 @@ export const WEAPONS = [
     en: "SIDEARM",
     mag: 15,
     reserve: 90,
-    damage: 32,
-    head: 2,
+    damage: 34,
+    head: 1.8,
     interval: 0.2,
     reload: 1.35,
     auto: false,
@@ -136,14 +134,13 @@ export const WEAPONS = [
     adsSpread: 0.003,
     recoil: 0.026,
     range: 110,
-    falloff: 35,
+    falloff: 15,
     adsFov: 57,
     color: "#c2becb",
     sound: "pistol",
     mobility: 1.12,
-    bars: [60, 45, 58],
     description:
-      "轻便可靠，弹药独立。 / Lightweight with an independent ammo pool.",
+      "拔枪快，近身三发命中躯干可击倒。 / Fast draw. Three torso hits up close.",
   },
 ];
 export const DEFAULT_SETTINGS = {

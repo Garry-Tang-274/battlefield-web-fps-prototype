@@ -1,9 +1,9 @@
 // The launcher, trail, map overlay, warnings and collision query share
 // one immutable record per tube. No separate visual targeting simulation.
-import { arcAt, tubeAt } from "./barrage.js?rev=20261226-r2";
-import { puffs, missile } from "./naval-effects.js?rev=20261226-r2";
-import { WATER } from "./theatre.js?rev=20261226-r2";
-import { clamp } from "./core.js?rev=20261226-r2";
+import { arcAt, tubeAt } from "./barrage.js?rev=20261226-r3";
+import { puffs, missile } from "./naval-effects.js?rev=20261226-r3";
+import { WATER } from "./theatre.js?rev=20261226-r3";
+import { clamp } from "./core.js?rev=20261226-r3";
 const T = window.THREE;
 
 export function barrageView(scene) {

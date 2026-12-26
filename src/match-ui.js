@@ -10,45 +10,45 @@ import {
   FRONT_BONUS,
   HOLD_SECONDS,
   LINES,
-} from "./modes.js?rev=20261226-r2";
-import { clamp, distance } from "./core.js?rev=20261226-r2";
+} from "./modes.js?rev=20261226-r3";
+import { clamp, distance } from "./core.js?rev=20261226-r3";
 import {
   carriedLink,
   linkSite,
   LINK_TIME,
   LINK_HP,
   pastLine,
-} from "./broadside.js?rev=20261226-r2";
-import { linkDestination } from "./broadside-tactics.js?rev=20261226-r2";
+} from "./broadside.js?rev=20261226-r3";
+import { linkDestination } from "./broadside-tactics.js?rev=20261226-r3";
 import {
   BLACKOUT,
   ARM_SECONDS,
   CLEAR_SECONDS,
   CUT_SECONDS,
-} from "./blackout.js?rev=20261226-r2";
-import { fieldLimit } from "./theatre.js?rev=20261226-r2";
+} from "./blackout.js?rev=20261226-r3";
+import { fieldLimit } from "./theatre.js?rev=20261226-r3";
 import {
   salvageTarget,
   BANK_TIME,
   PACK_LIMIT,
-} from "./salvage.js?rev=20261226-r2";
+} from "./salvage.js?rev=20261226-r3";
 import {
   SPRINT_METRES,
   SURGE_SPEED,
   RELAY_SECONDS,
-} from "./escort.js?rev=20261226-r2";
-import { orderName } from "./orders.js?rev=20261226-r2";
-import { radioPost } from "./reinforcement.js?rev=20261226-r2";
+} from "./escort.js?rev=20261226-r3";
+import { orderName } from "./orders.js?rev=20261226-r3";
+import { radioPost } from "./reinforcement.js?rev=20261226-r3";
 import {
   playerBase,
   mobilePost,
   combatBay,
-} from "./transport.js?rev=20261226-r2";
+} from "./transport.js?rev=20261226-r3";
 import {
   linePoint,
   laneObjective,
   commandPoint,
-} from "./squads.js?rev=20261226-r2";
+} from "./squads.js?rev=20261226-r3";
 
 const $ = (id) => document.getElementById(id);
 const visible = (id, v) => $(id).classList.toggle("hidden", !v);
@@ -277,8 +277,9 @@ export function modePicker(ui) {
         ? "Follow the range course. Free play afterwards."
         : "Learn aiming and smoke. Full range adds armor.";
     } else if (id === "conquest") {
-      const count = large ? 7 : 3;
-      zh = "争夺 " + count + " 个据点，以占点优势消耗敌方增援。";
+      zh = large
+        ? "争夺 7 个据点，控制多数。救起队友可返还增援。"
+        : "双方各守一点，争夺 B。救起队友可返还增援。";
       en =
         "Hold more points · " +
         round.bank +
@@ -291,10 +292,10 @@ export function modePicker(ui) {
     } else if (id === "escort") {
       zh = large
         ? "进圈北推，侧翼中继供能。先送达两台获胜。"
-        : "进入光圈押送航标。人多的一方能逆转航向。";
+        : "人多的一方推进。清空圈内敌军可提速。";
       en = large
         ? "Boost at side relays · Deliver 2 of 3 north."
-        : "Outnumber rivals to push the drone north.";
+        : "Push north. Clear the ring for full speed.";
     } else if (id === "salvage") {
       zh = "徒步拾取黑匣，带回蓝站。先入库 " + round.goal + " 件获胜。";
       en =
@@ -606,8 +607,8 @@ export function missionHeader(g, state = {}) {
   const points = front || mode === "conquest";
   const seconds =
     front && g.overtime
-      ? !g.blackout && g.front && g.grace >= 4
-        ? g.front.extra
+      ? !g.blackout && g.grace >= 4
+        ? (g.front?.extra ?? g.remaining)
         : g.grace
       : g.remaining;
   const header = document.querySelector(".match-header");
@@ -780,8 +781,12 @@ export function missionHeader(g, state = {}) {
     const q = g.escort.lanes.find((q) => q.present && !q.locked);
     const spur = g.escort.lanes.find((q) => q.relay?.present && !q.locked);
     if (q) {
-      const state =
-        q.owner > 0 && q.relay?.team === 1
+      const slowed = !q.relay && q.contested && q.owner;
+      const state = slowed
+        ? q.owner > 0
+          ? "缓推 / SLOW PUSH"
+          : "缓退 / LOSING"
+        : q.owner > 0 && q.relay?.team === 1
           ? "供能加速 / BOOST"
           : q.owner < 0 && q.relay?.team === -1
             ? "敌方加速 / RIVAL BOOST"

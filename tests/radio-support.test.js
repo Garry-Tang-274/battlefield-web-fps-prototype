@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { newRound } from "../src/modes.js";
-import { GEAR } from "../src/config.js";
+import { GEAR, RIFT } from "../src/config.js";
 import { box } from "../src/core.js";
 import {
   dispatch,
@@ -123,6 +123,20 @@ test("supplies arrive on the match clock, restore only nearby allies and top off
   assert.equal(g.radio.flight, null);
   assert.equal(g.stats.requests, 1);
   assert.ok(dispatch(g, "screen", site).reason);
+});
+test("one supply flight carries a single full RIFT reserve even across reloads", () => {
+  const g = match(),
+    r = g.player.inventory[RIFT];
+  dispatch(g, "supply", site);
+  tick(g, 5.1);
+  assert.equal(r.reserve, 1);
+  for (let i = 1; i < 6; i++) {
+    r.reserve = 0;
+    tick(g, 2);
+    assert.equal(r.reserve, i < GEAR[RIFT].reserve ? 1 : 0);
+  }
+  assert.equal(g.radio.flight.rifts, 3);
+  assert.equal(g.player.inventory[0].reserve, GEAR[0].reserve);
 });
 test("a wall, altitude, recent damage or being dead prevents aid; servicing does not feed the next call", () => {
   const g = match();

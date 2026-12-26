@@ -1,6 +1,6 @@
-import { canvasMap, rainfall, srgb } from "./art.js?rev=20261226-r2";
-import { clamp } from "./core.js?rev=20261226-r2";
-import { clothNormals } from "./fabric.js?rev=20261226-r2";
+import { canvasMap, rainfall, srgb } from "./art.js?rev=20261226-r3";
+import { clamp } from "./core.js?rev=20261226-r3";
+import { clothNormals } from "./fabric.js?rev=20261226-r3";
 
 const T = globalThis.THREE;
 const smooth = T.MathUtils.smoothstep;

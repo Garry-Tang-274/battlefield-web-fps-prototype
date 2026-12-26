@@ -1,75 +1,76 @@
-import { MAPS } from "./maps.js?rev=20261226-r2";
-import { SHORTCUTS, WHEEL } from "./shortcuts.js?rev=20261226-r2";
-import { nearbyFrag } from "./danger.js?rev=20261226-r2";
-import { warning, BATTERY, plotBarrage } from "./barrage.js?rev=20261226-r2";
-import { RAINLINE } from "./rainline.js?rev=20261226-r2";
-import { captions } from "./reports.js?rev=20261226-r2";
-import { isSquadCall } from "./dispatch.js?rev=20261226-r2";
-import { ledge } from "./mantle.js?rev=20261226-r2";
-import { flareWarning, landingTime } from "./canopy.js?rev=20261226-r2";
-import { selectSortie } from "./sorties.js?rev=20261226-r2";
-import { displayCourse } from "./range-course.js?rev=20261226-r2";
-import { Feedback } from "./feedback.js?rev=20261226-r2";
-import { createFieldDisplay } from "./field-display.js?rev=20261226-r2";
-import { SPEED, holdAngle } from "./ballistics.js?rev=20261226-r2";
+import { MAPS } from "./maps.js?rev=20261226-r3";
+import { SHORTCUTS, WHEEL } from "./shortcuts.js?rev=20261226-r3";
+import { nearbyFrag } from "./danger.js?rev=20261226-r3";
+import { warning, BATTERY, plotBarrage } from "./barrage.js?rev=20261226-r3";
+import { RAINLINE } from "./rainline.js?rev=20261226-r3";
+import { captions } from "./reports.js?rev=20261226-r3";
+import { isSquadCall } from "./dispatch.js?rev=20261226-r3";
+import { ledge } from "./mantle.js?rev=20261226-r3";
+import { flareWarning, landingTime } from "./canopy.js?rev=20261226-r3";
+import { selectSortie } from "./sorties.js?rev=20261226-r3";
+import { displayCourse } from "./range-course.js?rev=20261226-r3";
+import { Feedback } from "./feedback.js?rev=20261226-r3";
+import { createFieldDisplay } from "./field-display.js?rev=20261226-r3";
+import { SPEED, holdAngle } from "./ballistics.js?rev=20261226-r3";
 import {
   armed,
   fireLabels,
   triggerMode,
   spreadOf,
   loadPhase,
-} from "./gunplay.js?rev=20261226-r2";
-import { vehicleBrief } from "./locker.js?rev=20261226-r2";
-import { LIFT_HEIGHT } from "./airlift.js?rev=20261226-r2";
-import { KITS } from "./field-kit.js?rev=20261226-r2";
-import { salvageTarget } from "./salvage.js?rev=20261226-r2";
-import { linkDestination } from "./broadside-tactics.js?rev=20261226-r2";
-import { stance } from "./movement.js?rev=20261226-r2";
-import { SIZES } from "./theatre.js?rev=20261226-r2";
-import { mobilePost } from "./transport.js?rev=20261226-r2";
-import { actionsOf } from "./drive-powers.js?rev=20261226-r2";
+} from "./gunplay.js?rev=20261226-r3";
+import { vehicleBrief } from "./locker.js?rev=20261226-r3";
+import { LIFT_HEIGHT } from "./airlift.js?rev=20261226-r3";
+import { KITS } from "./field-kit.js?rev=20261226-r3";
+import { salvageTarget } from "./salvage.js?rev=20261226-r3";
+import { linkDestination } from "./broadside-tactics.js?rev=20261226-r3";
+import { stance } from "./movement.js?rev=20261226-r3";
+import { SIZES } from "./theatre.js?rev=20261226-r3";
+import { mobilePost } from "./transport.js?rev=20261226-r3";
+import { actionsOf } from "./drive-powers.js?rev=20261226-r3";
 import {
   AUX,
   withAux,
   gunReadyIn,
   spreadAux,
-} from "./coaxial.js?rev=20261226-r2";
-import { GUNS } from "./ordnance.js?rev=20261226-r2";
+} from "./coaxial.js?rev=20261226-r3";
+import { GUNS } from "./ordnance.js?rev=20261226-r3";
+import { heavyHull } from "./armor.js?rev=20261226-r3";
 import {
   chargeSource,
   alarmHeading,
   SHROUD_DELAY,
   rack,
   rackTime,
-} from "./shroud.js?rev=20261226-r2";
+} from "./shroud.js?rev=20261226-r3";
 import {
   FLARE_HEIGHT,
   FLARE_DELAY,
   interference,
   flareCharge,
-} from "./decoys.js?rev=20261226-r2";
-import { ranging } from "./gunnery.js?rev=20261226-r2";
+} from "./decoys.js?rev=20261226-r3";
+import { ranging } from "./gunnery.js?rev=20261226-r3";
 import {
   canDirect,
   commandPoint,
   crewFocus,
-} from "./squads.js?rev=20261226-r2";
-import { drawChart } from "./tactical-map.js?rev=20261226-r2";
-import { createDeployMap } from "./deploy-map.js?rev=20261226-r2";
+} from "./squads.js?rev=20261226-r3";
+import { drawChart } from "./tactical-map.js?rev=20261226-r3";
+import { createDeployMap } from "./deploy-map.js?rev=20261226-r3";
 import {
   AID_SECONDS,
   aidEnabled,
   canRevive,
   aided,
-} from "./rescue.js?rev=20261226-r2";
+} from "./rescue.js?rev=20261226-r3";
 import {
   isRange,
   MODES,
   activePoint,
   home,
   carries,
-} from "./modes.js?rev=20261226-r2";
-import { BLACKOUT } from "./blackout.js?rev=20261226-r2";
+} from "./modes.js?rev=20261226-r3";
+import { BLACKOUT } from "./blackout.js?rev=20261226-r3";
 import {
   modePicker,
   missionHeader,
@@ -79,27 +80,32 @@ import {
   results,
   scoreDetail,
   vehicleReport,
-} from "./match-ui.js?rev=20261226-r2";
+} from "./match-ui.js?rev=20261226-r3";
 import {
   WEAPONS,
   GEAR,
   RECOVER_AFTER,
   RIFT,
   DEFAULT_SETTINGS,
-} from "./config.js?rev=20261226-r2";
+} from "./config.js?rev=20261226-r3";
 import {
   clamp,
   distance,
   surfaceHeight,
   lineOfSight,
-} from "./core.js?rev=20261226-r2";
-import { screened } from "./smoke.js?rev=20261226-r2";
-import { weatherName } from "./weather.js?rev=20261226-r2";
-import { orderName, orderedMarker } from "./orders.js?rev=20261226-r2";
+} from "./core.js?rev=20261226-r3";
+import { screened } from "./smoke.js?rev=20261226-r3";
+import { weatherName } from "./weather.js?rev=20261226-r3";
+import { orderName, orderedMarker } from "./orders.js?rev=20261226-r3";
 
 export const $ = (id) => document.getElementById(id);
 export const show = (id, on = true) => $(id).classList.toggle("hidden", !on);
 const shortcuts = ["quickQ", "mouseBack", "mouseForward"];
+// Only surface limited stock while holding the launcher. Keep the
+// original pulse count and timer available even after the last cell.
+function riftStock(source, limit) {
+  return "　RIFT ×" + Math.max(0, limit - (source.rifts ?? 0));
+}
 const plateLabels = {
   front: "正面 / FRONT",
   side: "侧面 / SIDE",
@@ -572,6 +578,11 @@ export class Interface {
         : SIZES.includes(size)
           ? size
           : 16;
+    // Share an exact matchup without changing the player's saved size.
+    // Vehicle starts and airborne drops require their existing full map;
+    // named sorties below also keep their own prescribed size.
+    const matchup = Number(query.get("size"));
+    if (!this.assaultRide && SIZES.includes(matchup)) this.teamSize = matchup;
     this.chooseField(Object.hasOwn(KITS, field) ? field : "medic");
     this.drill = this.mode === "training" && query.get("drill") === "1";
     if (this.drill) {
@@ -765,10 +776,16 @@ export class Interface {
     const translation = document.createElement("span");
     translation.textContent = en;
     $("loadoutDescription").replaceChildren(zh, translation);
-    $("weaponBars").innerHTML = ["威力 / DMG", "射速 / RPM", "射程 / RNG"]
+    // The last distance is where damage starts to fall, not where a
+    // projectile despawns. Show pellet count rather than a guaranteed hit.
+    const damage = w.pellets > 1 ? w.damage + "×" + w.pellets : w.damage;
+    $("weaponBars").innerHTML = [
+      ["伤害 / DMG", damage],
+      ["射速 / RPM", Math.round(60 / w.interval)],
+      ["满伤 / FULL", w.falloff + " m"],
+    ]
       .map(
-        (label, j) =>
-          `<div><span>${label}</span><i><b style="width:${w.bars[j]}%"></b></i></div>`,
+        ([label, value]) => `<div><span>${label}</span><b>${value}</b></div>`,
       )
       .join("");
     for (const b of document.querySelectorAll("[data-weapon]")) {
@@ -1111,8 +1128,8 @@ export class Interface {
       const switchToAP =
         !rift &&
         !coax &&
-        p.ride?.chassis.tracked &&
-        hull.chassis.tracked &&
+        GUNS[p.ride?.id] &&
+        heavyHull(hull) &&
         !p.ride.power.ap;
       const hint = jam
         ? "干扰 / FLARES　" + jam.toFixed(1) + " s"
@@ -1231,7 +1248,8 @@ export class Interface {
           const label =
             (f.arrived ? "补给 / REFILL " : "补给机 / ETA ") +
             Math.ceil((f.arrived ? f.end : f.arrival) - g.time) +
-            " s";
+            " s" +
+            (rift && f.arrived ? riftStock(f, GEAR[RIFT].reserve) : "");
           if (el.children[1].textContent !== label)
             el.children[1].textContent = label;
         }
@@ -1808,7 +1826,7 @@ export class Interface {
     if (foot) {
       const id = at?.id ?? field.kit,
         def = KITS[id];
-      const status =
+      let status =
         at?.id === "post" && at.jammed
           ? at.overrun > 0
             ? "受袭 " + Math.round(at.overrun * 100) + "%"
@@ -1818,6 +1836,8 @@ export class Interface {
             : cooldown
               ? Math.ceil(cooldown) + " s"
               : "就绪 / RDY";
+      if (at?.id === "tech" && p.weapon === RIFT && g.mode !== "training")
+        status += riftStock(at, def.riftLimit);
       if (readout.dataset.kit !== id) {
         readout.dataset.kit = id;
         readout.children[1].textContent = def.label;
@@ -2089,10 +2109,10 @@ export class Interface {
         ? "W + SPACE"
         : p.towing
           ? "E + S"
-          : "E";
+          : (g.interaction.key ?? "E");
       $("interaction").querySelector("span").textContent = mantle
         ? "按住攀爬 / HOLD TO CLIMB"
-        : g.interaction;
+        : (g.interaction.label ?? g.interaction);
     }
     if ($("scoreboard").classList.contains("hidden")) this.reportAfter = 0;
     else if (g.time >= this.reportAfter) {

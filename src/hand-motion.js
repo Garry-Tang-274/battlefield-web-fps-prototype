@@ -1,11 +1,11 @@
 // The foreground rig is a child of the camera carrier. An unoccupied hand can
 // move in camera space while the carried item settles independently. No pose
 // writes to the action timers, simulation, view direction or collision tests.
-import { canvasMap, srgb } from "./art.js?rev=20261226-r2";
-import { clamp, damp } from "./core.js?rev=20261226-r2";
-import { DIVE_SECONDS } from "./movement.js?rev=20261226-r2";
-import { AID_SECONDS } from "./rescue.js?rev=20261226-r2";
-import { handset } from "./uplink-handset.js?rev=20261226-r2";
+import { canvasMap, srgb } from "./art.js?rev=20261226-r3";
+import { clamp, damp } from "./core.js?rev=20261226-r3";
+import { DIVE_SECONDS } from "./movement.js?rev=20261226-r3";
+import { AID_SECONDS } from "./rescue.js?rev=20261226-r3";
+import { handset } from "./uplink-handset.js?rev=20261226-r3";
 
 const T = window.THREE;
 const smooth = T.MathUtils.smoothstep;

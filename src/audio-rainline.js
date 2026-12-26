@@ -1,7 +1,7 @@
-import { clamp } from "./core.js?rev=20261226-r2";
-import { filteredLoop, spatialLoop } from "./motor-audio.js?rev=20261226-r2";
-import { arcAt } from "./barrage.js?rev=20261226-r2";
-import { flooded, WATER } from "./theatre.js?rev=20261226-r2";
+import { clamp } from "./core.js?rev=20261226-r3";
+import { filteredLoop, spatialLoop } from "./motor-audio.js?rev=20261226-r3";
+import { arcAt } from "./barrage.js?rev=20261226-r3";
+import { flooded, WATER } from "./theatre.js?rev=20261226-r3";
 
 // RL-12 sends two things back to the operator: a video feed with a very
 // quiet onboard mic, and the launch battery's narrow-band voice channel.

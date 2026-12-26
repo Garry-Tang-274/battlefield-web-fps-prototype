@@ -1,7 +1,7 @@
 // MV Talus — the branch road passes between the two severed sections,
 // the old east-west causeway through the stripped machinery deck.
-import { rng, box } from "./core.js?rev=20261226-r2";
-import { stencilMap } from "./art.js?rev=20261226-r2";
+import { rng, box } from "./core.js?rev=20261226-r3";
+import { stencilMap } from "./art.js?rev=20261226-r3";
 import {
   group,
   cube,
@@ -14,14 +14,14 @@ import {
   sides,
   finish,
   watchGlass,
-} from "./scenery.js?rev=20261226-r2";
+} from "./scenery.js?rev=20261226-r3";
 import {
   deckFloor,
   halves,
   hullStructure,
   keelZ,
   sideOffset,
-} from "./shipbreak-frames.js?rev=20261226-r2";
+} from "./shipbreak-frames.js?rev=20261226-r3";
 
 const T = window.THREE;
 const tar = 0x233034,

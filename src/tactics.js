@@ -4,7 +4,7 @@ import {
   distance,
   lineOfSight,
   surfaceHeight,
-} from "./core.js?rev=20261226-r2";
+} from "./core.js?rev=20261226-r3";
 import {
   billet,
   columnGoal,
@@ -14,18 +14,18 @@ import {
   mainPost,
   supportPost,
   laneOf,
-} from "./squads.js?rev=20261226-r2";
+} from "./squads.js?rev=20261226-r3";
 export { laneOf };
 import {
   activePoint,
   carries,
   home,
   teamKey,
-} from "./modes.js?rev=20261226-r2";
-import { escortGoal, escortPost } from "./escort.js?rev=20261226-r2";
-import { salvageGoal } from "./salvage.js?rev=20261226-r2";
-import { squadSlot } from "./orders.js?rev=20261226-r2";
-import { panelGoal } from "./terminal-tactics.js?rev=20261226-r2";
+} from "./modes.js?rev=20261226-r3";
+import { escortGoal, escortPost } from "./escort.js?rev=20261226-r3";
+import { salvageGoal } from "./salvage.js?rev=20261226-r3";
+import { squadSlot } from "./orders.js?rev=20261226-r3";
+import { panelGoal } from "./terminal-tactics.js?rev=20261226-r3";
 
 export function frontAnchor(g, team, lane = 0) {
   if (g.front) return frontPost(g, team, lane);
@@ -48,6 +48,8 @@ export function spawnFocus(g, team, lane = 0) {
   if (g.broadside) return { x: lane * 16, z: team * 43 };
   if (g.salvage) return { x: lane * 16, z: team * 48 };
   if (g.mode === "skirmish") return { x: lane * 27, z: team * 29 };
+  if (g.mode === "conquest")
+    return { x: lane * 23, z: g.world.points[1].z + team * 60 };
   return { x: lane * 23, z: team * 62 };
 }
 
@@ -253,14 +255,14 @@ export function assignGoal(g, bot) {
     const q = points[Math.min(g.stage, points.length - 1)];
     // Fan out across the sector rather than stacking on a flag pole.
     const angle = role * 2.39996 + (bot.team === g.attack ? 0 : Math.PI / 6);
+    // Perimeter guards return to separate posts inside the circle as
+    // soon as the attackers gain ground. Blackout uses its own panel jobs.
     const radius =
       bot.team === g.attack
         ? 2.4 + (role % 4)
-        : role % 3 === 0
-          ? 4.6
-          : role % 3 === 1
-            ? 6.25
-            : 10.5;
+        : !g.front && !g.blackout && q.pressure > 0
+          ? 3.5 + (role % 4) * 0.8
+          : [4.6, 6.25, 10.5][role % 3];
     return {
       x: q.x + Math.cos(angle) * radius,
       z: q.z + Math.sin(angle) * radius,
@@ -339,16 +341,16 @@ export function assignGoal(g, bot) {
       stop: 2.4,
     };
   }
-  let q = points[bot.objective];
-  if (q.owner === bot.team && !q.contested && distance(bot, q) < 8) {
-    const free = points.filter(
-      (point) => point.owner !== bot.team || point.contested,
-    );
-    if (free.length) {
-      q = free[(bot.id + Math.floor(g.time / 7)) % free.length];
-      bot.objective = points.indexOf(q);
-    }
-  }
+  // Close conquest: keep a pair at B, a rear guard and a flanker.
+  // The reserve reacts to visible flag pressure, not hidden contacts or
+  // the score. Don't vacate a flag just because we own it.
+  const rear = points[bot.team === 1 ? 0 : 2];
+  const away = points[bot.team === 1 ? 2 : 0];
+  const mid = points[1];
+  const secure = (point) => point.progress === bot.team && !point.contested;
+  let q = mid;
+  if (role === 2 || (role === 4 && !secure(rear))) q = rear;
+  else if (role === 3 || (role >= 4 && secure(mid))) q = away;
   const sector = role * 2.39996 + (bot.team > 0 ? 0 : Math.PI);
   const spread = (q.radius ?? 8) * (role % 2 ? 0.7 : 0.43);
   return {

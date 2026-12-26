@@ -1,6 +1,6 @@
-import { TRACKS } from "./maps.js?rev=20261226-r2";
-import { span } from "./line-span.js?rev=20261226-r2";
-import { model } from "./art.js?rev=20261226-r2";
+import { TRACKS } from "./maps.js?rev=20261226-r3";
+import { span } from "./line-span.js?rev=20261226-r3";
+import { model } from "./art.js?rev=20261226-r3";
 import {
   group,
   cube,
@@ -13,8 +13,8 @@ import {
   half,
   sides,
   batchScenery,
-} from "./scenery.js?rev=20261226-r2";
-import { utilities, wires } from "./outpost.js?rev=20261226-r2";
+} from "./scenery.js?rev=20261226-r3";
+import { utilities, wires } from "./outpost.js?rev=20261226-r3";
 const charcoal = 0x313c3b,
   steel = 0x646962,
   ochre = 0xd69644,

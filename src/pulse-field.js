@@ -2,37 +2,38 @@ import {
   castWorld,
   lineOfSight,
   surfaceHeight,
-} from "./core.js?rev=20261226-r2";
-import { isRange, carries } from "./modes.js?rev=20261226-r2";
-import { blastLinks } from "./broadside.js?rev=20261226-r2";
-import { screened } from "./smoke.js?rev=20261226-r2";
-import { obstructed } from "./awareness.js?rev=20261226-r2";
-import { WATER } from "./theatre.js?rev=20261226-r2";
+} from "./core.js?rev=20261226-r3";
+import { isRange, carries } from "./modes.js?rev=20261226-r3";
+import { blastLinks } from "./broadside.js?rev=20261226-r3";
+import { screened } from "./smoke.js?rev=20261226-r3";
+import { obstructed } from "./awareness.js?rev=20261226-r3";
+import { WATER } from "./theatre.js?rev=20261226-r3";
 import {
   GUNS,
   layGun,
   podOrigin,
   pulseTime,
   loadShell,
-} from "./ordnance.js?rev=20261226-r2";
-import { identify, trackGun } from "./gunnery.js?rev=20261226-r2";
-import { flyRound } from "./ballistics.js?rev=20261226-r2";
+} from "./ordnance.js?rev=20261226-r3";
+import { identify, trackGun } from "./gunnery.js?rev=20261226-r3";
+import { flyRound } from "./ballistics.js?rev=20261226-r3";
 import {
   dispatchBattery,
   launchArc,
   stepArc,
   stepBattery,
   warning,
-} from "./barrage.js?rev=20261226-r2";
-import { sightProbe } from "./hit-volume.js?rev=20261226-r2";
-import { exposure } from "./blast.js?rev=20261226-r2";
-import { gunReadyIn } from "./coaxial.js?rev=20261226-r2";
+} from "./barrage.js?rev=20261226-r3";
+import { sightProbe } from "./hit-volume.js?rev=20261226-r3";
+import { exposure } from "./blast.js?rev=20261226-r3";
+import { mountedLoss } from "./armor.js?rev=20261226-r3";
+import { gunReadyIn } from "./coaxial.js?rev=20261226-r3";
 import {
   actionsOf,
   pattern,
   spendPower,
   refillPower,
-} from "./drive-powers.js?rev=20261226-r2";
+} from "./drive-powers.js?rev=20261226-r3";
 
 const length = (a, b) => Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
 const pointOf = (u) => ({
@@ -222,7 +223,7 @@ export function pulseField(g, io) {
       if (
         io.hull(
           unit,
-          cast.ap ? amount : amount * 1.24,
+          mountedLoss(cast, unit, amount),
           actor,
           siege ? "siege" : "pulse",
           centre || cast.rack ? cast : null,

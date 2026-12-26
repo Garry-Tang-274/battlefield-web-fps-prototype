@@ -65,6 +65,19 @@ function duel(id = "orca") {
   return { v, p, g, field, frames, fire, hits };
 }
 
+test("ground gunners feed AP against protected surface vehicles, HE against aircraft and soft targets", () => {
+  for (const gun of ["orca", "bison"]) {
+    for (const [id, chassis] of Object.entries(FLEET)) {
+      const { v, p, frames } = duel(gun);
+      p.ride = { id, chassis, x: 0, y: chassis.air ? 8 : 0, z: 0 };
+      frames(1);
+      assert.equal(v.watch.target, p.ride);
+      const ap = ["orca", "bison", "squall", "bastion", "marlin"].includes(id);
+      assert.equal(v.power.ap, ap, gun + " → " + id);
+    }
+  }
+});
+
 test("the floating sight warns before a gunship fires; ducking into smoke cancels the pass", () => {
   const { g, v, frames, fire } = duel("kite");
   v.y = v.altitude = 24;

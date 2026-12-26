@@ -1,5 +1,5 @@
-import { castWorld, surfaceHeight } from "./core.js?rev=20261226-r2";
-import { FIXED_DT } from "./config.js?rev=20261226-r2";
+import { castWorld, surfaceHeight } from "./core.js?rev=20261226-r3";
+import { FIXED_DT } from "./config.js?rev=20261226-r3";
 
 // The guide and the live object use the same sweep, surfaces and time step.
 // No fuse runs while holding a preview.

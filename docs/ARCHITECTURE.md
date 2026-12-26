@@ -1,6 +1,6 @@
 # 架构说明 / Architecture
 
-群岛前线 · v0.8.1 铁潮行动 / Archipelago Frontline · Iron Tide
+群岛前线 · v0.8.2 战场平衡 / Archipelago Frontline · Field Balance
 
 [index.html](../index.html) 负责部署、战场界面、暂停、重部署和结算。[主循环 `game.js`](../src/game.js) 持有唯一的对局状态。四张地图共用边长 166 米的近距战区和边长 640 米的全域战区。6 对 6、16 对 16 和 32 对 32 是本机编制，最大规模为一名玩家和 63 名 AI 士兵，自动驾驶与炮手另算。没有联机服务器。
 
@@ -63,16 +63,20 @@ Simulation and rendering share evolving smoke volumes. Smoke interferes with ide
 | 任务 / Operation                                             | 决胜条件与状态 / Rules and state                                                                                                                                                                                                                                    |
 | ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 舰队决战 / Broadside                                         | `broadside.js` 管理火控箱、越线架设、7 秒引导、4.2 秒在途和重置。只有命中才计分，终场等待在途弹。 / Transmitters transition through carry, setup, a 7 s link, 4.2 s of flight and recovery. Score at impact. Wait for missiles in flight before declaring a winner. |
-| 据点争夺 / Conquest                                          | 占领值从红 −1 经中立到蓝 +1。近距双方同在点内即停；全域七点按人数差推进，多控耗敌方增援。 / Progress passes through neutral. Contests freeze a close flag; the seven full-map flags move by local advantage. A flag lead drains enemy tickets.                      |
-| 前线推进 / Breakthrough                                      | 近距依次攻 A、B、C；全域三线九区，当前线三点中连续控制两点 12 秒，失去双控清零。 / Take close sectors in order. On the full map hold any two of three flags continuously for 12 s per line; losing the second resets the hold.                                      |
+| 据点争夺 / Conquest                                          | 占领值从红 −1 经中立到蓝 +1。近距双方同在点内即停，全域看人数差。每次倒地扣一票，原地救起返还。 / Progress passes through neutral. Contests freeze a close flag; the seven full-map flags move by local advantage. A flag lead drains tickets. A field revive refunds the one-ticket loss.                      |
+| 前线推进 / Breakthrough                                      | 近距依次攻 A、B、C；全域三线九区，当前线三点中连续控制两点 12 秒，失去双控清零。加时上限均为 60 秒。 / Take close sectors in order. On the full map hold any two of three flags continuously for 12 s per line; losing the second resets the hold. Overtime is capped at 60 s.                                      |
 | 断电奇袭 / Blackout                                          | 徒步接入 2 秒，18 秒后断电；守方可用 3 秒排除。近距每区切一处，全域每线切两处。 / Arm in 2 s on foot, then wait 18 s for the cut. Defenders can clear in 3 s. Cut one per close sector or two per full line.                                                        |
-| 航标护送 / Escort                                            | `escort.js` 按航标附近人数差推进，侧翼中继只加速，不替代护送者。 / Local numbers move the drone. A side relay accelerates an escorted push but cannot move it alone.                                                                                                |
+| 航标护送 / Escort                                            | `escort.js` 按人数差推进，近距争夺时速度为 55%。全域供能站不能独自推进。 / In 6v6, contested pushes move at 55% speed. A full-map relay can boost a push but cannot move an empty drone.                                                                                                |
 | 黑匣回收、信标夺运、团队交锋 / Salvage, Signal Run, Skirmish | `salvage.js` 按入库黑匣计分；信标带回后上传 1.5 秒，先完成三次获胜；交锋累计全队击倒。 / Bank cases, complete three 1.5 s uplinks at home, or reach the team elimination target.                                                                                    |
 | 自由靶场、限时挑战 / Free Range, Time Trial                  | `range-course.js` 以实际动作和命中推进可选演练；限时挑战按 10 秒分段统计。 / Optional drills advance on real actions and hits. Time Trial records 10 s splits.                                                                                                      |
 
-两种推进每转入下一线增加 90 秒，只改任务，不挪动存活单位。全域普通推进加时最多 60 秒，攻势中断有 4 秒宽限；断电加时仅在已开始的操作足以完成本线时成立，至多 20 秒。`terminal-tactics.js` 调度操作员和掩护者；被绕过的第三处终端不算断电。
+近距普通推进中，外圈守军在攻方取得进度时回到圈内不同位置。人数差为 1 时，以每秒 1/11 的速率推进或回退。每多一人再提速 10%，上限 40%。平手不动，已经突破的区域不会被夺回。
 
-Both Breakthrough variants add 90 s per non-final advance and retask survivors in place. Full-map flag overtime lasts at most 60 s, with a 4 s grace period after a push stops. Blackout grants at most 20 s only if attempts already under way can finish the line. AI assigns operators and cover; a bypassed third terminal is not credited as a cut.
+In close flag play, perimeter guards return to distinct positions in the circle once the attack gains ground. A one-player lead moves pressure in either direction at 1/11 per second. Each additional player adds 10%, up to 40%. Ties freeze progress and captured sectors stay captured.
+
+两种推进每转入下一线增加 90 秒，只改任务，不挪动存活单位。各规模普通推进加时最多 60 秒，攻势中断有 4 秒宽限；断电加时仅在已开始的操作足以完成本线时成立，至多 20 秒。`terminal-tactics.js` 调度操作员和掩护者；被绕过的第三处终端不算断电。
+
+Both Breakthrough variants add 90 s per non-final advance and retask survivors in place. Flag overtime on all map sizes lasts at most 60 s, with a 4 s grace period after a push stops. Blackout grants at most 20 s only if attempts already under way can finish the line. AI assigns operators and cover; a bypassed third terminal is not credited as a cut.
 
 ### 舰队决战 / Broadside
 
@@ -80,11 +84,18 @@ Both Breakthrough variants add 90 s per non-final advance and retask survivors i
 
 Navigation anchors rotate case locations and select exposed installation sites. Cross 14 m on close maps or 24 m on full maps, then hold for 1.4 s. Damage, movement or release interrupts the action. Three hit volumes share one 280 HP mast. A downed carrier drops the case; rescuers leave it for another squad member. Reserve squads and patrolling gunships consider the last 78 s of lane losses.
 
+近距单箱争夺中，持箱人在距标线 9 米内或越线后受压、架设，可请求附近队友掩护。投手使用 `squad-screen.js` 已有的观察、试投与冷却规则。0.48 秒出手前再确认持箱人、射线和落点。没有队友或已经丢箱就不会凭空起烟。
+
+On a single lane, a carrier under pressure or rigging within 9 m of the line or beyond can call for a screen. `squad-screen.js` uses the same observations, arc prediction and limited stock as rescue smoke. After the 0.48 s wind-up the thrower rechecks the carrier, sightlines and landing. Dropping the case cancels an unreleased throw.
+
 ### 小队怎样作决定 / How squads decide
 
+- **近距争夺 / Close Conquest.** `tactics.js` 以 B 的纵坐标为基准向南北各偏移 60 米，再按路障、视线和友军位置选出生格。A、C 分属双方。两名队员守中，一人守后，一人绕侧，其余根据旗点状态补位。 / Stage 60 m north and south of B before checking paths, sightlines and occupancy. A and C start on opposite sides. A central pair, a guard and a flanker leave reserves free to respond to flag pressure.
 - **分路 / Lanes.** `squads.js` 将全域步兵分成四人小队。后续防线的进攻部署点按本路第二名地面成员的进度限速前移。`consolidation.js` 在全域争夺易手后可留下临时警戒组。 / Four-person squads take separate routes. On later lines, the attacking spawn advances at a bounded speed behind the second grounded arrival. Newly captured full-map Conquest flags can retain a rear guard.
 - **感知 / Perception.** [`awareness.js`](../src/awareness.js) 错峰搜索，以约 15 Hz 刷新目视追踪。连续目视才估算部分提前量，失去视线后只保留短时位置记忆。`hearing.js` 记录声源发生处的粗略方位；开阔地枪声的可闻半径为 38 米，潜行配置缩至 13 米。遮挡降低可闻范围，静音设置不影响 AI。 / Staggered searches feed roughly 15 Hz visual tracks. Partial lead requires consecutive observations. Lost contacts leave short-lived positions; sounds leave coarse locations, not moving targets. Cover muffles the 38 m standard and 13 m Hush reports. Muting playback does not deafen AI.
+- **难度 / Difficulty.** `engagement` 只在敌方步兵以玩家或其座驾为目标时应用所选档位。反应、提前量、散布和发射时保存的枪械伤害取同一档位。AI 互射和打击天线按标准档结算。 / Enemy infantry apply the selected level against the player or their vehicle. Reaction, lead, spread and the damage profile stored at launch use that level. AI duels and fire at links use Regular.
 - **交火 / Engagement.** `fireteams.js` 区分 AR-4、VX-9 和 S-82 的交战距离、连射与伤害。远距射手要停稳，受压或丢失目标会重新瞄准。定向射击前复核遮挡和友军。符合条件的近处队友在穿过玩家瞄准线前压低身体；头盔、枪口和命中体一起下降，仍有碰撞。 / Riflemen, close fighters and marksmen have distinct ranges, bursts and damage. Marksmen must settle at distance; pressure or lost sight interrupts aim. Directed fire rechecks cover and allies. Nearby allies can duck when crossing a clear player firing lane. Helmet, muzzle and hit volumes lower together; collision stays active.
+- **追逐 / Pursuit.** `steering.js` 让瞄准中的 AI 持标者使用普通持枪速度。追兵只在已经盯住持标者、落后且没有受到压制时，利用点射间歇追赶。 / Aiming with the signal uses the normal AI weapon pace. Pursuers can close between bursts only when behind, tracking the carrier and free of pressure.
 - **移动 / Routing.** `core.js` 的四邻接 A\* 在 2 米步兵网格上用二叉堆选点，检查完整连边。每显示帧近距最多处理一个步兵寻路任务，全域三个。障碍变化只刷新附近区域。`steering.js` 和 `maneuver.js` 负责让路、绕车与找掩体。 / Four-connected A\* uses a binary heap and checks whole edges on a 2 m infantry grid. Each frame budgets one close or three full-map infantry route jobs. Obstacle changes refresh nearby cells. Local steering handles yielding, vehicle avoidance and cover.
 
 ### 指令、支援与重返战场 / Orders, support and re-entry
@@ -107,6 +118,10 @@ Broadside, Conquest, both Breakthrough rules, Escort and Signal Run support resc
 
 ## 载具、空降与补给 / Vehicles, insertion and supply
 
+[`resupply.js`](../src/resupply.js) 统一预览和领取判定。实战绿箱与阿特拉斯分别计时，间隔都是 12 秒。绿箱要求 2 秒未受击才治疗。橙烟空投一次领完。维修站和补给机每轮各补一匣普通弹，按实际补发数量分别限 2、3 发裂甲；离开范围或换弹不重置。自由靶场不限制绿箱和维修站。
+
+The crate prompt and claim use one eligibility check. In team modes, green crates and Atlas have independent 12 s ammo clocks. Crates require 2 s without damage to heal. Orange drops are single-use. Stations and supply flights issue a standard magazine per slot per pulse, but only two or three Rift rounds respectively over their lifetime. Leaving or reloading does not restore the allowance. Free Range exempts crates and stations.
+
 [`vehicles.js`](../src/vehicles.js) 定义 14 种底盘，`transport.js` 按规模、玩法和部署选择启用车辆。全域舰队决战、争夺、推进（含断电）、护送、回收和交锋中，每方有两辆 AI 接驳车、一辆坦克和一架武直。32 对 32 时各增加一辆暴雨火箭炮车。乘客来自步兵编制，乘车时不参与占点和救援。`formation-drive.js` 负责车组机动；`vehicle-pose.js` 与 `running-gear.js` 用车身姿态和履带接地点驱动车轮、履带和炮架。湿滑改变制动与侧滑，船身与海面共用 `swell.js` 的波场。
 
 `vehicles.js` defines 14 chassis. Mode, scale and deployment determine availability. Full Broadside, Conquest, Breakthrough (including Blackout), Escort, Salvage and Skirmish run two AI shuttles, a tank and a gunship per side. At 32v32, each side gains a Squall rocket battery. Passengers leave the active infantry roster until disembarkation. Crew movement, suspension and running gear use hull orientation and track contacts. Wet surfaces affect braking and slip; hulls and water share a wave field.
@@ -119,8 +134,9 @@ Durability, charge, heat and cooldown belong to the hull and persist across seat
 
 - [`ordnance.js`](../src/ordnance.js) 将岩鲸、野牛的发射起点设在炮管转轴，按底盘姿态、俯仰限位和近处遮挡修正视差。高爆弹在首次接触或预设距离爆炸，穿甲弹必须实际撞击。`fire-control.js` 的 2× / 4× 瞄具按可见距离与弹种计算 8、16 m/s 横移刻线，不读取目标速度。 / Orca and Bison fire from the gun pivot, respecting tilt, elevation limits and obstructions. HE bursts on contact or at the set range; AP requires impact. The 2×/4× sight computes 8 and 16 m/s crossing marks from visible range and ammunition, not target velocity.
 - `coaxial.js` 为岩鲸、野牛、赤鸢和磐蟹提供独立发热的副机枪。`pulse-field.js` 在延时脉冲抵达时复核距离和掩体。车毁后停止后续发射，已发射的弹药继续飞行。同一次多段技能至多记一次玩家命中，AI 机组另计。 / Four auxiliary guns have separate heat cycles. Delayed pulses resolve range and cover on arrival. Destruction cancels unlaunched beats, not shots already in flight. A multi-beat ability earns at most one player hit; AI crew credit is separate.
+- `mountedLoss` 按开火时的武器、座位和目标装甲修正车载范围伤害。穿甲弹不走爆炸加成，雷幕与暴雨的火箭弹保留独立覆盖。裂甲直接瞄中车身优先；只有偏离时才用角度辅助，横向偏差上限 3.5 米。 / Mount and seat at release determine area damage against armor. AP skips the blast multiplier. Rainline and Squall rocket patterns are independent. A direct Rift silhouette hit takes priority; angular assistance is capped at 3.5 m of cross-track error.
 - `armor.js` 的 `hullLoss` 排除友军伤害，重甲还会挡住普通枪弹。跳弹只产生声光。独立的 RIFT 裂甲仅对可见、有效的敌车耗弹；AI 专员需持续充能 1.18 秒。只有三款履带车按车身正、侧、后区修正穿甲弹与裂甲伤害，训练靶车除外。 / Friendly fire cannot damage hulls; small arms cannot chip heavy armour. Ricochets are cosmetic. RIFT spends a cell only on a valid visible hostile vehicle; AI specialists need a 1.18 s charge. Only the three tracked hulls apply front, side and rear modifiers to AP and RIFT, excluding the range dummy.
-- `hull-fault.js` 处理地面与水面装甲的暂时故障：特定武器直接命中正面可减慢主炮回充，命中侧后方可削弱动力。`shroud.js` 施放车载烟幕；`decoys.js` 允许四种飞行器在高度至少 4 米时释放干扰弹，阻断裂甲锁定 2.4 秒，不挡实体弹。`wreck-motion.js` 的残骸二次撞击不重复结算伤害和积分。 / On armoured land and water vehicles, qualifying frontal hits slow recharge; side and rear hits impair drive. Armour can deploy smoke. All four aircraft can release flares at 4 m or higher to interrupt RIFT for 2.4 s, not stop projectiles. Secondary wreck impacts do not repeat damage or score.
+- `hull-fault.js` 处理地面与水面装甲的暂时故障：特定武器直接命中正面可减慢主炮回充，命中侧后方可削弱动力。`shroud.js` 施放车载烟幕，AI 会将 0.5 秒内的连续常规直击合并判断；`decoys.js` 允许四种飞行器在高度至少 4 米时释放干扰弹，阻断裂甲锁定 3.2 秒，不挡实体弹。`wreck-motion.js` 的残骸二次撞击不重复结算伤害和积分。 / On armoured land and water vehicles, qualifying frontal hits slow recharge; side and rear hits impair drive. AI armour counts direct hits from regular mounted fire over 0.5 s when deciding to screen. All four aircraft can release flares at 4 m or higher to interrupt RIFT for 3.2 s, not stop projectiles. Secondary wreck impacts do not repeat damage or score.
 
 ### 连续覆盖 / Rocket salvos
 
@@ -128,9 +144,9 @@ Durability, charge, heat and cooldown belong to the hull and persist across seat
 
 Both launchers use the same north-up sight. RMB puts the main camera 108 m above the scene. WASD nudges the impact zone before the camera follows. Zoom preserves the world points. Neither cursor position nor a map pin selects the destination. The soldier stays put and the vehicle brakes. LMB commits the group on press. WASD then moves only the camera; F reframes the strike.
 
-[雷幕](../src/rainline.js)把集中或沿线覆盖转换为十二个世界坐标。整组通过射程和炮口净空检查后才开始装填、记一次出手。每枚独立计算发射时刻和弧线。提交后关闭视图不影响后续发射。[画面叠层](../src/downlink.js)把预计落点投影到实景上，虚线勾画爆炸圆的外缘。实际碰撞后改画真实爆点，屋顶遮挡或目标移动都会影响命中。
+[雷幕](../src/rainline.js)把集中或沿线覆盖转换为十二个世界坐标。扫射长 22–84 米，短线以中点为准扩展。整组通过射程和炮口净空检查后才开始装填、记一次出手。每枚独立计算发射时刻和弧线。提交后关闭视图不影响后续发射。[画面叠层](../src/downlink.js)把预计落点投影到实景上，虚线勾画爆炸圆的外缘。实际碰撞后改画真实爆点，屋顶遮挡或目标移动都会影响命中。
 
-Rainline generates twelve world points for a cluster or sweep. A range or muzzle failure rejects the entire order before any charge or statistics change. Each rocket has its own clock and arc. A committed rack finishes firing autonomously. The overlay projects the planned points and outlines the union of blast circles. Actual collision points replace the estimates. Roofs and target movement affect the result.
+Rainline generates twelve world points for a cluster or a 22–84 m sweep. Short strips expand about their midpoint. A range or muzzle failure rejects the entire order before any charge or statistics change. Each rocket has its own clock and arc. A committed rack finishes firing autonomously. The overlay projects the planned points and outlines the union of blast circles. Actual collision points replace the estimates. Roofs and target movement affect the result.
 
 暴雨的四枚重型火箭与雷幕共用 [barrage.js](../src/barrage.js) 和 [pulse-field.js](../src/pulse-field.js) 的分步碰撞及伤害结算。AI 需要两个新鲜目击报告或一份地面载具报告，发射前复查友军位置。每枚命中按实际扣减的步兵生命、车体或天线耐久计伤；同一枚击中多个目标只算一枚有效，整个指令最多增加一次个人命中。炮车在齐射中被毁只取消未发出的火箭。
 

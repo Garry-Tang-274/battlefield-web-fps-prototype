@@ -8,11 +8,11 @@ import {
   batchScenery,
   finish,
   sides,
-} from "./scenery.js?rev=20261226-r2";
-import { glowMap, canvasMap, srgb } from "./art.js?rev=20261226-r2";
-import { onLine, CUT_SECONDS } from "./blackout.js?rev=20261226-r2";
-import { distance } from "./core.js?rev=20261226-r2";
-import { glowInMist } from "./daylight.js?rev=20261226-r2";
+} from "./scenery.js?rev=20261226-r3";
+import { glowMap, canvasMap, srgb } from "./art.js?rev=20261226-r3";
+import { onLine, CUT_SECONDS } from "./blackout.js?rev=20261226-r3";
+import { distance } from "./core.js?rev=20261226-r3";
+import { glowInMist } from "./daylight.js?rev=20261226-r3";
 const T = window.THREE;
 
 function consoleRack(parent, id) {

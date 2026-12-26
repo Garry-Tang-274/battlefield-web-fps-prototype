@@ -1,8 +1,8 @@
 // The biome and rain floor depend only on seeded noise and island relief.
 // Keep this module free of DOM and Three dependencies: both the warm-up
 // worker and the synchronous fallback sample exactly the same grid.
-import { rng, clamp, lerp, terrainHeight } from "./core.js?rev=20261226-r2";
-import { WATER } from "./theatre.js?rev=20261226-r2";
+import { rng, clamp, lerp, terrainHeight } from "./core.js?rev=20261226-r3";
+import { WATER } from "./theatre.js?rev=20261226-r3";
 
 export const extent = 704,
   biomeSize = 1024,

@@ -3,19 +3,20 @@ import {
   distance,
   lineOfSight,
   surfaceHeight,
-} from "./core.js?rev=20261226-r2";
-import { sightPoint } from "./awareness.js?rev=20261226-r2";
-import { carries, isRange } from "./modes.js?rev=20261226-r2";
-import { flooded } from "./theatre.js?rev=20261226-r2";
-import { AID_SECONDS, aidEnabled } from "./rescue.js?rev=20261226-r2";
-import { MAX_CLOUDS, screened } from "./smoke.js?rev=20261226-r2";
-import { makeThrow, predictThrow } from "./throw.js?rev=20261226-r2";
+} from "./core.js?rev=20261226-r3";
+import { carriedLink } from "./broadside.js?rev=20261226-r3";
+import { sightPoint } from "./awareness.js?rev=20261226-r3";
+import { carries, isRange } from "./modes.js?rev=20261226-r3";
+import { flooded } from "./theatre.js?rev=20261226-r3";
+import { AID_SECONDS, aidEnabled } from "./rescue.js?rev=20261226-r3";
+import { MAX_CLOUDS, screened } from "./smoke.js?rev=20261226-r3";
+import { makeThrow, predictThrow } from "./throw.js?rev=20261226-r3";
 import {
   fragStock,
   fragThrow,
   planFrag,
   spendFrag,
-} from "./frag-tactics.js?rev=20261226-r2";
+} from "./frag-tactics.js?rev=20261226-r3";
 
 // One short, interruptible action, never a spawned curtain. An ally is
 // still needed to do the work and every shooter still needs a clear sight.
@@ -82,11 +83,22 @@ function request(g, u, committed = null) {
       urgency: down === p || u === p ? 10 : 7,
     };
   }
-  if (g.mode !== "breakthrough") return null;
   const pressured =
     u.underFire > lead ||
     u.pressure > 0.16 + lead * 0.26 ||
     g.time - u.lastDamage + lead < 2;
+  // A single shared case has no other lane to divert defenders.
+  if (g.broadside && g.teamSize === 6) {
+    const link = carriedLink(g, u);
+    if (
+      link &&
+      -link.side * u.z >= g.broadside.line - 9 &&
+      (u.operating || pressured || committed?.kind === "link")
+    )
+      return { kind: "link", target: u, urgency: u.operating ? 8 : 6 };
+    return null;
+  }
+  if (g.mode !== "breakthrough") return null;
   if (g.blackout) {
     const panel = u.panelJob?.q.panel;
     if (

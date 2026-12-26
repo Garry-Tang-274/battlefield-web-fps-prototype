@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { box, distance, lineOfSight } from "../src/core.js";
 import { FIXED_DT } from "../src/config.js";
+import { newBroadside } from "../src/broadside.js";
 import { screenOrders } from "../src/squad-screen.js";
 import { releaseSmoke, smokeStep, screened } from "../src/smoke.js";
 import { stepThrow } from "../src/throw.js";
@@ -202,6 +203,59 @@ test("one canister per life, separate team clocks, and a shared local exclusion 
   b.lives++;
   g.time += 0.34;
   assert.ok(throwFor(g, b));
+});
+
+function uplink(team = 1) {
+  const f = fixture(team);
+  const { g, b, medic, threat } = f;
+  Object.assign(medic, { assisting: null, underFire: 1, z: -9 * team });
+  b.z = medic.z + 5 * team;
+  threat.z = medic.z - 25 * team;
+  Object.assign(g, {
+    mode: "broadside",
+    teamSize: 6,
+    broadside: newBroadside(6),
+  });
+  const link = g.broadside.lanes[0];
+  Object.assign(link, { carrier: medic, side: team, phase: "run" });
+  return { ...f, link };
+}
+
+test("both sides screen a pinned carrier near the single link line, including a player rigging under observation", () => {
+  for (const team of [1, -1]) {
+    const { g, b } = uplink(team);
+    const prop = throwFor(g, b);
+    assert.ok(prop.v.z * team < 0);
+    assert.equal(g.screenPlan.ready[team], 12.49 + 28);
+  }
+  const { g, b, p, link, medic } = uplink();
+  Object.assign(p, { x: 0, z: -14, operating: true });
+  link.carrier = p;
+  medic.underFire = 0;
+  windup(g, b);
+  assert.equal(b.screenCast.kind, "link");
+  assert.ok(screenOrders(g).smoke);
+});
+
+test("no automatic uplink smoke: require a threat, pressure or work, a nearby line and a carrier through release", () => {
+  for (const change of [
+    ({ b }) => (b.recalled = null),
+    ({ medic }) => (medic.z = -4),
+    ({ medic }) => (medic.underFire = 0),
+    ({ g }) => (g.teamSize = 16),
+  ]) {
+    const f = uplink();
+    change(f);
+    screenOrders(f.g);
+    assert.ok(!f.b.screenCast);
+  }
+  const { g, b, link } = uplink();
+  windup(g, b);
+  link.carrier = null;
+  assert.equal(screenOrders(g), null);
+  assert.equal(b.screenCast, null);
+  assert.equal(g.screenPlan.ready[1], 0);
+  assert.ok(!b.screenLife);
 });
 
 test("panel assignments and pressured advances compete for finite screens, not routine patrols", () => {

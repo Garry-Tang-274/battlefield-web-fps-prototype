@@ -1,13 +1,13 @@
-import { twilight, throwOf, glowInMist } from "./daylight.js?rev=20261226-r2";
+import { twilight, throwOf, glowInMist } from "./daylight.js?rev=20261226-r3";
 import {
   MAX_LINES,
   onMains,
   districtPower,
   powerUniforms,
   powerVertex,
-} from "./line-power.js?rev=20261226-r2";
-import { surfaceHeight } from "./core.js?rev=20261226-r2";
-import { glowMap } from "./art.js?rev=20261226-r2";
+} from "./line-power.js?rev=20261226-r3";
+import { surfaceHeight } from "./core.js?rev=20261226-r3";
+import { glowMap } from "./art.js?rev=20261226-r3";
 const T = window.THREE;
 const ports = new WeakMap();
 

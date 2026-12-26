@@ -1,7 +1,7 @@
-import { DIFFICULTIES, GEAR } from "./config.js?rev=20261226-r2";
-import { distance, lineOfSight } from "./core.js?rev=20261226-r2";
-import { screened } from "./smoke.js?rev=20261226-r2";
-import { launchRound } from "./ballistics.js?rev=20261226-r2";
+import { DIFFICULTIES, GEAR } from "./config.js?rev=20261226-r3";
+import { distance, lineOfSight } from "./core.js?rev=20261226-r3";
+import { screened } from "./smoke.js?rev=20261226-r3";
+import { launchRound } from "./ballistics.js?rev=20261226-r3";
 
 // Logical roster positions include the human leader, even though the blue
 // AI array does not. Slot 2 always keeps its rifle and RIFT specialist job.
@@ -30,8 +30,18 @@ for (const [level, difficulty] of Object.entries(DIFFICULTIES)) {
   }
 }
 
-export function infantryWeapon(g, b) {
-  return profiles[b.team === 1 ? "regular" : g.difficulty][b.gun?.id ?? "ar"];
+// Difficulty prices a duel with the player, not every exchange across
+// the map. Relay fire, covering fire and bot duels use the same baseline.
+export function engagement(g, b, target) {
+  return b.team === -1 &&
+    target &&
+    (target === g.player || target === g.player.ride)
+    ? g.difficulty
+    : "regular";
+}
+
+export function infantryWeapon(g, b, target = b.target) {
+  return profiles[engagement(g, b, target)][b.gun?.id ?? "ar"];
 }
 
 export function lowMagazine(b) {
@@ -140,7 +150,7 @@ export function volley(g, b, enemy, moving) {
   const range = distance(b, enemy);
   const pressure = b.pressure || 0;
   const steady = !moving && (b.duck > 0.22 || b.coverDest?.kind === "support");
-  const base = DIFFICULTIES[b.team === 1 ? "regular" : g.difficulty].spread;
+  const base = DIFFICULTIES[engagement(g, b, enemy)].spread;
   let spread =
     base * (steady ? 0.84 : 1) * (1 + pressure * 0.85 + (b.burst || 0) * 0.046);
   let count, pause;
@@ -163,6 +173,7 @@ export function volley(g, b, enemy, moving) {
     spread *= (moving ? 1.18 : 1) * (range > 36 ? 0.84 : 1);
   }
   return {
+    gun: infantryWeapon(g, b, enemy),
     count,
     interval: gun.interval,
     pause: pause + pressure * 0.4,
@@ -174,7 +185,7 @@ export function volley(g, b, enemy, moving) {
 // especially for a sprint across a long lane or a last-second sidestep.
 export function predictedPoint(g, b, from, to) {
   const drift = b.track;
-  const skill = b.team === 1 ? "regular" : g.difficulty;
+  const skill = engagement(g, b, b.target);
   if (
     !drift ||
     skill === "recruit" ||

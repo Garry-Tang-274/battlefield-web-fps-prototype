@@ -1,7 +1,7 @@
 // Shipbreak: two stripped cargo holds, winding drums and plate beds.
-import { box } from "./core.js?rev=20261226-r2";
-import { hull } from "./shipbreak-hull.js?rev=20261226-r2";
-import { keelZ, rangeSide } from "./shipbreak-frames.js?rev=20261226-r2";
+import { box } from "./core.js?rev=20261226-r3";
+import { hull } from "./shipbreak-hull.js?rev=20261226-r3";
+import { keelZ, rangeSide } from "./shipbreak-frames.js?rev=20261226-r3";
 import {
   group,
   cube,
@@ -14,7 +14,7 @@ import {
   finish,
   watchGlass,
   batchScenery,
-} from "./scenery.js?rev=20261226-r2";
+} from "./scenery.js?rev=20261226-r3";
 
 const steel = 0x364143,
   black = 0x1d2829,

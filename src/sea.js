@@ -1,8 +1,8 @@
-import { maps } from "./art.js?rev=20261226-r2";
-import { WATER as level } from "./theatre.js?rev=20261226-r2";
-import { swellShader } from "./swell.js?rev=20261226-r2";
-import { reefSpan } from "./reef-field.js?rev=20261226-r2";
-import { BERTHS, HULL_SECTIONS } from "./flotilla.js?rev=20261226-r2";
+import { maps } from "./art.js?rev=20261226-r3";
+import { WATER as level } from "./theatre.js?rev=20261226-r3";
+import { swellShader } from "./swell.js?rev=20261226-r3";
+import { reefSpan } from "./reef-field.js?rev=20261226-r3";
+import { BERTHS, HULL_SECTIONS } from "./flotilla.js?rev=20261226-r3";
 const T = window.THREE;
 
 // Fit the boot stripe of the actual frigate. The bow recedes below the

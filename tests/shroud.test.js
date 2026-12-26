@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { castWorld, box } from "../src/core.js";
-import { freshPower } from "../src/drive-powers.js";
+import { actionsOf, freshPower, pattern } from "../src/drive-powers.js";
 import { FLEET } from "../src/vehicles.js";
 import { smokeStep, screened, releaseSmoke, MAX_CLOUDS } from "../src/smoke.js";
 import {
@@ -13,7 +13,7 @@ import {
   eject,
   rallyScreen,
 } from "../src/shroud.js";
-import { riftFocus, hullCenter } from "../src/armor.js";
+import { hullLoss, mountedLoss, riftFocus, hullCenter } from "../src/armor.js";
 
 const point = { x: 0, y: 1.6, z: 32 };
 function match(id = "orca") {
@@ -104,6 +104,47 @@ test("a screen against a high helicopter covers the roof, not the road ahead", (
   g.time += 0.31;
   smokeStep(g);
   assert.ok(screened(g, sky, hullCenter(v)));
+});
+test("armour reacts to sustained direct fire, including a burst crossing 55% health", () => {
+  for (const id of ["squall", "kite", "marlin"]) {
+    const g = match(),
+      v = g.player.ride,
+      gun = match(id).player.ride,
+      cast = { v: gun, origin: point };
+    g.player.ride = gun;
+    v.ai = true;
+    v.team = -1;
+    const impact = mountedLoss(cast, v, pattern(gun, false)[0].strength);
+    const loss = hullLoss(g, v, impact, g.player, "siege", cast);
+    assert.ok(loss < 55 && loss * 2 >= 55, id);
+    v.health = v.chassis.health * 0.55 + loss * 0.5;
+    assert.equal(rallyScreen(g, v, point, loss, cast), null);
+    g.time += actionsOf(gun).interval;
+    v.health -= loss;
+    assert.ok(rallyScreen(g, v, point, loss, cast)?.z > 0, id);
+    assert.equal(rackTime(g, v), SHROUD_DELAY);
+    assert.equal(rallyScreen(g, v, point, loss, cast), null);
+    assert.equal(g.smoke.length, 1);
+  }
+});
+test("isolated hits, splash and barrage cannot build pressure on the smoke rack", () => {
+  const g = match(),
+    v = g.player.ride,
+    cast = { v: match("squall").player.ride };
+  v.ai = true;
+  v.health = 300;
+  assert.equal(rallyScreen(g, v, point, 36, cast), null);
+  g.time += 0.51;
+  assert.equal(rallyScreen(g, v, point, 36, cast), null);
+  for (const splash of [null, { ...cast, special: true }, { rack: {} }]) {
+    assert.equal(rallyScreen(g, v, point, 54, splash), null);
+  }
+  v.power = freshPower();
+  assert.equal(rallyScreen(g, v, point, 24, cast), null);
+  g.time += 0.17;
+  assert.equal(rallyScreen(g, v, point, 25, cast), null);
+  g.time += 0.17;
+  assert.ok(rallyScreen(g, v, point, 6, cast));
 });
 test("a wall arrests the ejection, simulated crews react to heavy impacts only, never dummies", () => {
   const g = match(),

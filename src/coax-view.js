@@ -1,12 +1,12 @@
-import { AUX, mountHeight } from "./coaxial.js?rev=20261226-r2";
-import { mountAngles } from "./vehicle-pose.js?rev=20261226-r2";
-import { glowMap, srgb } from "./art.js?rev=20261226-r2";
+import { AUX, mountHeight } from "./coaxial.js?rev=20261226-r3";
+import { mountAngles } from "./vehicle-pose.js?rev=20261226-r3";
+import { glowMap, srgb } from "./art.js?rev=20261226-r3";
 import {
   GUNS,
   turretAngles,
   recoilTravel,
-} from "./ordnance.js?rev=20261226-r2";
-import { flash } from "./command-view.js?rev=20261226-r2";
+} from "./ordnance.js?rev=20261226-r3";
+import { flash } from "./command-view.js?rev=20261226-r3";
 
 const T = window.THREE;
 

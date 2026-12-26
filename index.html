@@ -31,40 +31,40 @@
     />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="src/style.css?rev=20261226-r2" />
-    <link rel="stylesheet" href="src/briefings.css?rev=20261226-r2" />
-    <link rel="stylesheet" href="src/instruments.css?rev=20261226-r2" />
-    <link rel="stylesheet" href="src/downlink.css?rev=20261226-r2" />
+    <link rel="stylesheet" href="src/style.css?rev=20261226-r3" />
+    <link rel="stylesheet" href="src/briefings.css?rev=20261226-r3" />
+    <link rel="stylesheet" href="src/instruments.css?rev=20261226-r3" />
+    <link rel="stylesheet" href="src/downlink.css?rev=20261226-r3" />
     <!-- Fetch the roots of the deepest scene branches with the entry script. -->
-    <link rel="modulepreload" href="src/fleet.js?rev=20261226-r2" />
-    <link rel="modulepreload" href="src/districts.js?rev=20261226-r2" />
-    <link rel="modulepreload" href="src/aviation.js?rev=20261226-r2" />
-    <link rel="modulepreload" href="src/operation-view.js?rev=20261226-r2" />
+    <link rel="modulepreload" href="src/fleet.js?rev=20261226-r3" />
+    <link rel="modulepreload" href="src/districts.js?rev=20261226-r3" />
+    <link rel="modulepreload" href="src/aviation.js?rev=20261226-r3" />
+    <link rel="modulepreload" href="src/operation-view.js?rev=20261226-r3" />
     <!-- Let large first-batch transfers fill the gaps between script imports. -->
     <link
       rel="preload"
-      href="assets/models/lead.glb?rev=20261226-r2"
+      href="assets/models/lead.glb?rev=20261226-r3"
       as="fetch"
       crossorigin
       fetchpriority="low"
     />
     <link
       rel="preload"
-      href="assets/models/kite.glb?rev=20261226-r2"
+      href="assets/models/kite.glb?rev=20261226-r3"
       as="fetch"
       crossorigin
       fetchpriority="low"
     />
     <link
       rel="preload"
-      href="assets/models/peregrine.glb?rev=20261226-r2"
+      href="assets/models/peregrine.glb?rev=20261226-r3"
       as="fetch"
       crossorigin
       fetchpriority="low"
     />
     <link
       rel="preload"
-      href="assets/models/scout.glb?rev=20261226-r2"
+      href="assets/models/scout.glb?rev=20261226-r3"
       as="fetch"
       crossorigin
       fetchpriority="low"
@@ -80,7 +80,7 @@
     <section id="menu" class="screen">
       <div id="launch">
         <img
-          src="assets/breakwater.jpg?rev=20261226-r2"
+          src="assets/breakwater.jpg?rev=20261226-r3"
           alt=""
           fetchpriority="high"
         />
@@ -109,7 +109,7 @@
           ><span class="brand-symbol">A<span>F</span></span
           ><span>群岛前线 <small>ARCHIPELAGO FRONTLINE</small></span></a
         ><span class="build-label"
-          >SINGLE PLAYER <i></i> v0.8.1 / 20261226-r2</span
+          >SINGLE PLAYER <i></i> v0.8.2 / 20261226-r3</span
         >
       </header>
       <main class="menu-content">
@@ -357,7 +357,11 @@
               <h2 id="loadoutName">AR-4</h2>
               <span id="loadoutType">突击步枪 / ASSAULT RIFLE</span>
             </div>
-            <div class="weapon-bars" id="weaponBars"></div>
+            <div
+              class="weapon-bars"
+              id="weaponBars"
+              title="基础躯干伤害、理论射速与满伤距离。限时挑战一击倒靶。 / Base torso damage, cyclic rate and full-damage range. Time Trial plates fall in one hit."
+            ></div>
           </div>
           <p id="loadoutDescription" class="loadout-description"></p>
           <div class="kit-links">
@@ -385,7 +389,10 @@
           </div>
           <div class="deployment-bottom">
             <label for="difficulty"
-              >交战强度 / DIFFICULTY<select id="difficulty">
+              >交战强度 / DIFFICULTY<select
+                id="difficulty"
+                title="调整敌方步兵与你交手时的反应、准度和伤害。 / Changes enemy infantry reaction, aim and damage against you."
+              >
                 <option value="recruit">新兵 / RECRUIT</option>
                 <option value="regular" selected>标准 / REGULAR</option>
                 <option value="veteran">老兵 / VETERAN</option>
@@ -1385,12 +1392,13 @@
             </p>
             <p class="manual-note">
               画面上方是北。Shift 加速，滚轮变焦。默认集中覆盖，按 R 切换扫射，Q
-              / E 旋转方向，[ / ] 调长度。虚线内是预期覆盖范围；落点必须全部在
-              30–420 米内。屋顶会提前引爆火箭。<br /><span>
+              / E 旋转方向，[ / ] 调整长度（22–84
+              米）。虚线内是预期覆盖范围；落点必须全部在 30–420
+              米内。屋顶会提前引爆火箭。<br /><span>
                 North is up. Shift boosts movement. Use the wheel to zoom. R
                 switches from an area to a sweep. Rotate with Q / E and adjust
-                length with [ / ]. Keep all marks 30–420 m away. The outline
-                estimates coverage; roofs can intercept rockets.</span
+                length with [ / ] (22–84 m). Keep all marks 30–420 m away. The
+                outline estimates coverage; roofs can intercept rockets.</span
               >
             </p>
             <p class="manual-note">
@@ -1447,11 +1455,12 @@
               </dd>
               <dt>6　裂甲 / RIFT</dt>
               <dd>
-                只能锁定视线内的敌方载具。准星变橙后按左键，自动装填。绕到履带车尾部伤害最高。烟幕会切断锁定。
+                对准 190
+                米内可见的敌车，准星变橙再开火。弹药自动装填，远处要瞄准车身。打履带车尾部伤害最高，烟幕能切断锁定。
                 <span
-                  >Targets visible enemy vehicles only. Fire on orange. Reload
-                  is automatic. Hit tracked vehicles from the rear for maximum
-                  damage. Smoke breaks the lock.</span
+                  >Aim at a visible enemy hull within 190 m. Fire on orange;
+                  reload is automatic. Hit tracked vehicles from the rear for
+                  maximum damage. Smoke breaks the lock.</span
                 >
               </dd>
             </dl>
@@ -1515,6 +1524,13 @@
               >
             </p>
             <p class="manual-note">
+              6 对 6
+              时，持箱队员在标线附近受压或正在架设，队友可向来袭方向投烟掩护。烟幕不挡子弹。<br /><span
+                >In 6v6, allies can screen a carrier pinned near the line or
+                setting up the mast. Smoke won't stop bullets.</span
+              >
+            </p>
+            <p class="manual-note">
               守住天线 7
               秒，己方护卫舰就会发射导弹。击毁红色天线可以阻止发射，已经升空的导弹仍会飞抵。6、16、32
               人队分别先命中 3、5、6 次获胜。时间到时领先方获胜，平局加时 40
@@ -1547,12 +1563,12 @@
             </p>
             <h3 class="manual-title">航标护送 / ESCORT</h3>
             <p class="manual-note">
-              靠近航标，蓝方人多往北推，红方人多往南推，人数相等就悬停。近距地图送达一台获胜。全域三路同时开动，独占光圈
-              3 秒加速，先送达两台获胜。<br /><span
+              靠近航标，蓝方人多往北推，红方人多往南推，人数相等就悬停。近距只需送达一台，圈里有敌人时减速
+              45%。全域三路同时开动，独占光圈 3 秒加速，先送达两台获胜。<br /><span
                 >Outnumber the other team inside the ring. Blue pushes north,
-                red south; a tie stalls the drone. Deliver one on the close map
-                or two of three on full maps. An uncontested full-map escort
-                speeds up after 3 s.</span
+                red south; a tie stalls the drone. In 6v6, contests slow a push
+                by 45%. Deliver one in 6v6 or two on full maps. A clear full-map
+                escort speeds up after 3 s.</span
               >
             </p>
             <p class="manual-note">
@@ -1594,20 +1610,27 @@
             </p>
             <h3 class="manual-title">据点与防线 / CAPTURE &amp; ADVANCE</h3>
             <p class="manual-note">
-              据点争夺：控制更多据点，消耗敌方增援。小图双方同时在圈内时暂停占领，大图则由人数占优的一方推进。<br /><span
-                >Hold more points to drain enemy tickets. Contested points
-                freeze on the close map; on large maps the side with more units
-                inside gains ground.</span
+              据点争夺：6 对 6 蓝方守 A、红方守 C，B
+              中立。双方同在圈内时，小图暂停占领，大图按人数优势推进。多占据点可消耗敌方增援。倒地扣
+              1 票，原地救起返还 1 票。<br /><span
+                >Conquest: hold more points to drain enemy tickets. In 6v6, blue
+                starts at A, red at C and B is neutral. Contests freeze close
+                flags; local numbers decide full maps. Each casualty costs one
+                ticket. A field revive returns it.</span
               >
             </p>
             <p class="manual-note">
               前线推进：圈内人数占优的一方推进进度。6 对 6 依次争夺
-              A、B、C。大图由南向北突破三道防线，每线三点同时开放。攻方连续控制任意两点
-              12 秒即突破；不足两点则重新计时。<br /><span
+              A、B、C。近距攻守同速，净多一人时占满或夺回进度需 11 秒，最多提速
+              40%。大图由南向北突破三道防线，每线三点同时开放。攻方连续控制任意两点
+              12
+              秒即突破；不足两点则重新计时。占点时飞行器必须着陆，悬停不计人数。<br /><span
                 >Breakthrough: outnumber opponents in the zone. In 6v6 take A,
-                B, then C. On large maps attack north across three lines. Hold
-                any two points for 12 s; dropping below two resets the
-                clock.</span
+                B, then C. A one-player lead takes or reverses a sector in 11 s.
+                Larger leads add up to 40% speed. On large maps attack north
+                across three lines. Hold any two points for 12 s; dropping below
+                two resets the clock. Land aircraft to count on a flag; hovering
+                does not count.</span
               >
             </p>
             <p class="manual-note">
@@ -1620,19 +1643,31 @@
               >
             </p>
             <p class="manual-note">
-              推进加时：攻方仍在争夺未占的据点，或双控倒计时仍在走，就能进入加时。进攻中断
-              4 秒则结束，大图最多加时 60 秒。<br /><span
+              推进加时：时间耗尽时，攻方仍在争夺据点或已开始双控倒计时，最多加时
+              60 秒。进攻中断 4 秒则守方取胜。加时突破后，下一线从 90
+              秒开始。<br /><span
                 >Breaking into a point or holding two at zero triggers overtime.
-                A 4 s lapse ends the push. Large maps cap overtime at 60
-                s.</span
+                A 4 s lapse or 60 s of overtime ends the push. Breaking through
+                in overtime gives the next line 90 s.</span
               >
             </p>
             <h3 class="manual-title">信标夺运 / SIGNAL RUN</h3>
             <p class="manual-note">
               徒步自动拾取信标，运回己方接收区停留 1.5 秒。先送达 3
-              次获胜。信标掉落 18 秒无人拾取则归中。<br /><span
+              次获胜。信标掉落 18 秒无人拾取则归中。携标的 AI
+              瞄准时会减速，趁机追上。<br /><span
                 >Signal Run: collect on foot. Hold your uplink for 1.5 s. First
-                to 3. Unclaimed drops reset after 18 s.</span
+                to 3. Unclaimed drops reset after 18 s. AI carriers slow down to
+                aim, giving pursuers a chance to close.</span
+              >
+            </p>
+            <h3 class="manual-title">交战强度 / DIFFICULTY</h3>
+            <p class="manual-note">
+              难度改变敌方步兵对你和你驾驶的载具的反应、瞄准和火力。双方 AI
+              互相交火时都用标准强度。<br /><span
+                >Difficulty changes enemy infantry reaction, aim and damage
+                against you or your vehicle. AI duels use Regular on every
+                setting.</span
               >
             </p>
             <h3 class="manual-title">团队交锋与靶场 / SKIRMISH &amp; RANGE</h3>
@@ -1686,9 +1721,9 @@
               <dt>4　补给机 / SUPPLY</dt>
               <dd>
                 消耗 60 点，5 秒后到达。20 秒内为 11
-                米内的友军补弹、治疗或维修。<span
+                米内的友军补弹、治疗或维修。每架次最多补 3 发裂甲。<span
                   >60 points · 5 s inbound · 20 s of ammo, healing and repairs
-                  within 11 m.</span
+                  within 11 m. Up to 3 RIFT rounds per flight.</span
                 >
               </dd>
               <dt>5　烟幕带 / SCREEN</dt>
@@ -1734,8 +1769,9 @@
               </dd>
               <dt>工程 / TECH</dt>
               <dd>
-                修复友方载具，补充步兵弹药。<span
-                  >Repair allied vehicles and resupply infantry.</span
+                修车并补充弹药。实战每站最多补 2 发裂甲。<span
+                  >Repair and resupply. Up to 2 RIFT rounds per station in team
+                  modes.</span
                 >
               </dd>
               <dt>侦察 / RECON</dt>
@@ -1860,11 +1896,19 @@
               >
             </p>
             <p class="manual-note">
-              橙色烟雾标记空投，靠近后按 E
-              领取。射碎上层木箱打开射界，打掉底层让上层坠落。全部清空才可穿过。<br /><span
-                >Orange smoke marks an airdrop. Press E to collect it. Break the
-                top row for a firing lane or the base to drop the stack. Clear
-                all rows to walk through.</span
+              绿箱旁按 E 补弹。实战共用 12 秒冷却，连续 2
+              秒未受伤才可同时回满生命。橙烟空投只能领一次，立即回满生命和体力，两种投掷物各补至
+              3 枚。<br /><span
+                >Press E by a green crate. In team modes, crates share a 12 s
+                cooldown; avoid damage for 2 s to get full health too. A
+                single-use orange drop restores health, stamina and three of
+                each grenade.</span
+              >
+            </p>
+            <p class="manual-note">
+              射碎上层木箱打开射界，打掉底层让上层坠落。全部清空才可穿过。<br /><span
+                >Break the top row for a firing lane or the base to drop the
+                stack. Clear all rows to walk through.</span
               >
             </p>
             <h3 class="manual-title">功勋涂装 / MERIT FINISHES</h3>
@@ -1993,11 +2037,11 @@
             </p>
             <h3 class="manual-title">Y　燧花干扰弹 / FLARES</h3>
             <p>
-              飞行器离地 4 米后按 Y。干扰弹打断裂甲蓄能，2.4
+              飞行器离地 4 米后按 Y。干扰弹打断裂甲蓄能，3.2
               秒内无法再次锁定，冷却 23
               秒。趁机转向脱离，仍要躲避炮火。敌方武直也会放干扰弹，等准星恢复橙色再用裂甲。<br />
               <span
-                >Above 4 m, press Y to break RIFT locks for 2.4 s. Recharge: 23
+                >Above 4 m, press Y to break RIFT locks for 3.2 s. Recharge: 23
                 s. Break away under fire: shells still hit. Against a gunship,
                 wait for the orange lock to return.</span
               >
@@ -2442,9 +2486,9 @@
         true,
       );
     </script>
-    <script src="vendor/three.min.js?rev=20261226-r2"></script>
+    <script src="vendor/three.min.js?rev=20261226-r3"></script>
     <script src="vendor/meshopt_decoder.js"></script>
     <script src="vendor/GLTFLoader.js"></script>
-    <script type="module" src="src/game.js?rev=20261226-r2"></script>
+    <script type="module" src="src/game.js?rev=20261226-r3"></script>
   </body>
 </html>

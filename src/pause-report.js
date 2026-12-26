@@ -5,27 +5,27 @@ import {
   HOLD_SECONDS,
   activePoint,
   isRange,
-} from "./modes.js?rev=20261226-r2";
+} from "./modes.js?rev=20261226-r3";
 import {
   BLACKOUT,
   ARM_SECONDS,
   CLEAR_SECONDS,
   CUT_SECONDS,
-} from "./blackout.js?rev=20261226-r2";
-import { SPRINT_METRES } from "./escort.js?rev=20261226-r2";
-import { BANK_TIME } from "./salvage.js?rev=20261226-r2";
+} from "./blackout.js?rev=20261226-r3";
+import { SPRINT_METRES } from "./escort.js?rev=20261226-r3";
+import { BANK_TIME } from "./salvage.js?rev=20261226-r3";
 import {
   carriedLink,
   pastLine,
   RIG_TIME,
   LINK_TIME,
-} from "./broadside.js?rev=20261226-r2";
-import { RAINLINE } from "./rainline.js?rev=20261226-r2";
-import { BATTERY } from "./barrage.js?rev=20261226-r2";
-import { meritBoard } from "./merits.js?rev=20261226-r2";
-import { formatTime } from "./match-ui.js?rev=20261226-r2";
-import { armed, BUILDS } from "./gunplay.js?rev=20261226-r2";
-import { GEAR } from "./config.js?rev=20261226-r2";
+} from "./broadside.js?rev=20261226-r3";
+import { RAINLINE } from "./rainline.js?rev=20261226-r3";
+import { BATTERY } from "./barrage.js?rev=20261226-r3";
+import { meritBoard } from "./merits.js?rev=20261226-r3";
+import { formatTime } from "./match-ui.js?rev=20261226-r3";
+import { armed, BUILDS } from "./gunplay.js?rev=20261226-r3";
+import { GEAR } from "./config.js?rev=20261226-r3";
 
 const $ = (id) => document.getElementById(id);
 const node = (tag, label) => {

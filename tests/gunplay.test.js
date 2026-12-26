@@ -1,8 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { FIXED_DT, GEAR, RIFT } from "../src/config.js";
-import { launchRound } from "../src/ballistics.js";
+import { flyRound, launchRound } from "../src/ballistics.js";
+import { damageAtRange, rng } from "../src/core.js";
+import { soldierHit } from "../src/hit-volume.js";
 import {
+  BUILDS,
   gunState,
   armed,
   profile,
@@ -57,7 +60,7 @@ test("Hush removes tracers and costs draw time and length, not scope zero or imp
   assert.equal(profile(RIFT, 3).hushed, false);
   assert.equal(profile(RIFT, 3).extension, 0);
 });
-function hold(p, ticks = 120) {
+function hold(p, ticks = 120, beforeFire) {
   const results = [];
   const input = { fire: true, queued: 0.06 };
   const w = armed(p);
@@ -65,6 +68,7 @@ function hold(p, ticks = 120) {
     handleStep(p, w, FIXED_DT);
     if (triggerDown(p, input) && !p.cooldown && p.inventory[p.weapon].mag) {
       p.inventory[p.weapon].mag--;
+      beforeFire?.(i);
       fired(p, w, i * FIXED_DT);
       results.push(i * FIXED_DT);
       input.queued = 0;
@@ -72,6 +76,137 @@ function hold(p, ticks = 120) {
   }
   return results;
 }
+
+test("torso and head breakpoints keep the sidearm, SMG, rifle and marksman distinct", () => {
+  const [ar, vx, , optic, pistol] = GEAR;
+  const hits = (gun, m) => Math.ceil(100 / damageAtRange(gun, m));
+  assert.equal(hits(pistol, 18), 3);
+  assert.equal(hits(pistol, 19), 4);
+  assert.ok(damageAtRange(pistol, 1, true) + pistol.damage < 100);
+  assert.ok(2 * damageAtRange(pistol, 1, true) >= 100);
+  assert.equal(hits(vx, 15), 5);
+  assert.ok(3 * vx.damage + damageAtRange(vx, 15, true) >= 100);
+  assert.equal(hits(vx, 45), 6);
+  assert.equal(hits(ar, 45), 4);
+  assert.equal(hits(optic, 250), 2);
+  assert.ok(damageAtRange(optic, 250, true) >= 100);
+  assert.equal(hits(optic, 300), 3);
+  assert.ok(damageAtRange(optic, 300, true) < 100);
+});
+
+test("VX-9 has tighter moving hip fire and AR-4 has tighter aim in every setup", () => {
+  for (const build of BUILDS.keys()) {
+    for (const ads of [0, 1]) {
+      const cones = [0, 1].map((slot) => {
+        const p = player(slot);
+        p.builds = [build, build];
+        p.ads = ads;
+        p.vx = (ads ? 3.25 : 4.9) * armed(p).mobility;
+        const initial = spreadOf(p);
+        hold(p, 36);
+        return [initial, spreadOf(p)];
+      });
+      for (const i of [0, 1]) {
+        const [ar, vx] = cones.map((pair) => pair[i]);
+        assert.ok(ads ? ar < vx : vx < ar);
+      }
+    }
+  }
+});
+
+test("holding breath steadies the first shot but does not erase sustained bloom", () => {
+  const p = player();
+  p.focus = 1;
+  const radius = () => spreadOf(p) * 175;
+  assert.ok(radius() < 0.15);
+  assert.equal(hold(p, 114).length, 10);
+  assert.ok(radius() > 0.3);
+  for (let i = 0; i < 40; i++) handleStep(p, armed(p), FIXED_DT);
+  assert.ok(radius() < 0.15);
+});
+
+// Controlled lane: track a standing soldier's chest, with no manual recoil
+// compensation. Movement changes the gun's cone, not the sight line. A hit
+// must reach the target inside the window; pellets resolve independently.
+const samples = 1024;
+function laneKills(slot, build, metres, moving, seconds = 0.35) {
+  const p = player(slot);
+  p.builds = [];
+  p.builds[slot] = build;
+  const w = armed(p);
+  p.ads = moving ? 0 : 1;
+  p.vx = moving ? 4.9 * w.mobility : 0;
+  const ticks = Math.round(seconds / FIXED_DT);
+  const shots = [];
+  hold(p, ticks, (tick) => {
+    const pitch = Math.atan2(1.22 - 1.7, metres) + p.recoil;
+    shots.push({
+      tick,
+      cone: spreadOf(p, w),
+      c: Math.cos(pitch),
+      s: Math.sin(pitch),
+      yaw: p.sideKick,
+    });
+  });
+  const enemy = { x: 0, y: 0, z: -metres, yaw: Math.PI };
+  const probe = (o, d, length) => {
+    const hit = soldierHit(o, d, enemy, length);
+    return hit ? { ...hit, length: hit.distance, target: enemy } : { length };
+  };
+  let kills = 0;
+  for (let i = 0; i < samples; i++) {
+    const random = rng(403 + 157 * i);
+    let total = 0;
+    for (const { tick, cone, c, s, yaw } of shots) {
+      const turn = w.pellets > 1 ? random() * 2 * Math.PI : 0;
+      for (let j = 0; j < w.pellets; j++) {
+        const { r, theta } = sampleDisc(j, w.pellets, turn, random);
+        const h = Math.sin(theta) * r * cone;
+        const x = Math.cos(theta) * r * cone;
+        const z = -c + h * s;
+        const n = Math.hypot(1, r * cone);
+        const dir = {
+          x: (x * Math.cos(yaw) + z * Math.sin(yaw)) / n,
+          y: (s + h * c) / n,
+          z: (z * Math.cos(yaw) - x * Math.sin(yaw)) / n,
+        };
+        const shot = launchRound({ x: 0, y: 1.7, z: 0 }, dir, w);
+        for (let k = tick; k < ticks && shot.at.z > enemy.z - 1; k++) {
+          const { hit, done } = flyRound(shot, FIXED_DT, probe);
+          if (hit.target)
+            total +=
+              damageAtRange(w, shot.distance, hit.head) *
+              (hit.lower ? 0.75 : 1);
+          if (done) break;
+        }
+      }
+    }
+    if (total >= 100) kills++;
+  }
+  return kills;
+}
+
+test("moving at 15 m favours the VX-9; aimed fire at 45 m favours the AR-4", () => {
+  const ar = laneKills(0, 0, 15, true);
+  const vx = laneKills(1, 0, 15, true);
+  assert.ok(
+    vx > ar + samples * 0.08 && ar > samples / 2,
+    `AR: ${ar}, VX: ${vx}`,
+  );
+  const midAR = laneKills(0, 0, 45, false, 0.45);
+  const midVX = laneKills(1, 0, 45, false, 0.45);
+  assert.ok(midAR > midVX + samples * 0.25, `AR: ${midAR}, VX: ${midVX}`);
+});
+
+test("the M12 keeps point-blank stopping power without turning Anchor into a slug", () => {
+  for (const build of BUILDS.keys())
+    assert.equal(laneKills(2, build, 6, true), samples);
+  assert.equal(laneKills(2, 0, 10, false), samples);
+  const steady = laneKills(2, 2, 15, false);
+  assert.ok(steady > laneKills(2, 0, 15, false) + samples * 0.2);
+  assert.ok(steady < samples * 0.75);
+  assert.equal(laneKills(2, 2, 20, false), 0);
+});
 
 test("held automatic fire accumulates fractional ticks; a burst ends and a semi press never repeats", () => {
   for (const slot of [0, 1]) {

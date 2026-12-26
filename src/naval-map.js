@@ -1,10 +1,10 @@
-import { BERTHS, salvoPoint } from "./flotilla.js?rev=20261226-r2";
-import { STRIP } from "./theatre.js?rev=20261226-r2";
+import { BERTHS, salvoPoint } from "./flotilla.js?rev=20261226-r3";
+import { STRIP } from "./theatre.js?rev=20261226-r3";
 import {
   SECTOR_WIDTH,
   FLIGHT_TIME,
   LINK_TIME,
-} from "./broadside.js?rev=20261226-r2";
+} from "./broadside.js?rev=20261226-r3";
 
 // The field chart, overview and replay share the real uplink and missile positions.
 const ink = "#07171e";

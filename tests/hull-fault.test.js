@@ -74,7 +74,7 @@ function pulses(g, onStart = () => {}) {
     ready() {},
     confirm() {},
     hull(v, amount, source, kind, cast) {
-      const damage = hullLoss(g, v, amount, source, kind);
+      const damage = hullLoss(g, v, amount, source, kind, cast);
       if (!damage) return false;
       v.health = Math.max(0, v.health - damage);
       if (v.health > 0) strikeSystem(g, v, source, kind, cast);
@@ -156,11 +156,11 @@ test("no friendly, noncombat, lethal, malformed, disabled or indirect strike can
 
 test("real heavy casts use launch position and seat; splash, skills and pilot bursts deal damage only", () => {
   for (const [id, seat, special, miss, expected] of [
-    ["orca", 0, false, 0, 219 * 1.24],
+    ["orca", 0, false, 0, 219 * 1.24 * 0.75],
     ["bison", 0, false, 0, 132 * 1.24 * 0.43],
-    ["marlin", 0, false, 0, 56 * 1.24],
-    ["bastion", 0, false, 0, 86 * 1.24],
-    ["kite", 1, false, 0, 91 * 1.24],
+    ["marlin", 0, false, 0, 56 * 1.24 * 0.75],
+    ["bastion", 0, false, 0, 86 * 1.24 * 0.75],
+    ["kite", 1, false, 0, 91 * 1.24 * 0.75],
     ["kite", 0, false, 0],
     ["orca", 0, true, 0],
     ["orca", 0, false, 5],
@@ -210,7 +210,7 @@ test("a KITE forward observer can disrupt armour but cannot credit the pilot for
     f.step(1 / 120);
   }
   assert.equal(v.power.fault.kind, "feed");
-  close(680 - v.health, (62 + 41) * 1.24, 0.5);
+  close(680 - v.health, (62 + 41) * 1.24 * 0.75, 0.5);
   assert.equal(g.stats.crewHits, 1);
   assert.equal(g.stats.hits, 0);
 });

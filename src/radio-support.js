@@ -5,12 +5,13 @@ import {
   distance,
   lineOfSight,
   surfaceHeight,
-} from "./core.js?rev=20261226-r2";
-import { flooded } from "./theatre.js?rev=20261226-r2";
-import { releaseSmoke } from "./smoke.js?rev=20261226-r2";
-import { GEAR } from "./config.js?rev=20261226-r2";
-import { repairSystem } from "./hull-fault.js?rev=20261226-r2";
-import { runPlan, runStep, RUN_RADIUS } from "./breach-run.js?rev=20261226-r2";
+} from "./core.js?rev=20261226-r3";
+import { flooded } from "./theatre.js?rev=20261226-r3";
+import { releaseSmoke } from "./smoke.js?rev=20261226-r3";
+import { supplyPulse } from "./resupply.js?rev=20261226-r3";
+import { GEAR, RIFT } from "./config.js?rev=20261226-r3";
+import { repairSystem } from "./hull-fault.js?rev=20261226-r3";
+import { runPlan, runStep, RUN_RADIUS } from "./breach-run.js?rev=20261226-r3";
 
 export const RADIO = {
   supply: {
@@ -155,12 +156,7 @@ function services(g, flight) {
     lineOfSight(origin, { x: u.x, y: u.y + h, z: u.z }, w.colliders);
   let supplied = false;
   if (!p.dead && !p.vehicle && !p.para && inReach(p, p.eye)) {
-    p.inventory.forEach((a, i) => {
-      const before = a.reserve;
-      if (before < GEAR[i].reserve)
-        a.reserve = Math.min(GEAR[i].reserve, a.reserve + GEAR[i].mag);
-      if (a.reserve !== before) supplied = true;
-    });
+    supplied = supplyPulse(p, GEAR, flight, GEAR[RIFT].reserve);
     // One ordnance top-up per call, not a new grenade on every pulse.
     if (!flight.issued) {
       if (p.smokes < 2 || p.grenades < 2) supplied = true;

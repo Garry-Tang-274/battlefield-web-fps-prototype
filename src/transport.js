@@ -5,15 +5,20 @@ import {
   moveScout,
   yieldToPlayer,
   surfaceHeight,
-} from "./core.js?rev=20261226-r2";
+} from "./core.js?rev=20261226-r3";
 import {
   combatPost,
   formationStep,
   prepareRoad,
-} from "./formation-drive.js?rev=20261226-r2";
-import { landable } from "./aviation.js?rev=20261226-r2";
-import { driveScale } from "./hull-fault.js?rev=20261226-r2";
-import { fieldLimit, STRIP, WATER } from "./theatre.js?rev=20261226-r2";
+} from "./formation-drive.js?rev=20261226-r3";
+import { landable } from "./aviation.js?rev=20261226-r3";
+import {
+  fillStock,
+  needsStock,
+  SUPPLY_INTERVAL,
+} from "./resupply.js?rev=20261226-r3";
+import { driveScale } from "./hull-fault.js?rev=20261226-r3";
+import { fieldLimit, STRIP, WATER } from "./theatre.js?rev=20261226-r3";
 
 // During a full assault the hangars and runway switch ends with the player.
 // Other modes keep their forward bays and compact substitutes.
@@ -642,17 +647,8 @@ export function supportStep(g, dt, inventory) {
   )
     return false;
   if (g.time - p.lastDamage > 2) p.health = Math.min(100, p.health + 12 * dt);
-  if (
-    g.time < p.resupplyAt ||
-    (p.grenades >= 2 &&
-      (p.smokes ?? 2) >= 2 &&
-      p.inventory.every((a, i) => a.reserve >= inventory[i].reserve))
-  )
-    return false;
-  for (const [i, a] of p.inventory.entries())
-    a.reserve = Math.max(a.reserve, inventory[i].reserve);
-  p.grenades = Math.max(p.grenades, 2);
-  p.smokes = Math.max(p.smokes ?? 0, 2);
-  p.resupplyAt = g.time + 12;
+  if (g.time < p.resupplyAt || !needsStock(p, inventory)) return false;
+  fillStock(p, inventory);
+  p.resupplyAt = g.time + SUPPLY_INTERVAL;
   return true;
 }

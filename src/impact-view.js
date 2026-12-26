@@ -1,6 +1,6 @@
-import { rainfall } from "./art.js?rev=20261226-r2";
-import { surfaceHeight } from "./core.js?rev=20261226-r2";
-import { WATER } from "./theatre.js?rev=20261226-r2";
+import { rainfall } from "./art.js?rev=20261226-r3";
+import { surfaceHeight } from "./core.js?rev=20261226-r3";
+import { WATER } from "./theatre.js?rev=20261226-r3";
 
 const T = window.THREE;
 const n = new T.Vector3(),

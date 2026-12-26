@@ -1,8 +1,8 @@
 // These read the same state as the HUD. Painted dials, selectors and
 // round counts use fixed textures, not a canvas redraw on each shot.
-import { canvasMap } from "./art.js?rev=20261226-r2";
-import { damp } from "./core.js?rev=20261226-r2";
-import { WEAPONS } from "./config.js?rev=20261226-r2";
+import { canvasMap } from "./art.js?rev=20261226-r3";
+import { damp } from "./core.js?rev=20261226-r3";
+import { WEAPONS } from "./config.js?rev=20261226-r3";
 
 const T = window.THREE;
 

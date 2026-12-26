@@ -1,6 +1,6 @@
 // Presentation only. Never turn the unit or move its combat capsule to fit
 // an animation. Source and footprint directions are resolved at contact.
-import { circleFree, clamp, lerp } from "./core.js?rev=20261226-r2";
+import { circleFree, clamp, lerp } from "./core.js?rev=20261226-r3";
 
 // Choose by apparent size, not just metres: a magnified target should still
 // have a face and legible kit. Hysteresis keeps the same rig around a cutoff.

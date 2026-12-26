@@ -1,4 +1,4 @@
-import { relief, WATER } from "./theatre.js?rev=20261226-r2";
+import { relief, WATER } from "./theatre.js?rev=20261226-r3";
 // Engine-independent simulation primitives. Used by the live game and Node tests.
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const lerp = (a, b, t) => a + (b - a) * t;

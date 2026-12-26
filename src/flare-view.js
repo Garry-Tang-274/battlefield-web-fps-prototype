@@ -1,7 +1,7 @@
-import { castWorld, surfaceHeight } from "./core.js?rev=20261226-r2";
-import { FLARE_BURN } from "./decoys.js?rev=20261226-r2";
-import { twilight } from "./daylight.js?rev=20261226-r2";
-import { WATER } from "./theatre.js?rev=20261226-r2";
+import { castWorld, surfaceHeight } from "./core.js?rev=20261226-r3";
+import { FLARE_BURN } from "./decoys.js?rev=20261226-r3";
+import { twilight } from "./daylight.js?rev=20261226-r3";
+import { WATER } from "./theatre.js?rev=20261226-r3";
 
 const T = window.THREE;
 const step = 1 / 32,

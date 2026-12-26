@@ -1,5 +1,64 @@
 # 验证记录 / Playtest record
 
+## v0.8.2 · 战场平衡 / Field Balance
+
+`20261226-r3` · Windows · Chrome（无头 / headless）· ANGLE / Direct3D 11 · 模拟步长 / Simulation step 1/120 s
+
+775 项自动测试、89 项资源检查及入口检查通过。 / 775 tests, 89 asset checks and entry-point checks passed.
+
+### 交锋与任务 / Team matches
+
+**怎么比。** 以 v0.8.1 为基线。用相同地图、规模、阵营、难度和起始随机种子配对，让浏览器跑实际对局逻辑，寻路预算按每秒 60 帧分配。39 对整局保持玩家不操作，另补测信标等任务。为分离玩家缺席和地图偏差，在近距诊断中用第六名 AI 替代玩家，双方各六名 AI。对局分岔后，行动和后续随机数消耗也会分岔。下表是这些场景的结果，不是玩家胜率预测。
+
+**Method.** Browser simulations paired the same map, size, side, difficulty and starting seed against v0.8.1, with a 60 FPS pathfinding budget. In 39 paired rounds the player remained idle. Extra objective runs included Signal Run. Separate close-map diagnostics replaced the player slot with an AI for six active bots per side. After play diverges, random draws can diverge too. These samples measure specific scenarios, not human win rates.
+
+| 场景 / Setup | 观测 / Measure | 原规则 / Before | 本版 / After |
+| --- | --- | ---: | ---: |
+| 交锋 · 5 个地图规模组合 × 3 档难度 / Skirmish, 15 pairs | 平均绝对分差 ÷ 各局目标分 / Mean absolute gap as % of each score limit | 50.0% | 14.4% |
+| 据点 · 4 图各 6 对等编制 / Conquest, 24 equal-roster pairs | 两队首次进入 B 点的时间差中位数 / Median absolute first-arrival gap | 27.29 s | 3.23 s |
+| 同上 / Same | 终局绝对票差均值 / Mean absolute ticket gap | 101.90 | 58.63 |
+| 同上 / Same | 蓝方获胜局数 / Blue wins | 3/24 | 13/24 |
+| 护送 · 16 对等编制 / Escort, 16 equal-roster pairs | 局长中位数 / Median duration | 118 s | 159 s |
+| 护送 · 8 对玩家闲置 / Escort, 8 idle-player pairs | 不足 60 秒结束 / Finished under 60 s | 4/8 | 0/8 |
+
+交锋的 15 对均达到目标分。新兵、标准和老兵的平均分差占比分别由 66.4%、20.4%、63.3% 变为 9.5%、15.6%、17.9%。护送中，玩家不动时蓝方少一名有效队员，8 对里新旧规则都是红方全胜。
+
+All 15 Skirmish pairs reached the score limit. The mean relative gaps for Recruit, Regular and Veteran changed from 66.4%, 20.4% and 63.3% to 9.5%, 15.6% and 17.9%. With one idle player, red won all eight close Escort rounds in both versions.
+
+### 单项对照 / Isolated comparisons
+
+- **舰队决战。** 在其他改动相同的条件下，只切换单箱掩护。四张图各 12 对等编制，双方都没命中的局数从 5 降到 0，双方都命中的局数从 13 增到 19。前 16 对和后续 32 对中，零命中局分别从 3 和 2 降至 0。天线耐久、架设和发射时间未变。 / **Broadside.** Toggling just the single-link smoke response in 48 equal-roster pairs reduced scoreless rounds from 5 to 0 and raised rounds with hits by both sides from 13 to 19. Scoreless rounds fell from 3 to 0 in the first 16 pairs and 2 to 0 in 32 additional pairs. Mast HP and both timers stayed fixed.
+- **近距推进。** 固定本版加时，单独对比守军回防和双向推回规则。四图、两队各六名 AI、对调攻守，共 48 对。攻方连破三线从 43 局变为 35 局，不到 100 秒结束的从 11 局变为 2 局。再换 24 组起始种子，新版攻方赢了 16 局，仍然占优。 / **Close Breakthrough.** Holding the new overtime constant, we compared guard response and reversible capture across four maps, swapping attackers with six bots per side. In 48 pairs, attackers took all three sectors in 35 rounds instead of 43; finishes under 100 s fell from 11 to 2. Attackers still had the edge, winning 16 of 24 additional rounds with fresh seeds.
+- **信标夺运。** 在 v0.8.1 上只改持标与追击速度。16 对全域对局中，持标者回到本方半场 13 米后每半秒取样，24 米内有敌方步兵的比例从 160/997 增至 345/1381。后段掉标从 16/83 次持有变为 15/82，未显示掉标率提高。 / **Signal Run.** Isolating the pace change on v0.8.1 in 16 full-map pairs, samples with an enemy within 24 m rose from 160/997 to 345/1381. Samples were taken every 0.5 s beyond 13 m on the home side. Late drops went from 16/83 to 15/82 possessions: closer pursuit, no observed increase in drop rate.
+
+### 步兵与装甲 / Weapons and armour
+
+每格用 1,024 组配对散布，瞄准站立不动的 100 生命步兵胸口，按 120 Hz 计算后坐、飞行和实际命中，不手动压枪。腰射用横移速度计算散布，射线中心不随走位偏移。结果是限时内击倒的次数。
+
+Each cell uses 1,024 paired spread samples against a stationary upright 100 HP target. Centre chest aim, no manual recoil correction. Recoil, flight and hit volumes run at 120 Hz. Hip-fire spread uses strafe speed without translating the shooter. Counts are eliminations within the specified window.
+
+| 武器与条件 / Weapon and condition | v0.8.1 | v0.8.2 |
+| --- | ---: | ---: |
+| AR-4 · 15 m 腰射 / Hip · 350 ms | 894 | 706 |
+| VX-9 · 15 m 腰射 / Hip · 350 ms | 347 | 847 |
+| AR-4 · 45 m 开镜 / Aimed · 450 ms | 1,023 | 1,023 |
+| VX-9 · 45 m 开镜 / Aimed · 450 ms | 442 | 549 |
+| M12 稳固 · 6 m 腰射首发 / Anchor · Hip, first shell | 876 | 1,024 |
+| M12 稳固 · 15 m 开镜首发 / Anchor · Aimed, first shell | 916 | 429 |
+
+- **载具。** 60 米、无遮挡、满血岩鲸静止，不反击、不维修、不放烟。另一辆岩鲸正面高爆弹由 3 发变为 4 发；穿甲弹仍为正面 3 发、侧后 2 发。赤鸢驾驶员与 AI 炮手合击耗时从 2.07 增至 4.63 秒，暴雨链炮从 5.23 增至 9.25 秒。 / **Vehicles.** Against a stationary full-health Orca at 60 m with no return fire, repair, smoke or cover, another Orca needed four frontal HE hits instead of three. AP still took three from the front or two from the side or rear. Kite pilot plus AI gunner went from 2.07 to 4.63 s; Squall chain gun from 5.23 to 9.25 s.
+- **雷幕。** 无遮挡、相同朝向，扫射中心横纵各偏移 −3、−1.5、0、1.5、3 米。用额外耐久记录整轮理论伤害。最短扫射从 6 米变为 22 米后，25 个位置中达到岩鲸 680 耐久的从 25 个降为 0 个，正中从 1,387 降到 528。 / **Rainline.** A clear, fixed-aspect hull with excess HP recorded uncapped salvo damage. Across a 5 × 5 grid of aim offsets from −3 to +3 m in 1.5 m steps, the shortest sweep reached 680 HP at 25/25 positions before and 0/25 after. Centred damage went from 1,387 to 528.
+
+### 浏览器操作 / Browser checks
+
+窗口键鼠验证了 800×600 至 1440×900 的部署页、五把枪的参数、瞄准射击、换弹、碰撞、暂停恢复和设置重载。60 秒限时挑战命中移动靶，正常结算并重新开始。32 对 32 舰队决战有 63 名 AI 士兵和 24 辆载具。雷幕演练完成 3/3，最短扫射的 12 个预览点在下令后保持不变，12 枚均落地。暴雨炮车的四枚弹道目标逐一对应预览点，退出后恢复链炮和驾驶。
+
+Windowed controls covered deployment from 800×600 to 1440×900, five weapon readouts, aiming, firing, reloading, collision, pause/resume and settings persistence. A 60 s Time Trial registered a moving hit, ended and restarted. A 32v32 Broadside deployed 63 AI soldiers and 24 vehicles. The Rainline drill cleared 3/3. A separate minimum sweep retained its 12 marks through release and all 12 impacts. Squall’s four destinations matched its preview; the chain gun and driving worked on exit.
+
+另在受控场景中用 E 验证绿箱受击后只补弹、冷却与治疗，救援中断不还票，成功原地救援返还一票，普通重部署不返还。还核对了维修站与补给机的裂甲余量，耗尽后仍补普通枪弹。未启用系统级鼠标锁定。
+
+Staged encounters checked ammo-only crate use under fire, cooldown and healing, and one ticket returned on a completed revive but none for interrupted aid or a fresh spawn. The station and supply flight counted down remaining Rift rounds without cutting off standard ammo. Native pointer capture was off.
+
 ## v0.8.1 · 俯瞰齐射 / Overhead salvos
 
 `20261226-r2` · Windows · Chrome · ANGLE / Direct3D 11

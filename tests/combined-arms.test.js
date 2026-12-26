@@ -40,6 +40,15 @@ function vehicle(id, team = 1) {
   };
 }
 
+function hullBox(v) {
+  const { halfWidth: w, halfLength: l, roof } = v.chassis;
+  const s = Math.abs(Math.sin(v.yaw)),
+    c = Math.abs(Math.cos(v.yaw));
+  return box(v.x, v.z, 2 * (w * c + l * s), roof, 2 * (w * s + l * c), v.y, {
+    vehicle: v,
+  });
+}
+
 const start = { x: 0, y: 1.6, z: 0 },
   north = { x: 0, y: 0, z: -1 };
 function arena(ride = null, walls = []) {
@@ -166,6 +175,22 @@ test("Rift is a sixth slot, not a starting gun. It rejects friendly, occluded, d
   assert.equal(riftFocus(g, start, north), null);
   Object.assign(rival, { destroyed: false, z: -GEAR[RIFT].range - 3 });
   assert.equal(riftFocus(g, start, north), null);
+});
+
+test("Rift grants a small angular assist, never an eight-metre lock on empty ground", () => {
+  const lock = (x, z, id = "orca", yaw = 0) => {
+    const { g } = arena();
+    const rival = Object.assign(vehicle(id, -1), { x, z, yaw });
+    g.world.fleet.push(rival);
+    g.world.obstacles.push(hullBox(rival));
+    return riftFocus(g, start, north);
+  };
+  assert.equal(lock(2, -30), null);
+  assert.ok(lock(2, -60));
+  assert.ok(lock(3.4, -185));
+  assert.equal(lock(3.6, -185), null);
+  // A direct physical hit is not an assisted lock.
+  assert.ok(lock(4.8, -70, "peregrine", Math.PI / 2));
 });
 
 test("only specialists reserve heavy hulls, at most two at once, and a charge cannot survive exit", () => {
@@ -311,6 +336,94 @@ test("switching the loader keeps both the firing deadline and the in-flight shel
   for (const id of ["mako", "scout", "kite", "marlin"])
     assert.ok(!changeShell(vehicle(id)));
 });
+function stationaryDuel(id, target = "orca", range = 60, yaw = Math.PI) {
+  const v = vehicle(id),
+    scene = arena(v);
+  const foe = Object.assign(vehicle(target, -1), {
+    z: -range,
+    yaw,
+    watch: { scan: Infinity },
+  });
+  v.power.next = foe.power.next = Infinity; // no AI return fire or copilot
+  scene.g.world.colliders = []; // hulls are dynamic, not static blast cover
+  scene.g.world.fleet.push(foe);
+  v.obstacles.push(hullBox(foe));
+  return { ...scene, v };
+}
+
+test("HE at the measured face is a direct hit at every range, not an airburst rounded short", () => {
+  // At 80.6 m the near face is exactly eighteen 120 Hz HE flight steps away.
+  for (const range of [20, 60, 80, 80.6, 140, 225]) {
+    for (const gap of [0, 0.05]) {
+      const { v, field, log, advance } = stationaryDuel("bison", "orca", range);
+      const z = v.obstacles[0].maxZ + gap;
+      assert.ok(field.launch(v, start, { ...start, z }, north));
+      advance(0.5);
+      assert.equal(log.hulls.length, 1);
+      const [, , , , direct] = log.hulls[0];
+      assert.equal(!!direct, !gap, "range " + range);
+    }
+  }
+});
+
+test("Orca needs four HE or three frontal AP hits; a flank saves a shell and a rear combo beats a frontal one", () => {
+  const shot = (yaw, ap, special = false) => {
+    const { g, log, field, advance, v } = stationaryDuel(
+      "orca",
+      "orca",
+      60,
+      yaw,
+    );
+    v.power.ap = ap;
+    assert.ok(field.launch(v, start, { ...start, z: -60 }, north, special));
+    advance(special ? 2.3 : 0.2);
+    assert.equal(log.hulls.length, special ? 4 : 1);
+    return log.hulls.reduce((sum, args) => sum + hullLoss(g, ...args), 0);
+  };
+  const hp = FLEET.orca.health;
+  const he = shot(Math.PI, false),
+    ap = shot(Math.PI, true),
+    side = shot(Math.PI / 2, true),
+    rear = shot(0, true),
+    skill = shot(Math.PI, false, true);
+  assert.deepEqual(
+    [he, ap, side, rear].map((d) => Math.ceil(hp / d)),
+    [4, 3, 2, 2],
+  );
+  assert.ok(skill + ap < hp && skill + rear >= hp);
+});
+
+test("one full charge lets the chain gun and pilot break light transports, not tanks; the heavy seat can", () => {
+  const burst = (id, target, seat = 0) => {
+    const { g, log, field, advance, v } = stationaryDuel(id, target);
+    v.crewSeat = seat;
+    for (let i = 0; !v.power.locked && i < 20; i++) {
+      assert.ok(field.launch(v, start, { ...start, z: -60 }, north));
+      advance(actionsOf(v).interval + 0.01);
+    }
+    assert.ok(v.power.locked);
+    return log.hulls.reduce((sum, args) => sum + hullLoss(g, ...args), 0);
+  };
+  for (const id of ["squall", "kite"]) {
+    assert.ok(burst(id, "atlas") >= FLEET.atlas.health);
+    assert.ok(burst(id, "orca") < FLEET.orca.health);
+  }
+  assert.ok(burst("kite", "orca", 1) >= FLEET.orca.health);
+});
+
+test("Orca HE still clears exposed infantry at six metres but leaves an escape band", () => {
+  const v = vehicle("orca");
+  const { g, log, field, advance } = arena(v);
+  const close = soldier(6, -40),
+    edge = soldier(8, -40);
+  g.bots.push(close, edge);
+  assert.ok(field.launch(v, start, { x: 0, y: 1.1, z: -40 }, north));
+  advance(0.2);
+  const loss = new Map(log.units);
+  assert.ok(loss.get(close) > 100);
+  assert.ok(loss.get(edge) > 0 && loss.get(edge) < 100);
+});
+
 test("AP does not snap to a departing target; a crossing unit can intercept a shell", () => {
   for (const ap of [true, false]) {
     const v = vehicle("orca");

@@ -1,8 +1,8 @@
 // The optic belongs to the observer. The shot starts at the trunnion,
 // never at the camera or beyond cover at the visible end of the barrel.
-import { clamp } from "./core.js?rev=20261226-r2";
-import { mountAngles } from "./vehicle-pose.js?rev=20261226-r2";
-import { launchRound } from "./ballistics.js?rev=20261226-r2";
+import { clamp } from "./core.js?rev=20261226-r3";
+import { mountAngles } from "./vehicle-pose.js?rev=20261226-r3";
+import { launchRound } from "./ballistics.js?rev=20261226-r3";
 
 export const GUNS = {
   orca: {
@@ -73,11 +73,13 @@ export function loadShell(cast, aim, beat) {
     d > 1e-5 ? { x: dx / d, y: dy / d, z: dz / d } : { x: 0, y: 0, z: -1 };
   const gun = GUNS[v.id],
     ap = v.power.ap;
-  const range = ap ? BORE_RANGE : Math.min(d, BORE_RANGE);
   const shot = launchRound(origin, dir, {
     velocity: ap ? gun.apSpeed : HE_SPEED,
-    range,
-    zero: ap ? 140 : range,
+    // A programmed HE burst can coincide with a ranged face. Leave 1 µm
+    // beyond flyRound's 1 µm finish tolerance so contact still wins if
+    // a tick ends just short of that face through rounding.
+    range: ap ? BORE_RANGE : Math.min(d + 2e-6, BORE_RANGE),
+    zero: ap ? 140 : Math.min(d, BORE_RANGE),
   });
   return Object.assign(shot, {
     cast,

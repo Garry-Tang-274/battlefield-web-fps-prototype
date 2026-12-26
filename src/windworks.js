@@ -1,6 +1,6 @@
 // Swept profiles for a coastal wind farm. The five rotors share an indexed
 // mesh and a paint finish. Only the whole assembly turns about the bearing.
-import { tile, srgb } from "./art.js?rev=20261226-r2";
+import { tile, srgb } from "./art.js?rev=20261226-r3";
 import {
   cube,
   tube,
@@ -8,8 +8,8 @@ import {
   half,
   sign,
   finish,
-} from "./scenery.js?rev=20261226-r2";
-import { plate } from "./yard-finish.js?rev=20261226-r2";
+} from "./scenery.js?rev=20261226-r3";
+import { plate } from "./yard-finish.js?rev=20261226-r3";
 
 const T = window.THREE;
 const porcelain = 0xc3c6bb,

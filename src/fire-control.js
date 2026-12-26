@@ -1,8 +1,8 @@
-import { launchRound } from "./ballistics.js?rev=20261226-r2";
-import { AUX, HMG, gunReadyIn } from "./coaxial.js?rev=20261226-r2";
-import { actionsOf } from "./drive-powers.js?rev=20261226-r2";
-import { GUNS, shellTime } from "./ordnance.js?rev=20261226-r2";
-import { screened } from "./smoke.js?rev=20261226-r2";
+import { launchRound } from "./ballistics.js?rev=20261226-r3";
+import { AUX, HMG, gunReadyIn } from "./coaxial.js?rev=20261226-r3";
+import { actionsOf } from "./drive-powers.js?rev=20261226-r3";
+import { GUNS, shellTime } from "./ordnance.js?rev=20261226-r3";
+import { screened } from "./smoke.js?rev=20261226-r3";
 
 export function mountRound(v, origin, dir, gun) {
   // The shot belongs to the firing mount even after a dismount or swap.

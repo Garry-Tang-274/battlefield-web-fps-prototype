@@ -1,6 +1,6 @@
 // A briefing fills the existing deployment controls. No mode bypass,
 // auto-start, persistent settings writes or separate round simulation.
-import { BUILD } from "./config.js?rev=20261226-r2";
+import { BUILD } from "./config.js?rev=20261226-r3";
 
 export const SORTIES = {
   tide: {

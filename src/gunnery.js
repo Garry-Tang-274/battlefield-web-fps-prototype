@@ -1,8 +1,9 @@
 // Crew-served guns. The observer samples world positions, while the
 // gunner slews the actual mount on the simulation clock. Never touch a
 // player-controlled optic, or use the target's live coordinates between scans.
-import { clamp } from "./core.js?rev=20261226-r2";
-import { layGun, FEED_TIME } from "./ordnance.js?rev=20261226-r2";
+import { clamp } from "./core.js?rev=20261226-r3";
+import { heavyHull } from "./armor.js?rev=20261226-r3";
+import { layGun, FEED_TIME } from "./ordnance.js?rev=20261226-r3";
 
 export const yawDelta = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 
@@ -72,7 +73,10 @@ export function trackGun(g, v, dt, observe, fire) {
   if (!w.at) return;
   // Load for the last positively identified target, not a hidden roster
   // entry. A change of mind still has to finish the first feed cycle.
-  const ap = !air && !!w.target.chassis?.tracked;
+  // Armoured walkers and catamarans resist HE too. Retain airburst
+  // against aircraft, where a direct round is easy to evade.
+  const ap =
+    !air && !!w.target.chassis && !w.target.chassis.air && heavyHull(w.target);
   if (ap !== s.ap && !s.chamber) {
     s.ap = ap;
     s.chamber = FEED_TIME;

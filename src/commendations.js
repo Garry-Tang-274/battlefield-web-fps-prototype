@@ -1,6 +1,6 @@
 // Gameplay scores are credited once here. The short combo and the life
 // streak measure different things; no UI timer or audio callback changes XP.
-import { distance } from "./core.js?rev=20261226-r2";
+import { distance } from "./core.js?rev=20261226-r3";
 
 export const CHAIN_SECONDS = 4;
 // Routes and objective radii use ground distance. A hit from the air or

@@ -1,5 +1,5 @@
-import { clamp, transferAmmo } from "./core.js?rev=20261226-r2";
-import { GEAR, RIFT } from "./config.js?rev=20261226-r2";
+import { clamp, transferAmmo } from "./core.js?rev=20261226-r3";
+import { GEAR, RIFT } from "./config.js?rev=20261226-r3";
 
 // Handling is independent of the player's input angles. Kick rises quickly,
 // then decays to the *current* aim, never to a saved yaw from before a turn.
@@ -17,7 +17,7 @@ const tuning = {
     draw: 0.23,
     spring: 19,
     side: 0.33,
-    bloom: 0.0041,
+    bloom: 0.0035,
     recover: 8.8,
   },
   sg: {
@@ -99,6 +99,10 @@ const profiles = GEAR.map((w, i) =>
     if (i === RIFT) build = BUILDS[0];
     const t = tuning[w.id];
     const raise = t.raise * build.raise;
+    // Handling can tighten the M12's aim, not erase its pellet pattern.
+    // Leave half of the cone independent of the chosen setup.
+    const cone = (scale) => (w.pellets > 1 ? (1 + scale) / 2 : scale);
+    const hipScale = cone(build.hip);
     return {
       ...w,
       ...t,
@@ -111,8 +115,9 @@ const profiles = GEAR.map((w, i) =>
       draw: t.draw * build.draw,
       mobility: w.mobility * build.move,
       recoil: (w.recoil || 0) * build.kick,
-      spread: (w.spread || 0) * build.hip,
-      adsSpread: (w.adsSpread || 0) * build.spread,
+      hipScale,
+      spread: (w.spread || 0) * hipScale,
+      adsSpread: (w.adsSpread || 0) * cone(build.spread),
     };
   }),
 );
@@ -194,13 +199,15 @@ export function spreadOf(p, w = armed(p)) {
           ? 0.85
           : 1;
   const focus = 1 - 0.64 * aimed * p.focus;
-  const mobility = (1 - 0.79 * aimed) * movement * 0.0012;
+  const mobility =
+    ((1 - aimed) * (w.hipScale ?? 1) + 0.21 * aimed) * movement * 0.0012;
   if (w.id === "sg")
     return base + mobility + p.bloom + (!p.grounded ? 0.014 : 0);
+  // Holding breath steadies the sight. It already limits bloom at ignition
+  // via mount in fired(); do not suppress accumulated bloom a second time.
   return (
-    (base + p.bloom + mobility) *
+    ((base + mobility) * focus + p.bloom) *
       stance *
-      focus *
       (1 - 0.31 * (p.braced ?? 0)) +
     (!p.grounded ? 0.021 : 0)
   );

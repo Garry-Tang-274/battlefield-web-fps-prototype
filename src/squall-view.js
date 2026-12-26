@@ -1,7 +1,7 @@
 // Near and proxy racks follow the same firing plan. The four visible mouths
 // use the physical release order, not a separate view clock.
-import { canvasMap } from "./art.js?rev=20261226-r2";
-import { clamp, surfaceHeight } from "./core.js?rev=20261226-r2";
+import { canvasMap } from "./art.js?rev=20261226-r3";
+import { clamp, surfaceHeight } from "./core.js?rev=20261226-r3";
 import {
   group,
   cube,
@@ -9,13 +9,13 @@ import {
   sides,
   sign,
   lamp,
-} from "./scenery.js?rev=20261226-r2";
-import { sightCradle } from "./console-rig.js?rev=20261226-r2";
-import { windscreen } from "./windscreen.js?rev=20261226-r2";
-import { crawler } from "./running-gear.js?rev=20261226-r2";
-import { mountAngles } from "./vehicle-pose.js?rev=20261226-r2";
-import { recoilTravel } from "./ordnance.js?rev=20261226-r2";
-import { flash } from "./command-view.js?rev=20261226-r2";
+} from "./scenery.js?rev=20261226-r3";
+import { sightCradle } from "./console-rig.js?rev=20261226-r3";
+import { windscreen } from "./windscreen.js?rev=20261226-r3";
+import { crawler } from "./running-gear.js?rev=20261226-r3";
+import { mountAngles } from "./vehicle-pose.js?rev=20261226-r3";
+import { recoilTravel } from "./ordnance.js?rev=20261226-r3";
+import { flash } from "./command-view.js?rev=20261226-r3";
 
 const T = window.THREE;
 const up = new T.Vector3(0, 1, 0);

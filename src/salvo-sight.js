@@ -1,17 +1,17 @@
 // One live, north-up sight for both launchers. Aim lives on the ground;
 // the camera follows it, never the reverse. No mouse coordinates or pins.
-import { clamp, distance, surfaceHeight } from "./core.js?rev=20261226-r2";
-import { WATER } from "./theatre.js?rev=20261226-r2";
+import { clamp, distance, surfaceHeight } from "./core.js?rev=20261226-r3";
+import { WATER } from "./theatre.js?rev=20261226-r3";
 import {
   RAINLINE,
   aimRainline,
   fireRainline,
-} from "./rainline.js?rev=20261226-r2";
+} from "./rainline.js?rev=20261226-r3";
 import {
   batteryPlot,
   batteryReady,
   deployBattery,
-} from "./barrage.js?rev=20261226-r2";
+} from "./barrage.js?rev=20261226-r3";
 
 export const altitude = 108;
 export const span = (s) => 112 / s.zoom;
@@ -171,7 +171,7 @@ export function patternKey(g, code, aspect) {
   } else if (s.sweep && (code === "BracketLeft" || code === "BracketRight")) {
     s.length = clamp(
       s.length + (code === "BracketRight" ? 4 : -4),
-      6,
+      RAINLINE.minSweep,
       RAINLINE.swath,
     );
   } else return false;

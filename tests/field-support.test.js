@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { newRound } from "../src/modes.js";
+import { casualty, newRound } from "../src/modes.js";
 import {
   KITS,
   medicalBoost,
@@ -8,7 +8,8 @@ import {
   fieldStep,
 } from "../src/field-kit.js";
 import { aidState, tendAlly } from "../src/rescue.js";
-import { GEAR } from "../src/config.js";
+import { GEAR, RIFT, WEAPONS } from "../src/config.js";
+import { claimCrate, crateOffer } from "../src/resupply.js";
 import { box } from "../src/core.js";
 import {
   elimination,
@@ -148,6 +149,9 @@ test("medical station only heals in sight after a damage grace period; own healt
 test("the medic's faster rescue requires continuous help near the live station", () => {
   const g = mission(),
     p = g.player;
+  Object.assign(g, newRound("conquest", 1, 16));
+  casualty(g, 1);
+  casualty(g, 1);
   placeStation(g);
   g.time += 1;
   p.fieldTime = 0;
@@ -162,12 +166,14 @@ test("the medic's faster rescue requires continuous help near the live station",
   assert.equal(tendAlly(g, [], true, 0.8), null);
   assert.equal(tendAlly(g, [], false, 0.1), null);
   assert.equal(p.aid, 0);
+  assert.equal(g.tickets.blue, g.bank - 2);
   p.rescuing = down;
   assert.equal(tendAlly(g, [], true, 1.01), down);
   assert.equal(g.stats.revives, 1);
   assert.equal(g.stats.score, 120);
   assert.equal(down.health, 64);
   assert.equal(tendAlly(g, [], true, 2), null);
+  assert.equal(g.tickets.blue, g.bank - 1);
 });
 
 test("tech repairs only friendly live hulls on the ground, and replenishes without overfilling or cancelling a reload", () => {
@@ -202,6 +208,106 @@ test("tech repairs only friendly live hulls on the ground, and replenishes witho
   assert.equal(g.stats.repaired, 70);
   assert.equal(g.stats.score, 10);
   assert.equal(p.health, 75);
+});
+
+test("green crates won't allow repeated full heals or waste a charge at full stock", () => {
+  const g = mission(),
+    p = g.player;
+  Object.assign(p, {
+    health: 100,
+    grenades: 2,
+    smokes: 2,
+    crateReady: 0,
+    resupplyAt: 45,
+  });
+  assert.equal(claimCrate(g), null);
+  assert.equal(p.crateReady, 0);
+  p.health = 30;
+  p.lastDamage = g.time;
+  assert.equal(crateOffer(g).key, "2 s");
+  assert.equal(claimCrate(g), null);
+  assert.equal(p.crateReady, 0);
+  p.inventory[RIFT].reserve = 0;
+  p.inventory[0].mag = 1;
+  p.smokes = 0;
+  assert.match(claimCrate(g), /AMMO ONLY/);
+  assert.equal(p.health, 30);
+  assert.equal(p.inventory[0].mag, 1);
+  assert.equal(p.inventory[RIFT].reserve, GEAR[RIFT].reserve);
+  assert.equal(p.smokes, 2);
+  assert.equal(p.resupplyAt, 45);
+  assert.equal(crateOffer(g).key, "12 s");
+  g.time += 11.9;
+  assert.equal(claimCrate(g), null);
+  assert.equal(p.health, 30);
+  g.time += 0.1;
+  assert.equal(crateOffer(g).key, "E");
+  assert.match(claimCrate(g), /HEAL/);
+  assert.equal(p.health, 100);
+  p.health = 12;
+  assert.equal(claimCrate(g), null);
+  p.lastDamage = g.time;
+  p.stamina = 0;
+  const next = p.crateReady;
+  assert.ok(claimCrate(g, true));
+  assert.deepEqual(
+    [p.health, p.stamina, p.grenades, p.smokes],
+    [100, 100, 3, 3],
+  );
+  assert.equal(p.crateReady, next);
+  assert.equal(claimCrate(g, true), null);
+  g.time = next;
+  p.health = 50;
+  assert.ok(claimCrate(g));
+  assert.equal(p.grenades, 3);
+});
+test("healing is available at two seconds, range refills stay free and timed runs stay guns only", () => {
+  const g = mission(),
+    p = g.player;
+  Object.assign(p, {
+    grenades: 2,
+    smokes: 2,
+    lastDamage: g.time,
+    crateReady: 0,
+  });
+  g.time += 2;
+  assert.ok(claimCrate(g));
+  assert.equal(p.health, 100);
+  g.mode = "training";
+  for (let i = 0; i < 3; i++) {
+    p.grenades = 0;
+    assert.ok(claimCrate(g));
+    assert.equal(p.grenades, 2);
+  }
+  g.mode = "challenge";
+  p.inventory = WEAPONS.map(() => ({ reserve: 0 }));
+  p.grenades = p.smokes = 0;
+  assert.ok(claimCrate(g));
+  assert.deepEqual([p.grenades, p.smokes], [0, 0]);
+});
+test("a repair station issues two RIFT rounds, not one on every reload; normal ammo still flows", () => {
+  const g = mission("tech"),
+    p = g.player,
+    r = p.inventory[RIFT];
+  placeStation(g);
+  pulse(g);
+  assert.equal(g.field.station.rifts, undefined);
+  r.reserve = 0;
+  for (let i = 0; i < 2; i++) {
+    pulse(g);
+    assert.equal(r.reserve, 1);
+    r.reserve = 0;
+  }
+  p.inventory[0].reserve = 0;
+  for (let i = 0; i < 2; i++) pulse(g);
+  assert.equal(r.reserve, 0);
+  assert.equal(p.inventory[0].reserve, 2 * GEAR[0].mag);
+  assert.equal(g.field.station.rifts, 2);
+  g.time = g.field.ready;
+  p.fieldTime = 0;
+  assert.equal(placeStation(g), "deployed");
+  pulse(g);
+  assert.equal(r.reserve, 1);
 });
 
 test("recon publishes expiring snapshots rather than live positions or hidden contacts", () => {

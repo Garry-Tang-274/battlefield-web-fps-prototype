@@ -139,6 +139,29 @@ test("a drone follows a majority and stops at a tie; the player cannot push from
   assert.equal(g.tickets.red, 1);
 });
 
+test("on one short route, contest slows the majority symmetrically until the circle is cleared", () => {
+  for (const team of [1, -1]) {
+    const g = round("escort"),
+      q = g.escort.lanes[0];
+    g.player.dead = true;
+    add(g, team, q);
+    step(g);
+    const pace = q.speed;
+    assert.ok(pace * team > 0);
+    const rival = add(g, -team, q);
+    step(g);
+    assert.equal(q.speed, 0);
+    add(g, team, q);
+    step(g);
+    assert.ok(q.contested);
+    assert.equal(q.speed, pace * 0.55);
+    rival.alive = false;
+    step(g);
+    assert.equal(q.contested, false);
+    assert.ok(q.speed * team > pace * team);
+  }
+});
+
 test("a clear flight accelerates after three seconds and loses its boost the instant a rival boards the ring", () => {
   const g = round("escort", 32),
     q = g.escort.lanes[1];

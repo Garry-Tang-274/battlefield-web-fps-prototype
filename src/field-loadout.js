@@ -1,7 +1,7 @@
 // Visual equipment uses the actual roster and weapon. A RIFT specialist
 // still carries the cells when the induction wheel is slung.
-import { srgb } from "./art.js?rev=20261226-r2";
-import { group, cube, material, sides } from "./scenery.js?rev=20261226-r2";
+import { srgb } from "./art.js?rev=20261226-r3";
+import { group, cube, material, sides } from "./scenery.js?rev=20261226-r3";
 
 const T = globalThis.THREE;
 export function fieldRole(gun, specialist = false) {

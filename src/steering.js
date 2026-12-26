@@ -4,10 +4,10 @@ import {
   circleFree,
   moveCircle,
   surfaceHeight,
-} from "./core.js?rev=20261226-r2";
-import { carries } from "./modes.js?rev=20261226-r2";
-import { following } from "./tactics.js?rev=20261226-r2";
-import { relayEscort } from "./squads.js?rev=20261226-r2";
+} from "./core.js?rev=20261226-r3";
+import { carries } from "./modes.js?rev=20261226-r3";
+import { following } from "./tactics.js?rev=20261226-r3";
+import { relayEscort } from "./squads.js?rev=20261226-r3";
 
 // Movement draws peripheral vision. Even a full sprint directly behind
 // the guard has to make a sound and turn them before it becomes a target.
@@ -222,8 +222,7 @@ export function walkRoute(g, b, next, walls, dt) {
     !b.assisting &&
     g.player.medic !== b &&
     b.coverTime <= 0;
-  // Don't drop to a jog below courier speed 36 m short of a moving
-  // signal. This only extends the usual sprint; aiming still slows it.
+  // Don't drop to a jog below courier speed 36 m short of a moving signal.
   const chase =
     g.signal?.side &&
     (b.column?.rank === 0 || relayEscort(g, b)) &&
@@ -233,6 +232,16 @@ export function walkRoute(g, b, next, walls, dt) {
     !b.rampGoal &&
     !action &&
     !following(g, b);
+  // Catch up only on a courier already targeted. Use the pause between
+  // bursts and leave time to plant before firing again.
+  const closeGap =
+    chase &&
+    g.signal.side === -b.team &&
+    b.target === g.signal.carrier &&
+    (b.z - g.signal.z) * b.team > 5 &&
+    b.burstPause > 0.24 &&
+    !b.underFire &&
+    b.pressure < 0.22;
   const fast = (b.column && length > 36) || join || chase;
   const inTransit =
     fast &&
@@ -248,9 +257,9 @@ export function walkRoute(g, b, next, walls, dt) {
       ? 5.9
       : action === "bound"
         ? 5.25
-        : carries(g, b)
+        : carries(g, b) && (!g.signal || !b.target)
           ? 4.8
-          : b.target
+          : b.target && !closeGap
             ? 2.95 * (b.gun?.mobility ?? 1)
             : fast
               ? 5.85
