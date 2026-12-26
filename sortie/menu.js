@@ -1,4 +1,5 @@
 import { routes, deployment } from "./routes.js?rev=20261226-r3";
+import { updateNavigation } from "./browse.js?rev=20261226-r3";
 import { MAPS } from "../src/maps.js?rev=20261226-r3";
 import { BUILD } from "../src/config.js?rev=20261226-r3";
 
@@ -9,6 +10,7 @@ const names = { broadside:"舰队决战", training:"自由靶场", escort:"航�
 function show() {
   const route = routes.find(r => r.id === location.hash.slice(1)) || routes[0];
   const number = ordinal(routes.indexOf(route) + 1);
+  updateNavigation(route);
   $("picker").value = route.id;
   for (const b of $("choices").children) {
     b.setAttribute("aria-pressed", String(b.value === route.id));
@@ -22,6 +24,7 @@ function show() {
   $("tip").textContent = route.tip;
   $("hint").textContent = route.hint;
   $("launch").href = deployment(route, location.href);
+  ++copyRequest;
   $("manual").hidden = true;
   $("message").textContent = "";
 }
@@ -37,18 +40,31 @@ routes.forEach((r, i) => {
   $("picker").add(new Option(n + "  " + r.title + " / " + r.en, r.id));
 });
 $("picker").onchange = e => { location.hash = e.target.value; };
-$("copy").onclick = async () => {
-  const url = $("launch").href;
+let copyRequest = 0;
+async function copyLink(guide) {
+  const ticket = ++copyRequest;
+  const url = $(guide ? "guide-link" : "launch").href;
+  const field = $("manual");
+  field.hidden = true;
+  $("message").textContent = "";
   try {
     await navigator.clipboard.writeText(url);
-    if (url === $("launch").href) $("message").textContent = "已复制，可在电脑上打开。";
+    if (ticket !== copyRequest) return;
+    $("message").textContent = guide ? "已复制手册链接 · Guide link copied" : "已复制出击链接 · Deployment link copied";
   } catch {
-    if (url !== $("launch").href) return;
-    $("message").textContent = "选中下面的地址，手动复制：";
-    $("manual").value = url;
-    $("manual").hidden = false;
-    $("manual").select();
+    if (ticket !== copyRequest) return;
+    $("message").textContent = "选中下面的地址，手动复制 · Copy the selected link";
+    field.setAttribute("aria-label", guide ? "手册链接 / Guide link" : "出击链接 / Deployment link");
+    field.value = url;
+    field.hidden = false;
+    field.select();
   }
+}
+$("copy").onclick = () => copyLink(false);
+$("guide-link").onclick = event => {
+  if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  event.preventDefault();
+  copyLink(true);
 };
 window.addEventListener("hashchange", show);
 show();

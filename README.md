@@ -14,9 +14,9 @@ Two frigates face off across the channel. Carry a transmitter through the broken
 
 **[出击手册 · 选一种开局 / Choose a start](https://garry-tang-274.github.io/battlefield-web-fps-prototype/sortie/?build=20261226-r3)**
 
-手册有十种开局，每种都配有实机画面和第一组按键。手机上可以先挑好，再复制链接到电脑。进入部署后才加载游戏。
+手册里有十种开局。按 **← →** 或在截图上左右滑动切换。想给朋友看[铁潮行动的操作](https://garry-tang-274.github.io/battlefield-web-fps-prototype/sortie/#tide)，选「复制手册链接」；准备上电脑玩，选「复制出击链接」，直接打开对应的部署菜单。两种链接都不会自动开局。
 
-Browse ten starts with gameplay stills and the first controls to try. Pick one on a phone and copy the link to a desktop. The guide loads the game only when you open the deployment screen.
+Use **← →** or swipe a screenshot to browse ten starts. **Copy guide** shares the instructions and screenshot, without loading the game. **复制出击链接** copies a desktop link with the deployment preset selected. Neither link starts a round.
 
 ## 开始游戏 / Start playing
 

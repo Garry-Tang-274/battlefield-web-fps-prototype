@@ -108,6 +108,12 @@ for (const ref of ["menu.js", "sortie.css"]) {
     console.error("Missing or stale sortie entry:", ref);
   }
 }
+for (const id of ["previous", "next", "guide-link", "copy", "manual", "launch", "shot"]) {
+  if (guide.split(`id="${id}"`).length !== 2) {
+    failed = true;
+    console.error("Missing or duplicate sortie control:", id);
+  }
+}
 for (const file of sources.filter((n) => n.endsWith(".css"))) {
   if (!html.includes(`href="src/${file}?rev=${build}"`)) {
     failed = true;

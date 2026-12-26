@@ -60,15 +60,15 @@ Simulation and rendering share evolving smoke volumes. Smoke interferes with ide
 
 `newRound` creates match state. `tickRound` returns objective events for scoring, UI and audio. Ten menu entries expose nine base modes: Blackout reuses Breakthrough’s teams, layout and lines but replaces capture with terminal work. Six sortie presets populate ordinary deployment controls without auto-starting or overwriting preferences.
 
-| 任务 / Operation                                             | 决胜条件与状态 / Rules and state                                                                                                                                                                                                                                    |
-| ------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 舰队决战 / Broadside                                         | `broadside.js` 管理火控箱、越线架设、7 秒引导、4.2 秒在途和重置。只有命中才计分，终场等待在途弹。 / Transmitters transition through carry, setup, a 7 s link, 4.2 s of flight and recovery. Score at impact. Wait for missiles in flight before declaring a winner. |
-| 据点争夺 / Conquest                                          | 占领值从红 −1 经中立到蓝 +1。近距双方同在点内即停，全域看人数差。每次倒地扣一票，原地救起返还。 / Progress passes through neutral. Contests freeze a close flag; the seven full-map flags move by local advantage. A flag lead drains tickets. A field revive refunds the one-ticket loss.                      |
-| 前线推进 / Breakthrough                                      | 近距依次攻 A、B、C；全域三线九区，当前线三点中连续控制两点 12 秒，失去双控清零。加时上限均为 60 秒。 / Take close sectors in order. On the full map hold any two of three flags continuously for 12 s per line; losing the second resets the hold. Overtime is capped at 60 s.                                      |
-| 断电奇袭 / Blackout                                          | 徒步接入 2 秒，18 秒后断电；守方可用 3 秒排除。近距每区切一处，全域每线切两处。 / Arm in 2 s on foot, then wait 18 s for the cut. Defenders can clear in 3 s. Cut one per close sector or two per full line.                                                        |
-| 航标护送 / Escort                                            | `escort.js` 按人数差推进，近距争夺时速度为 55%。全域供能站不能独自推进。 / In 6v6, contested pushes move at 55% speed. A full-map relay can boost a push but cannot move an empty drone.                                                                                                |
-| 黑匣回收、信标夺运、团队交锋 / Salvage, Signal Run, Skirmish | `salvage.js` 按入库黑匣计分；信标带回后上传 1.5 秒，先完成三次获胜；交锋累计全队击倒。 / Bank cases, complete three 1.5 s uplinks at home, or reach the team elimination target.                                                                                    |
-| 自由靶场、限时挑战 / Free Range, Time Trial                  | `range-course.js` 以实际动作和命中推进可选演练；限时挑战按 10 秒分段统计。 / Optional drills advance on real actions and hits. Time Trial records 10 s splits.                                                                                                      |
+| 任务 / Operation | 决胜条件与状态 / Rules and state |
+| --- | --- |
+| 舰队决战 / Broadside | `broadside.js` 管理火控箱、越线架设、7 秒引导、4.2 秒在途和重置。只有命中才计分，终场等待在途弹。 / Transmitters transition through carry, setup, a 7 s link, 4.2 s of flight and recovery. Score at impact. Wait for missiles in flight before declaring a winner. |
+| 据点争夺 / Conquest | 占领值从红 −1 经中立到蓝 +1。近距双方同在点内即停，全域看人数差。每次倒地扣一票，原地救起返还。 / Progress passes through neutral. Contests freeze a close flag; the seven full-map flags move by local advantage. A flag lead drains tickets. A field revive refunds the one-ticket loss. |
+| 前线推进 / Breakthrough | 近距依次攻 A、B、C；全域三线九区，当前线三点中连续控制两点 12 秒，失去双控清零。加时上限均为 60 秒。 / Take close sectors in order. On the full map hold any two of three flags continuously for 12 s per line; losing the second resets the hold. Overtime is capped at 60 s. |
+| 断电奇袭 / Blackout | 徒步接入 2 秒，18 秒后断电；守方可用 3 秒排除。近距每区切一处，全域每线切两处。 / Arm in 2 s on foot, then wait 18 s for the cut. Defenders can clear in 3 s. Cut one per close sector or two per full line. |
+| 航标护送 / Escort | `escort.js` 按人数差推进，近距争夺时速度为 55%。全域供能站不能独自推进。 / In 6v6, contested pushes move at 55% speed. A full-map relay can boost a push but cannot move an empty drone. |
+| 黑匣回收、信标夺运、团队交锋 / Salvage, Signal Run, Skirmish | `salvage.js` 按入库黑匣计分；信标带回后上传 1.5 秒，先完成三次获胜；交锋累计全队击倒。 / Bank cases, complete three 1.5 s uplinks at home, or reach the team elimination target. |
+| 自由靶场、限时挑战 / Free Range, Time Trial | `range-course.js` 以实际动作和命中推进可选演练；限时挑战按 10 秒分段统计。 / Optional drills advance on real actions and hits. Time Trial records 10 s splits. |
 
 近距普通推进中，外圈守军在攻方取得进度时回到圈内不同位置。人数差为 1 时，以每秒 1/11 的速率推进或回退。每多一人再提速 10%，上限 40%。平手不动，已经突破的区域不会被夺回。
 

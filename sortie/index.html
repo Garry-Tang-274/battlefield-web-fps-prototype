@@ -8,6 +8,21 @@
   <meta name="description" content="十种开局，实机截图和上手按键。选择群岛前线的地图、行动与出击载具组合，复制链接，或直接进入部署菜单。">
   <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="sortie.css?rev=20261226-r3">
+  <style>
+    .browse {display:flex;align-items:center;gap:6px;position:absolute;bottom:10px;right:10px}
+    .browse[hidden] {display:none}
+    .browse a {display:grid;place-items:center;min-width:44px;min-height:44px;background:#07161ee8;border:1px solid #c8e3ef66;color:var(--ink);font-size:23px;line-height:1}
+    .browse a:hover,.browse a:focus-visible {color:var(--accent);border-color:currentColor}
+    #guide-link {font-size:14px;line-height:1.4;color:var(--cyan);font-weight:500;padding-inline:8px;text-decoration:underline;text-underline-offset:5px}
+    #guide-link[hidden] {display:none}
+    #guide-link:hover {color:var(--accent)}
+    #shot {touch-action:pan-y pinch-zoom}
+    @media(max-width:510px) {
+      .browse {bottom:6px;right:6px}
+      .browse a {min-width:40px;min-height:40px}
+      #guide-link {font-size:14px;min-height:36px;padding:6px 0;flex-basis:100%}
+    }
+  </style>
   <script type="module" src="menu.js?rev=20261226-r3"></script>
 </head>
 <body>
@@ -31,8 +46,12 @@
       </nav>
       <article aria-live="polite">
         <figure>
-          <img id="shot" src="../assets/screenshots/tide.jpg" alt="铁潮行动" width="1600" height="900">
+          <img id="shot" src="../assets/screenshots/tide.jpg" alt="铁潮行动" width="1920" height="1080">
           <figcaption><span id="number">01 / 10</span> IN GAME</figcaption>
+          <div class="browse" hidden>
+            <a id="previous" aria-label="上一个开局 / Previous start" aria-keyshortcuts="ArrowLeft">←</a>
+            <a id="next" aria-label="下一个开局 / Next start" aria-keyshortcuts="ArrowRight">→</a>
+          </div>
         </figure>
         <div class="brief">
           <div class="brief-title">
@@ -43,6 +62,7 @@
           <div class="actions">
             <a class="primary" id="launch" href="../?sortie=tide">进入部署 <span>DEPLOY →</span></a>
             <button id="copy" type="button">复制出击链接</button>
+            <a id="guide-link" hidden>复制手册链接 · <span lang="en">Copy guide</span></a>
           </div>
           <p role="status" id="message"></p>
           <input id="manual" aria-label="手动复制出击链接" readonly hidden>
@@ -50,8 +70,8 @@
       </article>
     </div>
     <footer>
-      <span>链接只预选方案。加载完成后，在电脑上点「伞降出击」或「部署出击」开局。</span>
-      <span lang="en">Open a preset, then select Air Drop or Deploy on desktop to play.</span>
+      <span>在画面上左右滑动或按 ← → 换开局。手册链接只看说明，出击链接在电脑上打开部署菜单。</span>
+      <span lang="en">Swipe the image or use ← → to browse. Share the guide for instructions or copy the deployment link to play on desktop.</span>
     </footer>
   </main>
 </body>
