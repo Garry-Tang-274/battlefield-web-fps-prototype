@@ -8,9 +8,10 @@ import {
   indexWalls,
   moveScout,
   yieldToPlayer,
-} from "./core.js?rev=20261220-r1";
-import { stepAir, suspension } from "./vehicles.js?rev=20261220-r1";
-import { driveScale } from "./hull-fault.js?rev=20261220-r1";
+} from "./core.js?rev=20261226-r1";
+import { stepAir, suspension } from "./vehicles.js?rev=20261226-r1";
+import { driveScale } from "./hull-fault.js?rev=20261226-r1";
+import { navalPatrol } from "./broadside-tactics.js?rev=20261226-r1";
 
 // All posts are map-space parking locations, not shortcuts for moving units.
 // Only a fresh spawn can move up to the next post. Empty seats stay empty.
@@ -67,6 +68,29 @@ const posts = {
 export function combatPost(v, mode, attack, band = 0) {
   const d = (mode === "breakthrough" ? attack : 1) * (v.ai ? v.team : 1);
   const yaw = d < 0 ? Math.PI : 0;
+  if (v.chassis.artillery) {
+    // Clear the vehicle footprint, chase camera and initial rocket ascent
+    // on every island layout. Only respawns use the next sector's bay.
+    if (v.ai)
+      return mode === "breakthrough"
+        ? { x: 62 * d, z: 190 * d, yaw }
+        : { x: 17 * d, z: 170 * d, yaw };
+    if (mode === "training") return { x: -58, z: 55, yaw: 0 };
+    if (mode !== "breakthrough") return { x: -41, z: 73, yaw: 0 };
+    const [x, z] =
+      d > 0
+        ? [
+            [-21, 223],
+            [25, 130],
+            [23, -124],
+          ][band]
+        : [
+            [27, 137],
+            [24, -130],
+            [35, -235],
+          ][band];
+    return { x, z, yaw };
+  }
   if (v.chassis.foil) {
     // A clear sailing line through all three western slipways.
     const z =
@@ -171,6 +195,7 @@ function centre(g, v) {
 // Strike aircraft follow the active belt or a contested outpost. Give
 // each flight a long dwell, rather than changing its mind every frame.
 function patrol(g, v, r) {
+  if (g.broadside) return navalPatrol(g, v, r.goal);
   const flags = g.world.points;
   if (g.escort) {
     const open = g.escort.lanes.filter((q) => !q.locked);

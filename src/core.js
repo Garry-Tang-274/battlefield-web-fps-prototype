@@ -1,4 +1,4 @@
-import { relief, WATER } from "./theatre.js?rev=20261220-r1";
+import { relief, WATER } from "./theatre.js?rev=20261226-r1";
 // Engine-independent simulation primitives. Used by the live game and Node tests.
 export const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const lerp = (a, b, t) => a + (b - a) * t;
@@ -253,7 +253,14 @@ export function yieldToPlayer(bot, player, scout, walls, dt) {
     );
 }
 // Ray / AABB slab test with the entry face normal, including an inside origin.
-export function rayBox(origin, dir, b, maxDistance = Infinity, padding = 0) {
+export function rayBox(
+  origin,
+  dir,
+  b,
+  maxDistance = Infinity,
+  padding = 0,
+  skipRow = null,
+) {
   let near = 0,
     far = maxDistance,
     normal = { x: 0, y: 0, z: 0 };
@@ -303,10 +310,10 @@ export function rayBox(origin, dir, b, maxDistance = Infinity, padding = 0) {
   }
   // A collapsing stack keeps one broad-phase entry. A round can still
   // pass through the momentary gap below a falling row.
-  if (b.pieces) {
+  if (b.pieces || skipRow) {
     let first = null;
-    for (const part of b.pieces) {
-      if (part.disabled) continue;
+    for (const part of b.pieces ?? b.crate.rows) {
+      if (part.disabled || part === skipRow) continue;
       const hit = rayBox(
         origin,
         dir,
@@ -316,7 +323,10 @@ export function rayBox(origin, dir, b, maxDistance = Infinity, padding = 0) {
       );
       if (hit && (!first || hit.distance < first.distance)) first = hit;
     }
-    if (first) first.collider = b;
+    if (first) {
+      first.row = first.collider;
+      first.collider = b;
+    }
     return first;
   }
   return { distance: near, normal, collider: b };
@@ -340,6 +350,7 @@ export function castWorld(
   maxDistance = Infinity,
   padding = 0,
   floor = null,
+  pierced = null,
 ) {
   let closest = null,
     range = maxDistance;
@@ -356,7 +367,16 @@ export function castWorld(
     : colliders;
   for (const b of walls) {
     if (b.disabled) continue;
-    const hit = rayBox(origin, dir, b, range, padding);
+    const thru = pierced?.wall === b;
+    if (thru && !pierced.row) continue;
+    const hit = rayBox(
+      origin,
+      dir,
+      b,
+      range,
+      padding,
+      thru ? pierced.row : null,
+    );
     if (hit && (!closest || hit.distance < range)) {
       closest = hit;
       range = hit.distance;

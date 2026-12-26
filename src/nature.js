@@ -4,24 +4,25 @@ import {
   rng,
   terrainHeight,
   circleFree,
-} from "./core.js?rev=20261220-r1";
+} from "./core.js?rev=20261226-r1";
 import {
   palm,
   frond,
   palmMaterials,
   palmDetail,
-} from "./palms.js?rev=20261220-r1";
-import { model, srgb, tile } from "./art.js?rev=20261220-r1";
+} from "./palms.js?rev=20261226-r1";
+import { model, srgb, tile } from "./art.js?rev=20261226-r1";
 import {
   grassCover,
   paved,
   noise,
   groundMeshHeight,
   trackCover,
-} from "./ground.js?rev=20261220-r1";
-import { saltgrass } from "./saltgrass.js?rev=20261220-r1";
-import { twilight } from "./daylight.js?rev=20261220-r1";
-import { place, batchScenery } from "./scenery.js?rev=20261220-r1";
+} from "./ground.js?rev=20261226-r1";
+import { saltgrass } from "./saltgrass.js?rev=20261226-r1";
+import { twilight } from "./daylight.js?rev=20261226-r1";
+import { place, batchScenery } from "./scenery.js?rev=20261226-r1";
+import { drawRanges } from "./draw-ranges.js?rev=20261226-r1";
 
 const T = window.THREE,
   turn = Math.PI * 2;
@@ -450,11 +451,16 @@ export function vegetation(scene, colliders, rooms, aprons = []) {
   const { surface, depth } = palmMaterials(map, clock);
   const groves = [];
   function addGrove(stem, blades) {
-    makeMesh(root, stem, bark, true);
+    const trunks = makeMesh(root, stem, bark, true);
+    const stems = drawRanges(trunks.geometry, stem.trees, true);
     const tips = makeMesh(root, blades, surface, true);
     tips.geometry.boundingSphere.radius += 1.18;
     tips.customDepthMaterial = depth;
-    groves.push(palmDetail(tips, blades.trees));
+    const crowns = palmDetail(tips, blades.trees);
+    groves.push((camera, high, view) => {
+      trunks.visible = stems(view);
+      crowns(camera, high, view);
+    });
   }
   addGrove(trunks, leaves);
 
@@ -474,7 +480,7 @@ export function vegetation(scene, colliders, rooms, aprons = []) {
       !circleFree(x, z, 2, rooms)
     )
       continue;
-    const tile = Math.floor(x / 98) * 100 + Math.floor(z / 98);
+    const tile = Math.floor(x / 154) * 100 + Math.floor(z / 154);
     if (!blocks.has(tile)) blocks.set(tile, [buffer(), buffer()]);
     palm(...blocks.get(tile), x, z, h, distant, true);
     colliders.push(
@@ -555,7 +561,7 @@ export function vegetation(scene, colliders, rooms, aprons = []) {
       clock.value = time;
       for (const select of groves) select(camera, high, view);
       selectDetail(camera, high, 0, view);
-      foliage(camera, high, fleet);
+      foliage(camera, high, fleet, view);
     },
   };
 }

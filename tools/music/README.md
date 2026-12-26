@@ -22,19 +22,29 @@ In a blackout assault the director follows **the time to a possible breach**, no
 
 The [director](../../src/music.js) also responds to a potential winning beacon return, near-winning scores and the final countdown. It spaces normal cue starts at least 27 seconds apart. A reversal can interrupt its own build-up, and results take priority. Each cue plays once.
 
+## 舰队决胜 / The final salvo
+
+火控器还剩 **3.84 秒**，且命中数加上在途导弹和即将完成引导的齐射足以击沉敌舰时，我方才会听到《暗流》。浮标钟声先响，鼓点把每小节的十六分音符分成 5、5、3、3 四组。两小节后，发射瞬间的重音把旋律交给圆号。命中前，乐队突然收住，让出舰体断裂和海水拍击声。普通拾取、装设、发射和命中只播放音效。
+
+_Undertow_ enters with **3.84 seconds** left on a decisive friendly link. The director counts hits, missiles in flight and links within that window across the whole front. A buoy bell introduces a drum pattern grouped in 5+5+3+3 sixteenths. Two bars later, horns take over on the launch accent. The ensemble pulls back before impact, leaving the final crash to the hull and waves. Routine pickups, uplinks, launches and hits use effects only.
+
+敌方即将完成决胜齐射时，危局主题响起。只有破坏了足以改变胜负的天线，才会让前奏转为受挫或化险。双方都已发射时，先命中的一方也要等另一枚导弹落下才结算；同归于尽不奏胜利尾声。
+
+An opposing decisive salvo uses the danger theme. Cutting a mast turns the build-up into a setback or relief only if the other lanes can no longer finish the job. When both sides have fired, the ending waits for the last missile; a mutual loss plays no victory cadence.
+
 ## 末线与终局 / The last line
 
 只有最后一道防线真正接近突破时，才会听到《破浪》。这条分轨与攻方或守方的主题同步起奏：手鼓和短弓轮流填入弱拍，第四小节后的重音引出三拍追句。最后留下的纯五度没有定下大小调，胜负揭晓时由下一段接过。
 
-Only a decisive push on the last line brings in *Crest*. This layer plays in sync with either side’s theme. Hand drums and short string strokes trade offbeats. The accent after bar four launches a three-beat answer that leaves the fifth open for either ending.
+Only a decisive push on the last line brings in _Crest_. This layer plays in sync with either side’s theme. Hand drums and short string strokes trade offbeats. The accent after bar four launches a three-beat answer that leaves the fifth open for either ending.
 
 逆转或结算时，若上一句还在演奏，下一句对准最近可用的正拍或反拍，前一句留一点余响。战况提示和结算画面不等节拍。若胜负在逆转乐句进入前已定，尾声直接接替它。
 
 During a reversal or a result, the next phrase enters on a beat or offbeat of the one still playing. A short tail crosses the new attack. Match feedback and the results screen stay immediate. If the result overtakes a reversal before its first note, the ending takes its place.
 
-六段独立乐句在启用音乐后载入；进入末线才另取《破浪》。分轨未及时到达时，照常播放原主题，途中不补入。一段未能载入不影响其他段；错过的战场事件不补播。
+启用音乐后先载入六段乐句；进入末线才载入《破浪》，进入舰队战才载入《暗流》。若专用乐曲还没到，原主题按时起奏，途中不补入。错过的战场事件不补播。
 
-The six independent cues load when music is enabled. *Crest* loads only on reaching the last line. If that layer is late, the original theme plays alone. No layer is spliced in mid-phrase and a missed event is not replayed.
+Six cues load when music is enabled. _Crest_ loads only on reaching the last line and _Undertow_ only in a fleet battle. If either is late, the original theme plays alone. No layer is spliced in mid-phrase and a missed event is not replayed.
 
 | 文件 / Track                                            | 时长 / Seconds | 用途 / Cue                                                        |
 | ------------------------------------------------------- | -------------: | ----------------------------------------------------------------- |
@@ -45,6 +55,7 @@ The six independent cues load when music is enabled. *Crest* loads only on reach
 | [arrival.ogg](../../assets/music/arrival.ogg)           |           7.00 | 胜利，转入 D 大调 / Victory in D major                            |
 | [adrift.ogg](../../assets/music/adrift.ogg)             |           6.15 | 失利，大提琴收尾 / Defeat, closing with cello                     |
 | [crest.ogg](../../assets/music/crest.ogg)               |           9.89 | 末线分轨，与冲刺或危局同奏 / Final-line layer under either theme  |
+| [undertow.ogg](../../assets/music/undertow.ogg)         |           9.10 | 我方决胜齐射 / Decisive friendly salvo                            |
 
 ## 重新渲染 / Render offline
 
@@ -57,6 +68,6 @@ python tools/music/samples.py
 python tools/music/score.py
 ```
 
-第一步将[清单](orchestra.json)中的 [CC0 管弦乐单音](../../THIRD_PARTY_NOTICE.md)缓存到 `.artwork/orchestra/`。第二步按每分钟 128 拍编排。钢索拨弦的泛音、失真与箱体共鸣，以及低音簧片、底鼓和浮标钟声均由脚本合成。混音后写入六段乐曲和一条末线分轨，均为 48 kHz 立体声 Ogg Opus。
+第一步将[清单](orchestra.json)中的 [CC0 管弦乐单音](../../THIRD_PARTY_NOTICE.md)缓存到 `.artwork/orchestra/`。第二步按每分钟 128 拍编排。钢索拨弦的泛音、失真与箱体共鸣，以及低音簧片、底鼓和浮标钟声均由脚本合成。混音后写入七段乐曲和一条末线分轨，均为 48 kHz 立体声 Ogg Opus。
 
-The first command caches the [listed](orchestra.json) [CC0 instrument notes](../../THIRD_PARTY_NOTICE.md) in `.artwork/orchestra/`. The second arranges the score at 128 BPM. It synthesizes the steel-string partials, overdrive and cabinet response, low reeds, kick and buoy bell, then mixes the six cues and final-line layer to stereo 48 kHz Ogg Opus.
+The first command caches the [listed](orchestra.json) [CC0 instrument notes](../../THIRD_PARTY_NOTICE.md) in `.artwork/orchestra/`. The second arranges the score at 128 BPM. It synthesizes the steel-string partials, overdrive and cabinet response, low reeds, kick and buoy bell, then mixes the seven cues and final-line layer to stereo 48 kHz Ogg Opus.

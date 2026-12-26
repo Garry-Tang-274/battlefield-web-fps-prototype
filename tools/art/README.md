@@ -15,9 +15,9 @@ npm ci --prefix tools/art
 npm --prefix tools/art run build -- ../../.artwork/preview
 ```
 
-去掉最后的 `-- ../../.artwork/preview`，会直接更新 `assets/models` 中的 27 个原创模型及 `assets/loadout.webp`。仅重绘剪影使用 `npm --prefix tools/art run icons`。导出后在仓库根目录运行 `npm run check`，再进入游戏检查姿势、光照和近远切换。
+去掉最后的 `-- ../../.artwork/preview`，会直接更新 `assets/models` 中的 28 个原创模型及 `assets/loadout.webp`。仅重绘剪影使用 `npm --prefix tools/art run icons`。导出后在仓库根目录运行 `npm run check`，再进入游戏检查姿势、光照和近远切换。
 
-Omitting `-- ../../.artwork/preview` replaces the 27 original models under `assets/models` and the menu atlas at `assets/loadout.webp`. Use `npm --prefix tools/art run icons` to regenerate just the silhouettes. Run `npm run check` at the repository root, then inspect poses, lighting and distance transitions in the game.
+Omitting `-- ../../.artwork/preview` replaces the 28 original models under `assets/models` and the menu atlas at `assets/loadout.webp`. Use `npm --prefix tools/art run icons` to regenerate just the silhouettes. Run `npm run check` at the repository root, then inspect poses, lighting and distance transitions in the game.
 
 ## 资源约定 / Asset contract
 
@@ -30,6 +30,7 @@ Omitting `-- ../../.artwork/preview` replaces the 27 original models under `asse
 | `bison.mjs`, `atlas.mjs`                 | `bison`、`atlas`：履带运输车和六轮补给车 / tracked shuttle and six-wheel supply lorry    |
 | `ray.mjs`, `petrel.mjs`, `osprey.mjs`    | `ray`、`petrel`、`osprey`：气垫船、直升机和倾转机 / hovercraft, helicopter and tiltrotor |
 | `orca.mjs`, `kite.mjs`, `command.mjs`    | `orca`、`kite`：岩鲸坦克和赤鸢双座直升机 / tank and tandem helicopter                    |
+| `squall.mjs`                             | `squall`：暴雨履带火箭炮车 / tracked rocket launcher                                     |
 | `bastion.mjs`, `marlin.mjs`              | `bastion`、`marlin`：磐蟹机甲和旗鱼双体艇 / quadruped walker and amphibious catamaran    |
 | `peregrine.mjs`                          | `peregrine`：游隼喷气战机 / Peregrine jet                                                |
 | `skylark.mjs`, `coaster.mjs`, `rail.mjs` | `skylark`、`coaster`、`switcher`、`cistern`：场景交通工具 / scenery vehicles             |
@@ -40,6 +41,10 @@ Omitting `-- ../../.artwork/preview` replaces the 27 original models under `asse
 Units are metres, +Y is up and −Z is forward. Named nodes are animation pivots. Rename them in the runtime and [asset checks](../../scripts/check-art.mjs) together. [art.js](../../src/art.js) maps finish names to in-game surfaces.
 
 ## 验收载具 / Reviewing vehicles
+
+[暴雨](../../src/squall-view.js)用车身后部枢轴抬起四管发射架。停车标点，按 G 检查支撑臂、仰角、发射顺序和收架；再次试射，在首发前移动车体确认取消。步兵的[雷幕炮架与无人机](../../src/rainline-view.js)由运行时代码装配，不属于 GLB。
+
+[Squall](../../src/squall-view.js) elevates its four-tube pod around a rear pivot. Mark a spot from rest, press G and check spades, elevation, tube order and retraction. Repeat and move before ignition to test cancellation. The infantry [Rainline rack and quad](../../src/rainline-view.js) are built at runtime, outside the GLB set.
 
 先在整备间旋转车体、试换涂装，再出发按 V 切换座舱，检查前方视野和仪表读数。驾驶眼点由 [vehicles.js](../../src/vehicles.js) 的 `eye` 和 `eyeZ` 定义；在赤鸢上按 Z 切到前座，检查 `crewEye` 和 `crewEyeZ`。移动玻璃框架时，请同步检查 [windscreen.js](../../src/windscreen.js) 中的雨刷范围；游隼使用随速度变化的雨痕。
 

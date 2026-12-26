@@ -1,5 +1,58 @@
 # 验证记录 / Playtest record
 
+## v0.8.0 · 铁潮行动 / Iron Tide
+
+`20261226-r1` · Windows · Chrome（无头 / headless）· ANGLE / Direct3D 11
+
+本地候选版通过 740 项自动测试、89 项资源检查以及源码与入口检查。浏览器用自动化键鼠走窗口操作路径，未重测原生锁鼠。以下区分直接游玩、预设情境和加速模拟。
+
+The local candidate passed 740 tests, checks on 89 assets, and source and entry-point checks. Browser runs used automated keyboard and mouse input in windowed mode, without native pointer capture. Gameplay runs, staged encounters and accelerated simulations are distinguished below.
+
+### 连续覆盖 / Rocket salvos
+
+- **32 对 32 实机。** [18 秒连续画面](https://github.com/Garry-Tang-274/battlefield-web-fps-prototype/releases/download/v0.8.0/Archipelago-Frontline-RL12.mp4)中，玩家卧倒架设雷幕，点小地图转场，放大到 4×，在约 226 米外划出 21.4 米的覆盖线。12 枚全部落地，4 枚造成伤害，扣除敌方暴雨炮车 385 点耐久。摧毁车辆得 320 分，整轮计一次出手、一次命中。
+- **32v32 gameplay.** In the uncut clip, the player goes prone, deploys Rainline, clicks the inset map and draws a 21.4 m strip at 4× zoom, about 226 m out. Of twelve impacts, four dealt damage, taking 385 HP off a hostile Squall. One vehicle destroyed, 320 points, one shot and one hit on the scorecard.
+- **空中划线演练。** 从 `?sortie=rainline` 启动，按 7 后变焦、划线、发射。暂停时已发数不变；点小地图移开，按 F 回看落区。800 × 600 下演练完成 3/3，五枚有效、合计 601 点：装甲靶损失约 501，邻近靶牌另计 100。返回地面后验证了冷却、瞄准、换弹和切枪。
+- **Rainline drill.** Started with `?sortie=rainline`, pressed 7, zoomed and released a sweep. Pausing froze the tube count. Moved away via the inset and returned with F. At 800 × 600, all three steps cleared: five rockets dealt 601 total damage, about 501 to the armored target and 100 to a nearby plate. Checked cooldown, aim, reload and weapon switching back on foot.
+- **离开遥控。** 舰队决战中右键取消划线，改用点选。首发后按 E 退出并切换 VX-9，仍观察到 12 枚同时在空中。另一次在 315 米外发射后，向玩家施加 7 点伤害，遥控和小窗立即关闭，剩余各管继续发射。
+- **Leaving the feed.** In Broadside, cancelled a drag with RMB and issued a point order instead. Exited with E after the first launch, switched to the VX-9 and observed all twelve rockets airborne together. In a separate 315 m run, a staged 7 HP hit closed the feed and inset without stopping the rack.
+- **暴雨。** 用出击手册进入断舰湾争夺，停稳后按 M 标点，R 切横列，G 架设，四枚火箭依次升空。全域靶场另测首发前取消、再次架设、链炮、上下车。集中齐射将装甲靶从 680 降至约 431。
+- **Squall.** Deployed from the guide into Shipbreak Conquest. With the vehicle stopped, marked on M, switched pattern with R and braced with G. Four rockets launched in sequence. Also tested pre-launch cancellation, redeployment, the chain gun and reboarding in Free Range. A compact salvo brought the armored target from 680 to about 431 HP.
+
+### 舰队与步兵 / Fleet and infantry
+
+在预设的近距对局中，徒步拿箱越线，松开 E 中止架设，重新按住后守满 7 秒。小窗跟随导弹，命中后比分变为 1∶0。另置敌方天线，AR-4 的 13 发中有 10 发命中，切断引导。换用雷幕，五枚有效，摧毁天线只记 280 点伤害与一次拦截。恢复地面视角后，下一次敌舰发射仍有小窗。
+
+In a staged close match, crossed the line with the case, released E to cancel, then redeployed and held for 7 s. The inset followed the missile through a 1–0 hit. Against a staged hostile mast, 10 of 13 AR-4 shots hit and cut the link. In a separate Rainline run, five damaging rockets destroyed the mast for 280 damage and one interception. The next enemy launch restored the naval inset after returning to ground view.
+
+滑铲时按 S 刹停接瞄准，另测按 Z 衔接卧倒。P-17 两次点击间隔约 82 毫秒，弹匣从 15 降到 13；AR-4 三连发后归稳；S-82 切至 7× 并调到 300 米归零。用受控命中事件核对穿透、爆头、双杀和三杀反馈，木材厚度与穿透后的碰撞另由弹道测试验证。
+
+Braked from a slide with S into aim and used Z to go prone on another slide. Two P-17 clicks about 82 ms apart consumed two rounds. Checked recovery after an AR-4 burst and 7× at 300 m zero on the S-82. Staged hit events exercised penetration, headshot, double and triple feedback. Ballistic tests separately checked timber depth and post-exit collisions.
+
+### 加速模拟 / Accelerated simulations
+
+玩家不操作，每秒 120 步。两局断舰湾 32 对 32 舰队决战分别在约 302 秒和 285 秒结束，蓝红比分 2∶6、3∶6，双方合计救起 56、53 人次。两侧 AI 炮车第一局各发射 15 轮，第二局各 14 轮；没有记录到炮车对同队目标的伤害。潮门电站 16 对 16 打到 5∶4，岬角货场 6 对 6 为 0∶3。样本用于检查是否能打到终局，不能估计胜率。
+
+Player idle, 120 steps/s. Two Shipbreak 32v32 Broadside rounds ended after about 302 s and 285 s, blue–red 2–6 and 3–6, with 56 and 53 revives across both teams. Each AI battery fired 15 salvos in the first match and 14 in the second. No allied damage from those batteries was logged. Floodgate 16v16 ended 5–4 and Railhead 6v6 ended 0–3. These runs check completion, not win rates.
+
+单独比较分路改动前后，起始种子相同，每半秒采样。信标夺运在原三张地图各跑一对 32 对 32，逐对截到较早的结束时间。每方以任一徒步 AI 为中心，10 米内有至少六人（含本人）的样本从 842/1,218 降至 357/1,218。这个变化不适用于所有玩法：另一对 180 秒的 32 对 32 推进反而从 100/720 增至 124/720。
+
+Isolated squad changes with matched seeds, sampled every half-second. One 32v32 Signal Run pair per original map, each trimmed to the shorter duration. Side samples with at least six AI on foot within 10 m of a teammate, including that teammate, fell from 842/1,218 to 357/1,218. In a separate 180 s 32v32 Breakthrough pair the count rose from 100/720 to 124/720.
+
+信标夺运再计入三对 16 对 16，使用六对完整对局。持有者越过中线向己方推进 13 米后，至少一名敌人以其为目标的样本从 164/383 增至 203/401，12 米内有队友的样本从 348/383 增至 380/401。两版均未在这个阶段采到 12 米内的敌人。瞄准变多，近身拦截仍少。
+
+Including three 16v16 pairs and using full rounds for all six Signal Run pairs, sampled carriers more than 13 m past midfield toward home. Enemy targeting rose from 164/383 to 203/401 samples and escort presence within 12 m from 348/383 to 380/401. Neither version recorded an enemy within 12 m at this stage. More targeting did not translate to close interception.
+
+### 渲染和声音 / Rendering and sound
+
+1440 × 900 高画质、RTX 5070 Ti Laptop，固定三处机位转向，比较渲染改动前后角度相同的 285 帧。每帧平均三角形数从 2,238,838 降到 1,917,185，动态上传从 1,096,865 降到 948,153 字节。第 95 百分位 GPU 耗时从 7.65 降至 6.65 毫秒，CPU 耗时从 9.6 升至 10.4 毫秒。结果只描述这些画面。
+
+At 1440 × 900 High on an RTX 5070 Ti Laptop, compared 285 matched angles across three fixed camera sweeps before and after rendering changes. Mean triangles/frame fell from 2,238,838 to 1,917,185 and dynamic uploads from 1,096,865 to 948,153 bytes/frame. The 95th-percentile GPU time fell from 7.65 to 6.65 ms while CPU time rose from 9.6 to 10.4 ms. These measurements apply to the sampled views.
+
+单独录制从左向右的雷幕齐射，首段左声道高 6.9 dB，末段右声道高 6.5 dB。第五枚发射后退出遥控，其余七枚改由地面炮架传声。全部落地并淡出后未留下无人机或炮架声源。
+
+An isolated left-to-right sweep started 6.9 dB louder on the left and finished 6.5 dB louder on the right. Leaving after rocket five switched the remaining seven launches to the physical rack. No drone or launcher voices remained after the impacts faded.
+
 ## v0.7.0 · 余烬海岸 / Ember Coast
 
 `20261220-r1` · Windows · Chrome（无头 / headless）· ANGLE / Direct3D 11

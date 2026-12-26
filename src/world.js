@@ -1,71 +1,73 @@
-import { positionFleet } from "./transport.js?rev=20261220-r1";
-import { districts } from "./districts.js?rev=20261220-r1";
-import { reservePanel, setPanelWalls } from "./blackout.js?rev=20261220-r1";
-import { breachCover, sections } from "./breach.js?rev=20261220-r1";
+import { positionFleet } from "./transport.js?rev=20261226-r1";
+import { districts } from "./districts.js?rev=20261226-r1";
+import { reserveShips } from "./flotilla.js?rev=20261226-r1";
+import { reservePanel, setPanelWalls } from "./blackout.js?rev=20261226-r1";
+import { breachCover, sections } from "./breach.js?rev=20261226-r1";
 import {
   ROW,
   stackAt,
   restoreStack,
   hitStack,
   settleStack,
-} from "./cargo.js?rev=20261220-r1";
-import { breachView, scar } from "./breach-view.js?rev=20261220-r1";
+} from "./cargo.js?rev=20261226-r1";
+import { breachView, scar } from "./breach-view.js?rev=20261226-r1";
 import {
   barrierBase,
   barrierHeight,
   markRun,
-} from "./road-kit.js?rev=20261220-r1";
-import { objective } from "./objectives.js?rev=20261220-r1";
+} from "./road-kit.js?rev=20261226-r1";
+import { objective } from "./objectives.js?rev=20261226-r1";
 import {
   largePoints,
   assaultPoints,
   channelBlocks,
   flooded,
   fieldLimit,
-} from "./theatre.js?rev=20261220-r1";
-import { paint, skipHidden } from "./staging.js?rev=20261220-r1";
-import { prepareFields } from "./terrain-fields.js?rev=20261220-r1";
-import { createFleet } from "./fleet.js?rev=20261220-r1";
-import { riderDeck } from "./console-rig.js?rev=20261220-r1";
-import { drivetrain, FLEET } from "./vehicles.js?rev=20261220-r1";
-import { createTracks } from "./tracks.js?rev=20261220-r1";
-import { createAirdrop } from "./airdrop.js?rev=20261220-r1";
-import { createSquall } from "./squall.js?rev=20261220-r1";
-import { fitOut } from "./interiors.js?rev=20261220-r1";
+} from "./theatre.js?rev=20261226-r1";
+import { paint, skipHidden } from "./staging.js?rev=20261226-r1";
+import { prepareFields } from "./terrain-fields.js?rev=20261226-r1";
+import { createFleet } from "./fleet.js?rev=20261226-r1";
+import { riderDeck } from "./console-rig.js?rev=20261226-r1";
+import { drivetrain, FLEET } from "./vehicles.js?rev=20261226-r1";
+import { createTracks } from "./tracks.js?rev=20261226-r1";
+import { createAirdrop } from "./airdrop.js?rev=20261226-r1";
+import { createSquall } from "./squall.js?rev=20261226-r1";
+import { fitOut } from "./interiors.js?rev=20261226-r1";
 import {
   box,
   surfaceHeight,
   indexWalls,
   local,
-} from "./core.js?rev=20261220-r1";
-import { MAPS, TRACKS, railSurface } from "./maps.js?rev=20261220-r1";
-import { breakwater } from "./breakwater.js?rev=20261220-r1";
-import { railhead } from "./railhead.js?rev=20261220-r1";
-import { floodgate } from "./floodgate.js?rev=20261220-r1";
-import { resetGate } from "./gates.js?rev=20261220-r1";
-import { relaySite } from "./escort.js?rev=20261220-r1";
-import { model, glowMap, srgb, rainfall } from "./art.js?rev=20261220-r1";
+} from "./core.js?rev=20261226-r1";
+import { MAPS, TRACKS, railSurface } from "./maps.js?rev=20261226-r1";
+import { breakwater } from "./breakwater.js?rev=20261226-r1";
+import { railhead } from "./railhead.js?rev=20261226-r1";
+import { floodgate } from "./floodgate.js?rev=20261226-r1";
+import { shipbreak } from "./shipbreak.js?rev=20261226-r1";
+import { resetGate } from "./gates.js?rev=20261226-r1";
+import { relaySite } from "./escort.js?rev=20261226-r1";
+import { model, glowMap, srgb, rainfall } from "./art.js?rev=20261226-r1";
 import {
   atmosphere,
   prepareSky,
   sunlight,
-} from "./atmosphere.js?rev=20261220-r1";
-import { portLights } from "./harbour-light.js?rev=20261220-r1";
-import { firingRange } from "./range-view.js?rev=20261220-r1";
+} from "./atmosphere.js?rev=20261226-r1";
+import { portLights } from "./harbour-light.js?rev=20261226-r1";
+import { firingRange } from "./range-view.js?rev=20261226-r1";
 import {
   makeGround,
   contact,
   grassCover,
   paved,
-} from "./ground.js?rev=20261220-r1";
-import { vegetation } from "./nature.js?rev=20261220-r1";
+} from "./ground.js?rev=20261226-r1";
+import { vegetation } from "./nature.js?rev=20261226-r1";
 import {
   station,
   freight,
   harbour,
   pad,
   checkpoint,
-} from "./outpost.js?rev=20261220-r1";
+} from "./outpost.js?rev=20261226-r1";
 import {
   group as subgroup,
   cube,
@@ -78,7 +80,7 @@ import {
   half,
   batchScenery,
   drawRegion,
-} from "./scenery.js?rev=20261220-r1";
+} from "./scenery.js?rev=20261226-r1";
 const T = window.THREE;
 
 // Opening deployment has its own loading screen and can paint between
@@ -405,7 +407,7 @@ function* assembleWorld(
     solid(0, z, 11.5, 1, 0.52, "metal", 4.9);
   }
   const yard = map === MAPS.railhead;
-  const build = { breakwater, railhead, floodgate }[map.id];
+  const build = { breakwater, railhead, floodgate, shipbreak }[map.id];
   const layout = build({
     root,
     pads,
@@ -421,19 +423,22 @@ function* assembleWorld(
   });
   yield 0.28;
 
-  // Only the two original full-height backstops stop shots or movement.
-  solid(-74, 12, 0.7, 2.8, 76);
+  // The dock road passes through a break in the western side wall.
+  for (const [a, b] of layout.rangeSide ?? [[-26, 50]])
+    solid(-74, (a + b) / 2, 0.7, 2.8, b - a);
   solid(-65, -26, 18, 4, 0.7);
-  firingRange(root, rain);
+  firingRange(root, rain, layout.rangeSide);
 
   harbour(root, solid);
   const roomsDetail = rooms.map((room) =>
     fitOut(scene, room, colliders, solid),
   );
   if (layout.covered) rooms.push(layout.covered);
+  if (layout.interiors) rooms.push(...layout.interiors);
   const exclusions = yard
     ? TRACKS.map(([x, a, b]) => box(x, (a + b) * 0.5, 4.12, 2, b - a))
     : [];
+  if (layout.exclusions) exclusions.push(...layout.exclusions);
   const sectors = largePoints(map);
   const fronts = assaultPoints(map);
   // Preserve the whole road shoulder for turns and drop-offs, not just
@@ -479,7 +484,13 @@ function* assembleWorld(
   aprons.push(box(tilt.x, tilt.z, 2 * tilt.rotor, 2, 2 * tilt.rotor));
   const flora = vegetation(scene, colliders, [...rooms, ...exclusions], aprons);
   yield 0.65;
-  makeGround(scene, colliders, rain, clock);
+  const selectGround = makeGround(
+    scene,
+    colliders,
+    rain,
+    clock,
+    sharedAir ? null : air.coast,
+  );
   yield 0.76;
   const small = map.points.map((p) => objective(scene, p)),
     large = sectors.map((p) => objective(scene, p, yard && p.id === "D")),
@@ -489,7 +500,7 @@ function* assembleWorld(
   const circuits = [...small, ...assault];
   for (const q of circuits) reservePanel(q, colliders);
   let points = small;
-  const drawBounds = drawRegion(sunlight);
+  const drawBounds = drawRegion(sunlight, air.sun);
   const lamps = portLights(root, scene, parent);
   const selectDetail = batchScenery(root, null, true);
   const selectPallets = batchScenery(pallets, breakables, true, scar);
@@ -519,6 +530,7 @@ function* assembleWorld(
   const airdrop = createAirdrop(scene);
   colliders.push(...airdrop.drops.map((item) => item.collider));
   const showers = createSquall(scene, colliders, clock);
+  const moorings = reserveShips(colliders);
   indexWalls(colliders);
   const navigable = indexWalls([...colliders, ...channelBlocks()]);
   const garage = createFleet(scene, jeep, colliders, drawBounds);
@@ -543,11 +555,12 @@ function* assembleWorld(
     limit = fieldLimit(teamSize);
     positionFleet(garage.fleet, teamSize, mode, selected, attack, fronts[0]);
   }
-  function indoors({ x, z, y = 0 }) {
-    return rooms.some(
+  function roomAt({ x, z, y = 0 }) {
+    return rooms.find(
       (q) => y < q.maxY && x > q.minX && x < q.maxX && z > q.minZ && z < q.maxZ,
     );
   }
+  const indoors = (point) => !!roomAt(point);
   function floorAt(point) {
     const { x, z } = point;
     if (point.y > 0.43 && !point.chassis) {
@@ -565,7 +578,8 @@ function* assembleWorld(
       }
     }
     if (flooded(x, z)) return "water";
-    if (indoors(point)) return "slab";
+    const room = roomAt(point);
+    if (room) return room.surface ?? "slab";
     const pad = pads.find(
       (q) => x > q.minX && x < q.maxX && z > q.minZ && z < q.maxZ,
     );
@@ -584,6 +598,7 @@ function* assembleWorld(
     showers(rain.value, high);
     // The menu visor and orthographic survey need the whole island.
     const view = active ? drawBounds(camera) : null;
+    selectGround(view);
     selectDetail(camera, high, 0, view);
     selectPallets(camera, high, revision, view);
     rubble.update(dt, camera);
@@ -635,6 +650,7 @@ function* assembleWorld(
     forecast: air.forecast,
     rain,
     colliders,
+    moorings,
     ...garage,
     indoors,
     floorAt,

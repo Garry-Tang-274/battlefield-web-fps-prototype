@@ -49,6 +49,22 @@ export const MERITS = [
       ["suppressions", 3, "压制助攻", "Suppressions"],
     ],
   },
+  {
+    name: ["铁潮", "IRON TIDE"],
+    palette: ["#142735", "#385367", "#8da7b2", "#f5e5c7", "#df4d26"],
+    goals: [
+      ["links", 1, "架设火控器", "Uplink"],
+      ["intercepts", 1, "摧毁天线", "Link cut"],
+    ],
+  },
+  {
+    name: ["电离层", "ION"],
+    palette: ["#120e22", "#293052", "#087f91", "#47e6da", "#fe6e65"],
+    goals: [
+      ["salvoHits", 2, "火箭齐射命中", "Salvos on target"],
+      ["throughKills", 1, "穿透击杀", "Through cover"],
+    ],
+  },
 ];
 
 export function bests(saved) {
@@ -76,6 +92,9 @@ export function meritBoard(g, book) {
   const enemyArmor = g.world.fleet.some((v) => v.enabled && v.team === -1);
   const available = (key) => {
     switch (key) {
+      case "links":
+      case "intercepts":
+        return !!g.broadside;
       case "banked":
         return !!g.salvage;
       case "escorted":

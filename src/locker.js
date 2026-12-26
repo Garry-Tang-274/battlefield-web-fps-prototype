@@ -1,14 +1,24 @@
-import { COLLECTION, STANDARD_COUNT } from "./finishes.js?rev=20261220-r1";
-import { MERITS, meritHint } from "./merits.js?rev=20261220-r1";
-import { fieldGear, loadout } from "./art.js?rev=20261220-r1";
-import { FLEET } from "./vehicles.js?rev=20261220-r1";
-import { GEAR, RIFT } from "./config.js?rev=20261220-r1";
-import { BUILDS, profile } from "./gunplay.js?rev=20261220-r1";
+import { COLLECTION, STANDARD_COUNT } from "./finishes.js?rev=20261226-r1";
+import { MERITS, meritHint } from "./merits.js?rev=20261226-r1";
+import { fieldGear, loadout } from "./art.js?rev=20261226-r1";
+import { FLEET } from "./vehicles.js?rev=20261226-r1";
+import { GEAR, RIFT } from "./config.js?rev=20261226-r1";
+import { BUILDS, profile } from "./gunplay.js?rev=20261226-r1";
 
 const $ = (id) => document.getElementById(id);
+const bayNames = {
+  foot: "徒步",
+  squall: "火箭炮",
+  bastion: "机甲",
+  marlin: "双体艇",
+  orca: "坦克",
+  kite: "武直",
+  peregrine: "战机",
+};
 const caption = {
   operator: ["潮汐小队 · 01", "TIDE-01"],
   foot: ["徒步", "ON FOOT"],
+  squall: ["暴雨火箭炮", "SQUALL"],
   bastion: ["磐蟹机甲", "BASTION"],
   marlin: ["旗鱼双体艇", "MARLIN"],
   orca: ["主战坦克", "ORCA"],
@@ -25,6 +35,8 @@ const caption = {
 };
 // Side views keep similar names and colourways easy to tell apart.
 const icons = {
+  squall:
+    '<path d="M4 14h23l3 2-3 5H5l-3-4ZM5 13l3-5h5v5m-5-3H3m13 3v-3l3-3m-4-1L27 1l2 5-12 5ZM8 17.5h.2m5.8 0h.2m5.8 0h.2m4.8 0h.2"/>',
   bastion:
     '<path d="m8 10 1-6 3-2h8l3 2 1 6-3 3H11ZM12 6h8M9 9H5l-2 4 2 6H2m7-8-3 3 1 5H5m18-10h4l2 4-2 6h3m-7-8 3 3-1 5h2m-15-6-3 3 1 5H7m13-8 3 3-1 5h3"/>',
   marlin:
@@ -50,6 +62,10 @@ const icons = {
     '<path d="M3 8v6l10 4h11l6-3-4-4H9ZM6 4h10M11 4v3M9 11V7h4v4M17 4h10M22 4v3M20 11V7h4v4m-11 7v2m11-2v2"/>',
 };
 const hints = {
+  squall: [
+    "左键链炮。停稳后 M 标点，G 四发曲射。R 切换弹幕。",
+    "Stop · M mark · G launch four rockets · R change pattern.",
+  ],
   bastion: [
     "WASD 平移，空格锚定强化火力。N 机枪，G 环震。",
     "Space to brace · N coax · G Ringquake.",
@@ -261,9 +277,9 @@ export function locker(ui, portrait, view, finishes, getWorld) {
   );
   const bays = $("combatBays");
   bays.innerHTML = buttons(
-    ["foot", "bastion", "marlin", "orca", "kite", "peregrine"],
+    ["foot", "squall", "bastion", "marlin", "orca", "kite", "peregrine"],
     (k) =>
-      `<button type="button" data-bay="${k}" aria-label="${caption[k].join(" / ")}"><svg viewBox="0 0 32 24" aria-hidden="true">${icons[k]}</svg>${caption[k][0]}<small></small></button>`,
+      `<button type="button" data-bay="${k}" title="${caption[k].join(" / ")}" aria-label="${caption[k].join(" / ")}"><svg viewBox="0 0 32 24" aria-hidden="true">${icons[k]}</svg>${bayNames[k]}<small></small></button>`,
   );
   for (const b of bays.children)
     b.onclick = () => {

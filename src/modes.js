@@ -1,19 +1,35 @@
 // Pure match rules. game.js owns the live round and dispatches returned events.
-import { MATCH_SECONDS, START_TICKETS } from "./config.js?rev=20261220-r1";
-import { blackoutStep } from "./blackout.js?rev=20261220-r1";
-import { newEscort, escortStep } from "./escort.js?rev=20261220-r1";
-import { newSalvage, salvageStep } from "./salvage.js?rev=20261220-r1";
-import { newField } from "./field-kit.js?rev=20261220-r1";
-import { newRadio } from "./radio-support.js?rev=20261220-r1";
-import { combatLog } from "./commendations.js?rev=20261220-r1";
+import { MATCH_SECONDS, START_TICKETS } from "./config.js?rev=20261226-r1";
+import { blackoutStep } from "./blackout.js?rev=20261226-r1";
+import {
+  newBroadside,
+  broadsideStep,
+  carriedLink,
+} from "./broadside.js?rev=20261226-r1";
+import { newEscort, escortStep } from "./escort.js?rev=20261226-r1";
+import { newSalvage, salvageStep } from "./salvage.js?rev=20261226-r1";
+import { newField } from "./field-kit.js?rev=20261226-r1";
+import { newRadio } from "./radio-support.js?rev=20261226-r1";
+import { combatLog } from "./commendations.js?rev=20261226-r1";
 import {
   clamp,
   distance,
   ticketDrain,
   updateCapture,
-} from "./core.js?rev=20261220-r1";
+} from "./core.js?rev=20261226-r1";
 
 export const MODES = {
+  broadside: {
+    title: "舰队决战 / BROADSIDE",
+    seconds: 300,
+    goal: 3,
+    copy: [
+      "带火控器越线，按住 E 架设。守住 7 秒发射反舰导弹。",
+      "Cross the line. Hold E to link. Defend 7 s to fire.",
+    ],
+    briefing:
+      "越线长按 E · 可击毁敌方天线 / PUSH NORTH · HOLD E · SHOOT RED LINKS",
+  },
   conquest: {
     title: "据点争夺 / CONQUEST",
     seconds: MATCH_SECONDS,
@@ -108,6 +124,7 @@ export const PICKUP_RADIUS = 2.3;
 
 export function scoreLimit(mode, size) {
   if (size > 6) {
+    if (mode === "broadside") return size === 32 ? 6 : 5;
     if (mode === "skirmish") return size === 32 ? 144 : 88;
     if (mode === "escort") return 2;
     if (mode === "salvage") return size === 32 ? 84 : 48;
@@ -125,6 +142,7 @@ export function newRound(mode, attack = 1, teamSize = 6, map) {
         : START_TICKETS
       : 0;
   const extended = {
+    broadside: 420,
     conquest: 720,
     skirmish: 420,
     breakthrough: 180,
@@ -139,6 +157,7 @@ export function newRound(mode, attack = 1, teamSize = 6, map) {
     goal: scoreLimit(mode, teamSize),
     stage: 0,
     blackout: null,
+    broadside: mode === "broadside" ? newBroadside(teamSize) : null,
     splits:
       mode === "challenge"
         ? Array.from({ length: MODES.challenge.seconds / 10 }, () => ({
@@ -188,6 +207,10 @@ export function newRound(mode, attack = 1, teamSize = 6, map) {
       clears: 0,
       cuts: 0,
       pickups: 0,
+      links: 0,
+      intercepts: 0,
+      salvoHits: 0,
+      throughKills: 0,
       streak: 0,
       bestStreak: 0,
       bestChain: 0,
@@ -419,10 +442,14 @@ function newSignal(delay) {
   return { x: 0, z: 0, carrier: null, side: 0, delay, resetIn: 0, uplink: 0 };
 }
 export function carries(g, unit) {
-  return g.signal?.carrier === unit || !!(g.salvage && unit?.haul > 0);
+  return (
+    g.signal?.carrier === unit ||
+    !!(g.salvage && unit?.haul > 0) ||
+    !!carriedLink(g, unit)
+  );
 }
 export function dropSignal(g, unit) {
-  if (!carries(g, unit)) return false;
+  if (!g.signal || g.signal.carrier !== unit) return false;
   // Clamp the drop to the navigation grid. Newly dropped cases are locked
   // briefly so the drop is visible before a second player picks it up.
   const edge = g.teamSize > 6 ? 298 : 78;
@@ -534,6 +561,7 @@ export function tickRound(g, dt, reachable) {
   if (g.mode === "breakthrough")
     return g.front ? lineStep(g, dt) : frontStep(g, dt);
   if (g.escort) return escortStep(g, dt);
+  if (g.broadside) return broadsideStep(g, dt, reachable);
   if (g.salvage) return salvageStep(g, dt, reachable);
   if (g.mode !== "conquest") return race(g, dt, reachable);
   let blue = 0,

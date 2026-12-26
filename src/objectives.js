@@ -1,18 +1,18 @@
 // One physical standard per site. A and B on the close operation are not
 // A and B on the full island chain; the shared large-map sites reuse meshes.
-import { glowMap, srgb } from "./art.js?rev=20261220-r1";
-import { smokeTexture } from "./atmosphere.js?rev=20261220-r1";
-import { group, half } from "./scenery.js?rev=20261220-r1";
-import { skipHidden } from "./staging.js?rev=20261220-r1";
-import { activePoint, HOLD_SECONDS } from "./modes.js?rev=20261220-r1";
-import { REACH } from "./blackout.js?rev=20261220-r1";
-import { twilight } from "./daylight.js?rev=20261220-r1";
+import { glowMap, srgb } from "./art.js?rev=20261226-r1";
+import { smokeTexture } from "./atmosphere.js?rev=20261226-r1";
+import { group, half } from "./scenery.js?rev=20261226-r1";
+import { skipHidden } from "./staging.js?rev=20261226-r1";
+import { activePoint, HOLD_SECONDS } from "./modes.js?rev=20261226-r1";
+import { REACH } from "./blackout.js?rev=20261226-r1";
+import { twilight } from "./daylight.js?rev=20261226-r1";
 import {
   signalMast,
   signalHeight,
   HALYARD,
-} from "./signal-mast.js?rev=20261220-r1";
-import { pennant, wave } from "./pennant.js?rev=20261220-r1";
+} from "./signal-mast.js?rev=20261226-r1";
+import { pennant, wave } from "./pennant.js?rev=20261226-r1";
 
 const T = window.THREE;
 const blue = srgb(0x58e6ce),

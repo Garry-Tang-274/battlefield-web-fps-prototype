@@ -1,5 +1,5 @@
-import { noise } from "./ground.js?rev=20261220-r1";
-import { span } from "./line-span.js?rev=20261220-r1";
+import { noise } from "./ground.js?rev=20261226-r1";
+import { span } from "./line-span.js?rev=20261226-r1";
 import {
   group,
   watchGlass,
@@ -12,12 +12,13 @@ import {
   lamp,
   sides,
   half,
-} from "./scenery.js?rev=20261220-r1";
-import { tile, stencilMap } from "./art.js?rev=20261220-r1";
-import { rng } from "./core.js?rev=20261220-r1";
-import { stationDetails } from "./service-bay.js?rev=20261220-r1";
-import { labelFace } from "./workshop-art.js?rev=20261220-r1";
-import { plate } from "./yard-finish.js?rev=20261220-r1";
+} from "./scenery.js?rev=20261226-r1";
+import { tile, stencilMap } from "./art.js?rev=20261226-r1";
+import { rng } from "./core.js?rev=20261226-r1";
+import { stationDetails } from "./service-bay.js?rev=20261226-r1";
+import { labelFace } from "./workshop-art.js?rev=20261226-r1";
+import { plate } from "./yard-finish.js?rev=20261226-r1";
+import { fuelSites } from "./relay-land.js?rev=20261226-r1";
 
 const T = window.THREE;
 const steel = 0x555952,
@@ -849,15 +850,7 @@ export function harbour(root, solid) {
     lamp(p, 1, h + 0.18, 1, 0xff5d18, 2.34);
   }
   const tank = finish("patina", 0xe2dac8, 5);
-  for (const [x, z] of [
-    [-41, -91],
-    [-26, -95],
-    [92, -37],
-    [91, -52],
-    [-92, 15],
-    [-91, 32],
-    [29, 93],
-  ]) {
+  for (const [x, z] of fuelSites) {
     // Step the circular footprint so the corners remain walkable.
     for (const [w, d] of [
       [12.81, 5.48],

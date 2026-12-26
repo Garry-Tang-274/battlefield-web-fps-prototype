@@ -1,10 +1,10 @@
 // Ground orders affect only the player's own squad. An order carries
 // coordinates, never a live actor reference; ordinary nav, aid and evasion
 // remain in charge of actually getting each teammate there.
-import { clamp, distance } from "./core.js?rev=20261220-r1";
-import { activePoint, carries, home } from "./modes.js?rev=20261220-r1";
-import { salvageTarget } from "./salvage.js?rev=20261220-r1";
-import { flooded } from "./theatre.js?rev=20261220-r1";
+import { clamp, distance } from "./core.js?rev=20261226-r1";
+import { activePoint, carries, home } from "./modes.js?rev=20261226-r1";
+import { salvageTarget } from "./salvage.js?rev=20261226-r1";
+import { flooded } from "./theatre.js?rev=20261226-r1";
 
 export const orderNames = {
   rally: "集结 / RALLY",
@@ -20,7 +20,12 @@ export const orderName = (order) => orderNames[order?.kind] ?? orderNames.rally;
 export function orderedMarker(g, order) {
   if (!order) return null;
   if (order.relayId) return "Relay" + order.relayId;
-  if (order.label) return g.escort ? "Flight" + order.label : order.label;
+  if (order.label)
+    return g.broadside
+      ? "Ship" + order.label
+      : g.escort
+        ? "Flight" + order.label
+        : order.label;
   if (order.kind !== "task") return null;
   if (g.signal) return carries(g, g.player) ? "Home" : "Link";
   if (g.salvage) return g.player.haul ? "Bank" : "Cargo";
@@ -44,6 +49,7 @@ function nearest(list, player) {
 // objective; a bank or dropped case is chosen again when the cargo changes.
 function task(g) {
   const p = g.player;
+  if (g.broadside) return nearest(g.broadside.lanes, p);
   if (g.escort)
     return nearest(
       g.escort.lanes.filter((q) => !q.locked),
@@ -129,11 +135,11 @@ export function trackOrder(g, dt) {
     }
   } else if (
     o.kind === "task" &&
-    (g.signal || g.salvage) &&
+    (g.signal || g.salvage || g.broadside) &&
     g.time >= o.nextUpdate
   ) {
     if (p.dead) return false;
-    const dest = task(g);
+    const dest = g.broadside?.lanes.find((q) => q.id === o.label) || task(g);
     o.x = dest.x;
     o.z = dest.z;
     o.nextUpdate = g.time + 0.5;

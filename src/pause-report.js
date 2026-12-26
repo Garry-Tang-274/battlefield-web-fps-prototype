@@ -5,19 +5,26 @@ import {
   HOLD_SECONDS,
   activePoint,
   isRange,
-} from "./modes.js?rev=20261220-r1";
+} from "./modes.js?rev=20261226-r1";
 import {
   BLACKOUT,
   ARM_SECONDS,
   CLEAR_SECONDS,
   CUT_SECONDS,
-} from "./blackout.js?rev=20261220-r1";
-import { SPRINT_METRES } from "./escort.js?rev=20261220-r1";
-import { BANK_TIME } from "./salvage.js?rev=20261220-r1";
-import { meritBoard } from "./merits.js?rev=20261220-r1";
-import { formatTime } from "./match-ui.js?rev=20261220-r1";
-import { armed, BUILDS } from "./gunplay.js?rev=20261220-r1";
-import { GEAR } from "./config.js?rev=20261220-r1";
+} from "./blackout.js?rev=20261226-r1";
+import { SPRINT_METRES } from "./escort.js?rev=20261226-r1";
+import { BANK_TIME } from "./salvage.js?rev=20261226-r1";
+import {
+  carriedLink,
+  pastLine,
+  RIG_TIME,
+  LINK_TIME,
+} from "./broadside.js?rev=20261226-r1";
+import { RAINLINE } from "./rainline.js?rev=20261226-r1";
+import { meritBoard } from "./merits.js?rev=20261226-r1";
+import { formatTime } from "./match-ui.js?rev=20261226-r1";
+import { armed, BUILDS } from "./gunplay.js?rev=20261226-r1";
+import { GEAR } from "./config.js?rev=20261226-r1";
 
 const $ = (id) => document.getElementById(id);
 const node = (tag, label) => {
@@ -29,6 +36,65 @@ const node = (tag, label) => {
 export function nextMove(g) {
   const attack = g.attack === 1;
   const p = g.player;
+  if (g.rainline?.sight)
+    return g.rainline.rack.shots
+      ? [
+          "火箭已按次序发射。按 7 返回，不会中断齐射。",
+          "Press 7 to leave the drone. The salvo will continue.",
+        ]
+      : [
+          "点击小地图移动镜头。左键拖出覆盖线，松手发射 12 枚。",
+          "Click the inset to move. Drag a line and release. Press 7 to exit.",
+        ];
+  if (g.course?.rocket && g.course.current)
+    return [
+      "雷幕演练 · 按 7 放飞无人机，左键划过装甲靶。",
+      "Press 7. Drag across the tank and release. Press K to skip.",
+    ];
+  if (p.ride?.chassis.artillery)
+    return [
+      "停车，按 M 标点。R 切换弹幕，按 G 驻锄齐射。",
+      "Stop. Mark on M, change pattern with R and launch with G.",
+    ];
+  if (g.broadside) {
+    const q = carriedLink(g);
+    if (q)
+      return pastLine(g, q, p)
+        ? [
+            "在露天平地按住 E " + RIG_TIME + " 秒。受击会中断架设。",
+            "Hold E in the open. Stay still and avoid taking damage.",
+          ]
+        : [
+            q.id + " · 徒步沿本路向北越线，找到露天空地。",
+            "Carry the case north across your lane’s line.",
+          ];
+    const links = g.broadside.lanes
+      .filter((q) => q.phase === "link")
+      .sort((a, b) => a.left - b.left);
+    if (links.length) {
+      const link = links[0],
+        time = link.left.toFixed(1) + " s";
+      return link.side === 1
+        ? [
+            link.id + " · 保护天线，" + time + " 后发射。",
+            "Protect the mast until launch.",
+          ]
+        : [
+            link.id + " · 击毁敌方天线，距发射还有 " + time + "。",
+            "Destroy the enemy mast to stop the launch.",
+          ];
+    }
+    return [
+      "携火控器越线，按住 E 架设，守住 " +
+        LINK_TIME +
+        " 秒。先命中 " +
+        g.goal +
+        " 次取胜。",
+      "Cross the line, hold E and guard the mast. First to " +
+        g.goal +
+        " hits.",
+    ];
+  }
   if (g.mode === "breakthrough") {
     const sites = g.world.points.filter((q) => activePoint(g, q));
     const ids = sites.map((q) => q.id).join(" / ");
@@ -235,6 +301,13 @@ function practice(g, details) {
           i * 10 <= g.time ? score : "—",
         ),
       ),
+    );
+  } else if (g.rainline?.sight) {
+    const { rack, sight } = g.rainline;
+    details.replaceChildren(
+      stat("武器 / GEAR", "RL-12"),
+      stat("变焦 / ZOOM", sight.zoom + "×"),
+      stat("余弹 / LEFT", RAINLINE.tubes - rack.fired),
     );
   } else if (p.ride) {
     const v = p.ride;

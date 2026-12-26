@@ -1,4 +1,4 @@
-import { lineOfSight, rng } from "./core.js?rev=20261220-r1";
+import { lineOfSight, rng } from "./core.js?rev=20261226-r1";
 
 // Distinct fundamentals and harmonics share one smoothly automated graph.
 // Pitch of the tread links follows distance travelled, not motor throttle.
@@ -12,6 +12,7 @@ export const hornHz = {
   ray: 348,
   osprey: 584,
   orca: 139,
+  squall: 153,
   kite: 742,
   peregrine: 856,
   bastion: 124,
@@ -108,6 +109,23 @@ export function motorVoice(j) {
       pulse: 0.069 * rpm,
     };
   // Counter-rotating tracks should still clatter while pivoting in place.
+  if (j.id === "squall") {
+    // A separate hydraulic circuit raises the rack. The diesel idles down
+    // under the pump; the track pitch still follows the sprockets.
+    const pace = Math.max(speed, Math.abs(j.steering ?? 0) * 2.7);
+    const anchor = j.brace ?? 0;
+    return {
+      body: 25 + 31.5 * rpm - 4 * anchor,
+      cutoff: 151 + 92 * rpm + 27 * load,
+      level: 0.049 + 0.031 * rpm,
+      whine: 103 + 91 * rpm + 4.7 * pace + 132 * anchor,
+      tone: 0.007 + 0.011 * rpm + 0.009 * anchor,
+      filter: 512 + pace * 43 + 146 * anchor,
+      wind: 0.027 + pace * 0.0053 + 0.033 * brake,
+      beat: 3.2 + pace * 3.7,
+      pulse: Math.min(0.067, pace * 0.015),
+    };
+  }
   if (tracked && combat) {
     const pace = Math.max(speed, Math.abs(j.steering) * 2.7);
     return {
@@ -512,9 +530,11 @@ export function trafficMixer(
       const pitch =
         air && !j.chassis.jet
           ? rotorPitch(j.chassis)
-          : j.chassis.combat
-            ? 0.77
-            : 1;
+          : j.id === "squall"
+            ? 0.854
+            : j.chassis.combat
+              ? 0.77
+              : 1;
       voice.rate.setTargetAtTime(
         (pitch * Math.max(0.19, revs) * (343 + approach)) / (343 + radial),
         t,

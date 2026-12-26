@@ -1,26 +1,29 @@
 // Match-scale decisions. A four-member squad has a route, an assignment
 // and a short-lived shared sighting; no world-wide target is broadcast.
-import { clamp, distance } from "./core.js?rev=20261220-r1";
-import { carries, home } from "./modes.js?rev=20261220-r1";
-import { STRIP } from "./theatre.js?rev=20261220-r1";
-import { escortPost, escortGoal } from "./escort.js?rev=20261220-r1";
-import { salvageGoal } from "./salvage.js?rev=20261220-r1";
+import { clamp, distance } from "./core.js?rev=20261226-r1";
+import { carries, home } from "./modes.js?rev=20261226-r1";
+import { STRIP } from "./theatre.js?rev=20261226-r1";
+import { escortPost, escortGoal } from "./escort.js?rev=20261226-r1";
+import { salvageGoal } from "./salvage.js?rev=20261226-r1";
 import {
   atRisk,
   leadCovers,
   secureGround,
   securityGoal,
-} from "./consolidation.js?rev=20261220-r1";
+} from "./consolidation.js?rev=20261226-r1";
 import {
   planPanels,
   redirectOffline,
-} from "./terminal-tactics.js?rev=20261220-r1";
+} from "./terminal-tactics.js?rev=20261226-r1";
+
+import { lanePressure } from "./broadside-tactics.js?rev=20261226-r1";
 
 const axes = [-1, 0, 1];
 export const laneOf = (q) => (Math.abs(q.x) < 100 ? 0 : Math.sign(q.x));
 export const linePoint = (g, lane, band = g.stage) =>
   g.world.points.find((q) => q.band === band && laneOf(q) === lane);
 export function laneObjective(g) {
+  if (g.broadside) return supportPost(g, g.axis);
   if (g.escort) return escortPost(g, g.axis);
   if (g.front) {
     const q = linePoint(g, g.axis);
@@ -77,9 +80,9 @@ export function formSquads(g, rng = Math.random) {
     const next = rng() < 0.5 ? 1 : 2;
     return Array.from({ length: 5 }, (_, i) => axes[(first + i * next) % 3]);
   };
-  const flank = g.escort ? 0 : rng() < 0.5 ? -1 : 1;
-  const reserve = (side) =>
-    g.escort ? rotation() : [side, 0, -side, 0, -side];
+  const rotate = g.escort || g.broadside;
+  const flank = rotate ? 0 : rng() < 0.5 ? -1 : 1;
+  const reserve = (side) => (rotate ? rotation() : [side, 0, -side, 0, -side]);
   const blue = split(g, 1, reserve(flank)),
     red = split(g, -1, reserve(-flank));
   g.columns = {
@@ -157,7 +160,7 @@ export function openingPost(g, team, lane) {
   }
   if (g.front) return frontPost(g, team, lane);
   if (g.mode === "signal") return { x: lane * 40, z: team * 72 };
-  if (g.mode === "skirmish" || g.salvage)
+  if (g.mode === "skirmish" || g.salvage || g.broadside)
     return { x: lane * STRIP, z: team * 56 };
   const q = mainPost(g, team, lane);
   const anchor = section(g, lane, team)
@@ -200,14 +203,17 @@ export function billet(g, b, initial) {
 function reinforce(g, groups) {
   const team = groups[0].team;
   const target = (lane) =>
-    g.escort
-      ? g.escort.lanes[lane + 1]
-      : g.front
-        ? linePoint(g, lane)
-        : mainPost(g, team, lane);
+    g.broadside
+      ? supportPost(g, lane)
+      : g.escort
+        ? g.escort.lanes[lane + 1]
+        : g.front
+          ? linePoint(g, lane)
+          : mainPost(g, team, lane);
   const load = axes.map((lane) => groups.filter((s) => s.lane === lane).length);
   const weight = axes.map((lane) => {
     const q = target(lane);
+    if (g.broadside) return lanePressure(g, q, team) - load[lane + 1] * 0.87;
     const deficit = (q.red - q.blue) * team;
     if (g.escort) {
       if (q.locked) return -Infinity;
@@ -232,7 +238,14 @@ function reinforce(g, groups) {
       s.id === 0 ||
       s.lane === dest ||
       load[s.lane + 1] < 2 ||
-      g.time - s.changed < (g.escort && !s.changed ? 18 : 48) ||
+      g.time - s.changed <
+        ((g.escort || g.broadside) && !s.changed ? 18 : 48) ||
+      (g.broadside &&
+        g.broadside.lanes.some(
+          (q) =>
+            q.carrier?.column === s ||
+            (q.operator?.column === s && q.phase === "link"),
+        )) ||
       (team === 1 && g.columns.relief?.squad === s.id)
     )
       continue;
@@ -253,9 +266,9 @@ function chooseAssignment(g, s) {
     s.task = "relief";
     return g.columns.relief.post;
   }
-  if (g.escort) {
-    const q = escortPost(g, lane, rank);
-    s.task = q.owner === team ? "escort" : "intercept";
+  if (g.broadside || g.escort) {
+    const q = g.broadside ? supportPost(g, lane) : escortPost(g, lane, rank);
+    s.task = (g.broadside ? q.side : q.owner) === team ? "escort" : "intercept";
     return q;
   }
   if (g.salvage) {
@@ -365,7 +378,10 @@ export function planColumns(g, force = false) {
   for (const team of [1, -1]) {
     const groups = staff.groups.filter((s) => s.team === team);
     if (
-      (g.mode === "conquest" || g.front || (g.escort && !g.escort.sprint)) &&
+      (g.mode === "conquest" ||
+        g.front ||
+        g.broadside ||
+        (g.escort && !g.escort.sprint)) &&
       !g.blackout &&
       g.time >= staff.turn &&
       !force
@@ -423,6 +439,18 @@ export function planColumns(g, force = false) {
   }
 }
 
+export const signalWing = (b) =>
+  b.column?.rank === 0 && !!b.lane && (b.slot === 1 || b.slot === 2);
+
+// A 16-person side only has one spare squad. Its inside pair meets the
+// runner on the return leg; the other two keep the original flank.
+export const relayEscort = (g, b) =>
+  g.teamSize === 16 &&
+  g.signal?.side === b.team &&
+  b.column?.rank === 1 &&
+  !!b.lane &&
+  (b.slot === 1 || b.slot === 2);
+
 function caseGoal(g, b) {
   const s = g.signal,
     team = b.team,
@@ -433,8 +461,19 @@ function caseGoal(g, b) {
   // Each lead wing sends its SMG and rifle to different depths of the
   // opposing return route, starting before pickup. Only the broadcast
   // beacon and the receiver are known, not the carrier's intended path.
-  if (rank === 0 && b.lane && (b.slot === 1 || b.slot === 2) && !same) {
+  if (!same && signalWing(b)) {
     const deep = b.slot === 2;
+    // Send just the right-hand pair around the first firefight. Once
+    // across, a detour around a building must not restart the approach.
+    if (b.lane === team) {
+      if (b.z * team <= -27) b.signalCutLife = b.lives;
+      else if (b.x * team > 18 && b.signalCutLife !== b.lives)
+        return {
+          x: team * (deep ? 65 : 57),
+          z: team * (deep ? -48 : -43),
+          stop: 1.7,
+        };
+    }
     const end = home(-team);
     const t = Math.min(1, (deep ? 25 : 14) / Math.max(1, distance(s, end)));
     const x = s.x * (1 - t) + end.x * t + b.lane * (deep ? 11 : 5);
@@ -442,6 +481,39 @@ function caseGoal(g, b) {
       x: clamp(x, -292, 292),
       z: clamp(s.z + t * (end.z - s.z), -292, 292),
       stop: 1.7,
+    };
+  }
+  if (relayEscort(g, b)) {
+    const ahead = b.slot === 1;
+    return {
+      x: clamp(s.x + b.lane * (ahead ? 5 : 8), -292, 292),
+      z: clamp(s.z + team * (ahead ? 6 : -5), -292, 292),
+      stop: 2.3,
+    };
+  }
+  // Two centre reserves used to occupy the same street. Split those
+  // columns, then keep the outer screens off the courier's heels.
+  if (rank && g.teamSize === 32) {
+    const lane = b.lane
+      ? b.lane * (rank === 1 ? 32 : 50)
+      : rank === 1
+        ? -13
+        : 13;
+    const row = b.lane
+      ? !s.side
+        ? 18
+        : same
+          ? -10
+          : 11
+      : !s.side
+        ? 26
+        : same
+          ? 4
+          : 18;
+    return {
+      x: clamp(s.x + lane + (b.slot - 1.5) * 5, -292, 292),
+      z: clamp(s.z + team * (row + (b.slot % 2 ? 6 : -6)), -292, 292),
+      stop: 2.3,
     };
   }
   const span = 15 + rank * 11;
@@ -595,10 +667,14 @@ function updateFront(g) {
 export const canDirect = (g) =>
   !!(
     g.columns &&
-    (g.front || g.escort || g.mode === "conquest") &&
+    (g.front || g.escort || g.broadside || g.mode === "conquest") &&
     g.stage < 3
   );
 export function supportPost(g, lane) {
+  if (g.broadside) {
+    const { lanes } = g.broadside;
+    return lanes[lanes.length === 1 ? 0 : lane + 1];
+  }
   if (g.escort) return g.escort.lanes[lane + 1];
   return g.front ? linePoint(g, lane) : mainPost(g, 1, lane);
 }

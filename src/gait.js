@@ -1,7 +1,7 @@
 // Fixed-clock weight shifts belong to the simulation: a moving helmet
 // and a kneeling boot must be in the same place through every optic and LOD.
-import { clamp, damp, lerp } from "./core.js?rev=20261220-r1";
-import { fieldAction } from "./body-motion.js?rev=20261220-r1";
+import { clamp, damp, lerp } from "./core.js?rev=20261226-r1";
+import { fieldAction } from "./body-motion.js?rev=20261226-r1";
 
 export const stepLength = 1.126;
 export function atRest() {

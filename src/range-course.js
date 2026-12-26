@@ -1,17 +1,21 @@
-import { GEAR, RIFT } from "./config.js?rev=20261220-r1";
-import { distance } from "./core.js?rev=20261220-r1";
-import { screened } from "./smoke.js?rev=20261220-r1";
-import { hullCenter } from "./armor.js?rev=20261220-r1";
+import { GEAR, RIFT } from "./config.js?rev=20261226-r1";
+import { distance } from "./core.js?rev=20261226-r1";
+import { screened } from "./smoke.js?rev=20261226-r1";
+import { hullCenter } from "./armor.js?rev=20261226-r1";
 
 // Progress comes from actual contacts, movement and equipment events.
 // Nothing is scripted onto the island: complete drills early, skip one,
 // leave the range or keep playing after the last step.
-export function createCourse(full) {
-  const steps = full
-    ? ["plate", "armor", "smoke", "slide", "board", "coax"]
-    : ["plate", "smoke", "slide"];
+export function createCourse(full, rocket = false) {
+  const steps =
+    full && rocket
+      ? ["drone", "salvo", "direct"]
+      : full
+        ? ["plate", "armor", "smoke", "slide", "board", "coax"]
+        : ["plate", "smoke", "slide"];
   return {
     steps,
+    rocket: full && rocket,
     current: steps[0],
     done: new Set(),
     skipped: 0,
@@ -71,6 +75,30 @@ function cue(g, key) {
       "Press E to dismount and continue.",
     ];
   switch (key) {
+    case "drone":
+      return [
+        "雷幕 / RL-12",
+        "在露天平地按 7，架炮并放飞无人机。",
+        "On open ground, press 7 to launch your drone.",
+      ];
+    case "salvo":
+    case "direct": {
+      const v = g.world.fleet.find((t) => t.dummy);
+      const left = Math.ceil(g.rainline.ready - g.time);
+      if (left > 0)
+        return [
+          "重新装填 / RELOAD",
+          "还有 " + left + " 秒。下一轮划过车顶中心。",
+          "Draw through the middle of the tank.",
+          v,
+        ];
+      return [
+        "连续覆盖 / SALVO",
+        "按 7 升空，左键拖过红色靶车，松手发射。",
+        "Press 7 and drag across the red tank. Release to fire.",
+        v,
+      ];
+    }
     case "plate":
       if (p.weapon === RIFT)
         return [

@@ -1,15 +1,16 @@
 // Route hints share the infantry graph. They never steer, resite a squad,
 // reveal hidden opponents or require a second simulation clock.
-import { distance, clamp, surfaceHeight } from "./core.js?rev=20261220-r1";
-import { activePoint } from "./modes.js?rev=20261220-r1";
-import { chartSpan, flooded } from "./theatre.js?rev=20261220-r1";
-import { LINK_TIME } from "./escort.js?rev=20261220-r1";
+import { distance, clamp, surfaceHeight } from "./core.js?rev=20261226-r1";
+import { activePoint } from "./modes.js?rev=20261226-r1";
+import { batteryReady, plotBarrage } from "./barrage.js?rev=20261226-r1";
+import { chartSpan, flooded } from "./theatre.js?rev=20261226-r1";
+import { LINK_TIME } from "./escort.js?rev=20261226-r1";
 import {
   RADIO,
   LINK_RADIUS,
   RELAY_RADIUS,
   radioPlan,
-} from "./radio-support.js?rev=20261220-r1";
+} from "./radio-support.js?rev=20261226-r1";
 
 export function newGuide() {
   return { pin: null, points: [], next: 0, goal: null, metres: 0 };
@@ -45,6 +46,20 @@ export function cursorPoint(large, u, v, lens) {
 // Free pins snap by at most a few metres, never through open water.
 export function pinAt(g, nav, point) {
   if (!point || g.mode === "challenge") return null;
+  // Indirect fire uses the exact grid coordinate, including a jetty, roof
+  // or waterline. It must not home in on a nearby running case carrier.
+  if (g.player.ride?.chassis.artillery) {
+    const { x, z } = point;
+    return Math.max(Math.abs(x), Math.abs(z)) <= g.world.limit
+      ? {
+          id: "Pin",
+          at: { x, z, y: surfaceHeight(x, z) },
+          label: "",
+          relayId: "",
+          salvo: true,
+        }
+      : null;
+  }
   const large = g.world.limit > 83;
   let pin = null,
     best = large ? 13 : 4.8;
@@ -54,6 +69,10 @@ export function pinAt(g, nav, point) {
     best = d;
     pin = { at, id, label, relayId };
   }
+  if (g.broadside)
+    for (const q of g.broadside.lanes) {
+      if (q.phase !== "flight") offer(q, "Ship" + q.id, q.id);
+    }
   if (g.escort)
     for (const q of g.escort.lanes) {
       if (q.locked) continue;
@@ -95,13 +114,16 @@ export function updateGuide(g, nav, objective) {
   const pin = guide.pin;
   if (
     pin &&
-    ((!p.dead &&
-      !p.para &&
-      distance(p, pin.at) < (pin.at.radius ?? 4) &&
-      p.y < surfaceHeight(p.x, p.z) + 3 &&
-      (pin.id !== "Pin" || p.vehicle || clearLeg(nav, g, pin.at))) ||
+    ((pin.salvo && !p.ride?.chassis.artillery) ||
+      (!p.dead &&
+        !p.para &&
+        distance(p, pin.at) < (pin.at.radius ?? 4) &&
+        p.y < surfaceHeight(p.x, p.z) + 3 &&
+        (pin.id !== "Pin" || p.vehicle || clearLeg(nav, g, pin.at))) ||
       pin.at.locked ||
+      pin.at.phase === "flight" ||
       (pin.label &&
+        !g.broadside &&
         !g.escort &&
         !activePoint(
           g,
@@ -170,6 +192,7 @@ export function createPlotter(canvas) {
   const calls = panel.querySelectorAll("button");
   const labels = document.querySelectorAll("#chartTools span");
   let radio = null,
+    artillery = false,
     request = null,
     lens = null,
     large = false;
@@ -185,7 +208,9 @@ export function createPlotter(canvas) {
       b.setAttribute("aria-pressed", String(b.dataset.call === request));
     labels[0].innerHTML = request
       ? "<kbd>左键</kbd> 确认 <small>LMB · SEND</small>"
-      : "<kbd>左键</kbd> 标路 <small>LMB · ROUTE</small>";
+      : artillery
+        ? "<kbd>左键</kbd> 标点 <small>MARK</small>　<kbd>G</kbd> 齐射 <small>FIRE</small>"
+        : "<kbd>左键</kbd> 标路 <small>LMB · ROUTE</small>";
     labels[1].innerHTML = request
       ? "<kbd>右键</kbd> 取消 <small>RMB · CANCEL</small>"
       : "<kbd>右键</kbd> 清除 <small>RMB · CLEAR</small>";
@@ -291,8 +316,9 @@ export function createPlotter(canvas) {
       refresh = 0;
       radio = g.radio;
       panel.hidden = !radio;
+      artillery = !!g.player.ride?.chassis.artillery;
+      select(null);
       if (radio) {
-        select(null);
         panel.title =
           "本人 " +
           LINK_RADIUS +
@@ -337,7 +363,24 @@ export function createPlotter(canvas) {
       if (!request) cursor.classList.toggle("blocked", !pin);
       const q = pin?.at;
       let label = radio ? updateRadio(g, at) : "";
-      if (!label && !pin) label = "不可标记 / NO ROUTE";
+      if (!request && g.player.ride?.chassis.artillery) {
+        const v = g.player.ride;
+        const mark = g.guide.pin?.at ?? pin?.at;
+        const plan = plotBarrage(v, mark);
+        const status = batteryReady(v);
+        label =
+          v.barrage && !v.barrage.launched && v.barrage.release == null
+            ? "架设中 · G 取消 / CANCEL"
+            : status ||
+              plan.reason ||
+              (g.guide.pin ? "已标 / PIN　" : "") +
+                Math.round(plan.metres) +
+                " m · " +
+                plan.flight.toFixed(1) +
+                " s　R " +
+                (v.power.line ? "横列 / LINE" : "集中 / BOX");
+        cursor.classList.toggle("blocked", !pin || !!plan.reason);
+      } else if (!label && !pin) label = "不可标记 / NO ROUTE";
       else if (pin?.relayId)
         label =
           pin.relayId +
@@ -353,17 +396,25 @@ export function createPlotter(canvas) {
         label =
           pin.label +
           " · " +
-          (g.escort
-            ? "航标 / DRONE　" + q.blue + " : " + q.red
-            : g.blackout
-              ? q.state === "armed"
-                ? "断电 / CUT · " + Math.ceil(q.left) + " s"
-                : "终端 / GRID"
-              : q.name + " / " + q.en);
+          (g.broadside
+            ? q.phase === "link"
+              ? "制导 / LINK · " + Math.ceil(q.left) + " s"
+              : q.phase === "reset"
+                ? "重置 / RESET"
+                : q.side
+                  ? "携带者 / RUNNER"
+                  : "火控器 / PICK UP"
+            : g.escort
+              ? "航标 / DRONE　" + q.blue + " : " + q.red
+              : g.blackout
+                ? q.state === "armed"
+                  ? "断电 / CUT · " + Math.ceil(q.left) + " s"
+                  : "终端 / GRID"
+                : q.name + " / " + q.en);
       readout.hidden = !label;
       if (!label) return;
       if (label !== readout.textContent) readout.textContent = label;
-      const margin = Math.min(0.5, 94 / canvas.clientWidth);
+      const margin = Math.min(0.5, (artillery ? 126 : 94) / canvas.clientWidth);
       readout.style.left = clamp(u, margin, 1 - margin) * 100 + "%";
       readout.style.top = 100 * v + "%";
       readout.classList.toggle("below", v < 0.26);

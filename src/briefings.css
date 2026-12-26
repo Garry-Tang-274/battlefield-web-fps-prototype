@@ -253,21 +253,29 @@
     padding-block: 6px;
   }
 }
-@media (min-height: 848px) and (max-height: 885px) and (min-width: 721px) {
+@media (min-height: 625px) and (max-height: 950px) and (min-width: 721px) {
+  #menu {
+    --chrome-gap: 0px;
+  }
   #menu .masthead {
-    margin-block: 7px 1px;
+    margin-block: 5px 1px;
   }
   #menu .menu-content {
-    padding-block: 2px;
+    padding-block: 1px;
   }
   #menu .menu-footer {
-    margin-block: 2px 4px;
+    margin-block: 2px 3px;
   }
+}
+@media (min-height: 848px) and (max-height: 885px) and (min-width: 721px) {
   #missionPanel .mode {
     padding-block: 8px;
   }
 }
 @media (max-height: 657px) and (min-width: 721px) {
+  #missionPanel {
+    padding-block: 10px;
+  }
   #missionPanel .mode-switch {
     gap: 4px;
   }
@@ -300,6 +308,16 @@
   }
 }
 @media (max-width: 950px) {
+  #fieldSelect .field-options button {
+    column-gap: 2px;
+    padding-inline: 0;
+  }
+  #fieldSelect .field-options small {
+    letter-spacing: 0;
+  }
+  #fieldSelect .field-options svg {
+    width: 15px;
+  }
   #missionPanel .mode {
     grid-template-columns: 16px auto;
     column-gap: 4px;
@@ -333,6 +351,13 @@
   }
 }
 @media (max-width: 490px) {
+  #fieldSelect .field-options button {
+    grid-template-columns: auto;
+    text-align: center;
+  }
+  #fieldSelect .field-options svg {
+    display: none;
+  }
   #featuredButton svg {
     display: none;
   }
@@ -428,7 +453,76 @@
   }
 }
 
-/* Four self-contained operation briefings. Their artwork is captured from
+/* A single wide slot distinguishes the naval offensive from the other
+   operations, whose positions remain unchanged for returning players. */
+#missionPanel .mode[data-mode="broadside"] {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: start;
+  padding: clamp(4px, 0.8vh, 10px) 14px;
+  gap: 11px;
+  position: relative;
+  overflow: hidden;
+}
+#missionPanel .mode[data-mode="broadside"]:not(.active) {
+  color: #aee9e6;
+  background: linear-gradient(106deg, #16373f, #1230398c);
+  border-color: #87d8d04a;
+}
+#missionPanel .mode[data-mode="broadside"]::after {
+  content: "铁潮 / IRON TIDE";
+  font:
+    600 10.5px/1.25 system-ui,
+    sans-serif;
+  letter-spacing: 0.07em;
+  margin-left: auto;
+  opacity: 0.92;
+}
+#missionPanel .mode[data-mode="broadside"]:hover {
+  border-color: #b5ece8;
+}
+@media (min-width: 721px) and (max-height: 950px) {
+  #missionPanel .mode:not([data-mode="broadside"]) {
+    padding-block: clamp(4px, calc(3vh - 17px), 8px);
+  }
+  #missionPanel .mode-copy {
+    margin-block: 9px;
+  }
+}
+@media (min-width: 721px) and (max-height: 746px) {
+  #missionPanel .mode[data-mode="broadside"] {
+    padding-block: 4px;
+  }
+  #missionPanel .deploy-hint {
+    display: none;
+  }
+  #missionPanel .mode-copy {
+    margin-block: 5px;
+  }
+}
+@media (max-width: 1160px) {
+  #menu .menu-intro .map-tabs button {
+    padding-inline: 3px;
+    letter-spacing: 0;
+    font-family: "Arial Narrow", Arial, sans-serif;
+  }
+}
+@media (max-width: 980px) {
+  #menu .map-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #menu .menu-intro .map-tabs button {
+    padding: 7px 8px;
+  }
+}
+@media (max-width: 380px) {
+  #missionPanel .mode[data-mode="broadside"]::after {
+    content: "铁潮";
+  }
+}
+
+/* Self-contained operation briefings. Their artwork is captured from
    the actual game; the cards and their controls work before images load. */
 #featuredMenu {
   background: radial-gradient(ellipse at top right, #263d47c9, #061921f7 78%);
@@ -475,8 +569,8 @@
 }
 #sortieGrid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: minmax(220px, min(34vh, 350px));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-rows: minmax(230px, min(34vh, 350px));
   gap: clamp(10px, 1.36vw, 25px);
   margin: clamp(15px, 3vh, 32px) 0 clamp(10px, 2vh, 24px);
 }
@@ -489,7 +583,7 @@
   justify-content: end;
   align-items: start;
   text-align: left;
-  padding: clamp(16px, 2vw, 34px);
+  padding: clamp(15px, 1.36vw, 24px);
   background: #142f39;
   color: #f7f7f1;
   border: 1px solid #a1c3bb77;
@@ -540,7 +634,7 @@
   font-size: 24px;
 }
 .sortie-name {
-  font-size: clamp(22px, 2.3vw, 34px);
+  font-size: clamp(22px, 2vw, 32px);
   font-weight: 700;
   line-height: 1.38;
 }
@@ -605,6 +699,33 @@
   }
   .sortie-sheet > p {
     font-size: 12px;
+  }
+}
+@media (min-width: 721px) and (max-width: 980px) {
+  #sortieGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-height: 815px) and (min-width: 981px),
+  (min-width: 981px) and (max-width: 1140px) {
+  #sortieGrid button {
+    padding: 12px 14px;
+  }
+  #sortieGrid strong small {
+    display: none;
+  }
+  .sortie-tip {
+    margin-top: 4px;
+    font-size: 14px;
+    line-height: 1.4;
+  }
+  .sortie-name {
+    font-size: 24px;
+  }
+  .sortie-top i {
+    width: 25px;
+    height: 25px;
+    font-size: 17px;
   }
 }
 @media (max-width: 910px) {
@@ -1005,4 +1126,42 @@
   #pauseTotals {
     grid-template-columns: repeat(2, 1fr);
   }
+}
+
+/* Leave enough room for BREAKWATER without shrinking every map. */
+@media (min-width: 981px) {
+  #menu .map-tabs {
+    grid-template-columns: 1.12fr 0.97fr 1.02fr 0.99fr;
+  }
+  #menu .menu-intro .map-tabs button {
+    letter-spacing: 0.006em;
+    padding-inline: 5px;
+  }
+  #menu .menu-intro .map-tabs b {
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+}
+@media (min-width: 981px) and (max-width: 1439px) {
+  #menu .menu-intro .map-tabs button {
+    font-size: 10px;
+    padding-inline: 3px;
+  }
+  #menu .menu-intro .map-tabs b {
+    font-size: 14px;
+  }
+}
+@media (min-width: 981px) and (max-width: 1160px) {
+  #menu .menu-intro {
+    --theatre-width: 300px;
+  }
+}
+#lockerPanel:has(#meritPatterns[aria-pressed="true"]) .patterns {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+#lockerPanel:has(#meritPatterns[aria-pressed="true"]) .patterns span {
+  padding-inline: 4px;
+}
+#lockerPanel:has(#meritPatterns[aria-pressed="true"]) .patterns small {
+  letter-spacing: 0;
 }

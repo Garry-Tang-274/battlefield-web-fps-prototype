@@ -4,6 +4,7 @@ import { newRound, setupPoints, tickRound } from "../src/modes.js";
 import { POINTS } from "../src/config.js";
 import { assaultPoints } from "../src/theatre.js";
 import { startBlackout } from "../src/blackout.js";
+import { FLIGHT_TIME, damageLink } from "../src/broadside.js";
 import { Score, CueDirector, scoreCue } from "../src/music.js";
 
 function match(mode = "breakthrough", attack = 1, size = 32) {
@@ -246,6 +247,61 @@ test("a last-run beacon can be intercepted, not every pickup cues music", () => 
   assert.equal(director.next(g), "setback");
 });
 
+test("a decisive salvo spans lanes and transfers to flight and impact without a false setback", () => {
+  for (const side of [1, -1]) {
+    const g = match("broadside");
+    const d = new CueDirector();
+    const [a, b] = g.broadside.lanes;
+    const bank = side === 1 ? "blue" : "red";
+    assert.equal(d.next(g), "silence");
+    Object.assign(a, { phase: "run", side });
+    assert.equal(d.next(g), null);
+    Object.assign(a, { phase: "link", left: 2 });
+    assert.equal(d.next(g), null);
+    assert.equal(tick(g, d, 2), null);
+    assert.equal(tick(g, d, FLIGHT_TIME), null);
+    assert.equal(g.tickets[bank], 1);
+    g.tickets[bank] = g.goal - 2;
+    Object.assign(a, { phase: "flight", left: 2, side });
+    Object.assign(b, { phase: "link", left: 3.94, side });
+    assert.equal(d.next(g), null);
+    assert.equal(tick(g, d, 0.14), side === 1 ? "undertow" : "danger");
+    assert.equal(tick(g, d, 1.86), null);
+    assert.equal(g.tickets[bank], g.goal - 1);
+    assert.equal(tick(g, d, 1.94), null);
+    assert.equal(b.phase, "flight");
+    assert.equal(tick(g, d, FLIGHT_TIME), side === 1 ? "arrival" : "adrift");
+  }
+});
+
+test("only losing the decisive mast can reverse the cue; simultaneous strikes wait for the draw", () => {
+  for (const side of [1, -1]) {
+    const g = match("broadside");
+    const d = new CueDirector();
+    const [a, b] = g.broadside.lanes;
+    const bank = side === 1 ? "blue" : "red";
+    g.tickets[bank] = g.goal - 1;
+    Object.assign(a, { side, phase: "link", health: 40, left: 3.79 });
+    Object.assign(b, { side, phase: "link", health: 40, left: 3.13 });
+    assert.equal(d.next(g), side === 1 ? "undertow" : "danger");
+    damageLink(g, a, 40, -side, null);
+    assert.equal(d.next(g), null);
+    damageLink(g, b, 40, -side, null);
+    assert.equal(d.next(g), side === 1 ? "setback" : "relief");
+    assert.equal(d.next(g), null);
+    Object.assign(g, match("broadside"));
+    g.tickets.red = g.tickets.blue = g.goal - 1;
+    const [first, last] = g.broadside.lanes;
+    Object.assign(first, { side, phase: "flight", left: 1 });
+    assert.equal(d.next(g), side === 1 ? "undertow" : "danger");
+    Object.assign(last, { side: -side, phase: "flight", left: 2 });
+    assert.equal(d.next(g), null);
+    assert.equal(tick(g, d, 1), null);
+    assert.ok(g.broadside.closing);
+    assert.equal(tick(g, d, 1), "silence");
+  }
+});
+
 test("closing scores, countdown and overtime fire on the edge, not on every poll", () => {
   for (const mode of ["conquest", "skirmish", "signal", "challenge"]) {
     const g = match(mode);
@@ -483,6 +539,58 @@ function mixBench(stem = true) {
   score.volume(0.65);
   return { score, ctx, sources };
 }
+
+test("sea cue is mode-specific, plays once and never joins a rally already in progress", async (t) => {
+  const { score, sources, ctx } = mixBench();
+  const g = match("broadside");
+  const late = Promise.withResolvers();
+  const flush = () => new Promise((done) => setImmediate(done));
+  const warn = t.mock.method(console, "warn", () => {});
+  const get = t.mock.method(globalThis, "fetch", async (url) => {
+    assert.ok(url.pathname.endsWith("/music/undertow.ogg"));
+    if (!g.tickets.blue) return { ok: false, status: 503 };
+    return { ok: true, arrayBuffer: () => late.promise };
+  });
+  score.follow(match("conquest"));
+  score.volume(0);
+  score.follow(g);
+  assert.equal(get.mock.callCount(), 0);
+  score.volume(0.64);
+  score.follow(g);
+  await flush();
+  for (let i = 0; i < 60; i++) score.follow(g);
+  assert.equal(warn.mock.callCount(), 1);
+  assert.equal(get.mock.callCount(), 1);
+  g.tickets.blue = g.goal - 1;
+  Object.assign(g.broadside.lanes[0], { side: 1, phase: "link", left: 3.82 });
+  score.follow(g);
+  assert.equal(score.state.cue, "rise");
+  assert.equal(get.mock.callCount(), 2);
+  late.resolve("undertow");
+  await flush();
+  assert.deepEqual(
+    sources.map((s) => s.buffer),
+    ["beacon"],
+  );
+  sources[0].onended();
+  Object.assign(g, match("broadside"));
+  score.follow(g);
+  g.tickets.blue = g.goal - 1;
+  Object.assign(g.broadside.lanes[0], { side: 1, phase: "link", left: 3.82 });
+  score.follow(g);
+  assert.equal(score.state.cue, "undertow");
+  assert.equal(sources[1].buffer, "undertow");
+  assert.ok(!sources[1].loop);
+  ctx.currentTime = 3.83;
+  Object.assign(g.broadside.lanes[0], { phase: "flight", left: FLIGHT_TIME });
+  score.follow(g);
+  score.volume(0);
+  score.volume(0.64);
+  score.follow(g);
+  assert.equal(sources.length, 2);
+  assert.equal(sources[1].stopAt, ctx.currentTime);
+  assert.equal(score.state.cue, "silence");
+});
 
 test("only a decisive final push gets the counterline; either side can lead it to the result", () => {
   for (const side of [1, -1]) {

@@ -7,9 +7,107 @@ import { stackAt, ROW, hitStack, settleStack } from "../src/cargo.js";
 globalThis.window = globalThis;
 const T = globalThis.THREE;
 const { maps } = await import("../src/art.js?rev=" + BUILD);
-const { cube, batchScenery, finish, drawRegion } = await import(
+const { cube, batchScenery, finish, drawRegion, material } = await import(
   "../src/scenery.js"
 );
+
+test("an offscreen caster must reach the view before leaving the light's map", () => {
+  const sun = new T.Vector3(0.92, 0.21, 0.343).normalize();
+  const camera = new T.PerspectiveCamera(60, 1, 0.08, 1100);
+  camera.position.y = 2;
+  const lamp = new T.DirectionalLight();
+  lamp.position.copy(sun).multiplyScalar(203);
+  lamp.castShadow = true;
+  Object.assign(lamp.shadow.camera, {
+    left: -115,
+    right: 115,
+    top: 70,
+    bottom: -70,
+    near: 52,
+    far: 360,
+  });
+  const span = drawRegion(sun, lamp);
+  const caster = new T.Sphere(
+    new T.Vector3(0, 0, -14).addScaledVector(sun, 18),
+    0.24,
+  );
+  const view = span(camera);
+  assert.equal(view.visible(caster, false), false);
+  assert.equal(view.visible(caster, true), true);
+  const serial = view.serial;
+  lamp.castShadow = false;
+  assert.equal(span(camera).visible(caster, true), false);
+  assert.ok(view.serial > serial);
+  lamp.castShadow = true;
+  lamp.shadow.camera.right = 1;
+  assert.equal(span(camera).visible(caster, true), false);
+  assert.equal(
+    view.visible(new T.Sphere(new T.Vector3(0, 2, -14), 0.24), true),
+    true,
+  );
+});
+
+test("passing different sides of the frustum at incompatible times is not a visible shadow", () => {
+  const sun = new T.Vector3(1, 0.05, -1).normalize();
+  const camera = new T.PerspectiveCamera(60, 1, 0.08, 1100);
+  camera.position.y = 2;
+  const view = drawRegion(sun)(camera);
+  const caster = new T.Sphere(new T.Vector3(22, 4, -9), 0.1);
+  assert.equal(view.visible(caster, true), false);
+  caster.center.z = -35;
+  assert.equal(view.visible(caster, true), true);
+});
+
+test("subpixel lens settling reuses the frustum, but a wide-aspect change or real zoom invalidates it", () => {
+  const camera = new T.PerspectiveCamera(72, 2, 0.08, 1100);
+  const region = drawRegion(new T.Vector3(0, 1, 0));
+  const serial = region(camera).serial;
+  camera.fov = 71.98;
+  camera.updateProjectionMatrix();
+  assert.equal(region(camera).serial, serial);
+  camera.aspect = 3.7;
+  camera.updateProjectionMatrix();
+  assert.equal(region(camera).serial, serial + 1);
+  camera.fov = 71.7;
+  camera.updateProjectionMatrix();
+  assert.equal(region(camera).serial, serial + 2);
+  camera.fov = 12;
+  camera.updateProjectionMatrix();
+  assert.equal(region(camera).serial, serial + 3);
+});
+
+test("a magnified sight promotes only its visible cover, even while standing still", () => {
+  const camera = new T.PerspectiveCamera(72, 1, 0.08, 1100);
+  const root = new T.Group();
+  root.position.set(10, 0, -20);
+  const middlePaint = 0x50bb77,
+    farPaint = 0x932418;
+  for (const x of [0, 20]) {
+    const crate = new T.Group();
+    crate.position.set(x - 10, 0, -62);
+    crate.userData = { proxy: farPaint, size: [1, 1, 1] };
+    root.add(crate);
+    cube(crate, 0, 0.5, 0, 1, 1, 1, 0x513628).userData.detail = "near";
+    cube(crate, 0, 0.5, 0, 1, 1, 1, middlePaint).userData.detail = "far";
+  }
+  const select = batchScenery(root, null, true);
+  const region = drawRegion(new T.Vector3(0, 1, 0));
+  function count(paint) {
+    const mat =
+      paint === farPaint ? material(paint, 0.025, 0.9) : material(paint);
+    return root.children.find((m) => m.material === mat).count;
+  }
+  for (const fov of [72, 12, 72]) {
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+    select(camera, true, 0, region(camera));
+    assert.equal(count(middlePaint), fov === 12 ? 1 : 0);
+    assert.equal(count(farPaint), fov === 12 ? 0 : 2);
+  }
+  select(camera, true, 0, null);
+  assert.equal(count(middlePaint), 0);
+  assert.equal(count(farPaint), 2);
+});
 
 test("cargo instances drop in their own batch; neighboring rows and shadows keep the same matrix", () => {
   const root = new T.Group();

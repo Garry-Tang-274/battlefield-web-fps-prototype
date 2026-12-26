@@ -49,9 +49,23 @@ function stud(p, x, y, z, r = 0.004, axis = "x", h = 0.002) {
   );
 }
 function ridges(p, x, y, z, count, gap, width, c = dark) {
+  // Profile the undercut rather than rounding six faces on every tooth.
+  // The stepped cross-section also catches a thin line of reflected sky.
+  const tooth = [
+    [-0.34, -0.005],
+    [0.34, -0.005],
+    [0.34, -0.003],
+    [0.5, 0.0005],
+    [0.5, 0.002],
+    [0.45, 0.0045],
+    [-0.45, 0.0045],
+    [-0.5, 0.002],
+    [-0.5, 0.0005],
+    [-0.34, -0.003],
+  ].map(([a, b]) => [x + a * width, y + b]);
   for (let i = 0; i < count; i++) {
     const dz = z + i * gap;
-    block(p, x, y, dz, width, 0.009, gap * 0.61, c, 0.00135);
+    profile(p, tooth, dz, gap * 0.61, c);
     if (i % 4 === 0)
       block(p, x, y + 0.0047, dz, width * 0.27, 0.0002, 0.0009, edge);
   }
@@ -72,8 +86,18 @@ function marked(p, x, y, z, c) {
 function back(p, smg, wide) {
   const t = smg ? 0.3 : 0.395;
   if (smg) {
-    for (const s of both)
-      block(p, s * 0.022, -0.016, t - 0.053, 0.012, 0.043, 0.154, dark, 0.003);
+    for (const s of both) {
+      const x = s * 0.022;
+      block(p, x, -0.012, 0.208, 0.011, 0.022, 0.156, dark, 0.002);
+      link(p, [x, -0.02, 0.156], [x, -0.083, t], 0.007, steel);
+      for (let j = 0; j < 8; j++)
+        block(p, x, -0.001, 0.166 + j * 0.011, 0.008, 0.002, 0.004, black);
+      block(p, x, -0.003, 0.27, 0.017, 0.013, 0.014, olive, 0.002);
+      stud(p, x, 0.004, 0.27, 0.004, "y");
+    }
+    block(p, 0, -0.026, 0.156, 0.062, 0.05, 0.032, black, 0.005, [], poly);
+    drum(p, -0.029, -0.017, 0.159, 0.013, 0.013, steel, "x", 16);
+    stud(p, -0.036, -0.017, 0.159, 0.008, "x");
     block(p, 0, -0.037, t, 0.056, 0.138, 0.047, black, 0.006, [-0.1], matte);
   } else {
     drum(p, 0, 0, 0.21, 0.022, 0.178, black, "z", 24);
@@ -126,6 +150,34 @@ function back(p, smg, wide) {
         matte,
       );
       stud(p, s * 0.036, -0.025, 0.358, 0.006);
+      for (let j = 0; j < 6; j++)
+        block(
+          p,
+          s * 0.0365,
+          -0.038,
+          0.32 + j * 0.006,
+          0.0025,
+          0.023,
+          0.003,
+          rubber,
+          0,
+          [0.27],
+          matte,
+        );
+      block(
+        p,
+        s * 0.036,
+        -0.005,
+        0.271,
+        0.007,
+        0.036,
+        0.024,
+        black,
+        0.002,
+        [0.23],
+        matte,
+      );
+      stud(p, s * 0.041, -0.004, 0.271, 0.006);
       cord(
         p,
         [
@@ -146,17 +198,30 @@ function reflex(p, compact) {
     z = compact ? 0.004 : 0.022,
     r = compact ? 0.036 : 0.042,
     h = r * 0.89;
+  // VX has an open arch on two light feet; AR has a squared armour hood.
   const oct = (w, h, b) =>
-    [
-      [-w, -h + b],
-      [-w + b, -h],
-      [w - b, -h],
-      [w, -h + b],
-      [w, h - b],
-      [w - b, h],
-      [-w + b, h],
-      [-w, h - b],
-    ].map(([x, k]) => [x, k + y]);
+    (compact
+      ? [
+          [-w, -h + b],
+          [-w + b, -h],
+          [w - b, -h],
+          [w, -h + b],
+          ...Array.from({ length: 17 }, (_, j) => [
+            w * cos((pi * j) / 16),
+            h * (0.42 + 0.58 * sin((pi * j) / 16)),
+          ]),
+        ]
+      : [
+          [-w, -h + b],
+          [-w + b, -h],
+          [w - b, -h],
+          [w, -h + b],
+          [w, h - b],
+          [w - b, h],
+          [-w + b, h],
+          [-w, h - b],
+        ]
+    ).map(([x, k]) => [x, k + y]);
   const shell = compact ? 0x363c3d : 0x625f53;
   block(p, 0, 0.053, z, 0.073, 0.032, 0.122, black, 0.004, [], paint);
   block(p, 0, 0.066, z, 0.067, 0.022, 0.109, dark, 0.004);
@@ -165,14 +230,22 @@ function reflex(p, compact) {
     for (const k of [-0.04, 0.04])
       stud(p, s * 0.042, 0.048, z + k, 0.006, "x", 0.006);
   }
-  profile(p, oct(r + 0.009, h + 0.009, 0.014), z, 0.049, shell, 0.0015, paint, [
-    oct(r, h, 0.011).reverse(),
-  ]);
+  const rim = compact ? 0.005 : 0.009;
+  profile(
+    p,
+    oct(r + rim, h + rim, 0.014),
+    z,
+    compact ? 0.024 : 0.049,
+    shell,
+    0.0015,
+    paint,
+    [oct(r, h, 0.011).reverse()],
+  );
   profile(
     p,
     oct(r + 0.003, h + 0.003, 0.012),
-    z + 0.012,
-    0.04,
+    z + (compact ? 0.004 : 0.012),
+    compact ? 0.024 : 0.04,
     black,
     0.0009,
     poly,
@@ -181,7 +254,7 @@ function reflex(p, compact) {
   profile(
     p,
     oct(r + 0.001, h + 0.001, 0.012),
-    z + 0.0324,
+    z + (compact ? 0.0164 : 0.0324),
     0.002,
     steel,
     0.0003,
@@ -191,20 +264,34 @@ function reflex(p, compact) {
   for (const s of both) {
     block(
       p,
-      s * (r + 0.009),
+      s * (r + rim),
       y - 0.013,
       z,
       0.006,
       0.033,
-      0.038,
+      compact ? 0.025 : 0.038,
       shell,
       0.0015,
       [],
       paint,
     );
-    stud(p, s * (r + 0.013), y - 0.009, z, 0.0056);
-    for (const yy of [y - h + 0.001, y + h - 0.0003])
-      stud(p, s * (r - 0.002), yy, z + 0.025, 0.0026, "z");
+    stud(p, s * (r + rim + 0.004), y - 0.009, z, 0.0056);
+    if (compact) {
+      stud(p, s * r, y - 0.015, z + 0.017, 0.003, "z");
+      block(
+        p,
+        s * (r + 0.003),
+        y - 0.006,
+        z + 0.014,
+        0.003,
+        0.011,
+        0.002,
+        signal,
+        0,
+        [],
+        poly,
+      );
+    }
   }
   block(
     p,
@@ -233,6 +320,7 @@ function reflex(p, compact) {
     matte,
   );
   for (let i = -1; i <= 1; i++) {
+    if (compact || i === 0) continue;
     block(
       p,
       i * 0.019,
@@ -246,16 +334,7 @@ function reflex(p, compact) {
       [],
       matte,
     );
-    block(
-      p,
-      i * 0.019,
-      y - h - 0.009,
-      z + 0.0707,
-      0.0065,
-      0.001,
-      0.0003,
-      i === 0 ? signal : bone,
-    );
+    block(p, i * 0.019, y - h - 0.009, z + 0.0707, 0.0065, 0.001, 0.0003, bone);
     if (i === 1)
       block(
         p,
@@ -267,6 +346,28 @@ function reflex(p, compact) {
         0.0003,
         bone,
       );
+  }
+  if (compact) {
+    // Crown on the right only. The curved front shell is the edge
+    // seal; keep the compass and target clear of any floating screws.
+    drum(p, 0.047, y - 0.014, z, 0.012, 0.015, dark, "x", 18);
+    for (let k = 0; k < 3; k++)
+      drum(
+        p,
+        0.045 + k * 0.004,
+        y - 0.014,
+        z,
+        0.0135,
+        0.0017,
+        k === 2 ? signal : black,
+        "x",
+        18,
+      );
+    for (const s of both) {
+      block(p, s * 0.037, 0.043, z + 0.037, 0.012, 0.016, 0.041, edge, 0.002);
+      stud(p, s * 0.043, 0.044, z + 0.034, 0.005);
+    }
+    return;
   }
   for (const s of both) {
     const corners = [
@@ -288,7 +389,29 @@ function reflex(p, compact) {
       0.0006,
       i === 0 ? signal : edge,
     );
-  if (!compact) {
+  {
+    // An outer bridge shelters the battery drum and dial. Cut the sides
+    // away along their lower edge to leave the controls physically open.
+    const hood = [
+      [-0.06, 0.12],
+      [-0.06, 0.146],
+      [-0.041, 0.165],
+      [0.04, 0.165],
+      [0.057, 0.148],
+      [0.057, 0.092],
+      [0.052, 0.092],
+      [0.052, 0.146],
+      [0.039, 0.159],
+      [-0.038, 0.159],
+      [-0.054, 0.143],
+      [-0.054, 0.12],
+    ];
+    profile(p, hood, z - 0.007, 0.072, shell, 0.001, paint);
+    for (const s of both) {
+      block(p, s * 0.035, 0.166, z - 0.011, 0.006, 0.001, 0.049, edge);
+      stud(p, s * 0.031, 0.166, z + 0.018, 0.0033, "y");
+      stud(p, s * 0.043, 0.064, z + 0.031, 0.0058, "x", 0.015);
+    }
     const xx = -r - 0.006;
     drum(p, xx, y - 0.004, z, 0.016, 0.018, black, "x", 24);
     for (let i = 0; i < 24; i++) {
@@ -307,18 +430,46 @@ function reflex(p, compact) {
       );
     }
     stud(p, xx - 0.016, y - 0.004, z, 0.01, "x", 0.004);
-    block(p, 0, y + h + 0.0106, z - 0.005, 0.032, 0.0007, 0.009, black);
+    ring(p, xx - 0.011, y - 0.004, z, 0.012, 0.0014, 0xc98b42, "x", 24);
+    block(p, 0, 0.166, z - 0.005, 0.032, 0.0007, 0.009, black);
     for (let i = -2; i <= 2; i++)
       block(
         p,
         i * 0.0045,
-        y + h + 0.0111,
+        0.1665,
         z - 0.005,
         0.002,
         0.0003,
         0.005,
         i === -2 ? signal : bone,
       );
+    // A low-profile auxiliary cell under the windage dial.
+    drum(p, -0.046, 0.072, z - 0.002, 0.012, 0.089, dark, "z", 24);
+    for (let j = 0; j < 3; j++)
+      drum(
+        p,
+        -0.046,
+        0.072,
+        z + 0.029 + 0.004 * j,
+        0.013,
+        0.002,
+        j === 0 ? 0xc58a42 : black,
+        "z",
+        20,
+      );
+    stud(p, -0.046, 0.072, z + 0.043, 0.009, "z");
+    cord(
+      p,
+      [
+        [-0.046, 0.08, z - 0.045],
+        [-0.06, 0.086, z - 0.063],
+        [-0.066, 0.104, z - 0.023],
+        [-0.06, 0.124, z - 0.012],
+      ],
+      0.0019,
+      rubber,
+      matte,
+    );
   }
 }
 function telescope(p) {
@@ -358,7 +509,7 @@ function telescope(p) {
       0.0046,
       0.032,
       dark,
-      0.0007,
+      0,
       [0, 0, a],
     );
   }
@@ -368,19 +519,47 @@ function telescope(p) {
     [0.042, 0, "x"],
   ]) {
     drum(p, x, y + dy, -0.018, 0.026, 0.043, black, ax, 28);
-    for (let i = 0; i < 5; i++)
-      drum(
-        p,
-        x * (1 + i * 0.096),
-        y + dy * (1 + i * 0.096),
-        -0.018,
-        0.028,
-        0.0025,
-        steel,
-        ax,
-        28,
+    const tilt = ax === "x" ? (-Math.sign(x) * pi) / 2 : 0;
+    const dial = stage("", p, x, y + dy, -0.018, [0, 0, tilt]);
+    drum(dial, 0, 0.017, 0, 0.029, 0.013, dark, "y", 36);
+    ring(dial, 0, 0.01, 0, 0.027, 0.001, olive, "y", 36);
+    ring(dial, 0, 0.024, 0, 0.025, 0.001, steel, "y", 36);
+    for (let k = 0; k < 28; k++) {
+      const a = (k * tau) / 28;
+      block(
+        dial,
+        0.029 * sin(a),
+        0.017,
+        0.029 * cos(a),
+        0.003,
+        0.009,
+        0.002,
+        k % 7 ? 0x565a59 : 0xac8651,
+        0,
+        [0, a],
       );
+    }
+    drum(dial, 0, 0.024, 0, 0.018, 0.002, black, "y", 24);
+    block(dial, 0, 0.0251, 0, 0.025, 0.0009, 0.002, edge);
+    for (const s of both) stud(dial, 0, 0.025, s * 0.01, 0.003, "y");
   }
+  // Fast-focus ring and throw lever, below the ocular rim at handoff.
+  ring(p, 0, y, 0.162, 0.051, 0.002, 0xc29556, "z", 40);
+  const lever = stage("zoomLever", p, 0, y, 0.159, [0, 0, 0.72]);
+  drum(lever, 0, 0.065, 0, 0.005, 0.033, steel, "y", 12);
+  drum(lever, 0, 0.083, 0, 0.009, 0.018, black, "y", 16);
+  for (let j = 0; j < 3; j++)
+    drum(
+      lever,
+      0,
+      0.079 + j * 0.005,
+      0,
+      0.0095,
+      0.002,
+      j === 2 ? olive : steel,
+      "y",
+      16,
+    );
   cord(
     p,
     [
@@ -393,6 +572,178 @@ function telescope(p) {
     rubber,
   );
 }
+
+function handguard(p, i, end, c) {
+  const smg = i === 1,
+    dmr = i === 3;
+  const len = -end - 0.13,
+    mid = end + len * 0.5;
+  const slots = [];
+  // Recess the inner heat shield behind real through-ports. Shape each
+  // outer panel in the -Z/Y plane so both banks of holes share one mesh.
+  const step = smg ? 0.033 : dmr ? 0.047 : 0.029;
+  for (let a = 0.148; a < -end - step - 0.003; a += step) {
+    for (const y of [0.008, -0.02]) {
+      const b = a + step - 0.007;
+      const offset = smg ? 0.006 : 0;
+      slots.push([
+        [a, y + 0.003],
+        [a + 0.003, y],
+        [b - 0.003, y],
+        [b, y + 0.003],
+        [b + offset, y + 0.009],
+        [b + offset - 0.003, y + 0.012],
+        [a + offset + 0.003, y + 0.012],
+        [a + offset, y + 0.009],
+      ]);
+    }
+  }
+  block(p, 0, 0, mid, 0.062, 0.063, len - 0.002, 0x24272a, 0.005, [], matte);
+  for (const s of both) {
+    const panel = stage("", p, s * 0.034, 0, 0, [0, pi / 2]);
+    profile(
+      panel,
+      [
+        [0.132, -0.026],
+        [0.137, -0.031],
+        [-end - 0.009, -0.031],
+        [-end, -0.021],
+        [-end, 0.021],
+        [-end - 0.008, 0.03],
+        [0.137, 0.03],
+        [0.132, 0.026],
+      ],
+      0,
+      0.006,
+      c,
+      0.0008,
+      paint,
+      slots,
+    );
+    block(p, 0, s * 0.029, mid, 0.067, 0.014, len, c, 0.004, [], paint);
+    for (const z of [end + 0.012, -0.145]) stud(p, s * 0.038, 0, z, 0.004);
+    const grip = i === 0 ? -0.296 : smg ? -0.223 : -0.317;
+    const rib = smg ? 0.083 : 0.116;
+    block(
+      p,
+      s * 0.039,
+      -0.012,
+      grip,
+      0.009,
+      0.039,
+      rib,
+      black,
+      0.004,
+      [],
+      matte,
+    );
+    for (let j = -3; j <= 3; j++) {
+      const z = grip + (j * rib) / 8;
+      block(
+        p,
+        s * 0.044,
+        -0.012,
+        z,
+        0.004,
+        0.032,
+        0.005,
+        dark,
+        0,
+        [smg ? -0.32 : 0.24],
+        matte,
+      );
+    }
+    if (dmr) {
+      // Short bipod folds towards the muzzle, away from the forward hand.
+      const x = s * 0.026;
+      drum(p, x, -0.039, -0.436, 0.019, 0.025, dark, "x", 18);
+      stud(p, s * 0.039, -0.039, -0.436, 0.008);
+      link(p, [x, -0.041, -0.435], [x, -0.042, -0.641], 0.008, steel);
+      drum(p, x, -0.042, -0.523, 0.012, 0.14, olive, "z", 18);
+      for (let k = 0; k < 5; k++)
+        drum(p, x, -0.042, -0.585 + k * 0.007, 0.013, 0.003, dark, "z", 18);
+      drum(p, x, -0.042, -0.65, 0.016, 0.021, black, "z", 18, matte);
+    }
+  }
+  if (!dmr) {
+    const catchZ = smg ? -0.299 : -0.381;
+    side(
+      p,
+      [
+        [catchZ - 0.006, -0.024],
+        [catchZ + 0.034, -0.029],
+        [catchZ + 0.013, -0.054],
+        [catchZ + 0.015, -0.081],
+        [catchZ, -0.081],
+        [catchZ - 0.009, -0.053],
+      ],
+      0,
+      0.049,
+      dark,
+      0.003,
+      poly,
+    );
+    stud(p, -0.026, -0.044, catchZ + 0.004, 0.005);
+  }
+}
+
+function saddle(p) {
+  // Four capped hulls in a sprung rack, all behind the loading port.
+  block(p, -0.041, 0.002, 0.064, 0.013, 0.052, 0.127, black, 0.004, [], poly);
+  for (let j = 0; j < 4; j++) {
+    const z = 0.018 + 0.03 * j;
+    drum(p, -0.054, -0.002, z, 0.011, 0.059, 0xb13c2b, "y", 16, poly);
+    drum(p, -0.054, 0.027, z, 0.0114, 0.014, 0xd59e53, "y", 16);
+    drum(p, -0.054, 0.034, z, 0.0125, 0.002, 0xecbe73, "y", 16);
+    drum(p, -0.054, 0.035, z, 0.004, 0.002, steel, "y", 12);
+    ring(p, -0.054, 0.036, z, 0.005, 0.0007, strap, "y", 12);
+    drum(p, -0.054, -0.003, z, 0.014, 0.026, dark, "y", 16, matte);
+    ring(p, -0.054, -0.012, z, 0.014, 0.0012, olive, "y", 16);
+  }
+  block(p, 0, -0.069, -0.079, 0.029, 0.002, 0.083, 0x151717, 0, [], matte);
+  for (const s of both)
+    block(p, s * 0.018, -0.068, -0.079, 0.005, 0.007, 0.094, steel, 0.001);
+}
+
+function shuttleRail(p, shuttle, s, smg, dmr) {
+  side(
+    p,
+    [
+      [0.009, 0.01],
+      [0.126, 0.01],
+      [0.138, 0.024],
+      [0.019, 0.024],
+    ],
+    s * 0.036,
+    0.006,
+    black,
+    0.001,
+  );
+  block(shuttle, s * 0.041, 0.016, 0.052, 0.012, 0.014, 0.06, dark, 0.002);
+  for (let k = 0; k < 5; k++)
+    block(
+      shuttle,
+      s * 0.0475,
+      0.016,
+      0.03 + k * 0.008,
+      0.002,
+      0.012,
+      0.004,
+      steel,
+      0,
+      [0.4],
+    );
+  block(shuttle, s * 0.047, 0.015, 0.079, 0.009, 0.015, 0.014, edge, 0.002);
+  block(shuttle, s * 0.052, 0.015, 0.079, 0.001, 0.002, 0.01, signal);
+  if (dmr && s < 0) {
+    link(shuttle, [-0.042, 0.015, 0.079], [-0.076, 0.005, 0.091], 0.005, steel);
+    orb(shuttle, -0.08, 0.003, 0.092, 0.014, 0.013, 0.013, black, "alloy", 14);
+  } else if (smg) {
+    drum(shuttle, s * 0.054, 0.017, 0.076, 0.01, 0.012, dark, "x", 16);
+    drum(shuttle, s * 0.061, 0.017, 0.076, 0.01, 0.002, signal, "x", 16);
+  }
+}
+
 function longBody(p, i) {
   const smg = i === 1,
     dmr = i === 3,
@@ -497,35 +848,7 @@ function longBody(p, i) {
       smg ? dark : steel,
       0.001,
     );
-    side(
-      p,
-      [
-        [0.019, 0.011],
-        [0.12, 0.011],
-        [0.133, 0.022],
-        [0.031, 0.022],
-      ],
-      s * 0.036,
-      0.006,
-      black,
-      0.001,
-    );
-    block(shuttle, s * 0.041, 0.016, 0.064, 0.012, 0.014, 0.052, dark, 0.003);
-    for (let k = 0; k < 4; k++)
-      block(
-        shuttle,
-        s * 0.0475,
-        0.016,
-        0.052 + k * 0.009,
-        0.002,
-        0.012,
-        0.004,
-        steel,
-        0.0008,
-        [0.4],
-      );
-    block(shuttle, s * 0.047, 0.014, 0.084, 0.009, 0.015, 0.012, edge, 0.002);
-    block(shuttle, s * 0.052, 0.014, 0.084, 0.001, 0.002, 0.008, signal);
+    if (!shot || s === 1) shuttleRail(p, shuttle, s, smg, dmr);
     for (const [y, z] of [
       [0.018, -0.115],
       [-0.017, 0.102],
@@ -533,11 +856,47 @@ function longBody(p, i) {
       [-0.023, -0.027],
     ])
       stud(p, s * 0.034, y, z, 0.0048);
-    block(p, s * 0.035, -0.025, 0.062, 0.008, 0.013, 0.039, black, 0.002, [
-      0.35,
-    ]);
-    block(p, s * 0.041, -0.025, 0.062, 0.002, 0.003, 0.025, signal, 0, [0.35]);
+    if (!shot || s === 1) {
+      drum(p, s * 0.036, -0.023, 0.038, 0.01, 0.009, dark, "x", 16);
+      block(p, s * 0.038, -0.025, 0.055, 0.008, 0.012, 0.036, black, 0.002, [
+        0.21,
+      ]);
+      block(p, s * 0.042, -0.025, 0.055, 0.002, 0.003, 0.025, signal, 0, [
+        0.21,
+      ]);
+      stud(p, s * 0.042, -0.023, 0.038, 0.005);
+    }
     marked(p, s * 0.033, -0.03, -0.122, black);
+    if (!shot) {
+      // Flared magazine well with a bright lip and ribbed latch.
+      side(
+        p,
+        [
+          [-0.135, -0.055],
+          [-0.025, -0.055],
+          [-0.025, -0.073],
+          [-0.13, -0.071],
+        ],
+        s * 0.032,
+        0.007,
+        dark,
+        0.002,
+        poly,
+      );
+      block(p, s * 0.036, -0.064, -0.079, 0.002, 0.003, 0.095, steel);
+      block(p, s * 0.037, -0.021, -0.036, 0.007, 0.023, 0.024, dark, 0.002);
+      for (let k = -2; k <= 2; k++)
+        block(
+          p,
+          s * 0.041,
+          -0.022,
+          -0.036 + k * 0.004,
+          0.002,
+          0.014,
+          0.0015,
+          k === 0 ? edge : black,
+        );
+    }
     for (let j = 0; j < 5; j++)
       block(
         p,
@@ -602,8 +961,30 @@ function longBody(p, i) {
     stud(p, s * 0.028, 0.019, 0.164, 0.0039, "z");
   }
   block(p, 0, 0.033, -0.014, 0.046, 0.013, 0.29, black, 0.002);
-  ridges(p, 0, 0.041, -0.15, 23, 0.0128, 0.049, dmr ? steel : dark);
+  if (!shot) ridges(p, 0, 0.041, -0.15, 23, 0.0128, 0.049, dmr ? steel : dark);
   if (shot) {
+    saddle(p);
+    // Low ventilated barrel rib rather than a rifle optic rail.
+    block(p, 0, 0.037, -0.195, 0.019, 0.008, 0.596, black, 0.002);
+    for (let j = 0; j < 11; j++) {
+      const z = -0.481 + j * 0.031;
+      block(p, 0, 0.03, z, 0.013, 0.012, 0.013, steel);
+      block(p, 0, 0.041, z, 0.012, 0.001, 0.006, dark);
+    }
+    for (const s of both) {
+      block(p, s * 0.016, 0.039, -0.014, 0.007, 0.006, 0.288, dark, 0.001);
+      for (let k = 0; k < 12; k++)
+        block(
+          p,
+          s * 0.016,
+          0.042,
+          -0.137 + 0.021 * k,
+          0.005,
+          0.001,
+          0.006,
+          k === 11 ? signal : black,
+        );
+    }
     drum(p, 0, 0.003, -0.357, 0.025, 0.492, 0x424242, "z", 28);
     drum(p, 0, -0.048, -0.312, 0.022, 0.395, black, "z", 20);
     drum(p, 0, 0.003, -0.59, 0.028, 0.048, steel, "z", 24);
@@ -621,9 +1002,8 @@ function longBody(p, i) {
     }
   } else {
     const end = smg ? -0.3 : dmr ? -0.46 : -0.414;
-    const len = -end - 0.13,
-      mid = end + len * 0.5;
-    block(p, 0, 0, mid, 0.074, 0.071, len, c, 0.011, [], paint);
+    const len = -end - 0.13;
+    handguard(p, i, end, c);
     drum(p, 0, 0, end - 0.035, 0.016, 0.17, steel, "z", 24);
     drum(p, 0, 0, front, 0.027, dmr ? 0.242 : 0.1, black, "z", 32);
     const tip = front - (dmr ? 0.121 : 0.05);
@@ -631,51 +1011,6 @@ function longBody(p, i) {
     drum(p, 0, 0, tip - 0.001, 0.016, 0.002, 0x101314, "z", 28, matte);
     for (let j = 0; j < 4; j++)
       drum(p, 0, 0, front + 0.014 + j * 0.007, 0.0285, 0.0036, dark, "z", 24);
-    for (const s of both) {
-      for (let j = 0; j < (smg ? 5 : 9); j++) {
-        const z = -0.161 - 0.027 * j;
-        for (const y of [0.016, -0.016])
-          block(
-            p,
-            s * 0.0374,
-            y,
-            z,
-            0.0015,
-            0.0115,
-            0.022,
-            black,
-            0.0006,
-            [0.08],
-            matte,
-          );
-        block(p, s * 0.038, 0, z, 0.002, 0.003, 0.019, steel);
-      }
-      for (const z of [end + 0.012, -0.145])
-        stud(p, s * 0.038, 0.006, z, 0.004);
-      block(
-        p,
-        s * 0.041,
-        -0.006,
-        end + 0.067,
-        0.012,
-        0.031,
-        0.099,
-        black,
-        0.002,
-      );
-      for (let j = 0; j < 8; j++)
-        block(
-          p,
-          s * 0.049,
-          -0.006,
-          end + 0.026 + 0.0117 * j,
-          0.007,
-          0.032,
-          0.0065,
-          dark,
-          0.001,
-        );
-    }
     ridges(p, 0, 0.04, end + 0.005, Math.floor(len / 0.0128), 0.0128, 0.05);
     block(p, 0, 0.053, end + 0.027, 0.046, 0.021, 0.048, black, 0.004);
     if (!dmr) {
@@ -719,8 +1054,34 @@ function handgun(p) {
     0.004,
     poly,
   );
-  block(top, 0, 0.023, -0.056, 0.052, 0.047, 0.221, colors[4], 0.005);
-  block(top, 0, 0.044, -0.055, 0.04, 0.008, 0.201, dark, 0.002);
+  // A real cutout in the translating slide. The fixed chamber shows
+  // through until the slide reaches the backstop and exposes the well.
+  const section = [
+    [-0.026, 0.002],
+    [-0.026, 0.038],
+    [-0.018, 0.046],
+    [0.018, 0.046],
+    [0.026, 0.038],
+    [0.026, 0.002],
+  ];
+  profile(top, section, -0.113, 0.106, colors[4], 0.0011);
+  profile(top, section, 0.024, 0.062, colors[4], 0.0011);
+  for (const s of both) {
+    block(top, s * 0.021, 0.02, -0.033, 0.012, 0.039, 0.064, colors[4], 0.002);
+    block(top, s * 0.018, 0.04, -0.033, 0.005, 0.01, 0.068, dark, 0.001);
+    block(top, s * 0.024, 0.044, -0.1, 0.003, 0.003, 0.042, steel, 0, [
+      0,
+      0,
+      pi / 4,
+    ]);
+  }
+  block(top, 0, 0.046, -0.113, 0.033, 0.004, 0.088, dark, 0.001);
+  block(top, 0, 0.046, 0.023, 0.033, 0.004, 0.048, dark, 0.001);
+  block(p, 0, 0.027, -0.038, 0.028, 0.034, 0.046, 0x938c7a, 0.003);
+  block(p, 0, 0.012, 0.012, 0.03, 0.004, 0.061, black, 0, [], matte);
+  drum(p, 0, 0.018, 0.008, 0.005, 0.033, 0x424b50, "z", 16);
+  for (let i = 0; i < 4; i++)
+    block(p, 0.01, 0.044, -0.05 + 0.0034 * i, 0.005, 0.0004, 0.001, black);
   side(
     p,
     [
@@ -786,7 +1147,6 @@ function handgun(p) {
   }
   drum(p, 0, 0.025, -0.131, 0.011, 0.079, steel, "z", 20);
   ring(p, 0, 0.025, -0.171, 0.009, 0.0022, black, "z", 20);
-  block(top, 0, 0.048, -0.034, 0.021, 0.002, 0.036, steel, 0.0008);
   for (let i = 0; i < 7; i++)
     block(top, 0, 0.048, -0.128 + i * 0.008, 0.027, 0.001, 0.002, black);
   for (let i = 0; i < 5; i++)
@@ -794,8 +1154,8 @@ function handgun(p) {
   for (const s of both) {
     for (let i = 0; i < 11; i++) {
       const z = i < 6 ? 0.039 - 0.008 * i : -0.12 - (i - 6) * 0.008;
-      block(top, s * 0.026, 0.023, z, 0.002, 0.035, 0.004, black, 0.0008, [
-        0.26,
+      block(top, s * 0.0272, 0.02, z, 0.002, 0.032, 0.004, black, 0, [
+        i < 6 ? 0.26 : -0.19,
       ]);
     }
     block(
@@ -815,6 +1175,8 @@ function handgun(p) {
     block(p, s * 0.031, -0.018, -0.004, 0.009, 0.011, 0.046, dark, 0.002);
     block(top, s * 0.018, 0.054, 0.03, 0.014, 0.018, 0.024, black, 0.002);
     drum(top, s * 0.017, 0.057, 0.042, 0.0022, 0.001, bone, "z", 12, light);
+    ring(top, s * 0.017, 0.057, 0.042, 0.0036, 0.0007, steel, "z", 14);
+    block(top, s * 0.018, 0.048, 0.044, 0.01, 0.002, 0.005, dark);
     stud(top, s * 0.018, 0.031, 0.055, 0.003, "z", 0.002);
     for (let k = 0; k < 6; k++) {
       block(
@@ -855,14 +1217,30 @@ function moving(p, i) {
         0,
         -0.004,
         k * 0.015,
-        0.084,
-        0.068,
+        0.083 + Math.abs(k) * 0.001,
+        0.07,
         0.007,
         0x5f412c,
         0.003,
         [],
         poly,
       );
+    for (const s of both) {
+      block(
+        piece,
+        0,
+        -0.005,
+        s * 0.089,
+        0.087,
+        0.075,
+        0.012,
+        dark,
+        0.004,
+        [],
+        matte,
+      );
+      for (const a of both) stud(piece, a * 0.044, -0.005, s * 0.089, 0.0047);
+    }
   } else {
     const x = i === 4,
       smg = i === 1,
@@ -886,43 +1264,83 @@ function moving(p, i) {
     }
     const h = i === 3 ? 0.114 : 0.182,
       w = smg ? 0.052 : 0.095;
-    for (let k = 0; k < 3; k++)
-      block(
-        mag,
+    const curve = (t) => 0.003 - h * 0.18 * t * (0.68 + 0.32 * t);
+    loft(
+      mag,
+      [1, 0.96, 0.93, 0.76, 0.68, 0.61, 0.46, 0.32, 0.15, 0.07, 0].map((t) => [
+        -t * h,
+        0.023,
+        w * 0.5,
         0,
-        (-h * (k + 0.5)) / 3,
-        k * -0.011,
-        0.047,
-        h / 3 + 0.01,
-        w,
-        black,
-        0.004,
-        [0.18],
-        poly,
-      );
+        curve(t),
+        0.23,
+      ]),
+      smg ? 0x494b42 : i === 3 ? 0x4b4d43 : 0x403e37,
+      poly,
+      24,
+    );
     for (const s of both) {
       for (let k = -1; k <= 1; k++)
         block(
           mag,
-          s * 0.024,
+          s * 0.0235,
           -h * 0.56,
-          -0.013 + k * w * 0.25,
+          curve(0.56) + k * w * 0.26,
           0.004,
           h * 0.79,
           0.005,
-          steel,
+          dark,
           0.001,
           [0.18],
         );
+      for (let j = 0; j < (i === 3 ? 3 : 5); j++) {
+        const t = 0.22 + j * 0.102;
+        drum(
+          mag,
+          s * 0.023,
+          -t * h,
+          curve(t) + w * 0.13,
+          smg ? 0.0027 : 0.0042,
+          0.002,
+          black,
+          "x",
+          10,
+        );
+        drum(
+          mag,
+          s * 0.024,
+          -t * h,
+          curve(t) + w * 0.13,
+          smg ? 0.0017 : 0.0028,
+          0.001,
+          0xb78e54,
+          "x",
+          10,
+        );
+      }
     }
-    block(mag, 0, -h, -0.025, 0.052, 0.014, w + 0.007, dark, 0.002, [0.18]);
+    block(mag, 0, -h, curve(1), 0.052, 0.014, w + 0.007, dark, 0.002, [0.18]);
+    block(
+      mag,
+      0,
+      -h + 0.016,
+      curve(0.91),
+      0.05,
+      0.01,
+      w + 0.002,
+      smg ? 0xb47c45 : i === 3 ? 0x82917b : 0xb1a380,
+      0.001,
+      [0.18],
+      poly,
+    );
+    block(mag, 0, -0.003, 0.002, 0.047, 0.012, w, black, 0.002, [0.18], poly);
     block(mag, 0, 0.009, 0.004, 0.038, 0.018, w * 0.8, steel, 0.003, [0.18]);
     for (const s of both) {
       block(
         mag,
         s * 0.0245,
         -h * 0.731,
-        -0.019,
+        curve(0.731),
         0.002,
         0.008,
         w,
@@ -935,11 +1353,13 @@ function moving(p, i) {
           mag,
           s * 0.026,
           -h * 0.731,
-          k * 0.006 - 0.024,
+          k * 0.006 + curve(0.731) - 0.012,
           0.002,
           0.006,
           0.002,
           k === 0 ? signal : bone,
+          0,
+          [0.18],
         );
     }
   }

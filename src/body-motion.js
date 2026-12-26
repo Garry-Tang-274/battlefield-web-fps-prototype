@@ -1,6 +1,6 @@
 // Presentation only. Never turn the unit or move its combat capsule to fit
 // an animation. Source and footprint directions are resolved at contact.
-import { circleFree, clamp, lerp } from "./core.js?rev=20261220-r1";
+import { circleFree, clamp, lerp } from "./core.js?rev=20261226-r1";
 
 // Choose by apparent size, not just metres: a magnified target should still
 // have a face and legible kit. Hysteresis keeps the same rig around a cutoff.
@@ -78,15 +78,20 @@ const idleMagazine = Object.freeze({
   stow: 0,
   seat: 0,
 });
-export function reloadPose(remaining = 0) {
+export function reloadPose(remaining = 0, available = 1, weapon = "ar") {
   if (remaining <= 0 || remaining >= 2.4) return idleMagazine;
   const t = 2.4 - remaining;
+  // During a handoff the magazine seats as the support hand lets go.
+  // Blend to the *current* phase on return, never replay the entire reload.
+  const motion = (start, peak, hold, end) =>
+    available * (ease(t, start, peak) - ease(t, hold, end));
   return {
-    ready: ease(t, 0, 0.31) - ease(t, 1.95, 2.4),
-    grip: ease(t, 0.08, 0.45) - ease(t, 1.74, 2.15),
-    draw: ease(t, 0.47, 0.82) - ease(t, 1.43, 1.68),
-    stow: ease(t, 0.76, 1.06) - ease(t, 1.12, 1.43),
-    seat: ease(t, 1.55, 1.68) - ease(t, 1.68, 1.81),
+    weapon,
+    ready: motion(0, 0.31, 1.95, 2.4),
+    grip: motion(0.08, 0.45, 1.74, 2.15),
+    draw: motion(0.47, 0.82, 1.43, 1.68),
+    stow: motion(0.76, 1.06, 1.12, 1.43),
+    seat: motion(1.55, 1.68, 1.68, 1.81),
   };
 }
 
@@ -131,7 +136,7 @@ export const throwingShoulder = [0.218, 1.442, -0.078],
   throwingElbow = [0.328, 1.183, -0.178];
 // Solve a bent sleeve from the palm back to the shoulder. The watch and
 // fingers ride the forearm instead of stretching when the hand moves inward.
-function armSolver(socket, wrist, shoulder, elbow, palm, bend) {
+function armSolver(socket, wrist, shoulder, elbow, palm, bend, brace) {
   const T = globalThis.THREE;
   const upper = elbow.clone().sub(shoulder),
     lower = palm.clone().sub(elbow);
@@ -143,12 +148,15 @@ function armSolver(socket, wrist, shoulder, elbow, palm, bend) {
     pole = new T.Vector3(),
     aim = new T.Vector3();
   const inverse = new T.Quaternion();
-  return (target, fold, twist = 0) => {
+  return (target, fold, twist = 0, panel = 0) => {
     reach.copy(target).sub(shoulder);
     const d = clamp(reach.length(), Math.abs(a - b) + 0.001, a + b - 0.001);
     reach.normalize();
     const along = (a * a - b * b + d * d) / (2 * d);
     pole.copy(upper).lerp(bend, fold);
+    // A radio raises the forearm on the outside of the planted knee.
+    // A magazine travels inside it, along the guide on the receiver.
+    if (panel) pole.lerp(brace, panel);
     pole.addScaledVector(reach, -pole.dot(reach)).normalize();
     aim
       .copy(reach)
@@ -172,13 +180,18 @@ export function supportArm(rig) {
   const reach = new T.Vector3(),
     aim = new T.Vector3();
   const { magazine, wrist, uplink } = rig;
+  const mount = new T.Quaternion().setFromAxisAngle(
+    new T.Vector3(1, 0, 0),
+    -Math.PI / 2,
+  );
   const solve = armSolver(
     rig.elbow,
     wrist,
     new T.Vector3(-0.218, 1.442, -0.078),
     new T.Vector3(...supportElbow),
     palm,
-    new T.Vector3(-0.56, -1, 0.94),
+    new T.Vector3(-0.77, -0.96, -0.73),
+    new T.Vector3(-0.87, -0.31, -0.403),
   );
   let active = false;
   function reset() {
@@ -188,7 +201,7 @@ export function supportArm(rig) {
     magazine.position.set(0, 0, 0);
     uplink.visible = false;
   }
-  function apply(load, aid, panel, time) {
+  function apply(load, aid, panel, time, progress) {
     if (!load.grip && aid < 0.001 && panel < 0.001) {
       if (active) reset();
       return;
@@ -200,10 +213,14 @@ export function supportArm(rig) {
     magazine.position.set(
       -0.018 * draw - 0.094 * stow,
       -0.189 * draw - 0.089 * stow,
-      -0.035 * draw + 0.193 * stow,
+      -0.035 * draw + 0.154 * stow,
     );
     const v = magazine.position;
-    aim.set(0.091 + v.x, 1.323 + v.y, -0.521 + v.z);
+    // Centre the palm on the actual cassette in each issued weapon.
+    if (load.weapon === "smg") aim.set(0.086, 1.306, -0.551);
+    else if (load.weapon === "dmr") aim.set(0.087, 1.336, -0.546);
+    else aim.set(0.091, 1.323, -0.521);
+    aim.add(v);
     reach.copy(palm).lerp(aim, grip);
     reach.x -= 0.075 * Math.sin(Math.PI * grip);
     if (aid > 0) {
@@ -213,23 +230,43 @@ export function supportArm(rig) {
         aid,
       );
     }
-    uplink.visible = panel > 0.35;
+    uplink.visible = panel > 0.72;
+    let tap = 0;
     if (panel > 0) {
-      const tap = Math.sin(time * 12);
+      // Lift from the chest, key the two detents, then lower the set as
+      // the mast takes over. A break in contact restarts real link progress.
+      const docking = 1 - ease(panel, 0.58, 1);
+      tap =
+        progress == null
+          ? Math.sin(time * 12) * 0.37
+          : ease(progress, 0.31, 0.39) -
+            ease(progress, 0.39, 0.47) +
+            ease(progress, 0.64, 0.72) -
+            ease(progress, 0.72, 0.81);
       reach.lerp(
         aim.set(
-          -0.232 + 0.021 * Math.sin(time * 4),
-          1.836 + 0.015 * tap,
-          -0.292 - 0.017 * tap,
+          -0.19 - 0.059 * docking + 0.011 * tap,
+          1.81 - 0.093 * docking - 0.02 * tap,
+          -0.33 - 0.044 * docking - 0.011 * tap,
         ),
         panel,
       );
-      uplink.position.copy(reach);
-      uplink.rotation.set(0.67 + 0.048 * tap, 0.52, -0.445);
     }
-    // Fold the elbow back as the hand reaches the belt. Using the original
-    // pointing direction here would flip it above the shoulder.
-    solve(reach, draw * 0.78 + stow * 0.22, -1.26 * panel - 1.83 * aid);
+    // Open the elbow outside the chest rig before the magazine comes down.
+    solve(
+      reach,
+      grip * 0.41 + draw * 0.47 + stow * 0.12,
+      (0.9 + 0.15 * tap) * panel - 1.83 * aid,
+      panel,
+    );
+    if (uplink.visible) {
+      // Fit the grip to the curled fingers, not to the camera. Preserve
+      // palm contact through both elbow turns and the thumb press.
+      uplink.position.copy(reach);
+      uplink.quaternion
+        .multiplyQuaternions(rig.elbow.quaternion, wrist.quaternion)
+        .multiply(mount);
+    }
   }
   return { apply, reset };
 }

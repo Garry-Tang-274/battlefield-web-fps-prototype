@@ -4,9 +4,9 @@ import {
   distance,
   circleFree,
   surfaceHeight,
-} from "./core.js?rev=20261220-r1";
-import { clearJet, stepJet } from "./jet-flight.js?rev=20261220-r1";
-import { WATER, flooded } from "./theatre.js?rev=20261220-r1";
+} from "./core.js?rev=20261226-r1";
+import { clearJet, stepJet } from "./jet-flight.js?rev=20261226-r1";
+import { WATER, flooded } from "./theatre.js?rev=20261226-r1";
 
 // Reject overhangs separately at skid, cabin and blade heights. A low wall
 // may sit under the tip of a rotor but must never cut through the cabin.

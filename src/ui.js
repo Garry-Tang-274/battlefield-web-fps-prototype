@@ -1,72 +1,74 @@
-import { MAPS } from "./maps.js?rev=20261220-r1";
-import { SHORTCUTS, WHEEL } from "./shortcuts.js?rev=20261220-r1";
-import { nearbyFrag } from "./danger.js?rev=20261220-r1";
-import { captions } from "./reports.js?rev=20261220-r1";
-import { isSquadCall } from "./dispatch.js?rev=20261220-r1";
-import { ledge } from "./mantle.js?rev=20261220-r1";
-import { flareWarning, landingTime } from "./canopy.js?rev=20261220-r1";
-import { selectSortie } from "./sorties.js?rev=20261220-r1";
-import { displayCourse } from "./range-course.js?rev=20261220-r1";
-import { Feedback } from "./feedback.js?rev=20261220-r1";
-import { createFieldDisplay } from "./field-display.js?rev=20261220-r1";
-import { SPEED, holdAngle } from "./ballistics.js?rev=20261220-r1";
+import { MAPS } from "./maps.js?rev=20261226-r1";
+import { SHORTCUTS, WHEEL } from "./shortcuts.js?rev=20261226-r1";
+import { nearbyFrag } from "./danger.js?rev=20261226-r1";
+import { warning, BATTERY, plotBarrage } from "./barrage.js?rev=20261226-r1";
+import { captions } from "./reports.js?rev=20261226-r1";
+import { isSquadCall } from "./dispatch.js?rev=20261226-r1";
+import { ledge } from "./mantle.js?rev=20261226-r1";
+import { flareWarning, landingTime } from "./canopy.js?rev=20261226-r1";
+import { selectSortie } from "./sorties.js?rev=20261226-r1";
+import { displayCourse } from "./range-course.js?rev=20261226-r1";
+import { Feedback } from "./feedback.js?rev=20261226-r1";
+import { createFieldDisplay } from "./field-display.js?rev=20261226-r1";
+import { SPEED, holdAngle } from "./ballistics.js?rev=20261226-r1";
 import {
   armed,
   fireLabels,
   triggerMode,
   spreadOf,
   loadPhase,
-} from "./gunplay.js?rev=20261220-r1";
-import { vehicleBrief } from "./locker.js?rev=20261220-r1";
-import { LIFT_HEIGHT } from "./airlift.js?rev=20261220-r1";
-import { KITS } from "./field-kit.js?rev=20261220-r1";
-import { salvageTarget } from "./salvage.js?rev=20261220-r1";
-import { stance } from "./movement.js?rev=20261220-r1";
-import { SIZES } from "./theatre.js?rev=20261220-r1";
-import { mobilePost } from "./transport.js?rev=20261220-r1";
-import { actionsOf } from "./drive-powers.js?rev=20261220-r1";
+} from "./gunplay.js?rev=20261226-r1";
+import { vehicleBrief } from "./locker.js?rev=20261226-r1";
+import { LIFT_HEIGHT } from "./airlift.js?rev=20261226-r1";
+import { KITS } from "./field-kit.js?rev=20261226-r1";
+import { salvageTarget } from "./salvage.js?rev=20261226-r1";
+import { linkDestination } from "./broadside-tactics.js?rev=20261226-r1";
+import { stance } from "./movement.js?rev=20261226-r1";
+import { SIZES } from "./theatre.js?rev=20261226-r1";
+import { mobilePost } from "./transport.js?rev=20261226-r1";
+import { actionsOf } from "./drive-powers.js?rev=20261226-r1";
 import {
   AUX,
   withAux,
   gunReadyIn,
   spreadAux,
-} from "./coaxial.js?rev=20261220-r1";
-import { GUNS } from "./ordnance.js?rev=20261220-r1";
+} from "./coaxial.js?rev=20261226-r1";
+import { GUNS } from "./ordnance.js?rev=20261226-r1";
 import {
   chargeSource,
   alarmHeading,
   SHROUD_DELAY,
   rack,
   rackTime,
-} from "./shroud.js?rev=20261220-r1";
+} from "./shroud.js?rev=20261226-r1";
 import {
   FLARE_HEIGHT,
   FLARE_DELAY,
   interference,
   flareCharge,
-} from "./decoys.js?rev=20261220-r1";
-import { ranging } from "./gunnery.js?rev=20261220-r1";
+} from "./decoys.js?rev=20261226-r1";
+import { ranging } from "./gunnery.js?rev=20261226-r1";
 import {
   canDirect,
   commandPoint,
   crewFocus,
-} from "./squads.js?rev=20261220-r1";
-import { drawChart } from "./tactical-map.js?rev=20261220-r1";
-import { createDeployMap } from "./deploy-map.js?rev=20261220-r1";
+} from "./squads.js?rev=20261226-r1";
+import { drawChart } from "./tactical-map.js?rev=20261226-r1";
+import { createDeployMap } from "./deploy-map.js?rev=20261226-r1";
 import {
   AID_SECONDS,
   aidEnabled,
   canRevive,
   aided,
-} from "./rescue.js?rev=20261220-r1";
+} from "./rescue.js?rev=20261226-r1";
 import {
   isRange,
   MODES,
   activePoint,
   home,
   carries,
-} from "./modes.js?rev=20261220-r1";
-import { BLACKOUT } from "./blackout.js?rev=20261220-r1";
+} from "./modes.js?rev=20261226-r1";
+import { BLACKOUT } from "./blackout.js?rev=20261226-r1";
 import {
   modePicker,
   missionHeader,
@@ -76,23 +78,23 @@ import {
   results,
   scoreDetail,
   vehicleReport,
-} from "./match-ui.js?rev=20261220-r1";
+} from "./match-ui.js?rev=20261226-r1";
 import {
   WEAPONS,
   GEAR,
   RECOVER_AFTER,
   RIFT,
   DEFAULT_SETTINGS,
-} from "./config.js?rev=20261220-r1";
+} from "./config.js?rev=20261226-r1";
 import {
   clamp,
   distance,
   surfaceHeight,
   lineOfSight,
-} from "./core.js?rev=20261220-r1";
-import { screened } from "./smoke.js?rev=20261220-r1";
-import { weatherName } from "./weather.js?rev=20261220-r1";
-import { orderName, orderedMarker } from "./orders.js?rev=20261220-r1";
+} from "./core.js?rev=20261226-r1";
+import { screened } from "./smoke.js?rev=20261226-r1";
+import { weatherName } from "./weather.js?rev=20261226-r1";
+import { orderName, orderedMarker } from "./orders.js?rev=20261226-r1";
 
 export const $ = (id) => document.getElementById(id);
 export const show = (id, on = true) => $(id).classList.toggle("hidden", !on);
@@ -230,6 +232,40 @@ function vehicleGauges(g, j) {
     alert: j.blocked,
     text: false,
   };
+  if (type.artillery) {
+    const plan = j.barrage;
+    const pin = g.guide.pin?.at;
+    const aimed = pin && !plan ? plotBarrage(j, pin) : null;
+    const metres = plan?.metres ?? aimed?.metres;
+    const release = plan?.release != null && g.time >= plan.release;
+    return {
+      ...readout,
+      value: metres ? Math.round(metres) : Math.round(Math.abs(j.speed) * 3.6),
+      unit: metres ? "m" : "km/h",
+      label: j.power.line ? "横列 / LINE" : "集中 / BOX",
+      status: release
+        ? "收架 / PACKING"
+        : plan
+          ? plan.launched
+            ? "齐射 / FIRING　" + (plan.last + 1) + " / 4"
+            : "架设 / BRACING　" + Math.round(j.brace * 100) + "%"
+          : aimed?.reason ||
+            (metres
+              ? "标点 / PIN　" + aimed.flight.toFixed(1) + " s"
+              : "射程 / RANGE　32–310 m"),
+      alert: !!aimed?.reason || j.blocked,
+      controls: plan
+        ? plan.launched
+          ? "收架后可移动 / HOLD"
+          : "G 取消 / CANCEL　·　松开方向键 / STAY STILL"
+        : "M 标点 / MARK　R 弹幕 / PATTERN　G 齐射 / FIRE",
+      bar: plan
+        ? j.brace
+        : metres
+          ? metres / BATTERY.max
+          : Math.abs(j.speed) / type.top,
+    };
+  }
   if (type.air) {
     const climb = (j.vertical > 0 ? "+" : "") + j.vertical.toFixed(1) + " m/s";
     if (type.jet) {
@@ -456,6 +492,7 @@ export class Interface {
       "peregrine",
       "bastion",
       "marlin",
+      "squall",
     ].includes(ride)
       ? ride
       : null;
@@ -492,10 +529,12 @@ export class Interface {
       (w, i) =>
         `<button class="loadout ${i === 0 ? "active" : ""}" data-weapon="${i}" aria-label="${w.name} ${w.zh} / ${w.en}" aria-pressed="${i === 0}"><small>0${i + 1}</small><i style="--pose:${i * 25}%" aria-hidden="true"></i></button>`,
     ).join("");
-    $("weaponSlots").innerHTML = GEAR.map(
-      (w, i) =>
-        `<div class="weapon-slot" data-slot="${i}"><small>${i + 1}</small>${i === RIFT ? "反甲" : w.name}</div>`,
-    ).join("");
+    $("weaponSlots").innerHTML =
+      GEAR.map(
+        (w, i) =>
+          `<div class="weapon-slot" data-slot="${i}"><small>${i + 1}</small>${i === RIFT ? "反甲" : w.name}</div>`,
+      ).join("") +
+      '<div id="rainSlot" class="weapon-slot"><small>7</small><span>雷幕</span></div>';
     this.instruments = createFieldDisplay();
     for (const button of document.querySelectorAll("[data-weapon]"))
       button.onclick = () => {
@@ -524,7 +563,10 @@ export class Interface {
       field = localStorage.getItem("frontline.field.v1");
     } catch {}
     this.teamSize =
-      this.assaultRide || this.mode === "escort" || this.mode === "salvage"
+      this.assaultRide ||
+      this.mode === "escort" ||
+      this.mode === "salvage" ||
+      this.mode === "broadside"
         ? 32
         : SIZES.includes(size)
           ? size
@@ -743,7 +785,7 @@ export class Interface {
     $("opTitle").textContent = m.name;
     $("opMotto").textContent = m.en;
     const brief =
-      this.fieldSize === 6 || id === "floodgate"
+      this.fieldSize === 6 || id === "floodgate" || id === "shipbreak"
         ? m.brief
         : id === "railhead"
           ? [
@@ -781,6 +823,13 @@ export class Interface {
       { id: "Pin", symbol: "◆", name: "标记", en: "PIN" },
       { id: "Courier", symbol: "+", name: "补给机", en: "SUPPLY" },
       { id: "Breach", symbol: "»", name: "破障", en: "BREACH" },
+      ...(mission?.broadside?.lanes ?? []).map((q) => ({
+        id: "Ship" + q.id,
+        symbol: q.id,
+        name: "火控器",
+        en: "LINK",
+        link: q,
+      })),
       ...(mission?.escort?.lanes ?? []).map((q) => ({
         id: "Flight" + q.id,
         symbol: q.id,
@@ -1091,6 +1140,8 @@ export class Interface {
       const ruler = $("scopeRuler");
       ruler.style.display = instant ? "none" : "";
       if (!instant) {
+        if (Number(ruler.dataset.zero) !== p.zero)
+          ruler.dataset.zero = String(p.zero);
         ruler.style.setProperty(
           "--unit",
           (pixels * holdAngle(200, p.pitch + p.recoil)).toFixed(2) + "px",
@@ -1107,7 +1158,7 @@ export class Interface {
       const text = instant ? "TRIAL" : metres + " m";
       if (dial.textContent !== text) dial.textContent = text;
       const data = $("scopePower");
-      const label = p.zoom + "× / " + (instant ? "S-82" : "Z 100");
+      const label = p.zoom + "× / " + (instant ? "S-82" : "Z " + p.zero + " ±");
       if (data.textContent !== label) data.textContent = label;
       const focus = $("scopeFocus");
       const hint =
@@ -1188,6 +1239,39 @@ export class Interface {
         target =
           b && aidEnabled(g) && canRevive(b) && distance(p, b) < 25 ? b : null;
         if (target) height = b.y + 1.45;
+      } else if (point.link) {
+        const q = point.link;
+        target = q.phase === "flight" ? null : linkDestination(g, q);
+        if (target) {
+          const live = q.phase === "link";
+          height =
+            (target.y || 0) +
+            Math.min(
+              5.6,
+              (live || q.carrier ? 3.25 : 2.22) + 0.032 * distance(p, target),
+            );
+          const label = target.line
+            ? "越线 / NORTH"
+            : q.phase === "reset"
+              ? "重置 / RESET " + Math.ceil(q.left) + " s"
+              : live
+                ? (q.side === 1 ? "掩护 / GUARD " : "摧毁 / SHOOT ") +
+                  Math.ceil(q.left) +
+                  " s"
+                : q.side === 1
+                  ? "护送 / ESCORT"
+                  : q.side === -1
+                    ? "拦截 / STOP"
+                    : q.dropped > 0
+                      ? "拾取 / PICK UP " + Math.ceil(q.dropped) + " s"
+                      : "火控器 / PICK UP";
+          if (el.children[1].textContent !== label)
+            el.children[1].textContent = label;
+          el.classList.toggle("owned", q.side === 1);
+          el.classList.toggle("enemy", q.side === -1);
+          el.classList.toggle("current", g.axis === q.lane);
+          el.classList.toggle("alarmed", live && q.side === -1);
+        }
       } else if (point.flight) {
         target = point.flight.locked ? null : point.flight;
         if (target) {
@@ -1381,8 +1465,8 @@ export class Interface {
     $("scorePop").textContent = text;
     this.scoreTime = seconds;
   }
-  hit(kill = false, head = false, kind, amount, target) {
-    this.feedback.hit(kill, head, kind, amount, target);
+  hit(kill = false, head = false, kind, amount, target, through) {
+    this.feedback.hit(kill, head, kind, amount, target, through);
   }
   damage(angle) {
     this.damageTime = 0.7;
@@ -1623,8 +1707,19 @@ export class Interface {
     $("smokeCount").textContent = p.smokes;
     const risk = nearbyFrag(g),
       badge = $("fragWarning");
-    badge.hidden = !risk;
-    if (risk) {
+    const shell = !p.dead && !risk && warning(g, p, 1, 2.15);
+    badge.hidden = !risk && !shell;
+    badge.classList.toggle("barrage", !!shell);
+    if (shell) {
+      badge.classList.toggle("ready", false);
+      badge.firstElementChild.style.transform =
+        "rotate(" +
+        (Math.atan2(shell.end.x - p.x, p.z - shell.end.z) + p.yaw) +
+        "rad)";
+      badge.querySelector("b").textContent =
+        Math.max(0, shell.start + shell.duration - g.time).toFixed(1) + " s";
+      badge.lastElementChild.textContent = "炮击 · 快撤 / BARRAGE";
+    } else if (risk) {
       badge.firstElementChild.style.transform = "rotate(" + risk.angle + "rad)";
       badge.classList.toggle("ready", risk.canReturn);
       badge.querySelector("b").textContent =
@@ -1906,13 +2001,23 @@ export class Interface {
             : "高爆 / HE　R 换弹"
           : actions.primary,
         scout ? 1 - jeep.heat : jeep.power.energy,
-        scout ? jeep.overheated : jeep.power.locked,
-        wait > 0 ? Math.max(0.1, wait).toFixed(1) + " s" : "",
+        scout ? jeep.overheated : jeep.power.locked || !!jeep.barrage,
+        jeep.barrage
+          ? "锁定 / HOLD"
+          : wait > 0
+            ? Math.max(0.1, wait).toFixed(1) + " s"
+            : "",
       );
       const nova = jeep.chassis.jet && jeep.power.charge === 1;
       const count = jeep.power.marks?.length ?? 0;
       const note =
-        nova && !count ? (jeep.altitude < 9 ? "↑ 9 m" : "搜索 / SCAN") : "";
+        jeep.chassis.artillery && jeep.power.charge < 1
+          ? Math.ceil((1 - jeep.power.charge) * actions.recharge) + " s"
+          : nova && !count
+            ? jeep.altitude < 9
+              ? "↑ 9 m"
+              : "搜索 / SCAN"
+            : "";
       driveMeter(
         "driveSkill",
         actions.skill + (nova && count ? " ×" + count : ""),
@@ -1922,6 +2027,14 @@ export class Interface {
       );
     }
     show("weaponSlots", !p.vehicle);
+    if (!p.vehicle && g.rainline) {
+      const left = Math.max(0, Math.ceil(g.rainline.ready - g.time));
+      const label = left ? left + " s" : "雷幕";
+      const slot = $("rainSlot");
+      slot.classList.toggle("reloading", left > 0);
+      if (slot.lastElementChild.textContent !== label)
+        slot.lastElementChild.textContent = label;
+    }
     missionHeader(g, this.frontDisplay);
     const mantle =
       !g.interaction &&

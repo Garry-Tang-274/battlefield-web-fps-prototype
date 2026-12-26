@@ -1,8 +1,8 @@
 // Small optional fittings built in model space, not HUD overlays. They are
 // shared with the turntable and never replace the original livery materials.
-import { applyFinish, canvasMap, srgb } from "./art.js?rev=20261220-r1";
-import { BUILDS, profile } from "./gunplay.js?rev=20261220-r1";
-import { rng } from "./core.js?rev=20261220-r1";
+import { applyFinish, canvasMap, srgb } from "./art.js?rev=20261226-r1";
+import { BUILDS, profile } from "./gunplay.js?rev=20261226-r1";
+import { rng } from "./core.js?rev=20261226-r1";
 
 const T = window.THREE;
 
@@ -674,7 +674,7 @@ export function propsFor(left) {
   const shell = cartridge();
   left.add(shell);
   shell.rotation.x = -1.29;
-  shell.position.set(0.023, 0.004, -0.022);
+  shell.position.set(0.027, -0.003, -0.021);
   return (prepare, loading) => {
     smoke.visible = !!prepare?.smoke;
     frag.visible = !!prepare && !prepare.smoke;

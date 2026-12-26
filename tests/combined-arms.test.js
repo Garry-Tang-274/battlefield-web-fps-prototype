@@ -220,7 +220,7 @@ test("every chassis has its own ability and full recharge; seat swaps share both
   assert.deepEqual(Object.keys(POWERS).sort(), Object.keys(FLEET).sort());
   assert.equal(
     new Set(Object.values(POWERS).map((spec) => spec.skill)).size,
-    13,
+    14,
   );
   for (const id of Object.keys(FLEET)) {
     const v = vehicle(id);

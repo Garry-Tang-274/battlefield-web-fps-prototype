@@ -1,26 +1,33 @@
-import { chartSpan } from "./theatre.js?rev=20261220-r1";
-import { clamp, distance } from "./core.js?rev=20261220-r1";
-import { activePoint, home, isRange, LINES } from "./modes.js?rev=20261220-r1";
-import { aidEnabled, canRevive } from "./rescue.js?rev=20261220-r1";
-import { laneOf, spawnFocus } from "./tactics.js?rev=20261220-r1";
+import { chartSpan } from "./theatre.js?rev=20261226-r1";
+import { navalMap } from "./naval-map.js?rev=20261226-r1";
+import {
+  BATTERY,
+  direction,
+  footprint,
+  salvoPattern,
+} from "./barrage.js?rev=20261226-r1";
+import { clamp, distance } from "./core.js?rev=20261226-r1";
+import { activePoint, home, isRange, LINES } from "./modes.js?rev=20261226-r1";
+import { aidEnabled, canRevive } from "./rescue.js?rev=20261226-r1";
+import { laneOf, spawnFocus } from "./tactics.js?rev=20261226-r1";
 import {
   canDirect,
   supportPost,
   laneObjective,
   commandPoint,
-} from "./squads.js?rev=20261220-r1";
-import { hasLanes, missionTarget } from "./match-ui.js?rev=20261220-r1";
-import { playerBase, mobilePost } from "./transport.js?rev=20261220-r1";
-import { KITS } from "./field-kit.js?rev=20261220-r1";
-import { flightX } from "./escort.js?rev=20261220-r1";
-import { GATE_WIDTH } from "./gates.js?rev=20261220-r1";
-import { screened } from "./smoke.js?rev=20261220-r1";
+} from "./squads.js?rev=20261226-r1";
+import { hasLanes, missionTarget } from "./match-ui.js?rev=20261226-r1";
+import { playerBase, mobilePost } from "./transport.js?rev=20261226-r1";
+import { KITS } from "./field-kit.js?rev=20261226-r1";
+import { flightX } from "./escort.js?rev=20261226-r1";
+import { GATE_WIDTH } from "./gates.js?rev=20261226-r1";
+import { screened } from "./smoke.js?rev=20261226-r1";
 import {
   LINK_RADIUS,
   RELAY_RADIUS,
   RADIO,
-} from "./radio-support.js?rev=20261220-r1";
-import { REACH } from "./blackout.js?rev=20261220-r1";
+} from "./radio-support.js?rev=20261226-r1";
+import { REACH } from "./blackout.js?rev=20261226-r1";
 
 const side = 224,
   center = side / 2,
@@ -847,6 +854,50 @@ function supplies(c, g, { x, z, overview, enlarged }) {
   }
 }
 
+function batteries(c, g, { x, z, scale }, expanded) {
+  const v = g.player.ride;
+  if (!(v?.chassis.artillery || g.rockets?.length)) return;
+  c.save();
+  const site = (at, radius, tone) => {
+    disk(c, x(at.x), z(at.z), Math.max(1.6, scale * radius));
+    c.fillStyle = tone + "30";
+    c.fill();
+    c.strokeStyle = tone;
+    c.lineWidth = 0.68;
+    c.stroke();
+  };
+  if (v?.chassis.artillery && expanded) {
+    c.setLineDash([2.5, 2.5]);
+    c.lineWidth = 0.76;
+    c.strokeStyle = "#ffe3a7bb";
+    for (const r of [BATTERY.min, BATTERY.max]) {
+      disk(c, x(v.x), z(v.z), scale * r);
+      c.stroke();
+    }
+    c.setLineDash([]);
+    const at = v.barrage?.target ?? g.guide.pin?.at;
+    if (at) {
+      const dir = direction(v, at);
+      if (dir.metres >= BATTERY.min && dir.metres <= BATTERY.max) {
+        for (const b of salvoPattern(v.power.line))
+          site(footprint(at, dir, b), b.radius, gold);
+      } else site(at, 7.3, enemy);
+    }
+  }
+  for (const r of g.rockets ?? []) {
+    if (!r.airborne) continue;
+    const hostile = r.cast.side === -1;
+    const left = r.start + r.duration - g.time;
+    if (hostile && left > 2.15) continue;
+    const color = hostile ? enemy : ally;
+    site(r.end, r.beat.radius, color);
+    disk(c, x(r.at.x), z(r.at.z), 1.32);
+    c.fillStyle = color;
+    c.fill();
+  }
+  c.restore();
+}
+
 // The survey is in metres, north up. Clip the source image instead of
 // resampling the entire theatre every frame just to show a local patrol.
 export function drawChart(c, chart, g, expanded, lens = null) {
@@ -924,11 +975,13 @@ export function drawChart(c, chart, g, expanded, lens = null) {
     const flags = g.mode === "conquest" || g.mode === "breakthrough";
     if (flags && !overview) objectives(c, g, view);
     contacts(c, g, view);
+    if (g.broadside) navalMap(c, g.broadside, x, z, scale, overview ? 0.72 : 1);
     if (flags && overview) objectives(c, g, view);
   }
   if (!p.dead || !isRange(g.mode)) signals(c, g, view);
   if (g.mode !== "challenge") vehicles(c, g, view);
   radioOverlay(c, g, view);
+  batteries(c, g, view, expanded);
   if (!p.dead) landmark(c, g, view);
   const landing = p.para ? p.canopyLanding : p.ride?.airlift?.preview;
   if (landing) {

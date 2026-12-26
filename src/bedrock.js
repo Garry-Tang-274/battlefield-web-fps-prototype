@@ -1,7 +1,7 @@
 // A seamless, weathered stone field for the existing island triangles.
 // No extra mesh or collision displacement. R/G encode shallow tangent
 // normals, B the open seams and A the tone of each fractured plate.
-import { clamp, lerp, rng } from "./core.js?rev=20261220-r1";
+import { clamp, lerp, rng } from "./core.js?rev=20261226-r1";
 
 const n = 256;
 const edge = n - 1;

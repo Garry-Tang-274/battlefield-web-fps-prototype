@@ -3,19 +3,19 @@ import {
   distance,
   lineOfSight,
   surfaceHeight,
-} from "./core.js?rev=20261220-r1";
-import { sightPoint } from "./awareness.js?rev=20261220-r1";
-import { carries, isRange } from "./modes.js?rev=20261220-r1";
-import { flooded } from "./theatre.js?rev=20261220-r1";
-import { AID_SECONDS, aidEnabled } from "./rescue.js?rev=20261220-r1";
-import { MAX_CLOUDS, screened } from "./smoke.js?rev=20261220-r1";
-import { makeThrow, predictThrow } from "./throw.js?rev=20261220-r1";
+} from "./core.js?rev=20261226-r1";
+import { sightPoint } from "./awareness.js?rev=20261226-r1";
+import { carries, isRange } from "./modes.js?rev=20261226-r1";
+import { flooded } from "./theatre.js?rev=20261226-r1";
+import { AID_SECONDS, aidEnabled } from "./rescue.js?rev=20261226-r1";
+import { MAX_CLOUDS, screened } from "./smoke.js?rev=20261226-r1";
+import { makeThrow, predictThrow } from "./throw.js?rev=20261226-r1";
 import {
   fragStock,
   fragThrow,
   planFrag,
   spendFrag,
-} from "./frag-tactics.js?rev=20261220-r1";
+} from "./frag-tactics.js?rev=20261226-r1";
 
 // One short, interruptible action, never a spawned curtain. An ally is
 // still needed to do the work and every shooter still needs a clear sight.

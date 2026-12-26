@@ -12,6 +12,10 @@ import {
 import { FieldHearing, reflections } from "../src/combat-audio.js";
 import { Coast } from "../src/coast-audio.js";
 import { FLEET, drivetrain } from "../src/vehicles.js";
+import { salvoPoint } from "../src/flotilla.js";
+import { FLIGHT_TIME } from "../src/broadside.js";
+import { fireRainline, RAINLINE } from "../src/rainline.js";
+import { arcAt } from "../src/barrage.js";
 
 const param = () => ({
   setTargetAtTime(v) {
@@ -114,6 +118,46 @@ test("a wall damps the direct path; breaking it and turning change the sound eve
   assert.equal(audio.emitters.size, 0);
 });
 
+test("masonry, timber and a grazing edge pass different bands without opening the blast path", () => {
+  const { audio, filters } = bench();
+  const ear = { x: 0, y: 1.65, z: 0 };
+  const b = box(0, -7, 6, 3, 0.45);
+  const walls = indexWalls([b]);
+  audio.setListener(ear, 0, false, walls);
+  function measure(z) {
+    const voice = audio.bus({ ...ear, z });
+    const result = {
+      blocked: voice.blocked,
+      gain: voice.input.gain.value,
+      high: filters.at(-1).frequency.value,
+    };
+    voice.close();
+    return result;
+  }
+  const masonry = measure(-22);
+  const distant = measure(-108);
+  b.surface = "wood";
+  const timber = measure(-22);
+  b.surface = "metal";
+  b.maxY = 1.67;
+  const edge = measure(-22);
+  b.disabled = true;
+  const open = measure(-22);
+  for (const hit of [masonry, timber, edge, distant]) assert.ok(hit.blocked);
+  assert.ok(!open.blocked);
+  assert.ok(
+    masonry.high * 2 < timber.high &&
+      timber.high < edge.high &&
+      edge.high < open.high,
+  );
+  assert.ok(
+    masonry.gain < timber.gain &&
+      timber.gain < edge.gain &&
+      edge.gain < open.gain,
+  );
+  assert.ok(measure(-108).gain > distant.gain * 2);
+});
+
 test("the meter releases on the audio clock and does not report stale peaks after mute", () => {
   const { audio, ctx } = bench();
   let level = 0.5;
@@ -214,6 +258,30 @@ test("hit confirms are dry and immediate; a queued finish supersedes a tap, not 
   assert.equal(audio.voices, 0);
 });
 
+test("a queued headshot survives body and assist feedback; a higher chain keeps the first contact time", () => {
+  const { audio, ctx, sources } = fieldBench(
+    "assist hit precise down precisionDown",
+  );
+  audio.confirm(false, false, 0, "assist");
+  const first = sources[0].startAt;
+  ctx.currentTime += 0.005;
+  audio.confirm(false, false);
+  ctx.currentTime += 0.005;
+  audio.confirm(true, true, 1);
+  audio.confirm(true, false, 1);
+  audio.confirm(false, true);
+  assert.deepEqual(
+    sources.map((x) => x.buffer),
+    ["assist", "hit", "precisionDown"],
+  );
+  ctx.currentTime += 0.007;
+  audio.confirm(true, false, 2);
+  assert.equal(sources[3].buffer, "down");
+  assert.ok(sources[3].playbackRate.value > 1);
+  assert.ok(sources.every((s) => s.startAt === first));
+  assert.ok(sources.slice(0, 3).every((s) => s.stopAt < first));
+});
+
 test("material contacts, movement and field devices render finite, non-empty foley", (t) => {
   const previous = globalThis.AudioBuffer;
   globalThis.AudioBuffer = class {
@@ -231,6 +299,11 @@ test("material contacts, movement and field devices render finite, non-empty fol
   const { audio, sources } = bench();
   const foley = foleyBank();
   audio.beds = { foley };
+  // Integer turns let the propeller waveform continue through the seam.
+  // A normal blade slope is fine; an extra discontinuity is not.
+  const prop = foley.rlProps[0].row;
+  const slope = (prop[1] - prop[0] + prop.at(-1) - prop.at(-2)) / 2;
+  assert.ok(Math.abs(prop[0] - prop.at(-1) - slope) < 0.004);
   // Listen for gated, gun-like bursts in the top end of either rotor.
   // Compare successive 5 ms windows, excluding the loop seam.
   for (const twin of [true, false]) {
@@ -1194,6 +1267,40 @@ test("quayside reflections follow wall distance, side and broken cover", () => {
   assert.deepEqual(reflections(ear, walls), []);
 });
 
+test("local returns follow steel, timber, overhead cover and the far bank; distant actors add no copies", () => {
+  const { audio, ctx, sources } = fieldBench(
+    "rifle cycle steelReturn timberReturn roomReturn shoreReturn",
+  );
+  const ear = { x: 0, y: 1.63, z: 0 };
+  const walls = indexWalls([
+    box(-3, 0, 0.3, 4, 12, 0, { surface: "metal" }),
+    box(5, 0, 0.3, 4, 12, 0, { surface: "wood" }),
+    box(0, 0, 10, 0.3, 12, 3.81),
+    box(-44, 0, 2, 12, 58),
+  ]);
+  audio.damper = ctx.createBiquadFilter();
+  audio.wet = ctx.createGain();
+  audio.early = ctx.createGain();
+  audio.setListener(ear, 0, true, walls);
+  audio.gun("rifle");
+  assert.deepEqual(
+    sources.map((s) => s.buffer),
+    ["rifle", "cycle", "steelReturn", "timberReturn", "roomReturn"],
+  );
+  assert.ok(
+    sources[4].startAt > ctx.currentTime &&
+      sources[4].startAt < sources[2].startAt,
+  );
+  for (const b of walls.slice(0, 3)) b.disabled = true;
+  audio.setListener(ear, 0, false, walls);
+  audio.gun("rifle");
+  assert.equal(sources.at(-1).buffer, "shoreReturn");
+  assert.ok(sources.at(-1).startAt > ctx.currentTime + (2 * 42) / 343);
+  audio.gun("rifle", { x: 0, y: 1.7, z: -36 });
+  assert.equal(sources.length, 9);
+  assert.equal(sources[8].buffer, "rifle");
+});
+
 test("a delayed source reopens when cover falls; a listener turn softens rear arrivals", () => {
   const { audio, ctx, filters } = bench();
   const ear = { x: 0, y: 1.6, z: 0 },
@@ -1837,6 +1944,334 @@ test("terminal pips are local, independent and once per second, with a double cu
   assert.equal(audio.terminals.size, 0);
   audio.countdown(a, 0.32);
   assert.equal(sources.at(-1).buffer, "urgent");
+});
+
+function relayBench() {
+  const mock = fieldBench(
+    "rlProps rlLink rlLock rlZoom rlCast rlPod rlDive rlStrike clang splinter spatter",
+  );
+  const { audio, ctx } = mock;
+  audio.windBed = "wind";
+  ctx.suspend = () => {
+    ctx.state = "suspended";
+  };
+  const rack = { x: 0, y: 0, z: 89 };
+  const g = {
+    time: ctx.currentTime,
+    mode: "training",
+    player: {},
+    world: { limit: 320, obstacles: [] },
+    rainline: { rack, sight: { live: true }, ready: 0 },
+    rockets: [],
+    stats: { shots: 0 },
+  };
+  assert.equal(fireRainline(g, { x: -41, z: -53 }, { x: 41, z: -53 }), true);
+  const eye = { x: 0, y: 8, z: -53 };
+  audio.setListener(eye, 0, false, []);
+  return { ...mock, eye, shots: g.rockets };
+}
+
+test("RL-12 opens just two camera loops, responds to speed and zoom, and never revives stale radio cues", () => {
+  const { audio, ctx, sources } = relayBench();
+  const feed = { speed: 0, zoom: 1 };
+  audio.downlink(feed);
+  audio.rainline("deploy");
+  assert.equal(sources.length, 0);
+  audio.clearFront(true);
+  audio.rainline("deploy");
+  audio.downlink(null);
+  assert.equal(sources[0].stopAt, undefined);
+  audio.downlink(feed);
+  const { props, air } = audio.rainlineMix.air;
+  const idle = [props.rate.value, air.frequency.value, air.level.value];
+  for (let i = 0; i < 90; i++) {
+    ctx.currentTime += 1 / 120;
+    audio.downlink({ speed: 1, zoom: 1 });
+  }
+  assert.deepEqual(
+    sources.map((s) => s.buffer),
+    ["rlLink", "rlProps", "wind"],
+  );
+  assert.ok(
+    props.rate.value > idle[0] &&
+      air.frequency.value > idle[1] &&
+      air.level.value > idle[2],
+  );
+  const moving = props.level.value;
+  audio.downlink({ speed: 1, zoom: 2 });
+  audio.downlink({ speed: 1, zoom: 4 });
+  assert.ok(props.level.value < moving);
+  ctx.currentTime += 0.14;
+  audio.downlink(feed);
+  audio.rainline("mark");
+  assert.deepEqual(
+    sources.slice(3).map((s) => s.buffer),
+    ["rlZoom", "rlZoom", "rlLock"],
+  );
+  assert.ok(sources[3].playbackRate.value > sources[4].playbackRate.value);
+  audio.downlink(null);
+  assert.equal(audio.rainlineMix.air, null);
+  assert.ok(sources.every((s) => s.stopAt <= ctx.currentTime + 0.07));
+  audio.pause();
+  assert.ok(sources.every((s) => s.stopAt <= ctx.currentTime));
+  audio.downlink(feed);
+  assert.equal(sources.length, 6);
+  ctx.state = "running";
+  audio.downlink(feed);
+  for (const old of sources.slice(0, 6)) {
+    old.onended();
+    old.finish();
+  }
+  assert.equal(audio.rainlineMix.radio.size, 2);
+  audio.setVolume(0);
+  audio.downlink(feed);
+  audio.rainline("launch");
+  assert.equal(sources.length, 8);
+  assert.equal(audio.rainlineMix.radio.size, 0);
+  assert.ok(sources.slice(-2).every((s) => s.stopAt === ctx.currentTime));
+  assert.equal(audio.score.state.cue, "silence");
+});
+
+test("RL-12 routes twelve real shots through the radio, the approach and the moving ground footprint", () => {
+  const { audio, ctx, sources, shots, eye } = relayBench();
+  audio.clearFront(true);
+  audio.downlink({ speed: 0, zoom: 1 });
+  let concussions = 0;
+  audio.hearing = { blast: () => concussions++, posture() {} };
+  const events = [];
+  assert.equal(shots.length, 12);
+  for (const shot of shots) {
+    const hit = shot.start + shot.duration;
+    events.push(
+      [shot.start, "launch", null, shot],
+      [hit - 0.5, "fall", shot.end, shot],
+      [hit, "impact", shot.end, shot],
+    );
+  }
+  const levels = [],
+    pans = [];
+  for (const [when, kind, pos, shot] of events.sort((a, b) => a[0] - b[0])) {
+    ctx.currentTime = when;
+    audio.setListener(eye, 0, false, []);
+    audio.rainline(kind, pos, shot);
+    if (kind === "impact") {
+      const emitter = [...audio.emitters].at(-1);
+      levels.push(audio.effects.get(sources.at(-1)).value / emitter.initial);
+      pans.push(emitter.last);
+    }
+  }
+  const radio = sources.filter((s) => s.buffer === "rlCast");
+  assert.equal(radio.length, 12);
+  assert.ok(
+    radio.every(
+      (s, i) =>
+        Math.abs(s.startAt - radio[0].startAt - i * RAINLINE.spacing) < 1e-10,
+    ),
+  );
+  for (const id of ["rlDive", "rlStrike"])
+    assert.equal(sources.filter((s) => s.buffer === id).length, 12);
+  assert.equal(concussions, 0);
+  assert.ok(levels[0] > levels[5] && levels.at(-1) > levels[0] * 0.65);
+  assert.ok(pans[0] < -0.7 && pans.at(-1) > 0.7);
+  assert.equal(audio.score.state.cue, "silence");
+  audio.clearFront();
+  assert.ok(sources.every((s) => s.stopAt <= ctx.currentTime + 0.05));
+  for (const s of sources) {
+    s.onended();
+    s.finish();
+  }
+  assert.equal(audio.voices, 0);
+  assert.equal(audio.emitters.size, 0);
+  assert.equal(audio.rainlineMix.energy, 0);
+});
+
+test("leaving the camera keeps the live arc, moves the ear back immediately and cuts only a colliding round", () => {
+  const { audio, ctx, sources, eye, shots } = relayBench();
+  audio.clearFront(true);
+  audio.downlink({ speed: 0, zoom: 1 });
+  const shot = shots[0],
+    next = shots[1];
+  audio.rainline("launch");
+  audio.rainline("fall", shot.end, shot);
+  audio.rainline("fall", next.end, next);
+  const [first, second] = audio.emitters;
+  const { flight } = first;
+  ctx.currentTime = flight.start + flight.duration * 0.4;
+  audio.setListener(eye, 0, false, []);
+  const pt = arcAt(shot, 1 - 0.3 / shot.duration);
+  assert.ok(Math.hypot(first.x - pt.x, first.y - pt.y, first.z - pt.z) < 1e-7);
+  audio.downlink(null);
+  const level = first.gain;
+  ctx.currentTime += 0.005;
+  audio.setListener({ x: 0, y: 1.67, z: 89 }, 0, false, []);
+  assert.ok(first.gain < level * 0.37);
+  assert.equal(flight.source.stopAt, undefined);
+  assert.ok(sources[2].stopAt < ctx.currentTime + 0.07);
+  audio.rainline("launch", shot.origin);
+  assert.equal(sources.at(-1).buffer, "rlPod");
+  shot.wall = { collider: { surface: "metal" } };
+  audio.rainline("impact", pt, shot);
+  const [impact, metal] = sources.slice(-2);
+  assert.equal(impact.buffer, "rlStrike");
+  assert.equal(metal.buffer, "clang");
+  assert.ok(impact.startAt > ctx.currentTime + 0.2);
+  assert.ok(
+    flight.source.stopAt > impact.startAt &&
+      flight.source.stopAt < impact.startAt + 0.04,
+  );
+  assert.equal(second.flight.source.stopAt, undefined);
+});
+
+test("RL-12 on foot retains near shock, water spray, and distant strikes at maximum range", () => {
+  const { audio, sources } = relayBench();
+  audio.clearFront(true);
+  const ear = { x: 0, y: 1.7, z: 0 };
+  audio.setListener(ear, 0, false, []);
+  let near = 0;
+  audio.hearing = {
+    blast: (b) => {
+      if (b.distance < 17) near++;
+    },
+  };
+  audio.rainline("impact", { x: 2, y: 0, z: -5 });
+  audio.rainline("impact", { x: 134, y: -1.8, z: 45 });
+  audio.rainline("impact", { x: 0, y: 0, z: -420 });
+  audio.rainline("fall", { x: 0, y: 0, z: -420 });
+  audio.rainline("unused", ear);
+  assert.equal(near, 1);
+  assert.deepEqual(
+    sources.map((s) => s.buffer),
+    ["rlStrike", "rlStrike", "spatter", "rlStrike"],
+  );
+  assert.ok(sources.at(-1).startAt > sources[0].startAt + 1.15);
+});
+
+test("Squall settles onto its pump; four real launch events and one immediate danger cue stay independent", () => {
+  const ride = {
+    id: "squall",
+    chassis: { tracked: true, combat: true },
+    steering: 0,
+    throttle: 0,
+    rpm: 0.3,
+    speed: 0,
+    brace: 0,
+  };
+  const idle = motorVoice(ride);
+  assert.equal(idle.pulse, 0);
+  assert.notEqual(idle.body, motorVoice({ ...ride, id: "orca" }).body);
+  const anchored = motorVoice({ ...ride, brace: 1 });
+  assert.ok(anchored.body < idle.body && anchored.whine > idle.whine);
+  assert.ok(motorVoice({ ...ride, steering: 0.78 }).pulse > 0);
+  const { audio, ctx, sources } = fieldBench("rack spades incoming");
+  const origin = { x: 65, y: 3.7, z: 42 };
+  audio.barrage("launch");
+  assert.equal(sources.length, 0);
+  audio.clearFront(true);
+  audio.barrage("brace");
+  for (let i = 0; i < 4; i++) {
+    ctx.currentTime += 0.23;
+    audio.barrage("launch");
+    assert.equal(sources.at(-1).startAt, ctx.currentTime);
+  }
+  audio.barrage("launch", origin);
+  assert.ok(sources[5].startAt > ctx.currentTime + 0.2);
+  assert.equal(audio.emitters.size, 1);
+  audio.barrage("incoming", { x: 13, y: 0.1, z: -4 });
+  assert.equal(sources[6].startAt, ctx.currentTime);
+  assert.equal(sources[6].playbackRate.value, 1);
+  assert.equal(audio.emitters.size, 1);
+  audio.barrage("unknown");
+  audio.setVolume(0);
+  for (const kind of ["incoming", "launch", "brace"])
+    audio.barrage(kind, origin);
+  assert.deepEqual(
+    sources.map((s) => s.buffer),
+    ["spades", "rack", "rack", "rack", "rack", "rack", "incoming"],
+  );
+  for (const s of sources) {
+    assert.ok(s.stopAt <= ctx.currentTime + 0.05);
+    s.onended();
+    s.finish();
+  }
+  assert.equal(audio.voices, 0);
+  assert.equal(audio.emitters.size, 0);
+});
+
+test("a ship launch reaches the listener after travel, approaches and recedes on the visual arc", () => {
+  for (const team of [-1, 1]) {
+    const { audio, ctx, sources } = fieldBench("cell flypast hullBreak");
+    const ear = { x: 0, y: 1.66, z: 0 };
+    audio.setListener(ear, 0, false, []);
+    const from = salvoPoint(team, 0, 0);
+    audio.naval("launch", from, team);
+    assert.equal(sources.length, 0);
+    audio.clearFront(true);
+    const start = ctx.currentTime;
+    audio.naval("launch", from, team);
+    const distance = Math.hypot(from.x, from.y - ear.y, from.z);
+    const [cell, motor] = sources;
+    assert.deepEqual(
+      sources.map((s) => s.buffer),
+      ["cell", "flypast"],
+    );
+    assert.equal(cell.startAt, motor.startAt);
+    assert.equal(motor.startAt, start + (distance - 3) / 343);
+    const voice = [...audio.emitters].find((s) => s.flight?.salvo);
+    const pitch = motor.playbackRate.value;
+    for (let i = 1; i <= 82; i++) {
+      ctx.currentTime = start + i * 0.05;
+      audio.setListener(ear, 0, false, []);
+      if (i === 33) {
+        assert.ok(voice.last * team < -0.5 && motor.playbackRate.value > pitch);
+        assert.ok(
+          voice.x * team <
+            salvoPoint(team, 0, (i * 0.05) / FLIGHT_TIME).x * team,
+        );
+      }
+      if (i === 54) assert.ok(voice.y > 48);
+      if (i === 77)
+        assert.ok(voice.last * team > 0.47 && motor.playbackRate.value < pitch);
+    }
+    ctx.currentTime = start + FLIGHT_TIME;
+    audio.naval("impact", salvoPoint(team, 0, 1), team);
+    const strike = sources[2];
+    assert.equal(strike.buffer, "hullBreak");
+    assert.ok(strike.startAt > ctx.currentTime + 0.36);
+    audio.clearFront(false, true);
+    assert.ok(
+      motor.stopAt > strike.startAt && motor.stopAt < strike.startAt + 0.2,
+    );
+    assert.equal(strike.stopAt, undefined);
+    assert.ok(cell.stopAt < strike.startAt);
+    if (team > 0) audio.clearFront(true);
+    else audio.setVolume(0);
+    assert.ok(motor.stopAt < strike.startAt && strike.stopAt < strike.startAt);
+    assert.equal(audio.impacts.size, 0);
+    for (const source of sources) {
+      source.onended();
+      source.finish();
+    }
+    assert.equal(audio.voices, 0);
+    assert.equal(audio.emitters.size, 0);
+  }
+});
+
+test("ordinary play retires the motor at the end of its journey, and live masts warn above their own cover", () => {
+  const { audio, ctx, sources } = fieldBench("cell flypast timer urgent");
+  const ear = { x: 0, y: 1.66, z: 0 };
+  audio.clearFront(true);
+  audio.setListener(ear, 0, false, []);
+  audio.naval("launch", salvoPoint(1, -1, 0), 1, -1);
+  ctx.currentTime += FLIGHT_TIME + 0.8;
+  audio.setListener(ear, 0, false, []);
+  assert.ok([...audio.emitters].every((e) => !e.flight));
+  assert.ok(sources[1].stopAt <= ctx.currentTime + 0.16);
+  const bodies = [box(0, -9, 1.04, 0.62, 1.04, 1.84, { surface: "metal" })];
+  audio.setListener(ear, 0, false, indexWalls(bodies));
+  audio.countdown({ x: 0, y: 0, z: -9, bodies, id: "W" }, 3);
+  assert.equal(sources[2].buffer, "timer");
+  const alarm = [...audio.emitters].at(-1);
+  assert.ok(alarm.y > bodies[0].maxY && !alarm.shadow);
 });
 
 test("one heated chamber, boost or hard brake makes one transition, not an engine loop", () => {

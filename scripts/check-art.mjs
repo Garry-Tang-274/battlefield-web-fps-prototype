@@ -18,7 +18,15 @@ const joints = {
   patrol: shared,
   operator: close,
   lead: [...close, "sleeveShort"],
-  gloves: ["grip", "support", "support_shell", "hour", "minute", "second"],
+  gloves: [
+    "grip",
+    "support",
+    "support_shell",
+    "hour",
+    "minute",
+    "second",
+    "terminal",
+  ],
   switcher: ["switcher"],
   cistern: ["cistern"],
   scout: ["chassis", "turret", "wheel", "aerial"],
@@ -73,6 +81,24 @@ const joints = {
     "distant_osprey",
   ],
   coaster: ["kestrel"],
+  squall: [
+    "squallHull",
+    "trackLink",
+    "roller",
+    "pivot",
+    "hoist",
+    "ram",
+    "battery",
+    "sealPlug",
+    "guardian",
+    "guardTube",
+    "spade",
+    "commandDeck",
+    "distant_squall",
+    "distant_pivot",
+    "distant_battery",
+    "distant_guardTube",
+  ],
   bastion: [
     "cradle",
     "citadel",
@@ -138,7 +164,12 @@ const joints = {
   ...Object.fromEntries(
     loadout.map((key) => [
       key,
-      ["body", "shuttle", key === "m12" ? "slide" : "cassette"],
+      [
+        "body",
+        "shuttle",
+        key === "m12" ? "slide" : "cassette",
+        ...(key === "s82" ? ["zoomLever"] : []),
+      ],
     ]),
   ),
   rift: ["body", "cassette", "orbit"],
@@ -172,13 +203,15 @@ function inspectModel(id, bytes) {
           ["crown", "distant_crown"],
           ["prism", "distant_prism"],
         ]
-      : id === "kite"
-        ? [
-            ["iris", "distant_iris"],
-            ["lowerRotor", "distant_rotor"],
-            ["upperRotor", "distant_counter"],
-          ]
-        : [];
+      : id === "squall"
+        ? ["pivot", "battery", "guardTube"].map((k) => [k, "distant_" + k])
+        : id === "kite"
+          ? [
+              ["iris", "distant_iris"],
+              ["lowerRotor", "distant_rotor"],
+              ["upperRotor", "distant_counter"],
+            ]
+          : [];
   for (const [near, far] of pairs)
     assert.deepEqual(
       doc.nodes.find((n) => n.name === near).translation,
@@ -245,6 +278,7 @@ export function checkArt(root) {
     "breakwater.webp",
     "railhead.webp",
     "floodgate.webp",
+    "shipbreak.webp",
     ...Object.keys(SORTIES).map((id) => "sorties/" + id + ".webp"),
     "radio/dispatch.ogg",
     ...[
@@ -255,6 +289,7 @@ export function checkArt(root) {
       "arrival",
       "adrift",
       "crest",
+      "undertow",
     ].map((name) => `music/${name}.ogg`),
   ];
   for (const file of files) {

@@ -17,8 +17,14 @@ if (
   console.error("Check the r128 staging hooks in vendor/three.min.js");
 }
 const sources = fs.readdirSync(path.join(root, "src"));
-for (const file of sources.filter((n) => n.endsWith(".js"))) {
-  const full = path.join(root, "src", file),
+const modules = ["src", "sortie"].flatMap((dir) =>
+  fs
+    .readdirSync(path.join(root, dir))
+    .filter((n) => n.endsWith(".js"))
+    .map((n) => path.join(dir, n)),
+);
+for (const file of modules) {
+  const full = path.join(root, file),
     result = spawnSync(process.execPath, ["--check", full], {
       encoding: "utf8",
     });
@@ -89,6 +95,18 @@ for (const match of html.matchAll(/(?:src|href)="([^"#]+)"/g)) {
 if (/https?:\/\//.test(html.match(/<script[\s\S]*$/)?.[0] || "")) {
   failed = true;
   console.error("Runtime scripts must be local");
+}
+// The stand-alone sortie guide reads BUILD and MAPS from the game.
+// Don't let an old copy of the guide generate mixed-version launch links.
+const guide = fs.readFileSync(path.join(root, "sortie/index.html"), "utf8");
+for (const ref of ["menu.js", "sortie.css"]) {
+  if (
+    !guide.includes(`"${ref}?rev=${build}"`) ||
+    !fs.existsSync(path.join(root, "sortie", ref))
+  ) {
+    failed = true;
+    console.error("Missing or stale sortie entry:", ref);
+  }
 }
 for (const file of sources.filter((n) => n.endsWith(".css"))) {
   if (!html.includes(`href="src/${file}?rev=${build}"`)) {

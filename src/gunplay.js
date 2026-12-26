@@ -1,5 +1,5 @@
-import { clamp, transferAmmo } from "./core.js?rev=20261220-r1";
-import { GEAR, RIFT } from "./config.js?rev=20261220-r1";
+import { clamp, transferAmmo } from "./core.js?rev=20261226-r1";
+import { GEAR, RIFT } from "./config.js?rev=20261226-r1";
 
 // Handling is independent of the player's input angles. Kick rises quickly,
 // then decays to the *current* aim, never to a saved yaw from before a turn.
@@ -145,6 +145,9 @@ export function gunState() {
     bloom: 0,
     recoil: 0,
     recoilV: 0,
+    stock: 0,
+    stockV: 0,
+    burstAge: 1,
     sideKick: 0,
     sideV: 0,
     pattern: 0,
@@ -227,11 +230,23 @@ export function fired(p, w, time) {
     (1 - 0.42 * p.ads) *
     (1 - 0.3 * p.focus) *
     (!p.grounded ? 1.17 : p.prone ? 0.61 : p.crouched ? 0.81 : 1);
-  const impulse =
-    w.recoil * w.spring * Math.E * mount * (1 - 0.38 * (p.braced ?? 0));
-  p.recoilV += impulse * (n === 0 ? 0.82 : 1 + Math.min(0.27, n * 0.043));
-  p.sideV += impulse * w.side * drift[n % drift.length];
-  p.bloom = Math.min(0.026, p.bloom + w.bloom * mount * (1 - 0.44 * p.ads));
+  // A quick muzzle snap sits on top of the slower shoulder movement. A
+  // deliberate pair stays tight; holding the trigger starts to load the
+  // stock, and a light automatic wanders faster than the service rifle.
+  const impulse = w.recoil * Math.E * mount * (1 - 0.38 * (p.braced ?? 0));
+  const strength = impulse * (n === 0 ? 0.87 : 1 + Math.min(0.29, n * 0.046));
+  const mass =
+    w.id === "sg" ? 0.41 : w.auto ? 0.24 + Math.min(0.29, n * 0.052) : 0.27;
+  p.recoilV += strength * (1 - mass) * snapRate(w);
+  p.stockV += strength * mass * stockRate(w);
+  const index = w.id === "smg" ? n + Math.floor(n / 2) : n;
+  p.sideV += impulse * w.spring * w.side * drift[index % drift.length];
+  p.burstAge = 0;
+  const build = w.auto ? Math.min(1.2, 0.68 + n * 0.09) : 1;
+  p.bloom = Math.min(
+    0.026,
+    p.bloom + w.bloom * mount * (1 - 0.44 * p.ads) * build,
+  );
   const mode = triggerMode(p);
   if (mode === "burst") p.salvo = p.salvo === 0 ? 2 : p.salvo - 1;
   if (!p.inventory[p.weapon].mag) p.salvo = 0;
@@ -242,18 +257,33 @@ export function fired(p, w, time) {
   if (w.id === "sg") p.pumpAt = time + 0.218;
 }
 
+const snapRate = (w) => w.spring * (w.id === "dmr" ? 1.36 : 1.59);
+const stockRate = (w) => Math.max(10.75, w.spring * 0.67);
+
 // The excess slice at the end of a cooldown belongs to the next held shot.
 // Discard it on idle ticks, so tapping after a long gap cannot stack shots.
 export function handleStep(p, w, dt) {
   p.cadence = p.cooldown > 0 ? Math.max(0, dt - p.cooldown) : 0;
-  p.cooldown = Math.max(0, p.cooldown - dt);
-  p.bloom *= Math.exp(-w.recover * dt);
+  // An exact multiple of the simulation step (e.g. the sidearm's 24
+  // ticks) must not pick up a 25th tick from floating-point residue.
+  p.cooldown = p.cooldown <= dt + 1e-9 ? 0 : p.cooldown - dt;
+  p.burstAge += dt;
+  const rest = w.auto ? Math.min(dt, Math.max(0, p.burstAge - 0.146)) : 0;
+  p.bloom *= Math.exp(-w.recover * (dt + 0.72 * rest));
+  const fast = p.vehicle ? 14 : snapRate(w),
+    slow = stockRate(w);
+  const sharp = p.recoil - p.stock;
+  const lift = p.recoilV + fast * sharp,
+    weight = p.stockV + slow * p.stock;
+  const fade = Math.exp(-fast * dt),
+    settle = Math.exp(-slow * dt);
+  p.stock = (p.stock + weight * dt) * settle;
+  p.stockV = (p.stockV - slow * weight * dt) * settle;
+  p.recoil = clamp((sharp + lift * dt) * fade + p.stock, 0, 0.245);
+  p.recoilV = (p.recoilV - fast * lift * dt) * fade;
   const k = p.vehicle ? 14 : w.spring,
     decay = Math.exp(-k * dt);
-  const rise = p.recoilV + k * p.recoil;
   const twist = p.sideV + k * p.sideKick;
-  p.recoil = clamp((p.recoil + rise * dt) * decay, 0, 0.245);
-  p.recoilV = (p.recoilV - k * rise * dt) * decay;
   p.sideKick = (p.sideKick + twist * dt) * decay;
   p.sideV = (p.sideV - k * twist * dt) * decay;
 }
@@ -302,7 +332,14 @@ export function loadStep(p, w, dt, waitingShot = false) {
 // than the reload itself. An M12 can still abandon the remaining shells.
 export function firePress(p, input) {
   input.fire = true;
-  input.queued = p.sprint > 0.38 || p.switchTime > 0 ? 0.16 : 0.096;
+  // One buffered press, not an auto-repeat. Let a slow cycling weapon
+  // accept the last ~1/8 s of the action without shortening its interval.
+  input.queued =
+    p.sprint > 0.38 || p.switchTime > 0
+      ? 0.16
+      : !p.vehicle && p.weapon >= 2 && p.weapon < RIFT
+        ? 0.14
+        : 0.096;
   const ammo = p.inventory[p.weapon];
   if (!(p.reloadTime > 0 && ammo.mag > 0)) return false;
   if (p.reloadTime <= 0.055) return false;

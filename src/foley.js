@@ -1,9 +1,16 @@
 // Original foley etched into mono buffers at load time. Each contact is
 // one source at runtime, including its grip, grit, after-rattle and release.
 // Relative resonances and micro-delays are more distinctive than pitch alone.
-import { rng } from "./core.js?rev=20261220-r1";
-import { combatBank, quietBank } from "./combat-audio.js?rev=20261220-r1";
-import { coastalBank } from "./coast-audio.js?rev=20261220-r1";
+import { rng } from "./core.js?rev=20261226-r1";
+import {
+  combatBank,
+  quietBank,
+  returnBank,
+} from "./combat-audio.js?rev=20261226-r1";
+import { coastalBank } from "./coast-audio.js?rev=20261226-r1";
+import { navalBank } from "./audio-naval.js?rev=20261226-r1";
+import { barrageBank } from "./audio-barrage.js?rev=20261226-r1";
+import { rainlineBank } from "./audio-rainline.js?rev=20261226-r1";
 
 const hz = 32000;
 const tau = (2 * Math.PI) / hz;
@@ -216,35 +223,41 @@ function signals(add) {
   // and ringing tine stay audible when the next report masks the attack.
   for (const head of [false, true]) {
     add(head ? "precise" : "hit", 0.178, (ring, rub) => {
-      rub(0, 0.049, 1100, 10100, 0.94);
-      ring(0, 0.088, 383, 159, 0.51);
-      rub(0.017, 0.088, 420, 4050, 1.19);
-      ring(0.019, 0.076, 1553, 1458, 0.31);
+      rub(0, 0.031, 1350, 10760, 1.53, 0.00017);
+      ring(0, 0.079, 486, 167, 0.734, 0.00031);
+      ring(0.004, 0.123, 254, 102, 0.669);
+      rub(0.014, 0.066, 488, 5290, 1.392, 0.00032);
+      ring(0.014, 0.064, 1733, 1484, 0.431);
+      ring(0.018, 0.047, 907, 761, 0.375);
       if (head) {
-        ring(0.031, 0.146, 2354, 2324, 0.47);
-        ring(0.032, 0.103, 3493, 3486, 0.18);
+        ring(0.028, 0.146, 2412, 2324, 0.568, 0.00029);
+        ring(0.029, 0.103, 3521, 3486, 0.194);
+        ring(0.036, 0.118, 1184, 1166, 0.247);
       }
     });
     add(head ? "precisionDown" : "down", 0.493, (ring, rub, grit) => {
-      rub(0, 0.058, 340, 4420, 0.95);
-      ring(0, 0.231, 147, 63, 0.65);
-      grit(0.006, 0.141, 28, 4700, 0.43);
-      rub(0.038, 0.11, 650, 9100, 0.88);
-      ring(0.038, 0.129, 1092, 1028, 0.37);
-      ring(0.041, 0.193, 673, 635, 0.25);
-      ring(0.056, 0.113, 1750, 1716, 0.22);
-      rub(0.073, 0.09, 1250, 5800, 0.47);
+      rub(0, 0.041, 580, 8540, 1.497, 0.00019);
+      ring(0, 0.254, 213, 65, 0.93);
+      ring(0.003, 0.076, 859, 367, 0.475);
+      grit(0.004, 0.122, 28, 6973, 0.569);
+      rub(0.031, 0.098, 610, 7640, 1.13, 0.00044);
+      ring(0.031, 0.113, 1179, 1028, 0.437);
+      ring(0.033, 0.177, 693, 634, 0.309);
+      ring(0.038, 0.147, 286, 134, 0.544);
+      ring(0.047, 0.089, 1850, 1716, 0.183);
+      rub(0.071, 0.088, 1250, 7000, 0.603);
       // A short, upward answer cuts through the next round in a burst.
       // The chain pitch moves both parts together, without starting music.
-      ring(0.079, 0.23, 1479, 1466, 0.31);
-      ring(0.083, 0.371, 738, 733, 0.264, 0.007);
-      rub(0.085, 0.175, 216, 2105, 0.68);
-      grit(0.09, 0.23, 23, 6180, 0.27);
+      ring(0.107, 0.196, 1543, 1466, 0.362);
+      ring(0.111, 0.37, 745, 733, 0.283, 0.004);
+      ring(0.107, 0.333, 153, 61, 0.693, 0.004);
+      rub(0.105, 0.273, 148, 2380, 1.097, 0.0006);
+      grit(0.11, 0.274, 23, 5840, 0.441);
       if (head) {
-        ring(0.025, 0.261, 2209, 2199, 0.31);
-        ring(0.024, 0.204, 3307, 3293, 0.183);
-        ring(0.113, 0.377, 2211, 2199, 0.29, 0.006);
-        ring(0.115, 0.364, 1106, 1099, 0.26, 0.011);
+        ring(0.022, 0.187, 2281, 2199, 0.365);
+        ring(0.023, 0.149, 3331, 3293, 0.158);
+        ring(0.131, 0.345, 2211, 2199, 0.267, 0.004);
+        ring(0.134, 0.355, 1106, 1099, 0.265, 0.009);
       }
     });
     add(head ? "bullseye" : "plate", 0.489, (ring, rub) => {
@@ -272,12 +285,14 @@ function signals(add) {
     ring(0.029, 0.171, 2017, 2003, 0.36);
   });
   add("hull", 0.19, (ring, rub) => {
-    rub(0, 0.058, 1060, 7900, 0.64);
-    for (const f of [332, 708, 1803]) ring(0.021, 0.159, f * 1.08, f, 0.34);
+    rub(0, 0.067, 730, 6800, 1.21, 0.00022);
+    ring(0.002, 0.143, 341, 141, 0.723);
+    for (const f of [332, 708, 1803]) ring(0.019, 0.159, f * 1.08, f, 0.322);
   });
   add("vehicle", 0.64, (ring, rub, grit) => {
-    ring(0, 0.42, 116, 54, 0.81);
-    rub(0.015, 0.19, 141, 2710, 0.84);
+    ring(0, 0.42, 138, 54, 0.987);
+    rub(0.008, 0.226, 118, 3260, 1.153);
+    ring(0.046, 0.284, 247, 101, 0.84);
     grit(0.033, 0.374, 57, 4010, 0.47);
     for (const f of [314, 736, 1250]) ring(0.061, 0.308, f * 1.021, f, 0.28);
     rub(0.058, 0.149, 891, 5760, 0.86);
@@ -876,6 +891,10 @@ export function foleyBank() {
       rub(t, 0.19, 187, 3871, 0.48 * (1.94 - t), 0.007);
     }
   });
+  navalBank(add, random);
+  returnBank(add);
+  barrageBank(add, random);
+  rainlineBank(add, random);
   return bank;
 }
 

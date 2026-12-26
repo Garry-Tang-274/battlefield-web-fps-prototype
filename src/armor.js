@@ -2,11 +2,11 @@ import {
   castWorld,
   lineOfSight,
   surfaceHeight,
-} from "./core.js?rev=20261220-r1";
-import { GEAR, RIFT } from "./config.js?rev=20261220-r1";
-import { screened } from "./smoke.js?rev=20261220-r1";
-import { hullFace } from "./hull-fault.js?rev=20261220-r1";
-import { interference } from "./decoys.js?rev=20261220-r1";
+} from "./core.js?rev=20261226-r1";
+import { GEAR, RIFT } from "./config.js?rev=20261226-r1";
+import { screened } from "./smoke.js?rev=20261226-r1";
+import { hullFace } from "./hull-fault.js?rev=20261226-r1";
+import { interference } from "./decoys.js?rev=20261226-r1";
 
 // Arcade damage classes. Every route, including AI, goes through this rule.
 // Light hits can make sparks, but they cannot chip away a heavy health bar.
@@ -32,7 +32,7 @@ export function deflection(at, incoming, normal, walls) {
   if (length < 0.3) return null;
   return { from, dir: d, length };
 }
-// Penetrators reward a flank. Only the two tracked hulls have directional
+// Penetrators reward a flank. Only tracked hulls have directional
 // plates. The range dummy keeps its calibrated three-cell practice cycle.
 const protection = {
   ap: { front: 0.86, side: 1.1, rear: 1.26 },

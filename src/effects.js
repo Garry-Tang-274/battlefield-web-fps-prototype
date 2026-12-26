@@ -1,18 +1,18 @@
-import { WATER, FULL_LIMIT } from "./theatre.js?rev=20261220-r1";
-import { fieldCanister } from "./throw.js?rev=20261220-r1";
-import { GUNS } from "./ordnance.js?rev=20261220-r1";
-import { billboardPass, spriteState } from "./blast-view.js?rev=20261220-r1";
-import { footprint } from "./walker.js?rev=20261220-r1";
-import { maps, glowMap, srgb } from "./art.js?rev=20261220-r1";
-import { smokeTexture } from "./atmosphere.js?rev=20261220-r1";
-import { surfaceImpact, targetImpact } from "./impact-view.js?rev=20261220-r1";
-import { strikeMarks } from "./strike-marks.js?rev=20261220-r1";
+import { WATER, FULL_LIMIT } from "./theatre.js?rev=20261226-r1";
+import { fieldCanister } from "./throw.js?rev=20261226-r1";
+import { GUNS } from "./ordnance.js?rev=20261226-r1";
+import { billboardPass, spriteState } from "./blast-view.js?rev=20261226-r1";
+import { footprint } from "./walker.js?rev=20261226-r1";
+import { maps, glowMap, srgb } from "./art.js?rev=20261226-r1";
+import { smokeTexture } from "./atmosphere.js?rev=20261226-r1";
+import { surfaceImpact, targetImpact } from "./impact-view.js?rev=20261226-r1";
+import { strikeMarks } from "./strike-marks.js?rev=20261226-r1";
 import {
   clamp,
   castWorld,
   moveCircle,
   surfaceHeight,
-} from "./core.js?rev=20261220-r1";
+} from "./core.js?rev=20261226-r1";
 
 const T = window.THREE;
 const rand = Math.random;
@@ -741,7 +741,7 @@ export class Effects {
     const scale = clamp(beat.radius / 6, 0.49, 2.08);
     const water =
       surfaceHeight(pos.x, pos.z) < WATER + 0.15 && pos.y < WATER + 2;
-    const service = cast.v.id === "atlas";
+    const service = cast.v?.id === "atlas";
     const tint = service
       ? 0x78ffcb
       : water

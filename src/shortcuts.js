@@ -4,6 +4,7 @@ export const SHORTCUTS = {
   Backquote: "上次装备 / Last weapon",
   Digit5: "手枪 / Pistol",
   Digit6: "裂甲 / RIFT",
+  Digit7: "雷幕 / RL-12",
   KeyV: "近战 / Melee",
   KeyC: "蹲伏 / Crouch",
   KeyJ: "标记 / Spot",

@@ -90,7 +90,9 @@ test("RIFT uses hull heading rather than the turret and preserves the three-hit 
   for (const id of Object.keys(FLEET)) {
     const v = hull(id);
     v.aimYaw = Math.PI;
-    const eligible = ["orca", "bison", "marlin", "bastion"].includes(id);
+    const eligible = ["orca", "bison", "marlin", "bastion", "squall"].includes(
+      id,
+    );
     assert.equal(strikeSystem(g, v, p, "rift"), eligible ? "feed" : null, id);
     if (eligible) assert.equal(hullLoss(g, v, 100, p, "light"), 0);
   }

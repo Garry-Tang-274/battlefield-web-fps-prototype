@@ -74,6 +74,38 @@ test("alternating contacts and splash effects keep the elimination number paired
   assert.equal(n.damageTally.textContent, "13");
 });
 
+test("damage segments use applied damage, stay paired with a penetrating kill, and freeze with zero shake", (t) => {
+  const { feedback: f, step, nodes: n } = fixture(t);
+  const a = {},
+    b = { chassis: { health: 680 } };
+  f.hit(false, false, "hull", 136, b);
+  const tally = n.damageTally;
+  assert.equal(tally.style["--damage"], "20.0%");
+  f.hit(false, false, "unit", 21, a);
+  step(0.11);
+  f.hit(true, true, "unit", 79, a, true);
+  f.hit(false, false, "hull", 136, b);
+  step(0.05);
+  assert.equal(tally.style["--previous"], "21.0%");
+  assert.equal(tally.style["--damage"], "100.0%");
+  assert.ok(
+    tally.classList.contains("through") &&
+      n.hitmarker.classList.contains("through"),
+  );
+  assert.equal(n.hitmarker.style["--release"], 1);
+  const opacity = n.hitmarker.style["--echo"];
+  step(0);
+  assert.equal(n.hitmarker.style["--echo"], opacity);
+  step(0.21);
+  assert.equal(n.hitmarker.style["--echo"], 0);
+  f.hit(false, false, "hull", 42, b);
+  assert.equal(tally.style["--previous"], "40.0%");
+  assert.ok(
+    !tally.classList.contains("through") &&
+      !n.hitmarker.classList.contains("through"),
+  );
+});
+
 test("compass arcs merge near bearings, follow the view and expire on the match clock", (t) => {
   const { feedback: f, step, g, nodes: n } = fixture(t);
   const [left, right, spare] = n.damageDirection.children;

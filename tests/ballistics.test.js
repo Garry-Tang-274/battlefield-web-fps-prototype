@@ -6,6 +6,7 @@ import {
   lensFov,
   rangeReading,
   holdAngle,
+  dialZero,
   launchRound,
   flyRound,
   tallyRound,
@@ -86,6 +87,24 @@ test("the etched 100 m zero, two holdovers and hard stop match the actual swept 
     }
   }
   assert.deepEqual(from, { x: 0, y: 3, z: 10 });
+});
+test("the S-82 drum moves all three etched distances without changing a round already in flight", () => {
+  let z = ZERO;
+  const old = launchRound(from, north, gun, null, z);
+  for (const direction of [-1, 1, 1, 1, -1, -1]) {
+    z = dialZero(z, direction);
+    for (const metres of [100, 200, 300]) {
+      const r = launchRound(from, north, { ...gun, range: metres }, null, z);
+      while (!flyRound(r, FIXED_DT, clear).done) {}
+      near(r.at.y, from.y - metres * holdAngle(metres, 0, z));
+      if (metres === z) near(r.at.y, from.y);
+    }
+  }
+  while (!flyRound(old, FIXED_DT, clear).done) {}
+  near(old.at.y, from.y - gun.range * holdAngle(gun.range));
+  assert.equal(gun.zero, 100);
+  assert.equal(dialZero(100, -1), 100);
+  assert.equal(dialZero(300, 1), 300);
 });
 test("a moving contact is tested at arrival and the round stops at a thin closed wall", () => {
   const fixed = { x: 0, y: 3, z: from.z - 100 };

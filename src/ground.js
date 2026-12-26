@@ -1,18 +1,20 @@
-import { highway, WATER } from "./theatre.js?rev=20261220-r1";
-import { bedrock } from "./bedrock.js?rev=20261220-r1";
-import { maps, canvasMap, srgb, tile } from "./art.js?rev=20261220-r1";
-import { rng, clamp, terrainHeight } from "./core.js?rev=20261220-r1";
+import { highway, WATER } from "./theatre.js?rev=20261226-r1";
+import { bedrock } from "./bedrock.js?rev=20261226-r1";
+import { drawGroups } from "./draw-ranges.js?rev=20261226-r1";
+import { relayLand } from "./relay-land.js?rev=20261226-r1";
+import { maps, canvasMap, srgb, tile } from "./art.js?rev=20261226-r1";
+import { rng, clamp, terrainHeight } from "./core.js?rev=20261226-r1";
 import {
   extent,
   smooth,
   terrainFields,
   biomeSize,
-} from "./terrain-fields.js?rev=20261220-r1";
+} from "./terrain-fields.js?rev=20261226-r1";
 export {
   noise,
   grassCover,
   soilPatch,
-} from "./terrain-fields.js?rev=20261220-r1";
+} from "./terrain-fields.js?rev=20261226-r1";
 const T = window.THREE;
 const W = extent,
   D = extent;
@@ -383,7 +385,7 @@ export function trackCover(x, z) {
 // All theatres share the same coastline, but not their contact shadows.
 // Keep the 2 m grid on slopes. Flat blocks can use a fan, retaining every
 // edge vertex so adjoining slopes have neither cracks nor T-junctions.
-function islandMesh() {
+export function islandMesh() {
   const n = W / 2,
     stride = n + 1,
     block = 8;
@@ -404,24 +406,40 @@ function islandMesh() {
       }
     return true;
   }
-  for (let row = 0; row < n; row += block)
-    for (let col = 0; col < n; col += block) {
-      const origin = row * stride + col;
-      if (!flat(origin)) {
-        for (let k = 0; k < block; k++) {
-          const start = ((row + k) * n + col) * 6;
-          indices.push(...g.index.array.subarray(start, start + block * 6));
-        }
-        continue;
+  function append(row, col) {
+    const origin = row * stride + col;
+    if (!flat(origin)) {
+      for (let k = 0; k < block; k++) {
+        const start = ((row + k) * n + col) * 6;
+        indices.push(...g.index.array.subarray(start, start + block * 6));
       }
-      const middle = origin + (stride + 1) * (block / 2);
-      let p = origin;
-      for (const step of [stride, 1, -stride, -1])
-        for (let k = 0; k < block; k++, p += step)
-          indices.push(middle, p, p + step);
+      return;
+    }
+    const middle = origin + (stride + 1) * (block / 2);
+    let p = origin;
+    for (const step of [stride, 1, -stride, -1])
+      for (let k = 0; k < block; k++, p += step)
+        indices.push(middle, p, p + step);
+  }
+  // Keep four contiguous 16 m patches per visibility cell. Vertices are
+  // still shared with all four neighbours, including normals on slopes.
+  // Wind back along alternate rows. Views along the coast then join the
+  // end of one visible row to the start of the next in a single draw.
+  const regions = [],
+    cell = 2 * block;
+  for (let row = 0; row < n; row += cell)
+    for (let offset = 0; offset < n; offset += cell) {
+      const col = (row / cell) % 2 ? n - cell - offset : offset;
+      const start = indices.length;
+      append(row, col);
+      append(row, col + block);
+      append(row + block, col);
+      append(row + block, col + block);
+      regions.push({ start, end: indices.length });
     }
   g.setIndex(indices);
-  return g;
+  g.computeBoundingSphere();
+  return { geometry: g, select: drawGroups(g, regions) };
 }
 let terrain, wear, vegetation;
 
@@ -486,8 +504,8 @@ export function rangePaving(rain) {
   return mat;
 }
 
-export function makeGround(scene, boxes, rain, clock) {
-  const g = (terrain ??= islandMesh());
+export function makeGround(scene, boxes, rain, clock, coast) {
+  const { geometry, select } = (terrain ??= islandMesh());
   const mat = new T.MeshStandardMaterial({
     map: maps.get("runway"),
     normalMap: maps.get("runway-nr"),
@@ -551,9 +569,12 @@ export function makeGround(scene, boxes, rain, clock) {
           `,
         );
   };
-  const ground = new T.Mesh(g, mat);
+  // Three draws each visible group only when material is an array.
+  const ground = new T.Mesh(geometry, [mat]);
   ground.receiveShadow = true;
   scene.add(ground);
+  if (coast) coast.add(relayLand(geometry, biome, rain));
+  return select;
 }
 
 let softContact;

@@ -9,10 +9,10 @@ import {
   castWorld,
   local,
   surfaceHeight,
-} from "./core.js?rev=20261220-r1";
+} from "./core.js?rev=20261226-r1";
 
-import { glide, canopyState } from "./canopy.js?rev=20261220-r1";
-import { ledge, climbStep } from "./mantle.js?rev=20261220-r1";
+import { glide, canopyState } from "./canopy.js?rev=20261226-r1";
+import { ledge, climbStep } from "./mantle.js?rev=20261226-r1";
 
 // The first part of a dive is ballistic, the rest lets the forearms take
 // the landing. The arc is not a teleport or an alternative collision path.
@@ -50,6 +50,7 @@ export function motionState() {
     launchEye: 1.7,
     slide: 0,
     slideWeight: 0,
+    slideBrake: 0,
     slideLock: 0,
     exhausted: false,
     vault: null,
@@ -262,7 +263,7 @@ export function moveFoot(
   if (p.swimming) {
     input.crouchLatch = false;
     p.prone = p.proneLatch = false;
-    p.slide = p.dive = 0;
+    p.slide = p.dive = p.slideBrake = 0;
     input.jumpBuffer = 0;
     input.toggleProne = input.slideRequest = false;
   }
@@ -280,6 +281,7 @@ export function moveFoot(
   }
   p.stanceTime = Math.max(0, p.stanceTime - dt);
   p.slideLock = Math.max(0, p.slideLock - dt);
+  p.slideBrake = Math.max(0, p.slideBrake - dt);
   p.dive = Math.max(0, p.dive - dt);
   const deploying = p.fieldTime > 0.16 || !!p.prepare || !!p.operating;
   if (
@@ -314,7 +316,7 @@ export function moveFoot(
     climbStep(p, dt, obstacles, notify);
     return;
   }
-  if (!runningKey || forward <= 0) p.proneLatch = false;
+  if (!runningKey || !k.has("KeyW")) p.proneLatch = false;
   const running =
     p.grounded &&
     !p.swimming &&
@@ -359,11 +361,20 @@ export function moveFoot(
     input.jumpBuffer = 0;
     input.slideRequest = input.toggleProne = false;
   }
+  // Braking is an explicit key, not a negative movement vector: it also
+  // works while W is held. Keep the low pose as friction eats the last
+  // half metre. Z can settle straight into a crawl without a second burst.
+  if (p.slide && p.grounded && (input.toggleProne || k.has("KeyS"))) {
+    p.slide = p.sprint = 0;
+    p.slideBrake = 0.21;
+    input.jumpBuffer = 0;
+    notify("slideStop");
+  }
   if (input.toggleProne && p.grounded && !p.slide && !p.stanceTime) {
     if (!p.prone || circleFree(p.x, p.z, 0.4, obstacles, p.y, 1.26)) {
       p.prone = !p.prone;
-      p.proneLatch = p.prone && runningKey && forward > 0;
-      p.stanceTime = 0.35;
+      p.proneLatch = p.prone && runningKey && k.has("KeyW");
+      p.stanceTime = p.slideBrake ? 0.21 : 0.35;
       p.sprint = 0;
       notify("cloth");
     }
@@ -380,7 +391,13 @@ export function moveFoot(
     input.jumpBuffer = 0;
     p.stanceTime = 0.21;
   }
-  if (input.slideRequest && running && !p.prone && p.stamina >= 14) {
+  if (
+    input.slideRequest &&
+    running &&
+    !k.has("KeyS") &&
+    !p.prone &&
+    p.stamina >= 14
+  ) {
     p.slide = 0.72;
     p.slideLock = 1.33;
     p.stamina -= 14;
@@ -391,11 +408,12 @@ export function moveFoot(
   }
   input.slideRequest = false;
   p.slide = Math.max(0, p.slide - dt);
-  if (!p.grounded || forward < 0) p.slide = 0;
+  if (!p.grounded) p.slide = 0;
   p.slideWeight = damp(p.slideWeight, p.slide > 0 ? 1 : 0, 14, dt);
   p.crouched =
     p.prone ||
     p.slide > 0 ||
+    p.slideBrake > 0 ||
     (p.rescuing && p.rescuing.pullTime > 0) ||
     crouch ||
     !circleFree(p.x, p.z, 0.4, obstacles, p.y, 1.85);

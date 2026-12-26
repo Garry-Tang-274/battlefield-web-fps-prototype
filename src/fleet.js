@@ -1,8 +1,8 @@
-import { model, canvasMap } from "./art.js?rev=20261220-r1";
-import { contact } from "./ground.js?rev=20261220-r1";
-import { box, clamp, surfaceHeight } from "./core.js?rev=20261220-r1";
-import { FLEET, drivetrain } from "./vehicles.js?rev=20261220-r1";
-import { WATER } from "./theatre.js?rev=20261220-r1";
+import { model, canvasMap } from "./art.js?rev=20261226-r1";
+import { contact } from "./ground.js?rev=20261226-r1";
+import { box, clamp, surfaceHeight } from "./core.js?rev=20261226-r1";
+import { FLEET, drivetrain } from "./vehicles.js?rev=20261226-r1";
+import { WATER } from "./theatre.js?rev=20261226-r1";
 import {
   group,
   lamp,
@@ -10,33 +10,34 @@ import {
   sides,
   half,
   material,
-} from "./scenery.js?rev=20261220-r1";
+} from "./scenery.js?rev=20261226-r1";
 import {
   trailBike,
   sixWheeler,
   crawler,
-} from "./running-gear.js?rev=20261220-r1";
-import { windscreen } from "./windscreen.js?rev=20261220-r1";
-import { commandView } from "./command-view.js?rev=20261220-r1";
+} from "./running-gear.js?rev=20261226-r1";
+import { windscreen } from "./windscreen.js?rev=20261226-r1";
+import { commandView } from "./command-view.js?rev=20261226-r1";
+import { squallView } from "./squall-view.js?rev=20261226-r1";
 import {
   referenceSpan,
   sightSpan,
   projectedSpan,
   proxyHull,
   contactGain,
-} from "./fleet-detail.js?rev=20261220-r1";
-import { littoralView } from "./littoral-view.js?rev=20261220-r1";
-import { peregrineView } from "./peregrine-view.js?rev=20261220-r1";
-import { canopyView } from "./canopy-wing.js?rev=20261220-r1";
-import { airliftView } from "./airlift-view.js?rev=20261220-r1";
-import { AUX } from "./coaxial.js?rev=20261220-r1";
-import { mountView, bisonTurret } from "./coax-view.js?rev=20261220-r1";
+} from "./fleet-detail.js?rev=20261226-r1";
+import { littoralView } from "./littoral-view.js?rev=20261226-r1";
+import { peregrineView } from "./peregrine-view.js?rev=20261226-r1";
+import { canopyView } from "./canopy-wing.js?rev=20261226-r1";
+import { airliftView } from "./airlift-view.js?rev=20261226-r1";
+import { AUX } from "./coaxial.js?rev=20261226-r1";
+import { mountView, bisonTurret } from "./coax-view.js?rev=20261226-r1";
 import {
   attitudeHood,
   repeater,
   riderDeck,
   sightCradle,
-} from "./console-rig.js?rev=20261220-r1";
+} from "./console-rig.js?rev=20261226-r1";
 
 const T = window.THREE;
 const full = Math.PI * 2;
@@ -696,11 +697,13 @@ function makeRide(scene, key, team = 0) {
       ? littoralView(g, distant, chassis)
       : chassis.jet
         ? peregrineView(g, distant, chassis)
-        : chassis.combat
-          ? commandView(g, distant, chassis, team, rotorDisc)
-          : views[key]
-            ? views[key](g)
-            : bridgeView(g, key, team);
+        : chassis.artillery
+          ? squallView(g, distant, chassis, team)
+          : chassis.combat
+            ? commandView(g, distant, chassis, team, rotorDisc)
+            : views[key]
+              ? views[key](g)
+              : bridgeView(g, key, team);
   if (team) {
     g.convoy = true;
     const bands = new Map();
@@ -878,7 +881,7 @@ export function createFleet(scene, jeep, staticWalls, drawBounds) {
   for (const id of Object.keys(FLEET))
     if (id !== "scout") fleet.push(makeRide(scene, id));
   for (const team of [1, -1])
-    for (const id of ["bison", "atlas", "orca", "kite"])
+    for (const id of ["bison", "atlas", "orca", "kite", "squall"])
       fleet.push(makeRide(scene, id, team));
   const mobile = fleet.map((j) => j.collider);
   const obstacles = staticWalls.concat(mobile);

@@ -5,12 +5,12 @@ import {
   moveScout,
   circleFree,
   distance,
-} from "./core.js?rev=20261220-r1";
-import { WATER, flooded } from "./theatre.js?rev=20261220-r1";
-import { swellAt } from "./swell.js?rev=20261220-r1";
-import { walkDrive, walkCycle } from "./walker.js?rev=20261220-r1";
-import { driveScale } from "./hull-fault.js?rev=20261220-r1";
-export { stepAir, landable } from "./aviation.js?rev=20261220-r1";
+} from "./core.js?rev=20261226-r1";
+import { WATER, flooded } from "./theatre.js?rev=20261226-r1";
+import { swellAt } from "./swell.js?rev=20261226-r1";
+import { walkDrive, walkCycle } from "./walker.js?rev=20261226-r1";
+import { driveScale } from "./hull-fault.js?rev=20261226-r1";
+export { stepAir, landable } from "./aviation.js?rev=20261226-r1";
 
 // Positions are the compact-operation bays. The all-island operation stores
 // its own home position and heading on each instance, never on this catalogue.
@@ -214,6 +214,32 @@ export const FLEET = {
     tilt: true,
     sprint: 43,
   },
+  squall: {
+    ...frame,
+    id: "squall",
+    name: "暴雨火箭炮车 / SQUALL",
+    code: "SQ · 36",
+    x: 0,
+    z: 61,
+    health: 385,
+    halfWidth: 1.54,
+    halfLength: 3.38,
+    roof: 3.05,
+    eye: 2.08,
+    eyeZ: -1.82,
+    radius: 0.42,
+    reach: 5.25,
+    boom: 10.8,
+    top: 14.55,
+    reverse: 6.8,
+    accel: 7.6,
+    turn: 0.97,
+    brake: 7.1,
+    tracked: true,
+    combat: true,
+    armored: true,
+    artillery: true,
+  },
   orca: {
     ...frame,
     id: "orca",
@@ -371,6 +397,8 @@ export function drivetrain() {
     stepZ: 0,
     stepTurn: 0,
     brace: 0,
+    barrage: null,
+    nextReport: 14,
     escape: null,
     escapeAfter: 0,
     pitch: 0,
@@ -426,6 +454,7 @@ export function availableRide(g) {
     p.para ||
     g.mode === "challenge" ||
     g.signal?.carrier === p ||
+    g.broadside?.lanes.some((q) => q.carrier === p) ||
     (g.salvage && p.haul > 0)
   )
     return null;
@@ -653,6 +682,11 @@ export function suspension(j, x, z, previous, ground, dt, time, wet = 0) {
 
 function wheelDrive(j, keys, dt, ground, wet) {
   const frame = j.chassis;
+  if (j.barrage) {
+    j.braking = true;
+    j.throttle = j.steering = j.yawRate = j.speed = j.drift = 0;
+    return 0;
+  }
   const { tracked, amphibious, boost, foil } = frame;
   const forward = Number(keys.has("KeyW")) - Number(keys.has("KeyS"));
   const steer = Number(keys.has("KeyA")) - Number(keys.has("KeyD"));

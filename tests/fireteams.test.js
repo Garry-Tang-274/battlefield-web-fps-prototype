@@ -327,6 +327,98 @@ test("a VX-9 closes on foot, a marksman braces or makes space, and an operator s
   assert.equal(optic.coverDest, null);
 });
 
+test("a VX-9 can request cover without an AI squad leader and bounds away from the rifle", () => {
+  for (const side of [-1, 1]) {
+    const { g, add } = lane();
+    const runner = add(1, 2 * side, -3),
+      rifle = add(2);
+    g.teamSize = 16;
+    const column = { rank: 0 };
+    Object.assign(runner, { slot: 1, column, stalled: 0 });
+    Object.assign(rifle, { slot: 2, column });
+    const nav = createNav([], 50, 2);
+    for (const b of g.bots) assert.equal(acquire(g, b), g.player);
+    planManeuver(g, runner, nav);
+    assert.equal(rifle.coverDest.kind, "support");
+    assert.equal(runner.coverDest.kind, "bound");
+    assert.equal(runner.coverTime, rifle.coverTime);
+    assert.ok(
+      distance(runner.coverDest, g.player) < distance(runner, g.player) - 6,
+    );
+    routeTo(g, nav, runner, runner.coverDest);
+    for (let i = 0; i < 300; i++) {
+      walkRoute(g, runner, runner.path[0], [], FIXED_DT);
+      assert.ok(runner.x * side > 1.1);
+      g.time += FIXED_DT;
+    }
+    assert.ok(distance(runner, runner.coverDest) < 0.28);
+  }
+});
+
+test("a second contact, another squad or a committed rifle cannot be drafted into a bound", () => {
+  for (const change of [
+    (b) => {
+      b.target = {};
+    },
+    (b) => {
+      b.column = { rank: 1 };
+    },
+    (b) => {
+      b.recalled.kind = "sound";
+    },
+    (b) => {
+      b.passenger = {};
+    },
+    (b) => {
+      b.insertion = {};
+    },
+    (b) => {
+      b.reloadTime = 1;
+    },
+    (b) => {
+      b.underFire = 0.5;
+    },
+    (b) => {
+      b.assisting = {};
+    },
+    (b) => {
+      b.panelJob = { role: "operator" };
+    },
+  ]) {
+    const { g, add } = lane();
+    const runner = add(1, 2, -3),
+      rifle = add(2);
+    g.teamSize = 16;
+    runner.column = rifle.column = { rank: 0 };
+    for (const b of g.bots) acquire(g, b);
+    change(rifle);
+    planManeuver(g, runner);
+    assert.equal(rifle.coverTime, 0);
+    assert.equal(runner.target, g.player);
+  }
+});
+
+test("a blocked outside angle never sends the runner through the supporting rifle's lane", () => {
+  const { g, add } = lane();
+  const rifle = add(0),
+    runner = add(1, 1.5, -3);
+  const wall = box(5, -8, 5, 3, 13);
+  g.world.navigable = g.world.obstacles = [wall];
+  runner.column = rifle.column = { rank: 0 };
+  Object.assign(rifle, { slot: 0 });
+  Object.assign(runner, { slot: 1 });
+  g.teamSize = 16;
+  assert.equal(acquire(g, rifle), g.player);
+  const nav = createNav([wall], 50, 2);
+  planManeuver(g, rifle, nav);
+  assert.equal(runner.coverTime, 0);
+  assert.equal(rifle.coverTime, 0);
+  assert.equal(runner.target, undefined);
+  assert.equal(acquire(g, runner), g.player);
+  planManeuver(g, runner, nav);
+  assert.equal(runner.coverTime, 0);
+});
+
 test("an S-82 round keeps its real origin and posthumous credit without awarding a recycled life", () => {
   const { g, add } = lane(70);
   const b = add(3);

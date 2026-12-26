@@ -4,7 +4,7 @@ import {
   distance,
   lineOfSight,
   surfaceHeight,
-} from "./core.js?rev=20261220-r1";
+} from "./core.js?rev=20261226-r1";
 import {
   billet,
   columnGoal,
@@ -12,19 +12,20 @@ import {
   linePoint,
   openingPost,
   mainPost,
+  supportPost,
   laneOf,
-} from "./squads.js?rev=20261220-r1";
+} from "./squads.js?rev=20261226-r1";
 export { laneOf };
 import {
   activePoint,
   carries,
   home,
   teamKey,
-} from "./modes.js?rev=20261220-r1";
-import { escortGoal, escortPost } from "./escort.js?rev=20261220-r1";
-import { salvageGoal } from "./salvage.js?rev=20261220-r1";
-import { squadSlot } from "./orders.js?rev=20261220-r1";
-import { panelGoal } from "./terminal-tactics.js?rev=20261220-r1";
+} from "./modes.js?rev=20261226-r1";
+import { escortGoal, escortPost } from "./escort.js?rev=20261226-r1";
+import { salvageGoal } from "./salvage.js?rev=20261226-r1";
+import { squadSlot } from "./orders.js?rev=20261226-r1";
+import { panelGoal } from "./terminal-tactics.js?rev=20261226-r1";
 
 export function frontAnchor(g, team, lane = 0) {
   if (g.front) return frontPost(g, team, lane);
@@ -44,6 +45,7 @@ export function spawnFocus(g, team, lane = 0) {
   if (g.teamSize > 6) return openingPost(g, team, lane);
   if (g.escort)
     return { x: lane * 18, z: clamp(g.escort.lanes[0].z + team * 35, -65, 65) };
+  if (g.broadside) return { x: lane * 16, z: team * 43 };
   if (g.salvage) return { x: lane * 16, z: team * 48 };
   if (g.mode === "skirmish") return { x: lane * 27, z: team * 29 };
   return { x: lane * 23, z: team * 62 };
@@ -204,6 +206,7 @@ export function chooseSpawn(
 }
 
 export function deployGoal(g, spawn, team, lane = 0) {
+  if (g.broadside) return supportPost(g, lane);
   if (g.mode === "skirmish" && g.teamSize > 6) return { x: spawn.x, z: 0 };
   return g.escort
     ? escortPost(g, lane)

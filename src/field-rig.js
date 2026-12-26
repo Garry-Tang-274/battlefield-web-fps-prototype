@@ -1,15 +1,16 @@
 // Articulated infantry. Keep the authored joint sockets, but combine the
 // primitives *within* each moving joint. Both teams can then share a single
 // instance buffer per joint without losing the visor, cloth and metal finishes.
-import { applyFinish, model, maps, rainfall } from "./art.js?rev=20261220-r1";
-import { fieldAccessories } from "./field-loadout.js?rev=20261220-r1";
+import { applyFinish, model, maps, rainfall } from "./art.js?rev=20261226-r1";
+import { fieldAccessories } from "./field-loadout.js?rev=20261226-r1";
 import {
   supportElbow,
   throwingShoulder,
   throwingElbow,
-} from "./body-motion.js?rev=20261220-r1";
-import { cube, tube } from "./scenery.js?rev=20261220-r1";
-import { fieldCanister } from "./throw.js?rev=20261220-r1";
+} from "./body-motion.js?rev=20261226-r1";
+import { cube, tube } from "./scenery.js?rev=20261226-r1";
+import { Yard } from "./shipyard.js?rev=20261226-r1";
+import { fieldCanister } from "./throw.js?rev=20261226-r1";
 const T = globalThis.THREE;
 const finish = {
   canvas: 0,
@@ -95,19 +96,88 @@ function combine(joint, surface) {
 function transceiver() {
   const radio = new T.Group();
   const trim = 0x252c2c;
-  cube(radio, 0, 0.032, 0, 0.093, 0.189, 0.064, trim);
-  cube(radio, 0, 0.078, 0, 0.103, 0.087, 0.069, 0x656252);
-  cube(radio, 0, 0.085, 0.036, 0.087, 0.051, 0.006, 0x102729);
-  cube(radio, 0, 0.085, 0.04, 0.074, 0.037, 0.004, 0x23888a).name = "glint";
-  cube(radio, 0, 0.111, -0.035, 0.074, 0.01, 0.005, 0x188684).name = "glint";
-  cube(radio, 0.047, 0.057, 0.005, 0.015, 0.026, 0.026, 0xd6782a);
+  // The wrist joint is at the grip, below the display. Shape the waist
+  // around the pads of the glove rather than drawing through the fingers.
+  cube(radio, 0, 0.036, 0, 0.075, 0.201, 0.051, trim);
+  cube(radio, 0, 0.091, 0, 0.092, 0.104, 0.062, 0x59645d);
+  cube(radio, 0, 0.093, 0.032, 0.085, 0.091, 0.008, 0x102729);
+  cube(radio, 0, 0.093, 0.037, 0.074, 0.077, 0.003, 0x23888a);
+  for (const y of [0.062, 0.121])
+    cube(radio, 0, y, 0.039, 0.062, 0.006, 0.003, 0x23888a).name = "glint";
+  cube(radio, 0, 0.087, 0.039, 0.049, 0.008, 0.003, trim).name = "glint";
+  cube(radio, -0.009, 0.098, 0.039, 0.017, 0.014, 0.003, trim).name = "glint";
+  for (const s of [-1, 1]) {
+    cube(radio, s * 0.041, 0.132, 0, 0.021, 0.028, 0.074, trim);
+    cube(radio, s * 0.028, 0.084, -0.033, 0.013, 0.072, 0.008, trim);
+  }
+  cube(radio, 0, 0.097, -0.033, 0.045, 0.059, 0.008, trim);
   for (let i = 0; i < 4; i++)
-    cube(radio, 0, 0.093 - 0.014 * i, -0.036, 0.073, 0.007, 0.005, trim);
-  tube(radio, -0.031, 0.169, 0, 0.006, 0.094, trim);
-  tube(radio, -0.031, 0.136, 0, 0.012, 0.029, trim);
-  tube(radio, 0.023, 0.133, 0, 0.012, 0.022, trim);
+    cube(radio, 0, 0.079 + i * 0.012, -0.038, 0.037, 0.006, 0.005, 0x818b84);
+  cube(radio, 0.046, 0.069, 0, 0.013, 0.026, 0.026, 0xe48f30);
+  cube(radio, 0, 0.055, -0.032, 0.03, 0.011, 0.005, 0xf8ab40);
+  tube(radio, -0.031, 0.189, 0, 0.006, 0.094, trim);
+  tube(radio, -0.031, 0.156, 0, 0.012, 0.029, trim);
+  tube(radio, -0.031, 0.234, 0, 0.007, 0.006, 0xe48f30);
+  tube(radio, 0.023, 0.15, 0, 0.012, 0.022, trim);
   radio.updateMatrixWorld(true);
   return combine(radio);
+}
+
+// Folded director clipped to the rucksack. The hard amber shell, black
+// corner guards and twin rails echo the full-size case at the launch site.
+// This is an ordinary, depth-tested joint, never a through-wall marker.
+function relayCase() {
+  const pack = new T.Group();
+  const shellwork = new Yard();
+  const shell = 0xeea443,
+    edge = 0x222d30,
+    metal = 0x909d9c,
+    olive = 0x576363;
+  const panel = (...args) => cube(pack, ...args);
+  shellwork.slab(0, -0.214, 0, 0.337, 0.428, 0.086, edge, 0.023);
+  shellwork.slab(0, -0.194, 0.015, 0.347, 0.388, 0.094, shell, 0.021);
+  shellwork.slab(0, -0.176, 0.064, 0.273, 0.352, 0.015, olive, 0.008);
+  panel(0, -0.093, 0.075, 0.162, 0.096, 0.013, edge);
+  for (let i = -2; i <= 2; i++)
+    panel(i * 0.027, -0.093, 0.084, 0.017, 0.072, 0.013, metal);
+  panel(0, 0.087, 0.075, 0.168, 0.09, 0.014, edge);
+  for (const s of [-1, 1]) {
+    // Repeat the obscured IFF strips, leaving the team's colour readable
+    // from behind through every geometry level.
+    panel(0, 0.087 + s * 0.018, 0.084, 0.149, 0.022, 0.007, metal).name =
+      "patch";
+    panel(0.108 * s, 0, 0.072, 0.035, 0.408, 0.026, edge);
+    panel(0.108 * s, 0.014, 0.088, 0.046, 0.059, 0.017, metal);
+    panel(0.108 * s, 0.014, 0.098, 0.026, 0.032, 0.01, edge);
+    panel(0.104 * s, -0.051, -0.047, 0.047, 0.238, 0.034, edge);
+    panel(0.104 * s, 0.134, -0.067, 0.047, 0.101, 0.074, edge);
+    tube(pack, 0.143 * s, 0.031, 0.075, 0.014, 0.437, metal, 9);
+    tube(pack, 0.143 * s, 0.192, 0.075, 0.021, 0.061, edge, 9);
+    // The folded aerials are visible over the shoulder from the front
+    // without projecting above the operator's head.
+    shellwork.pipe(
+      [s * 0.143, 0.231, 0.075],
+      [s * 0.204, 0.26, 0.029],
+      0.014,
+      metal,
+    );
+    shellwork.slab(s * 0.214, 0.205, 0.029, 0.044, 0.092, 0.059, edge, 0.009);
+    shellwork.slab(s * 0.214, 0.218, 0.029, 0.047, 0.064, 0.063, shell, 0.009);
+    panel(s * 0.214, 0.249, -0.003, 0.025, 0.014, 0.004, edge);
+    for (let i = -2; i <= 2; i++)
+      panel(0.175 * s, i * 0.023, 0.017, 0.006, 0.013, 0.048, edge);
+    panel(0.052 * s, 0.223, 0, 0.029, 0.053, 0.033, edge);
+    for (const u of [-1, 1]) {
+      panel(0.151 * s, 0.176 * u, 0.007, 0.051, 0.071, 0.113, edge);
+      panel(0.174 * s, 0.108 * u, 0.004, 0.017, 0.06, 0.069, metal);
+      panel(0.18 * s, 0.108 * u, 0.012, 0.014, 0.037, 0.031, edge);
+    }
+  }
+  panel(0, 0.245, 0, 0.131, 0.023, 0.033, olive);
+  panel(0, 0.004, 0.074, 0.164, 0.027, 0.014, shell);
+  pack.add(shellwork.build("Director housing"));
+  pack.updateMatrixWorld(true);
+  return combine(pack);
 }
 
 // The support sleeve and rifle are each a set of separate shells, baked
@@ -316,7 +386,8 @@ export function assemblePatrol(template, patrol, launcher, variants = {}) {
   const joints = [];
   function add(name, full, grain, coarse, weapon) {
     // Keep the two narrow team strips separate on the compressed rucksack.
-    const patches = name === "chest" ? 0.006 : undefined;
+    const patches =
+      name === "chest" || name === "relayPack" ? 0.006 : undefined;
     const middle = cluster(full, grain, patches);
     const far =
       typeof coarse === "number" ? cluster(full, coarse, patches) : coarse;
@@ -424,8 +495,12 @@ export function assemblePatrol(template, patrol, launcher, variants = {}) {
   prop.visible = false;
   add("launcher", cluster(combine(launcher), 0.007), 0.015, 0.029);
   socket(template, "uplink").visible = false;
-  const radio = transceiver();
-  joints.push({ name: "uplink", levels: [radio, radio, radio] });
+  add("uplink", transceiver(), 0.012, 0.023);
+  const pack = socket(template, "relayPack");
+  pack.position.set(0, 1.306, 0.43);
+  pack.rotation.x = -0.136;
+  pack.visible = false;
+  add("relayPack", relayCase(), 0.023, 0.043);
   return { template, joints };
 }
 

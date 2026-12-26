@@ -1,10 +1,11 @@
 // The foreground rig is a child of the camera carrier. An unoccupied hand can
 // move in camera space while the carried item settles independently. No pose
 // writes to the action timers, simulation, view direction or collision tests.
-import { canvasMap, srgb } from "./art.js?rev=20261220-r1";
-import { clamp, damp } from "./core.js?rev=20261220-r1";
-import { DIVE_SECONDS } from "./movement.js?rev=20261220-r1";
-import { AID_SECONDS } from "./rescue.js?rev=20261220-r1";
+import { canvasMap, srgb } from "./art.js?rev=20261226-r1";
+import { clamp, damp } from "./core.js?rev=20261226-r1";
+import { DIVE_SECONDS } from "./movement.js?rev=20261226-r1";
+import { AID_SECONDS } from "./rescue.js?rev=20261226-r1";
+import { handset } from "./uplink-handset.js?rev=20261226-r1";
 
 const T = window.THREE;
 const smooth = T.MathUtils.smoothstep;
@@ -220,7 +221,6 @@ function indicator(wrist, pivot, normal) {
     ["tech", 0xffc469],
     ["recon", 0x6adfff],
     ["post", 0xcebeff],
-    ["grid", 0xffcf73],
   ]) {
     const map = canvasMap(256, 256, (ctx) => {
       ctx.translate(128, 128);
@@ -238,19 +238,7 @@ function indicator(wrist, pivot, normal) {
       ctx.globalAlpha = 1;
       ctx.lineWidth = 13;
       ctx.lineCap = "round";
-      if (id === "grid") {
-        ctx.beginPath();
-        ctx.moveTo(13, -67);
-        for (const [x, y] of [
-          [-48, 9],
-          [-9, 9],
-          [-23, 63],
-          [46, -13],
-          [8, -13],
-        ])
-          ctx.lineTo(x, y);
-        ctx.fill();
-      } else if (id === "medic") {
+      if (id === "medic") {
         ctx.fillRect(-19, -55, 38, 110);
         ctx.fillRect(-55, -19, 110, 38);
       } else if (id === "post") {
@@ -389,8 +377,9 @@ function rescueLoop(carrier) {
 }
 const inverseAxis = new T.Vector3(0, 0, 1);
 
-export function handMotion(root, left, pivot, normal) {
+export function handMotion(root, left, pivot, normal, terminal) {
   const face = indicator(left, pivot, normal);
+  const link = handset(left, terminal);
   const strap = rescueLoop(root.parent);
   const open = freeFingers(left);
   const target = new T.Vector3(),
@@ -412,7 +401,7 @@ export function handMotion(root, left, pivot, normal) {
     crawl = 0,
     preparing = 0,
     assisted = 0,
-    job = "medic";
+    channel = null;
   function reset(release = 0) {
     side =
       airborne =
@@ -426,8 +415,19 @@ export function handMotion(root, left, pivot, normal) {
     strap();
     open(release);
     face(null);
+    link(null);
+    channel = null;
   }
-  function apply(dt, p, shake, weight, view, releaseGrip = 0) {
+  function apply(
+    dt,
+    p,
+    shake,
+    weight,
+    view,
+    releaseGrip = 0,
+    uplink = false,
+    radio = null,
+  ) {
     const gait = p.gait,
       hip = 1 - p.ads,
       phase = p.dive ? 1 - p.dive / DIVE_SECONDS : 0,
@@ -450,6 +450,7 @@ export function handMotion(root, left, pivot, normal) {
       p.prepare ||
       p.rescuing ||
       p.operating ||
+      radio != null ||
       p.vault ||
       p.fieldTime > 0.16 ||
       p.dive
@@ -470,13 +471,21 @@ export function handMotion(root, left, pivot, normal) {
       free ? 12 : 26,
       dt,
     );
-    const working = p.rescuing || p.operating;
+    const working = p.rescuing || p.operating || radio != null;
     towing = damp(towing, p.towing ? 1 : 0, 18, dt);
     rescue = damp(rescue, working ? 1 : 0, working ? 13 : 24, dt);
     if (working) {
-      assisted = p.operating ? p.work : p.aid / AID_SECONDS;
-      job = p.operating ? "grid" : "medic";
+      assisted = radio ?? (p.operating ? p.work : p.aid / AID_SECONDS);
+      channel =
+        radio != null
+          ? "drone"
+          : p.operating
+            ? uplink
+              ? p.using
+              : "grid"
+            : null;
     }
+    if (rescue < 0.009) channel = null;
 
     // A turn leans the arms, never the camera. Gait is measured in ground
     // distance so planting a foot, its sound and the shoulder swing agree.
@@ -508,13 +517,14 @@ export function handMotion(root, left, pivot, normal) {
     root.rotation.z += 0.43 * action - 0.31 * swim;
     open(
       Math.max(
-        action * (1 - preparing * 0.9) * (1 - towing),
+        (channel ? 0 : action) * (1 - preparing * 0.9) * (1 - towing),
         swim,
         pull,
         releaseGrip,
       ),
     );
     face(null);
+    link(null);
     if (swim > 0.01) {
       reach(
         swim,
@@ -536,7 +546,22 @@ export function handMotion(root, left, pivot, normal) {
         -0.9,
       );
     }
-    if (field > 0 || rescue > 0.009) {
+    if (channel && !field) {
+      // Retrieve/stow below the frame. At full extension the thumb is
+      // on the rocker, leaving the display and point of aim unobstructed.
+      const hold = smooth(rescue, 0.36, 1);
+      const tap = Math.sin(assisted * Math.PI * 6) * hold;
+      reach(
+        smooth(rescue, 0, 0.36),
+        -0.133 - 0.044 * hold,
+        -0.495 + 0.435 * hold + tap * 0.004,
+        -0.326 - 0.159 * hold - tap * 0.007,
+        0.71 + 0.53 * hold + tap * 0.023,
+        0.3,
+        -0.12 + 0.041 * hold,
+      );
+      if (hold > 0) link(channel, assisted);
+    } else if (field > 0 || rescue > 0.009) {
       const strength = field || rescue;
       const tap = field
         ? Math.sin(put * Math.PI * 3)
@@ -551,7 +576,10 @@ export function handMotion(root, left, pivot, normal) {
         -0.61,
       );
       if (strength > 0.18 && towing < 0.3)
-        face(field ? p.fieldKit || "tech" : job, field ? put * 2.35 : assisted);
+        face(
+          field ? p.fieldKit || "tech" : "medic",
+          field ? put * 2.35 : assisted,
+        );
     } else if (mantle) {
       const draw = smooth(lift, 0.085, 0.58),
         knee = smooth(lift, 0.52, 0.77);

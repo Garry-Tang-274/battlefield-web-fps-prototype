@@ -1,8 +1,35 @@
 // A briefing fills the existing deployment controls. No mode bypass,
 // auto-start, persistent settings writes or separate round simulation.
-import { BUILD } from "./config.js?rev=20261220-r1";
+import { BUILD } from "./config.js?rev=20261226-r1";
 
 export const SORTIES = {
+  tide: {
+    title: "铁潮行动",
+    en: "IRON TIDE",
+    map: "shipbreak",
+    size: 32,
+    mode: "broadside",
+    axis: 0,
+    dusk: true,
+    label: "断舰湾 · 舰队决战",
+    type: "SHIPBREAK · BROADSIDE",
+    tip: "穿过断舰，携火控器越线。按住 E 架设，守住 7 秒。",
+    description:
+      "Carry the case across the line. Hold E and defend the link for 7 s.",
+  },
+  rainline: {
+    title: "空中划线",
+    en: "RAINLINE",
+    map: "shipbreak",
+    size: 16,
+    mode: "training",
+    axis: 0,
+    label: "十二管火箭炮 · 无人机",
+    type: "RL-12 · DRONE",
+    tip: "按 7 放飞无人机。拖过装甲靶，松手打出 12 枚火箭。",
+    description:
+      "Press 7. Drag a line across the tank. Release to fire all 12 rockets.",
+  },
   ember: {
     title: "余烬海岸",
     en: "EMBER COAST",
@@ -71,7 +98,8 @@ export function selectSortie(ui, id) {
   ui.requestDrop = !!plan.drop;
   ui.assaultRide = plan.ride ?? "foot";
   ui.settings.dusk = !!plan.dusk;
-  ui.drill = id === "first";
+  ui.rocketDrill = id === "rainline";
+  ui.drill = id === "first" || ui.rocketDrill;
   return plan.map;
 }
 export function bindSorties(onPick) {

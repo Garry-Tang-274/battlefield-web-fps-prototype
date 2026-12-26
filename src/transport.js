@@ -5,15 +5,15 @@ import {
   moveScout,
   yieldToPlayer,
   surfaceHeight,
-} from "./core.js?rev=20261220-r1";
+} from "./core.js?rev=20261226-r1";
 import {
   combatPost,
   formationStep,
   prepareRoad,
-} from "./formation-drive.js?rev=20261220-r1";
-import { landable } from "./aviation.js?rev=20261220-r1";
-import { driveScale } from "./hull-fault.js?rev=20261220-r1";
-import { fieldLimit, STRIP, WATER } from "./theatre.js?rev=20261220-r1";
+} from "./formation-drive.js?rev=20261226-r1";
+import { landable } from "./aviation.js?rev=20261226-r1";
+import { driveScale } from "./hull-fault.js?rev=20261226-r1";
+import { fieldLimit, STRIP, WATER } from "./theatre.js?rev=20261226-r1";
 
 // During a full assault the hangars and runway switch ends with the player.
 // Other modes keep their forward bays and compact substitutes.
@@ -65,7 +65,7 @@ export function positionFleet(
     !large &&
     mode !== "challenge" &&
     (selected in apron ||
-      ["orca", "kite", "bastion", "marlin"].includes(selected));
+      ["orca", "kite", "bastion", "marlin", "squall"].includes(selected));
   const replace =
     selected === "osprey" || selected === "kite" ? "petrel" : "mako";
   for (const v of fleet) {
@@ -81,8 +81,11 @@ export function positionFleet(
     if (v.ai) {
       v.enabled =
         large &&
+        (!v.chassis.artillery || size === 32) &&
         (push ||
-          ["conquest", "skirmish", "salvage", "escort"].includes(mode) ||
+          ["conquest", "skirmish", "salvage", "escort", "broadside"].includes(
+            mode,
+          ) ||
           v.dummy);
     }
     if (v.chassis.jet) {
@@ -100,7 +103,13 @@ export function positionFleet(
         blocked: 0,
       };
       v.base = large ? combatPost(v, mode, attack) : { x, z, yaw: 0 };
-      if (v.ai && v.enabled && v.chassis.tracked && !v.dummy)
+      if (
+        v.ai &&
+        v.enabled &&
+        v.chassis.tracked &&
+        !v.dummy &&
+        !v.chassis.artillery
+      )
         prepareRoad(fleet, v);
     } else if (v.ai) {
       v.lane = v.id === "atlas" ? 1 : -1;
@@ -294,7 +303,9 @@ function frontStop(g, v) {
     return v.route.stop ?? target;
   }
   if (!assault(g))
-    return v.team * (["skirmish", "salvage"].includes(g.mode) ? 23 : 31);
+    return (
+      v.team * (["skirmish", "salvage", "broadside"].includes(g.mode) ? 23 : 31)
+    );
   const route = v.route,
     band = Math.min(2, g.stage);
   if (band !== route.band) {
@@ -582,6 +593,7 @@ function routeStep(g, v, dt, front, deploy) {
 
 export function convoyStep(g, v, dt, deploy) {
   if (!v.enabled || !v.ai || dt <= 0) return;
+  if (v.chassis.artillery) return;
   if (v.chassis.combat) return formationStep(g, v, dt);
   const front = frontStop(g, v);
   if (v.destroyed) {

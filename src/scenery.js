@@ -1,9 +1,18 @@
 // Reusable architectural kit. Model and collision extents are chosen by world.js.
-import { srgb, scan, tile, canvasMap, glowMap } from "./art.js?rev=20261220-r1";
-import { rng } from "./core.js?rev=20261220-r1";
-import { twilight, portTime, glowInMist } from "./daylight.js?rev=20261220-r1";
-import { powerUniforms, powerVertex } from "./line-power.js?rev=20261220-r1";
-import { prepareSpan, spanMaterial } from "./line-span.js?rev=20261220-r1";
+import {
+  srgb,
+  scan,
+  tile,
+  canvasMap,
+  glowMap,
+  maps,
+  rainfall,
+} from "./art.js?rev=20261226-r1";
+import { rng } from "./core.js?rev=20261226-r1";
+import { twilight, portTime, glowInMist } from "./daylight.js?rev=20261226-r1";
+import { powerUniforms, powerVertex } from "./line-power.js?rev=20261226-r1";
+import { prepareSpan, spanMaterial } from "./line-span.js?rev=20261226-r1";
+import { casterBounds, drawRanges } from "./draw-ranges.js?rev=20261226-r1";
 const T = window.THREE;
 const unit = new T.BoxGeometry(1, 1, 1);
 const pipe = new T.CylinderGeometry(1, 1, 1, 14);
@@ -38,14 +47,17 @@ export function watchGlass(color = 0x21333c, bays = 1) {
   if (palette.has(key)) return palette.get(key);
   const mat = new T.MeshStandardMaterial({
     color: srgb(color),
-    metalness: 0.61,
-    roughness: 0.25,
-    envMapIntensity: 0.58,
+    metalness: 0.42,
+    roughness: 0.14,
+    envMapIntensity: 1.2,
   });
   mat.userData.watchGlass = true;
   mat.onBeforeCompile = (s) => {
     s.uniforms.dusk = twilight;
     s.uniforms.bays = { value: bays };
+    s.uniforms.beads = { value: maps.get("droplets") };
+    s.uniforms.clouds = { value: maps.get("cloudbreak") };
+    s.uniforms.rainfall = rainfall;
     Object.assign(s.uniforms, powerUniforms);
     const header = "uniform float dusk,bays; varying vec4 pane;\n";
     s.vertexShader =
@@ -65,10 +77,39 @@ export function watchGlass(color = 0x21333c, bays = 1) {
       );
     s.fragmentShader =
       header +
+      "uniform sampler2D beads,clouds; uniform float rainfall;\n" +
       s.fragmentShader.replace(
         "#include <emissivemap_fragment>",
         `
       #include <emissivemap_fragment>
+      // Sky-facing panes still pick up the cool horizon when the grid is
+      // dark. A thin wet film softens the reflection towards the seals.
+      vec2 glassUV=vec2(fract(pane.x),pane.y);
+      float seal=min(min(glassUV.x,1.-glassUV.x),min(glassUV.y,1.-glassUV.y));
+      float clear=smoothstep(.007,.052,seal);
+      if(rainfall>0.) {
+        vec3 bead=texture2D(beads,glassUV*vec2(1.48,.82)+pane.z).xyz;
+        float drop=bead.z*rainfall;
+        normal=normalize(normal+vec3(bead.xy-.5,0.)*drop*.74);
+        roughnessFactor+=rainfall*(.085+.24*(1.-clear))+.19*drop;
+      }
+      vec3 reflected=reflect(-normalize(vViewPosition),normal)*mat3(viewMatrix);
+      // The reflected edge travels across the frame while the inset
+      // blinds sit behind it. Don't light the interior on a dead grid.
+      vec3 eye=normalize(vViewPosition)*mat3(viewMatrix);
+      vec3 frame=geometryNormal*mat3(viewMatrix);
+      vec2 parallax=vec2(dot(eye.xz,vec2(frame.z,-frame.x)),eye.y)/max(.19,dot(eye,frame));
+      vec2 behind=glassUV-parallax*vec2(.172,.28);
+      float inset=1.-smoothstep(.442,.493,max(abs(behind.x-.5),abs(behind.y-.5)));
+      float bay=fract(pane.z+floor(pane.x)*.41);
+      float blind=smoothstep(.18+.57*bay,.21+.57*bay,behind.y);
+      float slats=1.-blind*(.43+.19*cos(behind.y*69.));
+      float horizon=smoothstep(-.083,.26,reflected.y);
+      vec2 skyUV=vec2(.604+atan(reflected.x,reflected.z)*.1592,.503+.39*max(.0,reflected.y));
+      float cloud=texture2D(clouds,skyUV).g;
+      float sky=clear*(.18+.82*horizon)*(.24+1.24*cloud*cloud);
+      vec3 tint=mix(vec3(.032,.054,.069),vec3(.047,.062,.064),rainfall);
+      totalEmissiveRadiance+=tint*(sky+.36*slats*inset)*(1.-.91*dusk)*(1.-.34*rainfall);
       if(dusk>.5 && pane.w>0.){
         float room=fract(pane.z+floor(pane.x)*.6321);
         float x=fract(pane.x);
@@ -108,6 +149,40 @@ export function finish(type, color = 0xffffff, repeat = 3.65) {
   return kits.get(key);
 }
 
+// Coastal salt and runoff on fixed, merged architecture. Project through
+// the original wall, not through its perturbed normal: neighbouring panels
+// can have different UV scales without a break in the splash line.
+function exposedSurface(mat) {
+  const packed = mat.onBeforeCompile;
+  mat.defines.PORT_COAT = 1;
+  mat.onBeforeCompile = (s, renderer) => {
+    packed.call(mat, s, renderer);
+    s.uniforms.mineral = { value: maps.get("shale") };
+    s.uniforms.rainfall = rainfall;
+    s.fragmentShader =
+      "uniform sampler2D mineral; uniform float rainfall;\n" +
+      s.fragmentShader.replace(
+        "#include <emissivemap_fragment>",
+        `
+      #include <emissivemap_fragment>
+      vec3 wall=cameraPosition-vViewPosition*mat3(viewMatrix);
+      vec3 face=geometryNormal*mat3(viewMatrix);
+      float cap=step(.73,abs(face.y));
+      vec2 runoff=mix(vec2(wall.x+.83*wall.z,wall.y),wall.xz,cap);
+      float grit=texture2D(mineral,runoff*vec2(.19,.036+.112*cap)).g;
+      float cut=smoothstep(.24,.63,grit);
+      float foot=(1.-cap)*(1.-smoothstep(-.06,1.05,wall.y+.53*(cut-.5)));
+      diffuseColor.rgb*=mix(.83,1.14,cut)*(1.-.42*foot);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.094,.057,.037),foot*cut*.32);
+      float film=rainfall*clamp(.61+.41*face.y+.43*(cut-.5),.06,1.);
+      diffuseColor.rgb*=1.-film*(.32-.24*metalnessFactor);
+      roughnessFactor=mix(roughnessFactor,max(.15,.37*roughnessFactor),film);
+      `,
+      );
+  };
+  return mat;
+}
+
 // The UVs already encode metres per repeat. Store paint on the vertices,
 // sharing the packed normal and roughness material across every tint.
 // Use the same factory: cloning a material drops its shader hooks in r128.
@@ -118,6 +193,8 @@ function paintedSurface(mat) {
     const base = type
       ? sheet(type, 0xffffff)
       : material(0xffffff, mat.metalness, mat.roughness).clone();
+    if (!type || ["oxide", "patina", "slab", "bunker"].includes(type))
+      exposedSurface(base);
     base.vertexColors = true;
     kits.set(key, base);
   }
@@ -459,33 +536,80 @@ function batchLamps(root, lamps, lenses, inverse) {
   root.add(batch);
 }
 
-// r128 can't cull individual members of an instanced draw. Clip dense
-// batches once for both passes. A caster can be behind the eye while its
-// shadow is still visible: test the whole sweep down to the seabed.
-export function drawRegion(sun) {
+// An offscreen object may still shade the view. Intersect its path down
+// to the seabed with all six planes at once: crossing the left plane only
+// after leaving through the right one cannot produce a visible shadow.
+export function drawRegion(sun, lamp) {
   const clip = new T.Frustum(),
-    projection = new T.Matrix4();
+    projection = new T.Matrix4(),
+    rate = new Float64Array(6);
   const eye = new T.Vector3(),
-    rotation = new T.Quaternion();
-  let fov, aspect, lastSun;
+    rotation = new T.Quaternion(),
+    lastSun = new T.Vector3(),
+    right = new T.Vector3(),
+    above = new T.Vector3();
+  let fov, aspect, shadows, reach;
+  // Match the light-centred crop in atmosphere.follow, allowing for both
+  // the snapped texel grid and eye translation within our dead band.
+  function lit(center, radius) {
+    const x = center.x - eye.x,
+      y = center.y,
+      z = center.z - eye.z;
+    const cam = lamp.shadow.camera;
+    const dx = x * right.x + z * right.z;
+    const dy = x * above.x + y * above.y + z * above.z;
+    const dz = reach - (x * sun.x + y * sun.y + z * sun.z);
+    const pad = radius + 1.1;
+    return (
+      dx + pad >= cam.left &&
+      dx - pad <= cam.right &&
+      dy + pad >= cam.bottom &&
+      dy - pad <= cam.top &&
+      dz + pad >= cam.near &&
+      dz - pad <= cam.far
+    );
+  }
   const view = {
     serial: 0,
-    visible({ center, radius }, shadow) {
-      const sweep = shadow ? Math.max(0, (center.y + radius + 4) / sun.y) : 0;
-      // Cover sub-metre movement and the small angular dead band below.
-      const pad = radius + 1.1 + 0.026 * (eye.distanceTo(center) + sweep);
-      for (const plane of clip.planes) {
-        const extension = Math.max(0, -plane.normal.dot(sun)) * sweep;
-        if (plane.distanceToPoint(center) + extension < -pad) return false;
+    visible({ center, radius, top }, shadow) {
+      // The angular allowance grows along the projected path too.
+      const pad = radius + 1.1 + 0.026 * eye.distanceTo(center);
+      const planes = clip.planes;
+      for (let i = 0; i < 6; i++) {
+        if (planes[i].distanceToPoint(center) >= -pad) continue;
+        if (
+          !shadow ||
+          !shadows ||
+          rate[i] >= 0 ||
+          (lamp && !lit(center, radius))
+        )
+          return false;
+        let entry = 0,
+          exit = ((top ?? center.y + radius) + 4) / sun.y;
+        for (let j = 0; j < 6; j++) {
+          const d = planes[j].distanceToPoint(center) + pad;
+          if (rate[j] > 0) exit = Math.min(exit, d / rate[j]);
+          else if (d < 0) {
+            if (rate[j] === 0) return false;
+            entry = Math.max(entry, d / rate[j]);
+          }
+          if (exit < entry) return false;
+        }
+        return true;
       }
       return true;
     },
   };
   return (camera) => {
     if (
-      fov === camera.fov &&
       aspect === camera.aspect &&
-      lastSun === sun.y &&
+      // Damped sprint / ADS changes otherwise keep every batch busy long
+      // after the lens settles. The worst half-angle delta on either axis
+      // stays under .0037 rad; combined with .020 rad of turn it is still
+      // within the .026 distance allowance in visible().
+      Math.abs(fov - camera.fov) * Math.max(aspect, 1 / aspect) < 0.42 &&
+      lastSun.equals(sun) &&
+      shadows === (lamp?.castShadow ?? true) &&
       camera.position.distanceToSquared(eye) < 0.64 &&
       Math.abs(rotation.dot(camera.quaternion)) > 0.99995
     )
@@ -494,7 +618,13 @@ export function drawRegion(sun) {
     rotation.copy(camera.quaternion);
     fov = camera.fov;
     aspect = camera.aspect;
-    lastSun = sun.y;
+    lastSun.copy(sun);
+    shadows = lamp?.castShadow ?? true;
+    if (lamp && shadows) {
+      right.crossVectors(up, sun).normalize();
+      above.crossVectors(sun, right);
+      reach = lamp.position.distanceTo(lamp.target.position);
+    }
     camera.updateMatrixWorld();
     clip.setFromProjectionMatrix(
       projection.multiplyMatrices(
@@ -502,6 +632,8 @@ export function drawRegion(sun) {
         camera.matrixWorldInverse,
       ),
     );
+    for (let i = 0; i < 6; i++)
+      rate[i] = clip.planes[i].normal.dot(sun) - 0.026;
     view.serial++;
     return view;
   };
@@ -534,7 +666,7 @@ function paintedBlocks(mesh, parts) {
       colours.set(instanceColor.array.subarray(i * 3, i * 3 + 3), j * 3);
     }
     blocks.push({
-      bounds: bounds.getBoundingSphere(new T.Sphere()),
+      bounds: casterBounds(bounds),
       poses,
       colours,
       visible: true,
@@ -578,7 +710,7 @@ function indexBlocks(parts) {
     box.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld).getCenter(at);
     const key = Math.floor(at.x / 36) * 128 + Math.floor(at.z / 36);
     if (!cells.has(key))
-      cells.set(key, { box: new T.Box3(), parts: [], count: 0, visible: true });
+      cells.set(key, { box: new T.Box3(), parts: [], count: 0 });
     const group = cells.get(key);
     group.box.union(box);
     group.parts.push(m);
@@ -591,37 +723,16 @@ function indexBlocks(parts) {
   for (const cell of cells.values()) {
     for (const part of cell.parts) parts.push(part);
     regions.push({
-      bounds: cell.box.getBoundingSphere(new T.Sphere()),
-      visible: true,
+      bounds: casterBounds(cell.box),
       start,
       end: start + cell.count,
     });
     start += cell.count;
   }
   return (mesh) => {
-    const index = mesh.geometry.index;
-    const all = index.array.slice();
-    index.setUsage(T.DynamicDrawUsage);
+    const select = drawRanges(mesh.geometry, regions, mesh.castShadow);
     return (view) => {
-      let changed = false;
-      for (const cell of regions) {
-        const visible = !view || view.visible(cell.bounds, mesh.castShadow);
-        if (cell.visible !== visible) changed = true;
-        cell.visible = visible;
-      }
-      if (!changed) return;
-      let count = 0;
-      for (const cell of regions)
-        if (cell.visible) {
-          index.array.set(all.subarray(cell.start, cell.end), count);
-          count += cell.end - cell.start;
-        }
-      mesh.visible = count > 0;
-      mesh.geometry.setDrawRange(0, count);
-      if (count) {
-        index.updateRange.count = count;
-        index.needsUpdate = true;
-      }
+      mesh.visible = select(view);
     };
   };
 }
@@ -685,9 +796,11 @@ export function batchScenery(
       });
       m.add(proxy);
       proxy.updateMatrixWorld(true);
-      anchor = new T.Vector3()
-        .setFromMatrixPosition(proxy.matrixWorld)
-        .applyMatrix4(inverse);
+      if (!unit.boundingSphere) unit.computeBoundingSphere();
+      const bounds = unit.boundingSphere
+        .clone()
+        .applyMatrix4(proxy.matrixWorld);
+      anchor = { bounds, local: bounds.center.clone().applyMatrix4(inverse) };
     }
     if (
       m.isMesh &&
@@ -763,12 +876,14 @@ export function batchScenery(
       });
     }
     const detail = first.userData.detail;
+    const optical = detail === "middle" || detail === "silhouette";
     const dense =
       selective &&
       !paint &&
-      (m.geometry.index?.count ?? m.geometry.attributes.position.count) *
-        list.length >
-        24000;
+      (optical ||
+        (m.geometry.index?.count ?? m.geometry.attributes.position.count) *
+          list.length >
+          24000);
     if (detail || dense) {
       // Hold on to the original transforms. Compact only the active level
       // into the instance buffer, shared by both the colour and shadow pass.
@@ -779,24 +894,29 @@ export function batchScenery(
           const owner = owners[coverIndex];
           return row == null ? owner.collider : owner.rows[row];
         });
+      const mark = prepareMarks?.(m, blockers[0], detail);
       if (dense && !m.geometry.boundingBox) m.geometry.computeBoundingBox();
       levels.push({
         m,
-        mark: prepareMarks?.(m, blockers[0], detail),
+        mark,
         detail: detail ?? "fixed",
         bounds: dense
-          ? list.map((part) =>
-              m.geometry.boundingBox
+          ? list.map((part, i) => {
+              const box = m.geometry.boundingBox
                 .clone()
-                .applyMatrix4(part.matrixWorld)
-                .getBoundingSphere(new T.Sphere()),
-            )
+                .applyMatrix4(part.matrixWorld);
+              // Reserve the full drop of a stack above destroyed rows.
+              box.min.y -= blockers?.[i].base ?? 0;
+              return casterBounds(box);
+            })
           : null,
         poses: m.instanceMatrix.array.slice(),
+        slots: Uint32Array.from(list, (_, i) => i),
+        sight: optical ? list.map((part) => part.userData.anchor.bounds) : null,
         // Use the exact same center in every LOD, even for offset GLB pivots.
         centers: list.map(
           (part) =>
-            part.userData.anchor ??
+            part.userData.anchor?.local ??
             new T.Vector3()
               .setFromMatrixPosition(part.matrixWorld)
               .applyMatrix4(inverse),
@@ -897,10 +1017,23 @@ export function batchScenery(
     }
     lastHigh = high;
     lastRevision = revision;
+    // A crate occupying scores of pixels in a magnified optic should still
+    // have its straps and planks. Don't promote offscreen shadow casters.
+    const far = high ? 46 : 32;
+    const zoom = view
+      ? T.MathUtils.clamp(
+          (camera.projectionMatrix.elements[5] - 2.2) * 0.275,
+          0,
+          high ? 1.5 : 0.75,
+        )
+      : 0;
+    const opticalRange = far * (1 + zoom);
     for (const {
       m,
       detail,
       poses,
+      slots,
+      sight,
       centers,
       blockers,
       bounds,
@@ -926,7 +1059,13 @@ export function batchScenery(
         if (blocker?.disabled) continue;
         const d2 = centers[i / 16].distanceToSquared(localEye);
         const near = d2 < limit * limit,
-          distant = d2 >= (high ? 46 : 32) ** 2;
+          distant =
+            d2 >= far * far &&
+            !(
+              sight &&
+              d2 < opticalRange * opticalRange &&
+              view.visible(sight[i / 16], false)
+            );
         if (
           detail === "silhouette"
             ? !distant
@@ -940,14 +1079,16 @@ export function batchScenery(
         if (bounds && view && !view.visible(bounds[i / 16], m.castShadow))
           continue;
         if (mark) mark(n, blocker);
-        for (let j = 0; j < 16; j++) {
-          const slot = n * 16 + j;
-          const value =
-            j === 13 && blocker?.shift
-              ? Math.fround(poses[i + j] + blocker.shift)
-              : poses[i + j];
-          if (m.instanceMatrix.array[slot] !== value) {
-            m.instanceMatrix.array[slot] = value;
+        const data = m.instanceMatrix.array;
+        if (slots[n] !== i / 16) {
+          slots[n] = i / 16;
+          for (let j = 0; j < 16; j++) data[n * 16 + j] = poses[i + j];
+          changed = true;
+        }
+        if (blocker?.shift != null) {
+          const y = Math.fround(poses[i + 13] + blocker.shift);
+          if (data[n * 16 + 13] !== y) {
+            data[n * 16 + 13] = y;
             changed = true;
           }
         }
@@ -955,7 +1096,10 @@ export function batchScenery(
       }
       m.count = n;
       m.visible = n > 0;
-      if (changed) m.instanceMatrix.needsUpdate = true;
+      if (changed) {
+        m.instanceMatrix.updateRange.count = n * 16;
+        m.instanceMatrix.needsUpdate = true;
+      }
     }
   };
 }

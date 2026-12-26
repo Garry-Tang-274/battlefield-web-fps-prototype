@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { FIXED_DT } from "../src/config.js";
-import { distance } from "../src/core.js";
+import { box, distance } from "../src/core.js";
+import { acquire, watchPoint } from "../src/awareness.js";
 import { home, newRound } from "../src/modes.js";
 import { formSquads, planColumns } from "../src/squads.js";
 import { assignGoal } from "../src/tactics.js";
@@ -95,6 +96,91 @@ test("the loose case still gets one runner per team; orders and aid beat formati
   Object.assign(g.signal, { carrier: b, side: 1 });
   assert.equal(distance(assignGoal(g, b), home(1)), 0);
   assert.ok(distance(assignGoal(g, g.bots[1]), g.order) < 8);
+});
+
+test("one pair takes the long flank per side and cuts inward only once per life", () => {
+  for (const size of [16, 32])
+    for (const team of [1, -1]) {
+      const g = match(size);
+      const wing = g.bots.filter(
+        (b) => b.team === team && b.lane && !b.column.rank,
+      );
+      for (const b of wing) Object.assign(b, { x: b.lane * 40, lives: 1 });
+      const flank = wing.filter((b) => Math.abs(assignGoal(g, b).x) > 50);
+      assert.deepEqual(
+        flank.map((b) => b.slot),
+        [1, 2],
+      );
+      for (const b of flank) {
+        assert.equal(b.lane, team);
+        const start = assignGoal(g, b);
+        assert.ok(start.z * team < -30);
+        b.z = team * -31;
+        const cutoff = assignGoal(g, b);
+        assert.ok(Math.abs(cutoff.x) < 13 && cutoff.z * team < 0);
+        b.z = team * -20;
+        assert.deepEqual(assignGoal(g, b), cutoff);
+        b.lives++;
+        b.z = team * 60;
+        assert.deepEqual(assignGoal(g, b), start);
+        b.runner = true;
+        assert.equal(distance(assignGoal(g, b), g.signal), 0);
+      }
+    }
+});
+
+test("the two centre reserves cover different streets through a pickup or turnover", () => {
+  const g = match(32);
+  for (const side of [0, 1, -1]) {
+    Object.assign(g.signal, { x: 5, z: 3, side, carrier: side ? {} : null });
+    planColumns(g, true);
+    for (const team of [1, -1]) {
+      const crew = g.bots.filter(
+        (b) => b.team === team && !b.lane && b.column.rank,
+      );
+      assert.equal(crew.length, 8);
+      const edges = crew.map((b) => assignGoal(g, b).x - g.signal.x);
+      assert.equal(edges.filter((x) => x < -5).length, 4);
+      assert.equal(edges.filter((x) => x > 5).length, 4);
+    }
+  }
+});
+
+test("with only one reserve, the inside pair escorts an allied pickup but rejoins the screen on loss", () => {
+  for (const team of [-1, 1]) {
+    const g = match(16);
+    const spare = g.bots.filter((b) => b.team === team && b.column.rank);
+    Object.assign(g.signal, { x: 7, z: 21 * team, side: team, carrier: {} });
+    const nearby = () =>
+      spare.filter((b) => distance(assignGoal(g, b), g.signal) < 12);
+    const escorts = nearby();
+    assert.deepEqual(
+      escorts.map((b) => b.slot),
+      [1, 2],
+    );
+    assert.ok(escorts.some((b) => assignGoal(g, b).z * team > 21));
+    assert.ok(escorts.some((b) => assignGoal(g, b).z * team < 21));
+    g.signal.side = -team;
+    assert.equal(nearby().length, 0);
+  }
+});
+
+test("an intercepted beacon turns a guard but cannot grant sight or override a fresh contact", () => {
+  const g = match();
+  const b = g.bots.find((u) => u.team === 1 && u.lane === 1 && u.slot === 2);
+  const enemy = g.bots.find((u) => u.team === -1);
+  g.bots = [b, enemy];
+  Object.assign(b, { x: 0, z: 0, yaw: 0, target: null });
+  Object.assign(enemy, { x: 0, z: -20, lastFired: -99 });
+  Object.assign(g.signal, { x: 0, z: -20, side: -1, carrier: enemy });
+  Object.assign(g.world, { obstacles: [box(0, -10, 8, 3, 1)], fleet: [] });
+  const path = { x: 4, z: 5 };
+  assert.equal(watchPoint(g, b, path), g.signal);
+  assert.equal(acquire(g, b), null);
+  g.world.obstacles.length = 0;
+  assert.equal(acquire(g, b), enemy);
+  assert.equal(watchPoint(g, b, path), b.recalled);
+  assert.ok(b.reaction > 0);
 });
 
 function pace(change) {

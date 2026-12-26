@@ -158,6 +158,54 @@ test("a running slide spends stamina, coasts farther when wet and locks out repe
   }
   assert.ok(slide(1) > slide(0) + 0.3);
 });
+function slideInto(walls = []) {
+  const body = walk(walls);
+  body.input.keys = new Set(["KeyW", "ShiftLeft"]);
+  body.step(66);
+  body.input.slideRequest = true;
+  body.step(23);
+  assert.equal(stance(body.p), "slide");
+  return body;
+}
+test("S brakes even against a held W, stays low to aim and spends no second slide", () => {
+  const { p, input, step, cues } = slideInto();
+  const at = p.z,
+    energy = p.stamina;
+  input.keys.add("KeyS");
+  input.aim = true;
+  step(17);
+  assert.equal(stance(p), "crouch");
+  assert.ok(p.ads > 0.8 && p.eye < 1.12 && p.z < at && at - p.z < 0.5);
+  assert.ok(p.slideLock > 0.8);
+  input.keys.delete("KeyS");
+  input.slideRequest = true;
+  step(28);
+  // Holding Shift with opposing keys also engages stationary focus.
+  assert.ok(Math.abs(p.stamina - (energy - (14 * 17) / 120)) < 1e-6);
+  assert.equal(stance(p), "standing");
+  assert.equal(cues.filter((c) => c === "slideStop").length, 1);
+  assert.equal(cues.filter((c) => c === "slide").length, 1);
+});
+test("Z chains a slide into prone without jumping, losing the lock or auto-standing", () => {
+  const walls = [];
+  const { p, input, step, cues } = slideInto(walls);
+  const at = p.z;
+  walls.push(box(0, at - 1.2, 4, 2, 0.08));
+  input.toggleProne = true;
+  input.jumpBuffer = 0.1;
+  step(77);
+  assert.equal(stance(p), "prone");
+  assert.ok(p.eye < 0.49 && p.grounded && p.slideLock > 0 && p.z > at - 0.8);
+  assert.ok(
+    cues.includes("slideStop") &&
+      !cues.some((c) => ["dive", "jump"].includes(c)),
+  );
+  input.keys.delete("ShiftLeft");
+  step(3);
+  input.keys.add("ShiftLeft");
+  step(4);
+  assert.ok(!p.prone);
+});
 test("prone fits low passages, cannot stand inside one, space exits before jumping", () => {
   const walls = [box(0, -0.8, 8, 4, 1.5, 0.83)];
   const { p, input, step } = walk(walls);

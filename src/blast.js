@@ -1,4 +1,4 @@
-import { clamp, lineOfSight, local } from "./core.js?rev=20261220-r1";
+import { clamp, lineOfSight, local } from "./core.js?rev=20261226-r1";
 
 // The exposed fraction of a stance, not a binary test at the eyes.
 // The hips stay over the feet during a lean. The weights sum to one so a

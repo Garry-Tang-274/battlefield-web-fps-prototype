@@ -109,6 +109,26 @@ test("a fresh trigger has no timing debt; pause or other actions abort a committ
   assert.equal(p.cadence, 0);
 });
 
+test("rapid pistol pairs buffer a second press for the exact 24th tick, never across the full cycle", () => {
+  for (const delay of [2, 10, 18]) {
+    const p = player(4),
+      w = armed(p),
+      input = { fire: false, queued: 0 };
+    fired(p, w, 0);
+    const shots = [];
+    for (let i = 1; i < 65; i++) {
+      if (i === delay) firePress(p, input);
+      handleStep(p, w, FIXED_DT);
+      input.queued = Math.max(0, input.queued - FIXED_DT);
+      if (!p.cooldown && triggerDown(p, input)) {
+        shots.push(i);
+        fired(p, w, i * FIXED_DT);
+        input.queued = 0;
+      }
+    }
+    assert.deepEqual(shots, delay === 2 ? [] : [24]);
+  }
+});
 test("kick never modifies input, remains bounded, settles monotonically past the peak", () => {
   for (let slot = 0; slot < RIFT; slot++) {
     const p = player(slot),

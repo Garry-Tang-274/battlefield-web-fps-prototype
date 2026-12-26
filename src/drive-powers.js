@@ -1,8 +1,17 @@
 // Vehicle actions use game-only pulse, echo and charge rules. One capacitor
 // belongs to one hull, so changing seats cannot bypass a recharge.
-import { newAux, coolAux, rechargeRate } from "./coaxial.js?rev=20261220-r1";
-import { tickFault } from "./hull-fault.js?rev=20261220-r1";
+import { newAux, coolAux, rechargeRate } from "./coaxial.js?rev=20261226-r1";
+import { tickFault } from "./hull-fault.js?rev=20261226-r1";
+import { BATTERY, salvoPattern } from "./barrage.js?rev=20261226-r1";
 export const POWERS = {
+  squall: {
+    primary: "链炮 / CHAIN GUN",
+    skill: "曲射齐射 / BARRAGE",
+    interval: 0.217,
+    cost: 0.097,
+    restore: 0.214,
+    recharge: BATTERY.reload,
+  },
   bastion: {
     primary: "斥力 / REPULSE",
     skill: "环震 / RINGQUAKE",
@@ -197,6 +206,8 @@ export function pattern(v, special, crew = false, marks = []) {
     along,
   });
   if (crew) return [wave(62, 4.6), wave(41, 4.6, 0.18)];
+  if (v.id === "squall")
+    return special ? salvoPattern(v.power.line) : [wave(48, 3.45)];
   if (v.ai) {
     if (v.id === "orca") return [wave(91, 7.6)];
     if (v.id === "kite") return [wave(32, 4.9), wave(29, 4.4, 0.22)];

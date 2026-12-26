@@ -1,9 +1,9 @@
 // Original service-bay artwork. Faces on a pegboard, glass, stamped metal
 // and printed paper all share one mipmapped sheet and one opaque draw per
 // scenery batch. None of this is a live instrument or a tactical contact.
-import { canvasMap } from "./art.js?rev=20261220-r1";
-import { rng } from "./core.js?rev=20261220-r1";
-import { twilight } from "./daylight.js?rev=20261220-r1";
+import { canvasMap } from "./art.js?rev=20261226-r1";
+import { rng } from "./core.js?rev=20261226-r1";
+import { twilight } from "./daylight.js?rev=20261226-r1";
 
 const T = window.THREE;
 let stock;

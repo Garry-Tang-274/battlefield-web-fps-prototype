@@ -1,5 +1,5 @@
 """Northbound / 北行. Original interactive score for Archipelago Frontline.
-Six one-shot cues and a final-line stem at 128 bpm. Render from local CC0 notes.
+Seven one-shot cues and a final-line stem at 128 bpm. Render from local CC0 notes.
 """
 import math
 import subprocess
@@ -581,6 +581,82 @@ def crest():
     s.write("crest", 9.89, .154, .574)
 
 
+def undertow():
+    """Broadside: the relay winds up, the salvo arcs, the ship answers.
+
+    The deck crew's 5+5+3+3 strokes accelerate inside a steady bar. A glass
+    buoy goes first; lower strings and horns take its intervals across the
+    launch at beat eight. Leave the final impact to the world, not the band.
+    """
+    s = Section(1419)
+    s.glass(0, 81, .273, .467)
+    s.glass(1.25, 74, .211, -.38)
+    s.glass(2.5, 77, .216, .214)
+    s.hit("gong", 0, .094, -12, .39, .85, 6.84)
+    s.hit("metal", .022, .179, -8, -.43, .64, 2.59)
+    s.impact(0, .654)
+    s.note("bones", .01, 45, 2.38, .24, .48, swell=.34)
+    s.note("bones", 2.5, 50, 1.03, .208, .47, swell=.09)
+    s.note("bones", 4, 43, 2.9, .219, .61, swell=.46)
+    # Bare fifths take on colour under the climbing, staggered offbeats.
+    for i, chord in enumerate([Dm, Gm, Bb, C]):
+        start = i*4
+        root, low, mid, high = chord
+        level = [.51, .754, 1.09, 1.21][i]
+        s.floor(start, 3.84, chord, level*.893)
+        s.undertow(start, root-12, 3.67, .29*level, gate=1 if not i else 2)
+        for j, at in enumerate([0, 1.25, 2.5, 3.25]):
+            if i==1 and j==3:
+                continue
+            t = start+at
+            strength = level*[1., .71, .87, .629][j]
+            side = (-1)**(i+j)
+            s.hit("taiko", t, .54*strength, -5+j*1.53, .45*side, .48, 1.56)
+            s.hit("tenor", t+.023, .36*strength, j-3, -.31*side, .31, .92)
+            s.breaker(t, strength*1.04)
+            s.cable(t, root, .41, strength*.84, mute=j!=0, bend=-1.53 if j==0 else 0)
+            s.note("short", t, low, .479, .297*strength, .29, delay=-.027)
+            s.hit("rim", t+.248, .132*strength, 2*j-3, -.53*side, .42, .57)
+            if i:
+                s.cable(t+.251, low, .173, .457*strength, mute=True)
+                s.note("spicc", t+.249, mid+12, .312, .233*strength, .34,
+                       pan=.47*side, delay=-.019)
+        for j, key in enumerate([mid, low, mid, high, mid, high, low]):
+            t = start+.493+.5*j
+            s.sparks(t, key, level*.231, .391*(-1)**j)
+            if i>=1:
+                s.note("short", t, key-12, .38, level*.18, .26, delay=-.029)
+            if i>=2:
+                s.hit("hand", t, level*.159, j%4-4, .48*(-1)**j, .42, .674)
+        if i:
+            s.accent(start+2, level*1.24, -5+i)
+            s.breaker(start+2, level*.962, snare=True)
+            s.breaker(start+1.754, level*.354, snare=True)
+    for t, key, beats in [
+            (3.25, 57, .619), (4., 62, 1.21), (5.25, 58, .81), (6.51, 55, .802),
+            (8., 65, 1.132), (9.25, 62, .542), (10., 69, 1.123), (11.25, 67, .57),
+            (12., 64, 1.16), (13.25, 67, .821), (14.5, 69, 1.152)]:
+        s.horn(t, key, beats, .867 if t<8 else 1.246, high=t>=8)
+        s.cable(t, key-12, beats*.93, .48 if t<8 else .687,
+                bend=-1.43 if t in (4., 10., 14.5) else -.29, echo=t>=8)
+    s.surge(8, 3.735, .97)
+    s.hit("timp", 6.75, .264, -3, .49, .49, 2.51)
+    s.hit("timp", 7.245, .321, 1, -.38, .43, 2.19)
+    s.break_at(8, .491)
+    s.impact(8, 1.37)
+    s.slam(8, .792)
+    s.hit("crash", 8, .184, -4, -.27, .672, 4.35)
+    s.glass(8, 89, .273, .31)
+    s.note("violin", 8.043, 81, 3.46, .143, .618, pan=.441, swell=.546)
+    s.note("bones", 8, 46, 1.82, .277, .462, swell=.147)
+    s.note("bones", 12, 48, 2.87, .244, .49, swell=.51)
+    s.surge(16, 3.046, 1.148)
+    s.hit("tenor", 15.022, .332, 1., -.44, .54, .762)
+    s.hit("taiko", 15.266, .393, -4, .46, .61, .78)
+    s.break_at(16.93, 1.431)
+    s.write("undertow", 9.1, .167, 1.286)
+
+
 def wake():
     """A hard cutoff, then the truncated call falling a semitone at a time."""
     s = Section(318)
@@ -702,6 +778,7 @@ if __name__ == "__main__":
     soundings()
     crosscurrent()
     crest()
+    undertow()
     wake()
     arrival()
     adrift()

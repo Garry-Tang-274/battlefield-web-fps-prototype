@@ -1,10 +1,10 @@
 // The outer theatre is made of three islands joined by six causeways.
 // Its industrial yards are authored at infantry scale, not enlarged port art.
-import { CROSSINGS } from "./theatre.js?rev=20261220-r1";
-import { span } from "./line-span.js?rev=20261220-r1";
-import { headworks } from "./headworks.js?rev=20261220-r1";
-import { groundMeshHeight } from "./ground.js?rev=20261220-r1";
-import { rng, box, terrainHeight, circleFree } from "./core.js?rev=20261220-r1";
+import { CROSSINGS } from "./theatre.js?rev=20261226-r1";
+import { span } from "./line-span.js?rev=20261226-r1";
+import { headworks } from "./headworks.js?rev=20261226-r1";
+import { groundMeshHeight } from "./ground.js?rev=20261226-r1";
+import { rng, box, terrainHeight, circleFree } from "./core.js?rev=20261226-r1";
 import {
   group,
   cube,
@@ -17,16 +17,16 @@ import {
   sides,
   half,
   watchGlass,
-} from "./scenery.js?rev=20261220-r1";
-import { plate } from "./yard-finish.js?rev=20261220-r1";
-import { windGenerator } from "./windworks.js?rev=20261220-r1";
+} from "./scenery.js?rev=20261226-r1";
+import { plate } from "./yard-finish.js?rev=20261226-r1";
+import { windGenerator } from "./windworks.js?rev=20261226-r1";
 import {
   hallDetails,
   benchCover,
   accessCover,
   annexControls,
-} from "./service-bay.js?rev=20261220-r1";
-import { loadingFloor } from "./bay-floor.js?rev=20261220-r1";
+} from "./service-bay.js?rev=20261226-r1";
+import { loadingFloor } from "./bay-floor.js?rev=20261226-r1";
 const steel = 0x414d4c,
   chrome = 0x959e9a,
   blue = 0x335969,

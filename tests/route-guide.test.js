@@ -221,3 +221,24 @@ test("a side relay gets one squad marker, cancels on link and cannot take a new 
   q.locked = 1;
   assert.equal(orderAt(g, "rally", dest), null);
 });
+
+test("a salvo pin stays on its exact grid cell even beside a moving uplink, and never becomes a foot route", () => {
+  const g = match("broadside", 32);
+  const nav = { size: 320 };
+  g.player.ride = { chassis: { artillery: true } };
+  g.player.vehicle = true;
+  const q = g.broadside.lanes[1];
+  let aim = { x: q.x + 1.9, z: q.z + 0.77 };
+  const mark = pinAt(g, nav, aim);
+  assert.deepEqual([mark.at.x, mark.at.z], [aim.x, aim.z]);
+  assert.equal(pinAt(g, nav, { x: 321, z: 1 }), null);
+  assert.equal(pinAt(g, nav, { x: 134, z: 41 }).at.x, 134);
+  setPin(g.guide, mark);
+  q.x += 14;
+  advance(g, nav);
+  assert.equal(g.guide.pin.at.x, aim.x);
+  g.player.ride = null;
+  g.player.vehicle = false;
+  advance(g, nav);
+  assert.equal(g.guide.pin, null);
+});

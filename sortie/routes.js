@@ -1,6 +1,24 @@
-import { BUILD } from "../src/config.js";
+import { BUILD } from "../src/config.js?rev=20261226-r1";
 
 export const routes = [
+  {
+    id:"tide",preset:true,photo:"tide",title:"铁潮行动",en:"Iron Tide",
+    map:"shipbreak",operation:"broadside",
+    tip:"在中路或两翼拿起火控器，徒步越过标线。找一块露天平地长按 E，守住天线 7 秒。敌方架设时，打天线就能中断发射。",
+    hint:"Carry a transmitter across the line. Hold E in the open and defend it for 7 seconds. Shoot a hostile mast to cut its link.",
+  },
+  {
+    id:"rainline",preset:true,photo:"rainline",title:"雷幕十二管火箭炮",en:"RL-12 Rainline",
+    map:"shipbreak",operation:"training",
+    tip:"步兵按 7 进入无人机视野。WASD 平移、滚轮变焦，左键拖过靶车，松手连续发射 12 枚火箭。再按 7 返回地面。",
+    hint:"Press 7 on foot. Pan with WASD and zoom with the wheel. Drag across the tank and release to fire 12 rockets. Press 7 to return.",
+  },
+  {
+    id:"squall",photo:"squall-mlrs",title:"暴雨履带炮车",en:"Squall",
+    map:"shipbreak",operation:"conquest",
+    tip:"停车后按 M 打开地图，左键标记落点。按 R 切换集中或横列，按 G 架设并齐射四枚重型火箭。近敌用左键链炮处理。",
+    hint:"Stop and open the map with M. Click to mark. R changes the pattern and G fires four heavy rockets. Use the chain gun at close range.",
+  },
   {
     id: "air", photo: "airborne", title: "小队伞降", en: "Air drop",
     map: "floodgate", operation: "escort",
@@ -50,7 +68,8 @@ export function deployment(route, page) {
   url.searchParams.set("build", BUILD);
   url.searchParams.set("map", route.map);
   url.searchParams.set("operation", route.operation);
-  if (route.id === "air") url.searchParams.set("insertion", "air");
+  if (route.preset) url.searchParams.set("sortie",route.id);
+  else if (route.id === "air") url.searchParams.set("insertion", "air");
   else url.searchParams.set("assault", route.id);
   return url.href;
 }

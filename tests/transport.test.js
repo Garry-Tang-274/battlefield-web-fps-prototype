@@ -73,7 +73,7 @@ function vehicle(id, team = 0) {
 function operation(map = MAPS.breakwater, attack = 1, size = 32, walls = []) {
   const fleet = Object.keys(FLEET).map((id) => vehicle(id));
   for (const team of [1, -1])
-    for (const id of ["bison", "atlas", "orca", "kite"])
+    for (const id of ["bison", "atlas", "orca", "kite", "squall"])
       fleet.push(vehicle(id, team));
   indexWalls(walls);
   for (const v of fleet) {
@@ -231,12 +231,12 @@ test("both armoured lanes clear the hangar and the two active patrols on either 
       }
 });
 
-test("thirteen player bays face the active line; all four aircraft have clean approaches", () => {
+test("fourteen player bays face the active line; all four aircraft have clean approaches", () => {
   for (const attack of [1, -1]) {
     const g = operation(MAPS.railhead, attack);
     const base = playerBase(g);
     assert.deepEqual(base, { x: 0, z: 248 * attack });
-    assert.equal(g.world.fleet.filter((v) => v.enabled).length, 21);
+    assert.equal(g.world.fleet.filter((v) => v.enabled).length, 24);
     for (const v of g.world.fleet.filter((v) => !v.ai)) {
       if (!v.chassis.combat)
         assert.equal(v.z, v.chassis.jet ? 265 * attack : base.z);
@@ -471,7 +471,7 @@ test("armoured crews move between lines while keeping all transport slots free",
   const g = operation(MAPS.breakwater);
   const units = g.world.fleet.filter((v) => v.ai && v.chassis.combat);
   g.player.x = 26;
-  assert.equal(units.length, 4);
+  assert.equal(units.length, 6);
   for (let stage = 0; stage < 3; stage++) {
     g.stage = stage;
     const arrived = new Set();
@@ -483,6 +483,10 @@ test("armoured crews move between lines while keeping all transport slots free",
       (v) => {
         if (!v.chassis.combat) return;
         assert.ok(!v.passengers.length);
+        if (v.chassis.artillery) {
+          assert.equal(distance(v, v.base), 0);
+          return;
+        }
         assert.equal(v.route.goal.band, stage);
         if (
           distance(v, v.route.goal) < 70 &&
@@ -528,7 +532,7 @@ test("the large training area has one stationary armour target; switching modes 
   assert.ok(target.dummy && target.team === -1 && target.id === "orca");
   run(g, 4, () => assert.fail());
   assert.equal(distance(target, target.base), 0);
-  for (const id of ["orca", "kite", "bastion", "marlin"]) {
+  for (const id of ["orca", "kite", "bastion", "marlin", "squall"]) {
     positionFleet(fleet, 6, "training", id);
     assert.ok(!fleet.some((v) => v.dummy));
     const active = fleet.filter((v) => v.enabled);
@@ -585,7 +589,7 @@ test("the full salvage roster includes both fleets and the two player-only rigs"
   g.mode = "salvage";
   const { fleet } = g.world;
   positionFleet(fleet, 16, g.mode, "bastion");
-  assert.equal(fleet.filter((v) => v.enabled).length, 21);
+  assert.equal(fleet.filter((v) => v.enabled).length, 22);
   assert.equal(fleet.filter((v) => v.ai && v.enabled).length, 8);
   for (const id of ["bastion", "marlin"]) {
     const rides = fleet.filter((v) => v.id === id);

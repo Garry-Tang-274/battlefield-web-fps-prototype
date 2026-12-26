@@ -1,7 +1,7 @@
 // Armour smoke is real concealment, not damage immunity. An oncoming
 // projectile or a second spotter at the flank is still a live threat.
-import { castWorld, surfaceHeight } from "./core.js?rev=20261220-r1";
-import { releaseSmoke, screened } from "./smoke.js?rev=20261220-r1";
+import { castWorld, surfaceHeight } from "./core.js?rev=20261226-r1";
+import { releaseSmoke, screened } from "./smoke.js?rev=20261226-r1";
 
 export const SHROUD_DELAY = 28;
 export const rack = (v) =>

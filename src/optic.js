@@ -1,8 +1,8 @@
 // Front-surface coating only: no scene copy, secondary reticle or displaced
 // image. The centre of the reflex sight always transmits the original pixels.
-import { maps, rainfall, canvasMap } from "./art.js?rev=20261220-r1";
-import { sunlight } from "./atmosphere.js?rev=20261220-r1";
-import { twilight } from "./daylight.js?rev=20261220-r1";
+import { maps, rainfall, canvasMap } from "./art.js?rev=20261226-r1";
+import { sunlight } from "./atmosphere.js?rev=20261226-r1";
+import { twilight } from "./daylight.js?rev=20261226-r1";
 
 const T = window.THREE;
 
@@ -19,6 +19,7 @@ function coating(kind, bevel = 0) {
       wet: rainfall,
       dusk: twilight,
       aperture: { value: bevel },
+      arch: { value: kind === "arched" },
       ocularFrame: { value: new T.Vector3() },
       glass: { value: ocular ? 2 : kind === "dial" ? 1 : 0 },
       focus: { value: 0 },
@@ -47,6 +48,7 @@ function coating(kind, bevel = 0) {
     uniform vec3 sun;
     uniform float wet,dusk,aperture,focus;
     uniform int glass;
+    uniform bool arch;
 
     // Same orientation and horizon as the world probe. Only sample
     // the broad cloud shapes, not the full lighting of the sky dome.
@@ -74,7 +76,12 @@ function coating(kind, bevel = 0) {
     void main(){
       vec2 p=abs(disk);
       float r=length(disk);
-      if(glass==0)r=max(max(p.x,p.y),.7071*(p.x+p.y-(2.-aperture))+1.);
+      if(glass==0){
+        r=max(max(p.x,p.y),.7071*(p.x+p.y-(2.-aperture))+1.);
+        if(arch && disk.y>0.42)
+          r=length(vec2(disk.x,(disk.y-.42)/.58));
+        if(r>1.01)discard;
+      }
       vec3 look=normalize(eye);
       float slope=1.-max(0.,dot(look,normalW));
       vec3 n=normalize(normalW+bend*(glass==2?.346:glass==1?.076:.176));
@@ -145,7 +152,7 @@ export function lens(body, i, height) {
   const width = compact ? 0.062 : 0.074;
   const pane = new T.Mesh(
     new T.PlaneGeometry(width, compact ? 0.05408 : 0.06476),
-    coating("reflex", 0.018 / width),
+    coating(compact ? "arched" : "reflex", 0.018 / width),
   );
   pane.position.set(0, height, compact ? 0.01 : 0.03);
   body.add(pane);

@@ -1,6 +1,6 @@
 // Mechanical stations inside the occupied hull; never alter a sight ray,
 // the driver's heading, or any of the vehicle's collision surfaces.
-import { canvasMap, srgb } from "./art.js?rev=20261220-r1";
+import { canvasMap, srgb } from "./art.js?rev=20261226-r1";
 import {
   batchScenery,
   cube,
@@ -8,13 +8,13 @@ import {
   group,
   sides,
   tube,
-} from "./scenery.js?rev=20261220-r1";
-import { turretAngles } from "./ordnance.js?rev=20261220-r1";
+} from "./scenery.js?rev=20261226-r1";
+import { turretAngles } from "./ordnance.js?rev=20261226-r1";
 import {
   annunciator,
   riderPitch,
   treadSpeeds,
-} from "./station-data.js?rev=20261220-r1";
+} from "./station-data.js?rev=20261226-r1";
 
 const T = globalThis.THREE;
 

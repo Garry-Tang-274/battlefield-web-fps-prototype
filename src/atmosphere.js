@@ -1,16 +1,16 @@
-import { noise } from "./ground.js?rev=20261220-r1";
-import { maps, srgb, canvasMap, model } from "./art.js?rev=20261220-r1";
-import { sign } from "./scenery.js?rev=20261220-r1";
-import { islands, beacon } from "./horizon.js?rev=20261220-r1";
-import { ocean } from "./sea.js?rev=20261220-r1";
-import { rng } from "./core.js?rev=20261220-r1";
-import { queuePrograms } from "./staging.js?rev=20261220-r1";
+import { noise } from "./ground.js?rev=20261226-r1";
+import { maps, srgb, canvasMap, model } from "./art.js?rev=20261226-r1";
+import { sign } from "./scenery.js?rev=20261226-r1";
+import { islands, beacon } from "./horizon.js?rev=20261226-r1";
+import { ocean } from "./sea.js?rev=20261226-r1";
+import { rng } from "./core.js?rev=20261226-r1";
+import { queuePrograms } from "./staging.js?rev=20261226-r1";
 import {
   twilight,
   portTime,
   afternoon,
   sundown,
-} from "./daylight.js?rev=20261220-r1";
+} from "./daylight.js?rev=20261226-r1";
 const T = window.THREE;
 
 // Sky, wet ground, ocean and both lighting rigs share the same solar direction.
@@ -122,6 +122,9 @@ vec3 radiance(vec3 d){
   if(dusk>.5)marine=vec3(.046,.084,.172)+vec3(.198,.044,.024)*(1.-.77*rain)*pow(f,4.);
   shore=mix(shore,marine,smoothstep(-.45,-.16,d.y));
   return mix(shore,light,smoothstep(-.075,.016,d.y));
+}
+vec3 skyColour(vec3 ray) {
+  return pow(1.-exp(-radiance(ray)*1.44),vec3(.4545));
 }`;
 
 function skyDome(state, probe = false) {
@@ -564,7 +567,7 @@ export function atmosphere(
   coast.environment = scene.environment;
   scene.add(coast);
   coast.add(skyDome(state));
-  const mist = islands(coast, state, sunlight, skyFunctions);
+  const { chart, mist } = islands(coast, state, sunlight, skyFunctions);
   const lantern = beacon(coast, rain);
   const birds = seabirds(coast, rain);
   const wreck = model("coaster");
@@ -586,7 +589,14 @@ export function atmosphere(
   wreck.updateMatrixWorld(true);
   const cargo = wreck.localToWorld(new T.Vector3(-2.7, 7.62, -4));
   const smoke = distantFires(coast, cargo, rain);
-  const sea = ocean(scene, renderer, state, sunlight, skyFunctions, coast);
+  const sea = ocean(
+    scene,
+    renderer,
+    { ...state, reefs: { value: chart } },
+    sunlight,
+    skyFunctions,
+    coast,
+  );
   const hemi = new T.HemisphereLight(0xb4d7ff, 0x948679, 0.31);
   const sun = new T.DirectionalLight(srgb(0xffd6a3), 2.42);
   sun.position.copy(sunlight).multiplyScalar(203);

@@ -10,37 +10,45 @@ import {
   FRONT_BONUS,
   HOLD_SECONDS,
   LINES,
-} from "./modes.js?rev=20261220-r1";
-import { clamp, distance } from "./core.js?rev=20261220-r1";
+} from "./modes.js?rev=20261226-r1";
+import { clamp, distance } from "./core.js?rev=20261226-r1";
+import {
+  carriedLink,
+  linkSite,
+  LINK_TIME,
+  LINK_HP,
+  pastLine,
+} from "./broadside.js?rev=20261226-r1";
+import { linkDestination } from "./broadside-tactics.js?rev=20261226-r1";
 import {
   BLACKOUT,
   ARM_SECONDS,
   CLEAR_SECONDS,
   CUT_SECONDS,
-} from "./blackout.js?rev=20261220-r1";
-import { fieldLimit } from "./theatre.js?rev=20261220-r1";
+} from "./blackout.js?rev=20261226-r1";
+import { fieldLimit } from "./theatre.js?rev=20261226-r1";
 import {
   salvageTarget,
   BANK_TIME,
   PACK_LIMIT,
-} from "./salvage.js?rev=20261220-r1";
+} from "./salvage.js?rev=20261226-r1";
 import {
   SPRINT_METRES,
   SURGE_SPEED,
   RELAY_SECONDS,
-} from "./escort.js?rev=20261220-r1";
-import { orderName } from "./orders.js?rev=20261220-r1";
-import { radioPost } from "./reinforcement.js?rev=20261220-r1";
+} from "./escort.js?rev=20261226-r1";
+import { orderName } from "./orders.js?rev=20261226-r1";
+import { radioPost } from "./reinforcement.js?rev=20261226-r1";
 import {
   playerBase,
   mobilePost,
   combatBay,
-} from "./transport.js?rev=20261220-r1";
+} from "./transport.js?rev=20261226-r1";
 import {
   linePoint,
   laneObjective,
   commandPoint,
-} from "./squads.js?rev=20261220-r1";
+} from "./squads.js?rev=20261226-r1";
 
 const $ = (id) => document.getElementById(id);
 const visible = (id, v) => $(id).classList.toggle("hidden", !v);
@@ -49,6 +57,8 @@ const write = (id, v) => {
   if (el.textContent !== String(v)) el.textContent = v;
 };
 const symbols = {
+  broadside:
+    '<path d="M2 13h20l-4.4 5H6zm4 0 1-5h9l2 5M11 8V2m-2 3h6M1 21l4-1 4 1 4-1 4 1 5-1M18 8l3-5m-2 0h2v2"/>',
   blackout: '<path d="m14 2-10 12h7l-1 8 10-13h-7ZM4 5l2 1M20 19l-2-1"/>',
   conquest: '<path d="M5 22V3m0 1h13l-3 4 3 4H5M2 22h7"/>',
   breakthrough: '<path d="m3 10 9-6 9 6M3 17l9-6 9 6m-13 3 4-2.5 4 2.5"/>',
@@ -68,7 +78,14 @@ const symbols = {
 const lanes = ["西路 / WEST", "中路 / MID", "东路 / EAST"];
 export const hasLanes = (mode, size) =>
   size > 6 &&
-  ["breakthrough", "skirmish", "conquest", "escort", "salvage"].includes(mode);
+  [
+    "breakthrough",
+    "skirmish",
+    "conquest",
+    "escort",
+    "salvage",
+    "broadside",
+  ].includes(mode);
 const airfield = (g) =>
   playerBase(g).z < 0 ? "北停机坪 / NORTH APRON" : "南停机坪 / SOUTH APRON";
 
@@ -80,6 +97,7 @@ export function modePicker(ui) {
   // Hold and Blackout share the moving front but have different objectives.
   // Expose both before deployment, rather than hiding one behind a toggle.
   const choices = [
+    "broadside",
     "conquest",
     "breakthrough",
     "blackout",
@@ -137,6 +155,7 @@ export function modePicker(ui) {
         : ride === "marlin"
           ? "西航道 / WEST CHANNEL"
           : ride === "bastion" ||
+              ride === "squall" ||
               (["orca", "kite"].includes(ride) &&
                 (!front || ui.attack === -1)) ||
               (!front && ["scout", "mako", "petrel"].includes(ride))
@@ -165,6 +184,7 @@ export function modePicker(ui) {
   $("kitVehicles").addEventListener("click", refresh);
   $("drillToggle").onclick = () => {
     ui.drill = !ui.drill;
+    ui.rocketDrill = false;
     if (ui.drill) {
       ui.requestDrop = false;
       ui.assaultRide = "foot";
@@ -235,10 +255,21 @@ export function modePicker(ui) {
       (ui.airborne || (ui.startVehicle && ui.startVehicle !== "foot"))
     )
       ui.drill = false;
+    if (!ui.drill || !large || id !== "training") ui.rocketDrill = false;
     $("drillToggle").setAttribute("aria-pressed", String(!!ui.drill));
-    write("drillToggle", ui.drill ? "✓  演练 / DRILLS" : "+  演练 / DRILLS");
+    write(
+      "drillToggle",
+      ui.rocketDrill
+        ? "✓ 雷幕 / RL-12"
+        : ui.drill
+          ? "✓  演练 / DRILLS"
+          : "+  演练 / DRILLS",
+    );
     let [zh, en] = ui.attack === -1 && m.defend ? m.defend : m.copy;
-    if (id === "training" && ui.drill) {
+    if (id === "training" && ui.rocketDrill) {
+      zh = "按 7 升空。用左键拖过靶车，松手连续覆盖。";
+      en = "Press 7. Drag across the tank and release to fire.";
+    } else if (id === "training" && ui.drill) {
       zh = large
         ? "跟随提示练习瞄准、投烟和反甲。"
         : "练习瞄准和投烟。全域另有反甲靶。";
@@ -253,6 +284,10 @@ export function modePicker(ui) {
         round.bank +
         " tickets · " +
         formatTime(round.remaining);
+    } else if (id === "broadside") {
+      zh = "携火控器越线，长按 E 架设。守住 7 秒发射。";
+      en =
+        "Guard your link. Destroy theirs · First to " + round.goal + " hits.";
     } else if (id === "escort") {
       zh = large
         ? "进圈北推，侧翼中继供能。先送达两台获胜。"
@@ -351,6 +386,15 @@ export function formatTime(t) {
 const base = home(1);
 export function missionTarget(g) {
   const mark = commandPoint(g);
+  if (g.broadside) {
+    const mine = carriedLink(g);
+    if (mine) return linkDestination(g, mine);
+    const goal = mark ?? laneObjective(g);
+    return goal?.phase === "flight" ||
+      (goal?.phase === "reset" && goal.left > 2)
+      ? null
+      : goal;
+  }
   if (g.player.ride?.crewSeat && mark) return mark;
   if (g.salvage && (g.player.haul || !mark)) return salvageTarget(g);
   if (g.signal) {
@@ -389,25 +433,29 @@ export function updateArrow(g) {
           ? "标记 / PIN"
           : q === base
             ? "接收区 / HOME"
-            : q === g.signal
-              ? "信标 / LINK"
-              : q === p.ride?.orbit
-                ? "盘旋 / ORBIT"
-                : q === g.order
-                  ? orderName(g.order)
-                  : g.salvage
-                    ? p.haul
-                      ? "回收站 / BANK"
-                      : q.count
-                        ? "黑匣 / CASE"
-                        : "空投区 / DROP"
-                    : g.escort
-                      ? q.id + " · 航标 / DRONE"
-                      : g.blackout
-                        ? "终端 / LINK " + q.id
-                        : hasLanes(g.mode, g.teamSize)
-                          ? lanes[g.axis + 1] + " · " + q.id
-                          : q.id) +
+            : q.line
+              ? "北线 / NORTH"
+              : g.broadside && q.phase
+                ? q.id + " · 火控器 / LINK"
+                : q === g.signal
+                  ? "信标 / LINK"
+                  : q === p.ride?.orbit
+                    ? "盘旋 / ORBIT"
+                    : q === g.order
+                      ? orderName(g.order)
+                      : g.salvage
+                        ? p.haul
+                          ? "回收站 / BANK"
+                          : q.count
+                            ? "黑匣 / CASE"
+                            : "空投区 / DROP"
+                        : g.escort
+                          ? q.id + " · 航标 / DRONE"
+                          : g.blackout
+                            ? "终端 / LINK " + q.id
+                            : hasLanes(g.mode, g.teamSize)
+                              ? lanes[g.axis + 1] + " · " + q.id
+                              : q.id) +
       " · " +
       Math.round(d) +
       " m";
@@ -569,30 +617,55 @@ export function missionHeader(g, state = {}) {
   header.classList.toggle("emergency", !!g.blackout?.armed);
   write(
     "matchTime",
-    mode === "training" ? "∞" : (g.overtime ? "OT " : "") + formatTime(seconds),
+    mode === "training"
+      ? "∞"
+      : g.broadside?.closing
+        ? "OT"
+        : (g.overtime ? "OT " : "") + formatTime(seconds),
   );
   write(
     "modeLabel",
-    g.blackout
-      ? gridLabel(g)
-      : g.front
-        ? holdLabel(g, state)
-        : front
-          ? g.attack === 1
-            ? "进攻 / ATTACK"
-            : "防守 / DEFEND"
-          : g.escort?.sprint
-            ? "决胜 / SPRINT · " + SPRINT_METRES + " m"
-            : g.escort
-              ? "护送 / DELIVER · " + g.goal
-              : g.salvage
-                ? "回收 / FIRST TO " + g.goal
-                : m.title,
+    g.broadside
+      ? "舰队决战 / FIRST TO " + g.goal
+      : g.blackout
+        ? gridLabel(g)
+        : g.front
+          ? holdLabel(g, state)
+          : front
+            ? g.attack === 1
+              ? "进攻 / ATTACK"
+              : "防守 / DEFEND"
+            : g.escort?.sprint
+              ? "决胜 / SPRINT · " + SPRINT_METRES + " m"
+              : g.escort
+                ? "护送 / DELIVER · " + g.goal
+                : g.salvage
+                  ? "回收 / FIRST TO " + g.goal
+                  : m.title,
   );
   visible("pointBadges", points);
   visible("goalText", !points && !g.escort && mode !== "training");
   visible("laneProgress", !!g.escort);
   if (g.escort) drawLanes(g, state);
+  if (g.broadside) {
+    const q = carriedLink(g) || laneObjective(g);
+    write(
+      "goalText",
+      q.phase === "flight"
+        ? "导弹在途 / INBOUND"
+        : q.phase === "reset"
+          ? "重置 / " + Math.ceil(q.left) + " s"
+          : q.carrier === p
+            ? "越线 / PUSH"
+            : q.side === 1
+              ? "掩护 / GUARD"
+              : q.side === -1
+                ? q.phase === "link"
+                  ? "摧毁 / DESTROY"
+                  : "拦截 / STOP"
+                : "徒步拾取 / PICK UP",
+    );
+  }
   if (g.salvage)
     write(
       "goalText",
@@ -747,6 +820,35 @@ export function missionHeader(g, state = {}) {
         : Math.abs(r.progress);
     }
   }
+  if (g.broadside) {
+    const q = carriedLink(g) || focus;
+    if (q.carrier === p) {
+      code = q.id;
+      const left = Math.ceil(48 - q.timer);
+      label = q.work
+        ? "架设中 / LINKING"
+        : linkSite(g, q, p)
+          ? "长按 E 架设 / HOLD E"
+          : pastLine(g, q, p)
+            ? "寻找开阔地 / OPEN SKY"
+            : "向北越线 / NORTH　" +
+              Math.ceil(Math.max(0, p.z + g.broadside.line)) +
+              " m";
+      if (left < 12) label += " · " + left + " s";
+      progress = q.work || null;
+    } else if (q.phase === "link") {
+      code = q.id;
+      tone = q.side === 1 ? "ally" : "enemy";
+      label =
+        (q.side > 0 ? "掩护 / DEFEND" : "摧毁 / SHOOT") +
+        "　" +
+        q.left.toFixed(1) +
+        " s　·　" +
+        Math.ceil((q.health / LINK_HP) * 100) +
+        "% HP";
+      progress = 1 - q.left / LINK_TIME;
+    }
+  }
   if (g.salvage && p.transfer > 0) {
     label = "黑匣入库 / BANKING ×" + p.haul;
     progress = p.transfer / BANK_TIME;
@@ -813,7 +915,7 @@ export function deployment(g, opening = false, mates = []) {
       const id = b.dataset.bay;
       const bay = combatBay(g, id);
       const active = id === pick;
-      const label = id === "foot" ? "INFANTRY" : (bay?.status ?? "—");
+      const label = id === "foot" ? "FOOT" : (bay?.status ?? "—");
       if (b.lastElementChild.textContent !== label)
         b.lastElementChild.textContent = label;
       b.disabled = id !== "foot" && !bay?.vehicle;
@@ -934,6 +1036,8 @@ export function scoreDetail(g) {
     return g.attack === 1
       ? [s.hacks, "入侵 / HACKS"]
       : [s.clears, "修复 / RESTORES"];
+  if (g.broadside)
+    return [s.deliveries + " / " + s.intercepts, "发射 / 拦截 · FIRE / DENY"];
   if (g.escort) return [Math.floor(s.escorted) + " m", "护送 / ESCORT"];
   if (g.salvage) return [s.deliveries, "已入库 / BANKED"];
   if (g.mode === "signal") return [s.deliveries, "传输 / UPLINKS"];

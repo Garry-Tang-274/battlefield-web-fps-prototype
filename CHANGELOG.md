@@ -1,5 +1,18 @@
 # 更新记录 / Changelog
 
+## v0.8.0 · 铁潮行动 / Iron Tide
+
+- **雷幕 RL-12。** 步兵按 7 架起十二管火箭炮。从无人机实时俯视战场，点小地图转场，滚轮放大。左键点击集中覆盖，或拖出 5–84 米的线，在松手后连续扫过。能看到炮架逐管发射、实际落点、有效命中和伤害。「精选行动 → 空中划线」有三步演练。
+- **RL-12 Rainline.** On foot, press 7 to deploy a twelve-tube launcher. Move its overhead camera via the inset map and zoom with the wheel. Click for a cluster or drag a 5–84 m sweep. Watch the live rack, impacts, damaging rockets and damage totals. Try the three-step Rainline drill in Featured Ops.
+- **断舰湾与舰队决战。** 走船舱或绕两翼，携火控器越线。露天按住 E 架设，守住 7 秒，让护卫舰发射反舰导弹。全域三岛同时争夺。敌方天线可以被步枪、车炮或火箭摧毁。发射、飞行、命中有实时小窗，已离舰的导弹可在终场扳平。
+- **Shipbreak and Broadside.** Run through a broken hull or flank it. Carry the transmitter past the line, hold E under open sky and defend the mast for 7 s. Fight across three islands in full battles. Rifles, vehicle guns and rockets can cut the link. Follow launches in a live inset; missiles already airborne still count at the whistle.
+- **暴雨火箭炮车。** 用链炮近防，停稳后按 M 选远处落点、R 换覆盖形状、G 架设并连发四枚。32 对 32 分路战双方各增加一辆 AI 炮车，开火前核对最近目击和友军位置。
+- **Squall.** Use the chain gun up close. Stop, mark a distant spot with M, switch pattern with R and press G to brace and fire four rockets. Both sides in 32v32 lane battles gain a battery that checks recent sightings and friendly positions.
+- **步兵、小队与命中反馈。** 滑铲接急停或卧倒，枪口与枪托分段回正，半自动射击可提前输入。S-82 支持 100、200、300 米归零。木掩体按实际穿过的厚度减速减伤。小队分开过路、避开射线、换路增援；新动作包括背负火控器、跪姿操作和受击中断。
+- **Infantry, squads and feedback.** Brake or go prone from a slide. Muzzle and stock recover separately, and early semi-auto taps are buffered. Zero the S-82 at 100, 200 or 300 m. Timber thickness affects penetration and energy loss. Squads space out, clear firing lanes and shift reserves. New poses cover carrying, kneeling and interrupted interactions.
+- **画面与声音。** 更新六件手持装备、手套、海面、天空和植被。重做材质命中、动作与武器声音，加入无人机桨声、火箭尾啸和舰船受击声。决胜齐射才加入《暗流》。新增「铁潮」「电离层」两款功勋涂装。
+- **Picture and sound.** Revised six hand-held models, gloves, sea, sky and foliage. New material impacts, movement, weapon reports, rotor wash, descending rockets and hull strikes. A decisive launch can bring in the new Undertow layer. Earn Iron Tide and Ion finishes.
+
 ## v0.7.0 · 余烬海岸 / Ember Coast
 
 - **断电奇袭。** 从暮色中的潮门电站东路伞降。攻方按住 E 入侵终端 2 秒，保护它 18 秒；守方需要 3 秒排除入侵。每道全域防线切断两处即可继续推进，区域照明会逐片熄灭。生还者直接赶往下一道防线。

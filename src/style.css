@@ -648,7 +648,7 @@ h1 {
   aspect-ratio: 2;
   margin: auto;
   background: currentColor;
-  mask: url("../assets/loadout.webp?rev=20261220-r1") center var(--pose) / 100%
+  mask: url("../assets/loadout.webp?rev=20261226-r1") center var(--pose) / 100%
     500% no-repeat;
 }
 .loadout svg {
@@ -817,6 +817,54 @@ a:hover {
     0 1px 4px #041014,
     0 1px 1px #0815198c;
   font-size: calc(12px * var(--hud-scale));
+}
+#salvoFeed {
+  --channel: #96efdf;
+  position: absolute;
+  box-shadow:
+    0 0 0 1px #d3ebe97a,
+    0 8px 22px #05131b38;
+  background: linear-gradient(transparent 56%, #041018d9 100%);
+}
+#salvoFeed.hostile {
+  --channel: #ff967a;
+}
+#salvoFeed::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    0deg,
+    #00141e09 0 1px,
+    transparent 1px 3px
+  );
+  border-top: 2px solid var(--channel);
+}
+#salvoFeed div {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 8px 11px;
+  color: #fff;
+  font-variant-numeric: tabular-nums;
+  font-size: clamp(11px, 0.87vw, 14px);
+}
+#salvoFeed b {
+  color: var(--channel);
+}
+@media (min-width: 871px) and (min-height: 575px) {
+  #hud:has(#salvoFeed:not([hidden])) #dispatchCall {
+    top: calc(clamp(18px, 2.9vh, 40px) + clamp(117px, 11.475vw, 193px) + 8px);
+  }
+}
+@media (max-width: 870px), (max-height: 574px) {
+  #salvoFeed {
+    top: 64px !important;
+    height: 31px !important;
+    background: #04141bea;
+  }
 }
 .match-header {
   position: absolute;
@@ -1959,6 +2007,10 @@ a:hover {
   width: 21px;
   color: #ffa276;
 }
+#fragWarning:not(.barrage) .rocket,
+#fragWarning.barrage svg:not(.rocket) {
+  display: none;
+}
 #fragWarning i {
   font:
     700 21px/1 Arial,
@@ -2019,6 +2071,17 @@ a:hover {
   stroke-width: 2;
   filter: drop-shadow(0 1px 2px #071921e0);
 }
+.hitmarker .echo {
+  scale: var(--release, 1);
+  transform-origin: center;
+  opacity: var(--echo, 0);
+  stroke-width: 1.4;
+}
+.hitmarker.kill {
+  overflow: visible;
+}
+.hitmarker:not(.kill) .echo,
+.hitmarker:not(.through) .perforation,
 .hitmarker:not(.precision) .crown,
 .hitmarker:not(.armor) .bracket {
   display: none;
@@ -2052,6 +2115,40 @@ a:hover {
 }
 #damageTally.hull {
   color: #abf3ff;
+}
+#damageTally.precision {
+  color: #ffda82;
+}
+#damageTally:not(:empty)::before {
+  content: "";
+  position: absolute;
+  bottom: -4px;
+  left: 0;
+  width: 2em;
+  height: 3px;
+  background: linear-gradient(
+    to right,
+    currentColor var(--previous),
+    #fff var(--previous) var(--damage),
+    #0c1a23a6 var(--damage)
+  );
+  box-shadow: 0 1px 3px #08171eb5;
+}
+#damageTally:not(:empty)::after {
+  position: absolute;
+  top: calc(100% + 7px);
+  left: 0;
+  font:
+    700 clamp(10px, 1.15vh, 13px) / 1.2 system-ui,
+    sans-serif;
+  white-space: nowrap;
+  letter-spacing: 0.055em;
+}
+#damageTally.precision:not(:empty)::after {
+  content: "头部 / HEAD";
+}
+#damageTally.through:not(:empty)::after {
+  content: "穿透 / PEN";
 }
 .damage-vignette {
   position: absolute;
@@ -3435,13 +3532,28 @@ a:hover {
   translate: -50% -50%;
 }
 #scopeRuler i {
-  width: 10px;
+  width: 6px;
   height: 1.5px;
-  top: var(--unit);
+  top: var(--offset, 0px);
 }
 #scopeRuler i + i {
+  width: 10px;
+  top: calc(var(--offset, 0px) + var(--unit));
+}
+#scopeRuler i + i + i {
   width: 16px;
-  top: calc(2 * var(--unit));
+  top: calc(var(--offset, 0px) + 2 * var(--unit));
+}
+#scopeRuler[data-zero="200"] {
+  --offset: calc(-1 * var(--unit));
+}
+#scopeRuler[data-zero="300"] {
+  --offset: calc(-2 * var(--unit));
+}
+#scopeRuler[data-zero="100"] i:first-child,
+#scopeRuler[data-zero="200"] i:nth-child(2),
+#scopeRuler[data-zero="300"] i:nth-child(3) {
+  visibility: hidden;
 }
 #scopeRuler b {
   width: 2px;
@@ -3719,11 +3831,11 @@ a:hover {
   position: relative;
   height: 166px;
   border: 1px solid #afcfce66;
-  background: #12292e url("../assets/sights/hip.jpg?rev=20261220-r1") center
+  background: #12292e url("../assets/sights/hip.jpg?rev=20261226-r1") center
     no-repeat;
 }
 #calibration > div:last-child {
-  background-image: url("../assets/sights/optic.jpg?rev=20261220-r1");
+  background-image: url("../assets/sights/optic.jpg?rev=20261226-r1");
 }
 #calibration > div > span {
   position: absolute;
@@ -6238,20 +6350,24 @@ noscript {
   pointer-events: auto;
   margin-top: 14px;
   width: var(--theatre-width);
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 6px;
 }
 .map-tabs [data-map="breakwater"],
 .field-report[data-area="breakwater"] {
-  --view: url("../assets/breakwater.webp?rev=20261220-r1");
+  --view: url("../assets/breakwater.webp?rev=20261226-r1");
 }
 .map-tabs [data-map="railhead"],
 .field-report[data-area="railhead"] {
-  --view: url("../assets/railhead.webp?rev=20261220-r1");
+  --view: url("../assets/railhead.webp?rev=20261226-r1");
 }
 .map-tabs [data-map="floodgate"],
 .field-report[data-area="floodgate"] {
-  --view: url("../assets/floodgate.webp?rev=20261220-r1");
+  --view: url("../assets/floodgate.webp?rev=20261226-r1");
+}
+.map-tabs [data-map="shipbreak"],
+.field-report[data-area="shipbreak"] {
+  --view: url("../assets/shipbreak.webp?rev=20261226-r1");
 }
 .map-tabs button {
   text-align: left;
@@ -6936,8 +7052,8 @@ noscript {
   cursor: not-allowed;
 }
 #combatBays {
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  width: min(500px, 82vw);
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  width: min(580px, 82vw);
   margin: 0 auto 14px;
 }
 #combatBays button {
@@ -6951,7 +7067,7 @@ noscript {
 }
 @media (max-width: 600px) {
   #combatBays {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 #bayStatus {

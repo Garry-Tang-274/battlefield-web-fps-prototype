@@ -1,17 +1,17 @@
-import { damp, lerp } from "./core.js?rev=20261220-r1";
+import { damp, lerp } from "./core.js?rev=20261226-r1";
 import {
   model,
   fieldGear,
   srgb,
   glowMap,
   canvasMap,
-} from "./art.js?rev=20261220-r1";
-import { sunlight, smokeTexture } from "./atmosphere.js?rev=20261220-r1";
-import { handMotion, triggerGrip } from "./hand-motion.js?rev=20261220-r1";
-import { canopyHands } from "./canopy-view.js?rev=20261220-r1";
-import { skipHidden } from "./staging.js?rev=20261220-r1";
-import { lens, watchFace } from "./optic.js?rev=20261220-r1";
-import { nearSurfaces } from "./near-surface.js?rev=20261220-r1";
+} from "./art.js?rev=20261226-r1";
+import { sunlight, smokeTexture } from "./atmosphere.js?rev=20261226-r1";
+import { handMotion, triggerGrip } from "./hand-motion.js?rev=20261226-r1";
+import { canopyHands } from "./canopy-view.js?rev=20261226-r1";
+import { skipHidden } from "./staging.js?rev=20261226-r1";
+import { lens, watchFace } from "./optic.js?rev=20261226-r1";
+import { nearSurfaces } from "./near-surface.js?rev=20261226-r1";
 import {
   fittings,
   flashAtlas,
@@ -20,24 +20,26 @@ import {
   muzzle,
   feedTray,
   scopeWindow,
-} from "./armory-view.js?rev=20261220-r1";
-import { profile } from "./gunplay.js?rev=20261220-r1";
+} from "./armory-view.js?rev=20261226-r1";
+import { profile } from "./gunplay.js?rev=20261226-r1";
+import { travelPhase, weaponMotion } from "./weapon-motion.js?rev=20261226-r1";
+import { instrument } from "./weapon-inlays.js?rev=20261226-r1";
 import {
   handlingView,
   offAxis,
   receiverDip,
   EXCHANGE,
-} from "./handling-view.js?rev=20261220-r1";
+} from "./handling-view.js?rev=20261226-r1";
 
 const T = window.THREE;
 // All offsets are local to the authored model, independent of the world FOV.
 const poses = [
-  { sight: 0.112, hand: -0.296, depth: 0.466 },
-  { sight: 0.098, hand: -0.223, depth: 0.447 },
-  { sight: 0.058, hand: -0.282, depth: 0.462 },
-  { sight: 0.119, hand: -0.317, depth: 0.5 },
-  { sight: 0.063, hand: -0.008, depth: 0.49 },
-  { sight: 0.138, hand: -0.288, depth: 0.48 },
+  { sight: 0.112, hand: -0.296, depth: 0.466, cradle: 0.012, lag: 31 },
+  { sight: 0.098, hand: -0.223, depth: 0.447, cradle: 0.013, lag: 43 },
+  { sight: 0.058, hand: -0.282, depth: 0.462, cradle: -0.033, lag: 26 },
+  { sight: 0.119, hand: -0.317, depth: 0.5, cradle: 0.012, lag: 21 },
+  { sight: 0.063, hand: -0.008, depth: 0.49, cradle: -0.037, lag: 47 },
+  { sight: 0.138, hand: -0.288, depth: 0.48, cradle: -0.013, lag: 23 },
 ];
 
 function inscription(body, i) {
@@ -65,7 +67,7 @@ function inscription(body, i) {
       roughness: 0.66,
     }),
   );
-  if (i === 4) tag.position.set(-0.0262, 0.026, -0.061);
+  if (i === 4) tag.position.set(-0.0273, 0.022, -0.061);
   else tag.position.set(-0.0364, 0.018, -0.05);
   tag.rotation.y = -Math.PI / 2;
   body.add(tag);
@@ -108,7 +110,8 @@ function equipment(i) {
   const shuttle = group.getObjectByName("shuttle");
   const orbit = group.getObjectByName("orbit");
   let indicator;
-  if (!orbit) inscription(body, i);
+  let circuit;
+  if (!orbit) inscription(i === 4 ? shuttle : body, i);
   else {
     // Six atlas rows, no texture upload as the new cell charges.
     const tex = canvasMap(384, 128 * 6, (c, w, h) => {
@@ -129,11 +132,19 @@ function equipment(i) {
     tex.repeat.y = 1 / 6;
     tex.offset.y = 5 / 6;
     indicator = new T.Mesh(
-      new T.PlaneGeometry(0.09, 0.03),
+      new T.PlaneGeometry(0.09, 0.025),
       new T.MeshBasicMaterial({ map: tex, toneMapped: false }),
     );
-    indicator.position.set(0, 0.08, 0.053);
+    indicator.position.set(0, 0.091, 0.053);
     body.add(indicator);
+    // The wheel, capacitors and display are wired to the same local
+    // battery. Never dim the showroom model or another actor's RIFT.
+    group.traverse((mesh) => {
+      if (mesh.material?.name !== "glint") return;
+      circuit ??= mesh.material.clone();
+      circuit.emissive.copy(srgb(0x39dcea));
+      mesh.material = circuit;
+    });
   }
   const flash = new T.Sprite(
     new T.SpriteMaterial({
@@ -169,6 +180,8 @@ function equipment(i) {
     puff,
     orbit,
     indicator,
+    circuit,
+    inlay: instrument(group, body, i),
   };
 }
 
@@ -242,11 +255,12 @@ export class WeaponView {
       this.left,
       this.needles[2].position,
       this.dial,
+      hands.getObjectByName("terminal"),
     );
     this.root.add(hands);
     this.updateContacts = nearSurfaces(this.root, this.left, this.right);
-    this.kick = this.kickVelocity = 0;
-    this.swayX = this.swayY = 0;
+    this.motion = weaponMotion(0);
+    this.swayX = this.swayY = this.lagX = this.lagY = 0;
     this.age = 1;
     this.heat = 0;
     this.flashAngle = 0;
@@ -275,10 +289,12 @@ export class WeaponView {
   select(index) {
     this.index = index;
     this.models.forEach((m, i) => (m.group.visible = i === index));
-    this.kick = this.kickVelocity = 0;
+    this.motion = weaponMotion(index);
+    this.swayX = this.swayY = this.lagX = this.lagY = 0;
     this.arms.reset();
     this.handling.reset();
     this.loading = 0;
+    this.insertion = 0;
     this.canopy.reset();
     this.age = 1;
     this.heat = 0;
@@ -286,7 +302,10 @@ export class WeaponView {
   fire(strength = 1) {
     // A shot on the first grounded tick takes priority over stowing the straps.
     this.canopy.reset();
-    this.kickVelocity += 2.7 * Math.min(2.34, strength);
+    // The caller passes the current build's recoil, including its
+    // attachments. Each base rig above is calibrated to one full shot.
+    const nominal = profile(this.index).recoil / 0.018 || 1.19;
+    this.motion.strike(Math.min(1.4, strength / nominal));
     this.heat = Math.min(1, this.heat + 0.15 * strength);
     this.flashAngle = Math.random() * Math.PI * 2;
     this.flashScale = 0.92 + Math.random() * 0.26;
@@ -300,6 +319,8 @@ export class WeaponView {
     dt,
     {
       motion,
+      uplink = false,
+      radio = null,
       view,
       shake = 1,
       ads = 0,
@@ -360,31 +381,34 @@ export class WeaponView {
     const shot = this.age === 0;
     this.age += dt;
     this.heat = Math.max(0, this.heat - dt * 0.67);
-    // Analytic damped spring: the same kick profile even after a long render frame.
-    const spring = [21, 24, 15, 18, 24, 17][this.index],
-      drag = spring * 0.87,
-      w = Math.sqrt(spring * spring - drag ** 2),
-      decay = Math.exp(-drag * dt);
-    const sn = Math.sin(w * dt) / w,
-      cs = Math.cos(w * dt);
-    const v = this.kickVelocity;
-    this.kickVelocity =
-      decay * (v * cs - (drag * v + spring * spring * this.kick) * sn);
-    this.kick = decay * (this.kick * cs + (v + drag * this.kick) * sn);
-    this.swayX = damp(this.swayX, 0, 10, dt);
-    this.swayY = damp(this.swayY, 0, 10, dt);
     const i = this.index,
       m = this.models[i],
       pose = poses[i],
       pistol = i === 4;
+    // Filter only the rendered stock. A long turn or a windowed drag
+    // never feeds an old velocity back into the world camera.
+    const smooth = Math.exp(-dt * pose.lag);
+    const fade = Math.exp(-dt * 10);
+    const carry = (pose.lag * (fade - smooth)) / (pose.lag - 10);
+    this.lagX = smooth * this.lagX + carry * this.swayX;
+    this.lagY = smooth * this.lagY + carry * this.swayY;
+    this.swayX *= fade;
+    this.swayY *= fade;
     const travel = offAxis(i, ads),
       hip = (1 - ads) * travel,
       bob = Math.min(1, speed / 5) * hip * shake;
     sprint *= hip;
     const ease = T.MathUtils.smoothstep;
     const shell = i === 2 && reload > 0;
-    this.loading = damp(this.loading || 0, shell ? 1 : 0, shell ? 21 : 23, dt);
-    const feed = shell ? ease(reload, 0.12, 0.68) - ease(reload, 0.74, 1) : 0;
+    if (shell) this.loading = damp(this.loading || 0, 1, 21, dt);
+    else
+      this.loading = shot ? 0 : Math.max(0, (this.loading || 0) - dt / 0.083);
+    // If the player interrupts a shell, recover directly from its current
+    // position rather than snapping the entire hand back to the pouch.
+    if (shell)
+      this.insertion = ease(reload, 0.085, 0.67) - ease(reload, 0.73, 1);
+    else if (!this.loading) this.insertion = 0;
+    const feed = this.insertion;
     // M12 has an incremental tube load. All removable magazines and
     // induction cells use the hand socket solver below.
     const reach = i === 2 ? this.loading : 0;
@@ -396,9 +420,14 @@ export class WeaponView {
     const seated = weld
       ? lerp(depth, this.scope.depth(this.camera), weld)
       : depth;
-    const kick =
-      this.kick * (0.61 + 0.39 * shake) * (1 - ads * 0.61) * (1 - weld);
-    const pitch = kick * (pistol ? 0.94 : 0.64);
+    const recoil = this.motion.advance(dt);
+    const stance = prone ? 0.7 : motion?.crouched ? 0.85 : 1;
+    const support = stance * (1 - (motion?.braced || 0) * 0.38);
+    const scale = support * (0.48 + 0.52 * shake) * (1 - weld);
+    const kick = recoil.stroke * scale * (1 - ads * 0.45);
+    const pitch = recoil.pitch * scale * (1 - ads * 0.66);
+    const cycle = travelPhase(i, this.age, reload, charged) * (1 - reach);
+    const pump = i === 2 ? cycle : 0;
     const thrust = ease(1 - melee, 0, 0.176) - ease(1 - melee, 0.225, 0.94),
       toss = motion ? 0 : Math.sin(grenade * Math.PI);
     const breath = Math.sin(time * 1.61) * 0.0017 * hip * shake;
@@ -407,7 +436,7 @@ export class WeaponView {
     this.root.position.set(
       x * hip +
         Math.sin(gait) * 0.009 * bob -
-        this.swayX * hip * shake +
+        this.lagX * hip * shake +
         tilt * 0.022,
       lerp(y, -pose.sight, 1 - hip) +
         Math.cos(gait * 2) * 0.006 * bob +
@@ -417,7 +446,7 @@ export class WeaponView {
         tilt * 0.151 -
         land * 0.027 * shake * hip -
         toss * 0.35,
-      -seated + kick * 0.72 - tilt * 0.15 - thrust * 0.2,
+      -seated + kick - tilt * 0.15 - thrust * 0.2 + pump * 0.012 * hip,
     );
     this.root.rotation.set(
       hip * 0.046 +
@@ -427,16 +456,16 @@ export class WeaponView {
         pull * 0.036 +
         thrust * 0.28 -
         land * 0.052 * shake * hip,
-      hip * (0.109 + this.swayX * 1.35 * shake) +
+      hip * (0.109 + this.lagX * 1.35 * shake) +
         thrust * 0.65 +
         tilt * 0.42 +
         sprint * 0.41,
-      hip * (0.018 + Math.sin(gait) * 0.011 * bob + this.swayY * shake) -
+      hip * (0.018 + Math.sin(gait) * 0.011 * bob + this.lagY * shake) -
         tilt * 0.74 -
         pull * 0.092 +
         sprint * 0.25 +
         thrust * 0.37 +
-        kick * 0.11 -
+        (recoil.roll * scale - pump * 0.041 * shake) * hip -
         toss * 0.5,
     );
     const fold = motion ? 0 : Math.max(vault, rescue);
@@ -480,28 +509,33 @@ export class WeaponView {
       );
     }
     if (m.pane) m.pane.material.uniforms.focus.value = ads;
-    const pump =
-      i === 2
-        ? Math.sin(Math.min(1, Math.max(0, (this.age - 0.18) / 0.32)) * Math.PI)
-        : 0;
-    const palm = -0.118 - feed * 0.043;
+    m.inlay?.(motion, reload, dt);
+    const palm = -0.014 - feed * 0.078;
     this.showProps(
       motion?.prepare?.weight > 0.27 ? motion.prepare : null,
-      shell && reload > 0.14 && reload < 0.72,
+      shell && reload > 0.1 && reload < 0.705,
     );
     this.left.position.set(
-      -0.018 * reach - 0.011 * pull,
-      (pistol ? -0.037 : 0) - reach * 0.056 - pull * 0.092,
+      -0.023 * reach - 0.096 * pull,
+      pose.cradle - reach * 0.026 - pull * 0.36,
       lerp(pose.hand, palm, reach) + pump * 0.086,
     );
     this.left.position.z -= fold * 0.125;
     if (motion?.braced) this.left.position.z -= motion.braced * 0.027;
     this.left.position.x -= fold * 0.082;
     this.left.rotation.set(
-      shell ? -0.09 - 0.28 * feed : 0,
-      shell ? -0.12 : 0,
-      (shell ? 0.59 : 0.25) * reach - 0.35 * fold,
+      (-0.14 - 0.15 * feed) * reach,
+      -0.14 * reach,
+      0.54 * reach - 0.35 * fold,
     );
+    if (pistol && inspect > 0) {
+      // Drop the support hand below the frame to expose the short
+      // slide and the entire firing grip on a one-handed inspection.
+      const free = ease(inspect, 0, 0.69);
+      this.left.position.y -= free * 0.32;
+      this.left.position.x -= free * 0.12;
+      this.left.position.z -= free * 0.11;
+    }
     this.right.position.set(0, pistol ? 0.008 : 0, pistol ? -0.062 : 0);
     const handling = this.handling.update(
       this.root,
@@ -522,6 +556,8 @@ export class WeaponView {
         pistol ? 0.79 : i === 3 || i === 5 ? 1.15 : 1,
         view,
         handling.open,
+        uplink,
+        radio,
       );
     else this.arms.reset(handling.open);
     if (returning) {
@@ -532,16 +568,7 @@ export class WeaponView {
     this.scope.update(i === 3 && this.root.visible);
     this.updateContacts();
     if (m.slide) m.slide.position.z = -0.279 + pump * 0.086;
-    if (m.shuttle) {
-      const cycle =
-        i === 2
-          ? pump
-          : Math.max(
-              ease(this.age, 0, 0.019) - ease(this.age, 0.019, 0.072),
-              charged ? 0 : 1 - ease(reload, 0.74, 0.83),
-            );
-      m.shuttle.position.z = (pistol ? 0.041 : 0.036) * cycle;
-    }
+    if (m.shuttle) m.shuttle.position.z = (pistol ? 0.041 : 0.036) * cycle;
     if (m.orbit) {
       const spin = ease(reload, 0.66, 0.78) - ease(reload, 0.82, 1);
       m.orbit.rotation.z +=
@@ -550,6 +577,8 @@ export class WeaponView {
         ? 5
         : Math.min(4, Math.floor(5 * ease(reload, 0.72, 1)));
       m.indicator.material.map.offset.y = bars / 6;
+      m.circuit.emissiveIntensity =
+        0.14 * bars + 2.5 * Math.exp(-this.age * 14);
     }
     this.light.color.setHex(m.orbit ? 0x62cce2 : 0xffaa59);
     m.flash.visible = shot || this.age < 0.054;

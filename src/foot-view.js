@@ -1,4 +1,4 @@
-import { clamp, lerp } from "./core.js?rev=20261220-r1";
+import { clamp, lerp } from "./core.js?rev=20261226-r1";
 
 // Display the last completed step on the monitor's clock. At 144 Hz the
 // 120 Hz walker otherwise freezes one frame in six, then jumps a full

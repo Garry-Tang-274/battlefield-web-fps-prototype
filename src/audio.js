@@ -8,22 +8,25 @@ import {
   runningGear,
   spatialLoop,
   trafficMixer,
-} from "./motor-audio.js?rev=20261220-r1";
-import { Score } from "./music.js?rev=20261220-r1";
-import { Dispatch } from "./dispatch.js?rev=20261220-r1";
-import { Coast } from "./coast-audio.js?rev=20261220-r1";
-import { clamp, lineOfSight, rng } from "./core.js?rev=20261220-r1";
-import { foleyBank } from "./foley.js?rev=20261220-r1";
-import { GEAR } from "./config.js?rev=20261220-r1";
-import { flareWarning } from "./canopy.js?rev=20261220-r1";
+} from "./motor-audio.js?rev=20261226-r1";
+import { Score } from "./music.js?rev=20261226-r1";
+import { Dispatch } from "./dispatch.js?rev=20261226-r1";
+import { Coast } from "./coast-audio.js?rev=20261226-r1";
+import { audibleArc } from "./audio-naval.js?rev=20261226-r1";
+import { RainlineMix, fallingRound } from "./audio-rainline.js?rev=20261226-r1";
+import { clamp, lineOfSight, rng } from "./core.js?rev=20261226-r1";
+import { foleyBank } from "./foley.js?rev=20261226-r1";
+import { GEAR } from "./config.js?rev=20261226-r1";
+import { flareWarning } from "./canopy.js?rev=20261226-r1";
 import {
   FieldHearing,
   shotVoice,
+  soundShadow,
   reflections,
   powerVoice,
-} from "./combat-audio.js?rev=20261220-r1";
-import { GATE_SECONDS } from "./gates.js?rev=20261220-r1";
-import { DOCK_HEIGHT } from "./escort.js?rev=20261220-r1";
+} from "./combat-audio.js?rev=20261226-r1";
+import { GATE_SECONDS } from "./gates.js?rev=20261226-r1";
+import { DOCK_HEIGHT } from "./escort.js?rev=20261226-r1";
 
 const commsCues = {
   pin: ["map", 0.3],
@@ -59,18 +62,25 @@ const liftCues = {
 const sourcePan = (dx, dz, d, c, s) =>
   clamp((dx * c - dz * s) / Math.max(2.3, d), -0.83, 0.83);
 
+// Slew base speed, then brake pitch for each rotating mount.
+const traverseRates = {
+  orca: [0.72, 0.87],
+  bison: [0.91, 1.11],
+  squall: [0.614, 0.784],
+};
+
 // Use a point-in-time origin for each report, but a live position and
 // orientation for the ear. Keep the dulling behind the head even in mono.
-function directPath(d, behind, blocked, enclosed) {
+function directPath(d, behind, shadow, enclosed) {
   const gain =
-    ((blocked ? 0.41 : 1) * (enclosed ? 0.73 : 1) * (1 - behind * 0.17)) /
+    ((1 - 0.62 * shadow) * (enclosed ? 0.73 : 1) * (1 - behind * 0.17)) /
     (1 + d * 0.044 + d * d * 0.00052);
   const cutoff = Math.max(
-    810,
+    721,
     Math.min(
-      blocked ? 1060 : 16000,
+      shadow ? 912 + 8460 * (1 - shadow) ** 2 : 16000,
       enclosed ? 2980 : 16000,
-      (15800 * (1 - 0.713 * behind)) / (1 + d * 0.067),
+      (15800 * (1 - 0.713 * behind)) / (1 + d * 0.061 + d * d * 0.00032),
     ),
   );
   return { gain, cutoff };
@@ -102,6 +112,8 @@ export class BattlefieldAudio {
     this.slew = null;
     this.driveTails = new Map();
     this.effects = new Map();
+    this.impacts = new Map();
+    this.rainlineMix = new RainlineMix();
     this.vitals = new Map();
     this.downed = false;
     this.terminals = new Map();
@@ -453,6 +465,7 @@ export class BattlefieldAudio {
     return this.peak;
   }
   pause() {
+    this.rainlineMix.close(this.ctx, true);
     this.coast?.reset(false);
     this.dispatcher.stop();
     this.stopVitals();
@@ -482,17 +495,27 @@ export class BattlefieldAudio {
   }
   // Drop even the sounds still travelling to the listener on a map
   // change. A simple pause, on the other hand, freezes them in flight.
-  stopEffects() {
-    for (const [source, level] of this.effects)
-      retire(source, level, this.ctx.currentTime, this.ctx.state !== "running");
-    this.effects.clear();
+  stopEffects(keepImpact = false) {
+    this.rainlineMix.reset(this.ctx);
+    for (const group of keepImpact
+      ? [this.effects]
+      : [this.effects, this.impacts]) {
+      for (const [source, level] of group)
+        retire(
+          source,
+          level,
+          this.ctx.currentTime,
+          this.ctx.state !== "running",
+        );
+      group.clear();
+    }
     this.mark = null;
     this.lastImpact = null;
     this.lastPass = this.lastBreath = this.lastPulse = -2;
     this.lastRicochet = -1;
     this.lastCase = -1;
   }
-  clearFront(open = false) {
+  clearFront(open = false, keepImpact = false) {
     this.frontActive = open;
     this.casualty("deploy");
     this.dispatcher.reset();
@@ -500,7 +523,9 @@ export class BattlefieldAudio {
     this.thunder();
     this.traffic?.(null);
     this.stopTraverse(true);
-    this.stopEffects();
+    // The last ship strike can resolve a match before its sound has
+    // reached the listener. Only the debrief may keep that arrival.
+    this.stopEffects(!open && keepImpact);
     this.stopComms();
     this.terminals.clear();
     this.sighted = false;
@@ -539,6 +564,11 @@ export class BattlefieldAudio {
     source.start(bus.arrival);
   }
   setListener(p, yaw, inside = false, walls, player, exterior = player?.chase) {
+    // Switching between the airborne microphone and the player is a cut,
+    // not a movement across the intervening map. Re-seat live arrivals
+    // on this frame rather than leaving the old mix audible for a tick.
+    const cut =
+      Math.abs(p.x - this.listener.x) + Math.abs(p.z - this.listener.z) > 24;
     Object.assign(this.listener, { x: p.x, y: p.y, z: p.z, yaw });
     this.walls = walls;
     this.tool = GEAR[player?.weapon];
@@ -553,11 +583,11 @@ export class BattlefieldAudio {
       this.enclosed = enclosed;
       this.damper.frequency.setTargetAtTime(cabin ? 980 : 6400, now, 0.104);
       this.wet.gain.setTargetAtTime(
-        enclosed ? 0.052 : inside ? 0.122 : 0.085,
+        enclosed ? 0.052 : inside ? 0.139 : 0.085,
         now,
         0.135,
       );
-      this.early.gain.setTargetAtTime(inside ? 0.97 : 0, now, 0.051);
+      this.early.gain.setTargetAtTime(inside ? 1.37 : 0, now, 0.051);
     }
     if (player?.swimming && !this.swimming) this.sample("water", 0.48);
     this.swimming = player?.swimming;
@@ -587,18 +617,19 @@ export class BattlefieldAudio {
     // Keep trailing echoes and delayed arrivals attached to the world
     // during a camera turn. One-shots must retain their original position,
     // not follow a reused vector, runner, or vehicle across the map.
-    if (now - this.panTime > 0.032 && this.emitters.size) {
+    if ((cut || now - this.panTime > 0.032) && this.emitters.size) {
       const c = Math.cos(yaw),
         s = Math.sin(yaw);
       // Stagger costly wall checks; turns, distance and cabin changes
       // update continuously even on a 64-person front.
       let checks = 4;
       for (const source of this.emitters) {
-        // A tumbling fragment departs from the *original* hit point.
-        // Follow its reflected path up to the next wall while the ear
-        // remains free to move or turn. Ordinary reports stay put.
+        // Fragments slow on their reflected path. A falling rocket
+        // accelerates onto the target. Ordinary reports stay put.
         const flight = source.flight;
-        if (flight && now >= flight.start) {
+        if (flight?.salvo) audibleArc(source, this.listener, now);
+        else if (flight?.drop) fallingRound(source, now);
+        else if (flight && now >= flight.start) {
           const t = Math.min(1, (now - flight.start) / flight.duration);
           const u = t * (2 - t);
           source.x += flight.x * (u - flight.progress);
@@ -612,23 +643,36 @@ export class BattlefieldAudio {
         const d = Math.hypot(dx, source.y - p.y, dz);
         const pan = sourcePan(dx, dz, d, c, s);
         if (Math.abs(pan - source.last) >= 0.018) {
-          source.pan.setTargetAtTime(pan, now, 0.018);
+          source.pan.setTargetAtTime(pan, now, cut ? 0.006 : 0.018);
           source.last = pan;
         }
-        if (d <= 2 || d >= 72 || !walls?.length) source.blocked = false;
-        else if (checks > 0 && now >= source.checkAt) {
+        if (d <= 2 || !walls?.length) source.shadow = 0;
+        else if (checks > 0 && (cut || now >= source.checkAt)) {
           source.checkAt = now + 0.137;
-          source.blocked = !lineOfSight(this.listener, source, walls);
+          source.shadow = soundShadow(this.listener, source, d, walls);
           checks--;
         }
         const behind = clamp((dx * s + dz * c) / Math.max(1, d), 0, 1);
-        const path = directPath(d, behind, source.blocked, enclosed);
+        const path = directPath(
+          d * source.spread,
+          behind,
+          source.shadow,
+          enclosed,
+        );
         if (Math.abs(path.cutoff - source.cutoff) > 73) {
-          source.frequency.setTargetAtTime(path.cutoff, now, 0.027);
+          source.frequency.setTargetAtTime(
+            path.cutoff,
+            now,
+            cut ? 0.007 : 0.027,
+          );
           source.cutoff = path.cutoff;
         }
         if (Math.abs(path.gain - source.gain) > 0.006) {
-          source.fader.setTargetAtTime(path.gain / source.initial, now, 0.039);
+          source.fader.setTargetAtTime(
+            path.gain / source.initial,
+            now,
+            cut ? 0.008 : 0.039,
+          );
           source.gain = path.gain;
         }
       }
@@ -961,7 +1005,7 @@ export class BattlefieldAudio {
       this.sample(
         "slewStop",
         0.058 + 0.055 * drive.peak,
-        drive.ride.id === "orca" ? 0.87 : 1.11,
+        traverseRates[drive.ride.id][1],
         drive.pan.value,
         { dry: true, delay: 0.032, group: this.driveTails },
       );
@@ -972,7 +1016,7 @@ export class BattlefieldAudio {
     if (!this.volume || c?.state !== "running") return;
     const now = c.currentTime;
     const load = Math.min(1, Math.abs(speed) / 2.8);
-    if (!v || v.ai || v.destroyed || (v.id !== "orca" && v.id !== "bison"))
+    if (!v || v.ai || v.destroyed || !Object.hasOwn(traverseRates, v.id))
       return this.stopTraverse();
     if (this.slew && this.slew.ride !== v) this.stopTraverse(true);
     // A fast monitor can present the same simulation angle twice.
@@ -981,7 +1025,7 @@ export class BattlefieldAudio {
       if (this.slew && now - this.slew.motion >= 0.043) this.stopTraverse();
       return;
     }
-    const rate = (v.id === "orca" ? 0.72 : 0.91) + load * 0.52;
+    const rate = traverseRates[v.id][0] + load * 0.52;
     if (!this.slew) {
       this.slew = spatialLoop(c, this.master, this.beds.foley.slew[0], rate);
       this.slew.ride = v;
@@ -1119,7 +1163,7 @@ export class BattlefieldAudio {
     volume = 1,
     worldSound = !!position,
     priority = false,
-    { flight, output, concussion, report } = {},
+    { flight, output, concussion, report, spread = 1 } = {},
   ) {
     if (!this.ctx || this.ctx.state !== "running" || this.voices >= 60)
       return null;
@@ -1127,24 +1171,30 @@ export class BattlefieldAudio {
       stereo = 0,
       d = 0,
       cutoff = 16000,
-      blocked = false;
+      shadow = 0;
     if (position) {
       const dx = position.x - this.listener.x,
         dz = position.z - this.listener.z;
       d = Math.hypot(dx, dz, (position.y ?? 0) - this.listener.y);
       // Reserve voices for direct feedback and nearby shock waves. Never
       // spend a live filter or a line-of-sight check on an inaudible cue.
-      const limit = priority && d < 43 ? 48 : d > 96 ? 16 : d > 42 ? 27 : 39;
-      if (d > 220 || this.voices >= limit) return null;
-      blocked =
-        (d > 2 || concussion) &&
-        d < 72 &&
-        this.walls?.length &&
-        !lineOfSight(this.listener, position, this.walls);
+      const limit =
+        spread < 1
+          ? 51
+          : priority && d < 43
+            ? 48
+            : d > 96
+              ? 16
+              : d > 42
+                ? 27
+                : 39;
+      if (d * spread > 220 || this.voices >= limit) return null;
+      if (d > 2 || concussion)
+        shadow = soundShadow(this.listener, position, d, this.walls);
       const cosine = Math.cos(this.listener.yaw),
         sine = Math.sin(this.listener.yaw);
       const behind = clamp((dx * sine + dz * cosine) / Math.max(1, d), 0, 1);
-      const path = directPath(d, behind, blocked, this.enclosed);
+      const path = directPath(d * spread, behind, shadow, this.enclosed);
       attenuation = path.gain;
       cutoff = path.cutoff;
       stereo = sourcePan(dx, dz, d, cosine, sine);
@@ -1171,9 +1221,10 @@ export class BattlefieldAudio {
           y: position.y ?? 0,
           z: position.z,
           flight,
+          spread,
           pan: pan.pan,
           last: stereo,
-          blocked,
+          shadow,
           checkAt: c.currentTime + 0.097 + this.voices * 0.002,
           frequency: low.frequency,
           cutoff,
@@ -1200,7 +1251,7 @@ export class BattlefieldAudio {
       input: gain,
       pan: pan.pan,
       distance: d,
-      blocked,
+      blocked: shadow > 0,
       arrival: c.currentTime + Math.max(0, d - 3) / 343,
       close: () => {
         if (emitter) this.emitters.delete(emitter);
@@ -1350,9 +1401,13 @@ export class BattlefieldAudio {
         { dry: true, delay: empty ? 0.084 : 0.011 },
       );
     }
-    for (const tap of reflections(this.listener, this.walls)) {
+    for (const tap of reflections(
+      this.listener,
+      this.walls,
+      this.cabin && !this.enclosed,
+    )) {
       this.sample(
-        "return",
+        tap.name,
         level * tap.gain * (belt ? 0.61 : hushed ? 0.22 : 1),
         tap.rate * rate,
         tap.pan,
@@ -1602,6 +1657,94 @@ export class BattlefieldAudio {
       concussion: true,
     });
   }
+  downlink(state) {
+    this.rainlineMix.camera(this, state);
+  }
+  rainline(kind, position = null, shot = null) {
+    this.rainlineMix.event(this, kind, position, shot);
+  }
+  barrage(kind, position = null) {
+    if (!this.frontActive || !this.volume || this.ctx?.state !== "running")
+      return;
+    if (kind === "incoming") {
+      // Direction is a snapshot of the marked footprint, not a round
+      // striking the ground. The alert must not wait for propagation.
+      const { x, z, yaw } = this.listener;
+      const dx = position ? position.x - x : 0,
+        dz = position ? position.z - z : 0;
+      const pan = sourcePan(
+        dx,
+        dz,
+        Math.hypot(dx, dz),
+        Math.cos(yaw),
+        Math.sin(yaw),
+      );
+      this.sample("incoming", 0.573, 1, pan * 0.724, { dry: true });
+    } else if (kind === "brace") {
+      this.sample("spades", 0.542, 0.965 + this.random() * 0.064, -0.079, {
+        position,
+      });
+    } else if (kind === "launch") {
+      const bus = this.bus(position, 0.831, true, true, {
+        report: true,
+        spread: 0.717,
+      });
+      if (!bus) return;
+      if (!position) bus.pan.value = (this.random() - 0.5) * 0.264;
+      this.playTake("rack", bus, 0.934 + this.random() * 0.139);
+      this.coast?.soften(0.751);
+    }
+  }
+  naval(kind, position, team, lane = 0) {
+    const impact = kind === "impact";
+    if (
+      !this.volume ||
+      !this.frontActive ||
+      !position ||
+      (!impact && kind !== "launch")
+    )
+      return;
+    // Large, low-frequency reports carry across the islands. Range only
+    // changes attenuation: both waves still travel at 343 m/s.
+    const bus = this.bus(position, impact ? 1.16 : 0.88, true, true, {
+      report: true,
+      concussion: impact,
+      spread: impact ? 0.185 : 0.215,
+    });
+    if (!bus) return;
+    const pitch = (team > 0 ? 0.972 : 1.04) + lane * 0.039;
+    if (impact) {
+      // At the result screen camera updates stop. Carry the matching
+      // motor only to the sound of impact, never for its entire buffer.
+      for (const { flight } of this.emitters) {
+        if (flight?.salvo && flight.team === team && flight.lane === lane) {
+          flight.gain.setTargetAtTime(0, bus.arrival, 0.021);
+          flight.source.stop(bus.arrival + 0.12);
+        }
+      }
+      if (!this.downed) this.hearing?.blast(bus, this.enclosed);
+      this.playTake("hullBreak", bus, pitch, 0, this.impacts);
+      return;
+    }
+    this.playTake("cell", bus, pitch);
+    const now = this.ctx.currentTime;
+    const flight = {
+      salvo: true,
+      team,
+      lane,
+      pitch,
+      start: now,
+      last: now,
+      distance: bus.distance,
+    };
+    const motor = this.bus(position, 0.655, true, true, {
+      flight,
+      spread: 0.34,
+    });
+    if (!motor) return;
+    flight.gain = motor.input.gain;
+    flight.source = this.playTake("flypast", motor, pitch, 0, this.impacts);
+  }
   crash(position, water, force) {
     if (!(force > 0)) return;
     this.sample(
@@ -1676,11 +1819,14 @@ export class BattlefieldAudio {
     const now = this.ctx.currentTime;
     const down = kill && kind === "unit";
     const step = down ? clamp(chain - 1, 0, 5) : 0;
-    // The simulation picks a single result per render. If a burst spans
-    // several renders before the queued attack, keep the latest finish
-    // (and its updated chain pitch) rather than stacking identical clicks.
+    // Mirror the simulation's priority across render boundaries. A stronger
+    // result inherits the pending attack time instead of drifting later as
+    // more pellets land. Successive finishes can still raise chain pitch.
+    const rank = kind === "assist" ? 0 : kill ? 4 + Number(head) : head ? 2 : 1;
+    let delay = 0.022;
     if (this.mark && now < this.mark.start) {
-      if (!kill && (this.mark.kill || !head)) return;
+      if (rank <= this.mark.rank && !(down && step > this.mark.step)) return;
+      delay = this.mark.start - now;
       this.mark.source.stop(now);
     }
     let name, gain;
@@ -1709,13 +1855,12 @@ export class BattlefieldAudio {
           : head
             ? "precise"
             : "hit";
-        gain = kill ? 0.814 : 0.661;
+        gain = kill ? 0.786 : 0.639;
     }
     const rate = [1, 1.122, 1.26, 1.335, 1.498, 1.587][step];
-    const delay = 0.022;
     const source = this.sample(name, gain, rate, 0, { dry: true, delay });
     if (!source) return;
-    this.mark = { start: now + delay, source, kill };
+    this.mark = { start: now + delay, source, rank, step };
     if (down || kind === "vehicle") {
       // Pull the distant fronts behind the cue for a moment; never duck
       // the local actions, interface or the score.
@@ -1797,7 +1942,12 @@ export class BattlefieldAudio {
       return;
     // The panel origin is at its foot. Put the horn above the metal
     // cabinet so only actual intervening cover can occlude its warning.
-    const horn = { x: position.x, y: (position.y ?? 0) + 1.79, z: position.z };
+    const top = position.bodies?.at(-1)?.maxY;
+    const horn = {
+      x: position.x,
+      y: top != null ? top + 0.12 : (position.y ?? 0) + 1.79,
+      z: position.z,
+    };
     const source = this.sample(
       second <= 2 ? "urgent" : "timer",
       0.624,
@@ -2039,11 +2189,12 @@ export class BattlefieldAudio {
     );
   }
   hurt(direction = 0, health = 100) {
+    const danger = 1 - clamp(health / 66, 0, 1);
     if (
       !this.sample(
         "hurt",
-        0.57,
-        0.919 + this.random() * 0.16,
+        0.579 + 0.067 * danger,
+        0.989 + 0.12 * this.random() - 0.162 * danger,
         Math.sin(direction) * 0.71,
         { dry: true },
       )
@@ -2113,6 +2264,10 @@ export class BattlefieldAudio {
         this.sample("skid", 0.34, (hard ? 1.15 : 0.87) * rate);
         this.sample(surface, 0.24, 0.84 * rate, -0.22, { delay: 0.122 });
         if (this.squall) this.sample("water", 0.38 * this.squall, 0.74);
+        break;
+      case "slideStop":
+        this.sample(surface, 0.23, (hard ? 0.89 : 0.72) * rate, 0.19);
+        this.sample("skid", 0.16, 1.53 * rate, -0.1, { delay: 0.025 });
         break;
       case "vault": {
         const grip =

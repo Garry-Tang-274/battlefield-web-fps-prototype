@@ -1,12 +1,12 @@
-import { canvasMap, fieldGear } from "./art.js?rev=20261220-r1";
-import { rng } from "./core.js?rev=20261220-r1";
-import { FLEET } from "./vehicles.js?rev=20261220-r1";
+import { canvasMap, fieldGear } from "./art.js?rev=20261226-r1";
+import { rng } from "./core.js?rev=20261226-r1";
+import { FLEET } from "./vehicles.js?rev=20261226-r1";
 import {
   MERITS,
   bests,
   earned,
   recordMerits,
-} from "./merits.js?rev=20261220-r1";
+} from "./merits.js?rev=20261226-r1";
 
 // Each stencil repeats in model UVs, so it stays put on moving limbs, doors
 // and small articulated parts. Swatches in the locker sample the same artwork.
@@ -197,6 +197,120 @@ function insignia(c, n, id, ink, rand) {
     c.lineTo(398, 409);
     c.stroke();
     c.setLineDash([]);
+  } else if (id === 6) {
+    // Dazzle-painted hull plates with a thin broken waterline and a strip
+    // of signal orange. Mirror successive rows across the 512px repeat.
+    for (let j = 0; j < 4; j++)
+      for (let i = -1; i < 4; i++) {
+        c.save();
+        c.translate(i * 256 + (j % 2) * 128, j * 128);
+        if (j % 2) {
+          c.translate(256, 0);
+          c.scale(-1, 1);
+        }
+        c.fillStyle = ink[(i + j + 3) % 3];
+        c.fillRect(0, 0, 256, 128);
+        for (const [tone, points] of [
+          [
+            1,
+            [
+              [0, 0],
+              [174, 0],
+              [27, 128],
+              [0, 128],
+            ],
+          ],
+          [
+            0,
+            [
+              [91, 0],
+              [121, 0],
+              [217, 128],
+              [185, 128],
+            ],
+          ],
+          [
+            2,
+            [
+              [63, 128],
+              [145, 36],
+              [164, 60],
+              [104, 128],
+            ],
+          ],
+          [
+            3,
+            [
+              [209, 0],
+              [246, 0],
+              [193, 67],
+              [175, 39],
+            ],
+          ],
+          [
+            4,
+            [
+              [0, 116],
+              [74, 116],
+              [64, 128],
+              [0, 128],
+            ],
+          ],
+        ]) {
+          c.beginPath();
+          for (const a of points) c.lineTo(...a);
+          c.closePath();
+          c.fillStyle = ink[tone];
+          c.fill();
+        }
+        c.fillStyle = ink[3];
+        c.fillRect(0, 104, 125, 3);
+        for (let k = 0; k < 4; k++) c.fillRect(192 + k * 12, 98, 5, 16);
+        c.restore();
+      }
+  } else if (id === 7) {
+    // Ion trails and phase ticks. The fine foil fragments still read
+    // when a long painted panel is folded around a narrow handguard.
+    for (let row = -8; row < 9; row++) {
+      const y = row * 64;
+      c.beginPath();
+      for (let x = 0; x <= n; x += 4) {
+        const a = (x / n) * turn,
+          phase = (row * turn) / 8;
+        c.lineTo(
+          x,
+          y + x + 15 * Math.sin(a * 3 + phase) + 8 * Math.cos(5 * a - phase),
+        );
+      }
+      c.lineWidth = 32 + 12 * Math.cos((row * turn) / 4);
+      c.strokeStyle = ink[1];
+      c.stroke();
+      c.lineWidth = 3;
+      c.strokeStyle = ink[2];
+      c.stroke();
+    }
+    for (let i = -3; i < 4; i++) {
+      c.save();
+      c.translate(i * 256, 0);
+      c.transform(1, 0, 1, 1, 0, 0);
+      for (const [x, width, tone] of [
+        [0, 3, 2],
+        [9, 13, 3],
+        [29, 12, 2],
+        [136, 6, 4],
+        [146, 2, 4],
+      ]) {
+        c.fillStyle = ink[tone];
+        c.fillRect(x, 0, width, n);
+      }
+      for (let j = 0; j < 16; j++) {
+        c.fillStyle = ink[j % 4 ? 2 : 4];
+        c.fillRect(39, j * 32, j % 4 ? 7 : 25, 4);
+        c.fillStyle = ink[0];
+        c.fillRect(0, j * 32 + 8, 40, 5);
+      }
+      c.restore();
+    }
   } else {
     const dawn = id === 1;
     for (let j = -4; j < 12; j++)

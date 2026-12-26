@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { FIXED_DT } from "../src/config.js";
 import { box, circleFree, createNav, distance } from "../src/core.js";
 import { routeTo, walkRoute } from "../src/steering.js";
+import { FLEET } from "../src/vehicles.js";
 
 // Railhead: stepping between the crate and two low barriers leaves room
 // for boots, but no straight segment from the seam to a navigation cell.
@@ -82,4 +83,114 @@ test("closed exits don't produce a speculative route or an extra long search", (
   g.world.mobile.length = 0;
   routeTo(g, nav, b, goal);
   assert.ok(b.path.length > 1);
+});
+
+// Breakwater, centre road: during a pivot the conservative axis-aligned
+// box can enclose walkers who have already yielded to the actual hull.
+function pivot() {
+  const v = {
+    x: -0.015,
+    z: -55.97,
+    yaw: -0.46,
+    chassis: FLEET.orca,
+    obstacles: [],
+  };
+  const c = Math.cos(v.yaw),
+    s = Math.sin(v.yaw);
+  const { halfWidth: w, halfLength: l, roof } = v.chassis;
+  const hull = box(
+    v.x,
+    v.z,
+    2 * (w * c - l * s),
+    roof,
+    2 * (l * c - w * s),
+    0,
+    { vehicle: v },
+  );
+  const b = {
+    id: 17,
+    team: -1,
+    x: -2.5,
+    y: 0,
+    z: -56.99,
+    alive: true,
+    slot: 2,
+    column: {},
+    path: [],
+    stalled: 0,
+    navTime: 0,
+  };
+  const g = {
+    mode: "conquest",
+    teamSize: 16,
+    player: {},
+    time: 0,
+    bots: [b],
+    world: { mobile: [hull], navigable: [], limit: 100 },
+  };
+  const nav = createNav([], 100, 2),
+    goal = { x: 6.43, z: -21.05, stop: 1.6 };
+  const clearance = () => {
+    const x = b.x - v.x,
+      z = b.z - v.z;
+    return Math.hypot(
+      Math.max(0, Math.abs(c * x - s * z) - w),
+      Math.max(0, Math.abs(s * x + c * z) - l),
+    );
+  };
+  const tick = () => {
+    if (b.navTime <= 0) {
+      routeTo(g, nav, b, goal);
+      b.navTime = 1.32;
+    }
+    if (b.path.length && distance(b, b.path[0]) < 0.127) b.path.shift();
+    walkRoute(g, b, b.path[0], [hull, ...v.obstacles], FIXED_DT);
+    b.navTime -= FIXED_DT;
+    g.time += FIXED_DT;
+  };
+  return { g, v, b, goal, clearance, tick };
+}
+
+test("walkers clear a turned tank's box on foot and resume their route", () => {
+  for (const at of [
+    { x: -3.49, z: -55.04 },
+    { x: -2.5, z: -56.99 },
+  ]) {
+    const { g, b, goal, clearance, tick } = pivot();
+    Object.assign(b, at);
+    assert.equal(circleFree(b.x, b.z, 0.43, g.world.mobile), false);
+    assert.ok(clearance() > 0.43);
+    for (let i = 0; i < 14 / FIXED_DT; i++) {
+      const before = { ...b };
+      tick();
+      if (!i) assert.equal(b.path.length, 0);
+      assert.ok(clearance() >= 0.43);
+      assert.ok(distance(before, b) <= FIXED_DT * 6.1);
+    }
+    assert.ok(distance(b, goal) < goal.stop);
+  }
+});
+
+test("a real hull face, closed corner or aid task is never a free pass", () => {
+  for (const arrange of [
+    ({ v, b }) => {
+      b.x = v.x;
+      b.z = v.z;
+    },
+    ({ v, b }) => {
+      v.obstacles.push(
+        box(b.x - 0.94, b.z, 1, 2, 5),
+        box(b.x, b.z - 0.94, 5, 2, 1),
+      );
+    },
+    ({ b }) => {
+      b.assistTime = 0.8;
+    },
+  ]) {
+    const sample = pivot();
+    arrange(sample);
+    const before = { ...sample.b };
+    for (let i = 0; i < 60; i++) sample.tick();
+    assert.equal(distance(sample.b, before), 0);
+  }
 });

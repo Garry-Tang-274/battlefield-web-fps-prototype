@@ -1,7 +1,7 @@
 // Tactical debrief, not a video. Own only numbers and display strings: no
 // references back to actors, WebGL objects, saved settings or the live match.
-import { activePoint, home, isRange, LINES } from "./modes.js?rev=20261220-r1";
-import { clamp } from "./core.js?rev=20261220-r1";
+import { activePoint, home, isRange, LINES } from "./modes.js?rev=20261226-r1";
+import { clamp } from "./core.js?rev=20261226-r1";
 
 const PERIOD = 0.5;
 const STRIDE = 3;
@@ -217,6 +217,20 @@ class BattleTrace {
       score: s.score,
       stage: g.stage,
       sprint: g.escort?.sprint && { ...g.escort.sprint },
+      broadside: g.broadside && {
+        line: g.broadside.line,
+        lanes: g.broadside.lanes.map(
+          ({ x, z, phase, id, lane, side, left }) => ({
+            x,
+            z,
+            phase,
+            id,
+            lane,
+            side,
+            left,
+          }),
+        ),
+      },
       signal:
         g.signal && !g.signal.delay
           ? { x: g.signal.x, z: g.signal.z, team: g.signal.side }

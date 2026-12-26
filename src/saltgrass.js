@@ -1,6 +1,6 @@
 // Sparse, persistent tussocks on the 640 m playfield. Only a local patch
 // lives on the GPU; wrapping the patch never changes the seed of a tuft.
-import { rng, circleFree } from "./core.js?rev=20261220-r1";
+import { rng, circleFree } from "./core.js?rev=20261226-r1";
 import {
   noise,
   grassCover,
@@ -8,8 +8,8 @@ import {
   groundMeshHeight,
   trackCover,
   soilPatch,
-} from "./ground.js?rev=20261220-r1";
-import { srgb, canvasMap, rainfall } from "./art.js?rev=20261220-r1";
+} from "./ground.js?rev=20261226-r1";
+import { srgb, canvasMap, rainfall } from "./art.js?rev=20261226-r1";
 const T = window.THREE;
 const cell = 12,
   trials = 282;
@@ -142,8 +142,14 @@ function patch(root, clock, close, pressure) {
       // its top leaves dark crosses floating over embankments.
       transformed.xz*=smoothstep(0.,.39,fade);
       float wave=clock*1.61+base.x*.52+base.z*.33;
-      float gust=.448+.7*sin(wave)+(.28+.41*rain)*sin(wave*1.63+uv.x);
-      vec2 drift=vec2(1.,.4)*tip*tip*gust*(.051+.111*rain)*fade;
+      // Both edges of a blade have the same normal, not the same U.
+      // Bending by UV used to pull a sub-millimetre tip into a wide fan
+      // in a gust. Keep the length by lowering the tip as it leans.
+      float phase=dot(normal.xz,vec2(.83,1.14));
+      float gust=.448+.7*sin(wave)+(.28+.41*rain)*sin(wave*1.63+phase);
+      float bend=tip*tip*gust*(.051+.082*rain);
+      vec2 drift=vec2(1.,.4)*bend*fade;
+      transformed.y*=1.-min(.45,6.8*bend*bend);
       for(int i=0;i<4;i++){
         if(i>=rotors)break;
         vec2 offset=base.xz-wash[i].xy;
@@ -154,7 +160,8 @@ function patch(root, clock, close, pressure) {
       }
       // Turn the breeze into tuft space so the field moves as one front,
       // rather than all clumps leaning in their own random directions.
-      transformed.xz+=drift*mat2(instanceMatrix[0].xz,instanceMatrix[2].xz);
+      mat2 axes=mat2(instanceMatrix[0].xz,instanceMatrix[2].xz);
+      transformed.xz+=drift*axes*(instanceMatrix[1].y/dot(axes[0],axes[0]));
     `,
       );
     s.fragmentShader =
@@ -187,7 +194,7 @@ function patch(root, clock, close, pressure) {
   mesh.frustumCulled = false;
   mesh.receiveShadow = true;
   root.add(mesh);
-  return { mesh, reach, radius };
+  return { mesh, reach, radius, tiles: [] };
 }
 
 function grow(x, z, walls) {
@@ -195,6 +202,8 @@ function grow(x, z, walls) {
   const grade = new T.Vector2();
   const matrices = [],
     colours = [];
+  let bottom = Infinity,
+    top = -Infinity;
   for (let i = 0; i < trials; i++) {
     const px = (x + r()) * cell,
       pz = (z + r()) * cell;
@@ -228,15 +237,25 @@ function grow(x, z, walls) {
     const dx = c * grade.x + s * grade.y,
       dz = c * grade.y - s * grade.x;
     matrices.push(c, dx, s, 0, 0, h, 0, 0, -s, dz, c, 0, px, y - 0.018, pz, 1);
+    bottom = Math.min(bottom, y);
+    top = Math.max(top, y);
     colours.push(
       (0.18 + 0.35 * dry) * value,
       (0.28 + 0.15 * dry) * value,
       (0.097 + 0.09 * dry) * value,
     );
   }
+  if (!matrices.length) return null;
   return {
     matrices: new Float32Array(matrices),
     colours: new Float32Array(colours),
+    center: new T.Vector3(
+      (x + 0.5) * cell,
+      (bottom + top) / 2,
+      (z + 0.5) * cell,
+    ),
+    // Allow for the sheared foot, individual tips and full rotor wash.
+    radius: Math.hypot(cell * Math.SQRT1_2, (top - bottom) / 2) + 2.1,
   };
 }
 
@@ -250,8 +269,8 @@ export function saltgrass(root, walls, clock) {
       patch(root, clock, true, pressure),
       patch(root, clock, false, pressure),
     ];
-  let lastKey;
-  return (camera, high, fleet) => {
+  let lastKey, lastView;
+  return (camera, high, fleet, view) => {
     // Rotor wash follows the hull even when the camera is stationary.
     // Idle or high aircraft must not flatten a patch on the ground.
     const { wash, rotors } = pressure;
@@ -281,23 +300,45 @@ export function saltgrass(root, walls, clock) {
     const x = Math.floor(camera.position.x / cell),
       z = Math.floor(camera.position.z / cell);
     const key = (x * 128 + z) * 2 + Number(high);
-    if (key === lastKey) return;
+    const moved = key !== lastKey;
+    if (!moved && lastView === view?.serial) return;
     lastKey = key;
-    for (const { mesh, reach, radius } of patches) {
+    lastView = view?.serial;
+    for (const { mesh, reach, radius, tiles } of patches) {
       const n = high ? radius : Math.min(2, radius);
       reach.value = radius === 1 ? (high ? 11 : 8) : n * cell;
+      if (moved) {
+        tiles.length = 0;
+        for (let u = x - n; u <= x + n; u++)
+          for (let v = z - n; v <= z + n; v++) {
+            const id = u * 128 + v;
+            if (!cells.has(id)) cells.set(id, grow(u, v, walls));
+            const tile = cells.get(id);
+            if (tile) tiles.push({ tile, visible: true });
+          }
+      }
+      let changed = moved;
+      for (const entry of tiles) {
+        const { tile } = entry;
+        const visible =
+          !view ||
+          (camera.position.distanceToSquared(tile.center) <
+            (reach.value + tile.radius + 1) ** 2 &&
+            view.visible(tile, false));
+        if (visible !== entry.visible) changed = true;
+        entry.visible = visible;
+      }
+      if (!changed) continue;
       let count = 0;
-      for (let u = x - n; u <= x + n; u++)
-        for (let v = z - n; v <= z + n; v++) {
-          const id = u * 128 + v;
-          if (!cells.has(id)) cells.set(id, grow(u, v, walls));
-          const tile = cells.get(id);
-          mesh.instanceMatrix.array.set(tile.matrices, count * 16);
-          mesh.instanceColor.array.set(tile.colours, count * 3);
-          count += tile.colours.length / 3;
-        }
+      for (const { tile, visible } of tiles) {
+        if (!visible) continue;
+        mesh.instanceMatrix.array.set(tile.matrices, count * 16);
+        mesh.instanceColor.array.set(tile.colours, count * 3);
+        count += tile.colours.length / 3;
+      }
       mesh.count = count;
       mesh.visible = count > 0;
+      if (!count) continue;
       mesh.instanceMatrix.updateRange.count = count * 16;
       mesh.instanceColor.updateRange.count = count * 3;
       mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true;

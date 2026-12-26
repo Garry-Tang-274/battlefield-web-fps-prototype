@@ -1,9 +1,9 @@
-import { routes, deployment } from "./routes.js";
-import { MAPS } from "../src/maps.js";
+import { routes, deployment } from "./routes.js?rev=20261226-r1";
+import { MAPS } from "../src/maps.js?rev=20261226-r1";
 
 const $ = id => document.getElementById(id);
 const ordinal = n => String(n).padStart(2, "0");
-const names = { escort:"航标护送", salvage:"黑匣回收", conquest:"据点争夺", breakthrough:"前线推进" };
+const names = { broadside:"舰队决战", training:"自由靶场", escort:"航标护送", salvage:"黑匣回收", conquest:"据点争夺", breakthrough:"前线推进" };
 
 function show() {
   const route = routes.find(r => r.id === location.hash.slice(1)) || routes[0];

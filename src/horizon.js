@@ -1,8 +1,10 @@
-import { noise } from "./ground.js?rev=20261220-r1";
-import { bedrock } from "./bedrock.js?rev=20261220-r1";
-import { maps } from "./art.js?rev=20261220-r1";
-import { twilight, glowInMist } from "./daylight.js?rev=20261220-r1";
-import { clamp, rng } from "./core.js?rev=20261220-r1";
+import { noise } from "./ground.js?rev=20261226-r1";
+import { bedrock } from "./bedrock.js?rev=20261226-r1";
+import { maps } from "./art.js?rev=20261226-r1";
+import { twilight, glowInMist } from "./daylight.js?rev=20261226-r1";
+import { clamp, rng } from "./core.js?rev=20261226-r1";
+import { WATER } from "./theatre.js?rev=20261226-r1";
+import { reefField, reefSize } from "./reef-field.js?rev=20261226-r1";
 import {
   group,
   place,
@@ -12,7 +14,7 @@ import {
   finish,
   lamp,
   batchScenery,
-} from "./scenery.js?rev=20261220-r1";
+} from "./scenery.js?rev=20261226-r1";
 
 const T = window.THREE;
 
@@ -56,6 +58,20 @@ function relief(width, length, height, seed) {
   }
   g.setAttribute("relief", new T.BufferAttribute(shade, 1));
   g.computeVertexNormals();
+  // Keep the original coast normals, then discard only triangles buried
+  // below even the lowest trough. The mirror has its own coarser index.
+  const indices = g.index.array;
+  let count = 0;
+  for (let i = 0; i < indices.length; i += 3) {
+    const a = indices[i],
+      b = indices[i + 1],
+      c = indices[i + 2];
+    if (Math.max(v.getY(a), v.getY(b), v.getY(c)) < WATER - 0.25) continue;
+    indices[count++] = a;
+    indices[count++] = b;
+    indices[count++] = c;
+  }
+  g.setIndex(new T.BufferAttribute(indices.slice(0, count), 1));
   return g;
 }
 
@@ -163,7 +179,7 @@ export function islands(root, state, sun, skyFunctions) {
         if(rain>0.){
           // The ridge must silhouette against the actual patch of cloud
           // behind it, rather than turning a flat blue in overcast weather.
-          vec3 sky=pow(1.-exp(-radiance(ray)*1.44),vec3(.4545));
+          vec3 sky=skyColour(ray);
           vec3 overcast=mix(vec3(.375,.446,.525),sky,.63);
           fog=mix(fog,mix(overcast,vec3(.512,.595,.65),bank*.84),rain);
         }
@@ -179,12 +195,20 @@ export function islands(root, state, sun, skyFunctions) {
         c=mix(c,fog,clamp(aerosol+cover*(1.-aerosol)+.055*(grain-.5),.0,.98));
         c+=vec3(.073,.075,.081)*veil*(.24+.5*bank+.23*rain);
         c+=mix(vec3(.104,.062,.02),vec3(.18,.064,.013),dusk)*glare*bank*(1.-rain);
-        float shoreFog=smoothstep(272.,562.,range)*(1.-smoothstep(1.,57.,p.y));
-        c=mix(c,marineFog,shoreFog*(.34+.38*rain));
+        // The same ray and waterline colour on both sides of the coast.
+        // From an aircraft a uniform blue fog leaves a cut-out silhouette
+        // on the lighter sea, especially behind the low sun.
+        float shoreFog=smoothstep(147.,542.,range)*(1.-smoothstep(-2.,61.,p.y));
+        if (shoreFog>0.) {
+          vec3 offing=marineFog;
+          if (range>332.) offing=mix(offing,skyColour(ray),smoothstep(332.,767.,range));
+          c=mix(c,offing,shoreFog*(.69+.2*rain));
+        }
         gl_FragColor=vec4(c,1.);
       }`,
     toneMapped: false,
   });
+  const hills = [];
   for (const [x, z, w, d, h] of [
     [-172, -250, 145, 120, 69],
     [62, -320, 149, 121, 86],
@@ -212,13 +236,25 @@ export function islands(root, state, sun, skyFunctions) {
     );
     hill.position.set(x * factor, 0, z * factor);
     hill.userData.ridge = true;
+    hills.push(hill);
     const reflected = new T.Mesh(reflectedRelief(hill.geometry), rock);
     reflected.position.copy(hill.position);
     reflected.layers.set(1);
     root.add(hill, reflected);
   }
-  return (time) => {
-    clock.value = time;
+  const chart = new T.DataTexture(
+    reefField(hills),
+    reefSize,
+    reefSize,
+    T.RGBAFormat,
+  );
+  chart.minFilter = chart.magFilter = T.LinearFilter;
+  chart.needsUpdate = true;
+  return {
+    chart,
+    mist(time) {
+      clock.value = time;
+    },
   };
 }
 

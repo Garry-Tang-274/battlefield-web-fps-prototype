@@ -1,9 +1,9 @@
-import { sunlight } from "./atmosphere.js?rev=20261220-r1";
-import { twilight } from "./daylight.js?rev=20261220-r1";
-import { practicalPass } from "./harbour-light.js?rev=20261220-r1";
-import { CLOUD_HEIGHT, MAX_CLOUDS } from "./smoke.js?rev=20261220-r1";
-import { WATER } from "./theatre.js?rev=20261220-r1";
-import { queuePrograms } from "./staging.js?rev=20261220-r1";
+import { sunlight } from "./atmosphere.js?rev=20261226-r1";
+import { twilight } from "./daylight.js?rev=20261226-r1";
+import { practicalPass } from "./harbour-light.js?rev=20261226-r1";
+import { CLOUD_HEIGHT, MAX_CLOUDS } from "./smoke.js?rev=20261226-r1";
+import { WATER } from "./theatre.js?rev=20261226-r1";
+import { queuePrograms } from "./staging.js?rev=20261226-r1";
 const T = window.THREE;
 const vertexShader = `
   varying vec2 tex;
@@ -267,6 +267,10 @@ const composeShader =
     c=mix(vec3(luma),c,1.013-.073*rain);
     c=(c-.40)*(1.093-.047*dusk)+.387;
     c+=mix(vec3(-.019,.013,.032),vec3(.027,.009,-.008),smoothstep(.19,.79,luma));
+    // Let the eye recover the wheel wells, silhouettes and doorways in
+    // blue hour without bleaching deep black or widening lamp highlights.
+    float toe=smoothstep(.014,.092,luma)*(1.-smoothstep(.11,.33,luma));
+    c+=toe*vec3(.023,.029,.035)*(.24+.76*dusk);
     c=mix(c,(c-.32)*vec3(1.027,1.036,1.05)+vec3(.304,.329,.341),rain);
     vec3 peak=max(vec3(0.),c-.77);
     c-=peak*peak*1.06;

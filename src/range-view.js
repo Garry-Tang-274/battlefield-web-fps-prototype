@@ -1,6 +1,6 @@
-import { canvasMap, tile } from "./art.js?rev=20261220-r1";
-import { rng } from "./core.js?rev=20261220-r1";
-import { rangePaving } from "./ground.js?rev=20261220-r1";
+import { canvasMap, tile } from "./art.js?rev=20261226-r1";
+import { rng } from "./core.js?rev=20261226-r1";
+import { rangePaving } from "./ground.js?rev=20261226-r1";
 import {
   cube,
   finish,
@@ -8,7 +8,7 @@ import {
   half,
   lamp,
   sign,
-} from "./scenery.js?rev=20261220-r1";
+} from "./scenery.js?rev=20261226-r1";
 
 const T = window.THREE;
 // The player starts at z=44, not at the south edge of the slab. The four
@@ -225,7 +225,7 @@ function plate(parent, x, width, rear, index) {
   parent.add(m);
 }
 
-function stop(parent, rear) {
+function stop(parent, rear, sideRuns) {
   const g = rear ? group(parent, -65, 0, -26) : group(parent, -74, 0, 12, half);
   const h = rear ? 4 : 2.8,
     w = rear ? 18 : 76;
@@ -234,17 +234,34 @@ function stop(parent, rear) {
   const count = rear ? 8 : 30;
   const span = rear ? 2.25 : 2.5;
   const start = w / 2 - count * span;
-  cube(g, 0, h / 2, -0.055, w, h, 0.59, casing);
-  cube(g, 0, h, 0, w + 0.18, 0.128, 0.88, 0x404947);
-  cube(g, 0, 0.21, 0.29, w, 0.42, 0.12, casing);
-  cube(g, 0, 0.37, 0.346, w, 0.105, 0.024, 0xc88630, false);
-  cube(g, 0, h - 0.24, 0.29, w, 0.115, 0.105, steel, false);
-  for (let i = 0; i < count; i++) {
-    const x = start + (i + 0.5) * span;
-    plate(g, x, span, rear, i);
+  // Local X points north along the side wall. Clip the concrete and liners
+  // together where the dock road passes between the 50 and 60 m markers.
+  const runs = sideRuns
+    ? sideRuns.map(([lo, hi]) => [12 - hi, 12 - lo])
+    : [[-w / 2, w / 2]];
+  for (const [a, b] of runs) {
+    const x = (a + b) / 2,
+      length = b - a;
+    cube(g, x, h / 2, -0.055, length, h, 0.59, casing);
+    cube(g, x, h, 0, length + 0.18, 0.128, 0.88, 0x404947);
+    cube(g, x, 0.21, 0.29, length, 0.42, 0.12, casing);
+    cube(g, x, 0.37, 0.346, length, 0.105, 0.024, 0xc88630, false);
+    cube(g, x, h - 0.24, 0.29, length, 0.115, 0.105, steel, false);
+    for (let i = 0; i < count; i++) {
+      const lo = Math.max(a, start + i * span);
+      const hi = Math.min(b, start + (i + 1) * span);
+      if (hi - lo > 0.05) plate(g, (lo + hi) / 2, hi - lo, rear, i);
+    }
+    for (const edge of [a, b])
+      if (Math.abs(edge) < w / 2) {
+        cube(g, edge, 1.4, 0, 0.09, 2.8, 0.72, steel);
+        for (let i = 0; i < 4; i++)
+          cube(g, edge, 0.43 + i * 0.66, 0, 0.11, 0.29, 0.75, 0xf6af32);
+      }
   }
   for (let i = 0; i <= count; i += 2) {
     const x = Math.max(-w / 2 + 0.1, Math.min(w / 2 - 0.1, start + i * span));
+    if (!runs.some(([a, b]) => x >= a && x <= b)) continue;
     cube(g, x, h / 2, 0.293, 0.19, h, 0.112, steel, false);
     cube(g, x, h / 2, 0.35, 0.12, h, 0.022, 0x323838, false);
     cube(g, x, 0.335, 0.345, 0.24, 0.62, 0.06, 0x393f3f, false);
@@ -260,14 +277,25 @@ function stop(parent, rear) {
   } else {
     for (let d = 0; d <= 60; d += 10) {
       const x = 12 - line + d;
-      cube(g, x, 1.44, 0.31, 2.16, 0.89, 0.133, 0xc5923b, false);
-      sign(g, d ? d + " M" : "LINE", x, 1.44, 0.39, 2.06, 0.79, 0, "#212b2d");
+      const width = sideRuns && d === 60 ? 1.4 : 2.16;
+      cube(g, x, 1.44, 0.31, width, 0.89, 0.133, 0xc5923b, false);
+      sign(
+        g,
+        d ? d + " M" : "LINE",
+        x,
+        1.44,
+        0.39,
+        width - 0.1,
+        0.79,
+        0,
+        "#212b2d",
+      );
       light(x);
     }
   }
 }
 
-export function firingRange(parent, rain) {
+export function firingRange(parent, rain, sideRuns) {
   cube(parent, -65, 0.02, 13, 16, 0.045, 73, deck(rain), false);
   for (const [x, z, travel] of rails)
     for (const side of [-1, 1])
@@ -282,6 +310,6 @@ export function firingRange(parent, rain) {
         0x888b85,
         false,
       );
-  stop(parent, false);
+  stop(parent, false, sideRuns);
   stop(parent, true);
 }

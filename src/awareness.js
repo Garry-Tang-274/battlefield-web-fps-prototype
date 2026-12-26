@@ -1,14 +1,16 @@
-import { clamp, distance, lineOfSight } from "./core.js?rev=20261220-r1";
-import { canEngage, heavyHull, hullCenter } from "./armor.js?rev=20261220-r1";
-import { DIFFICULTIES } from "./config.js?rev=20261220-r1";
-import { carries } from "./modes.js?rev=20261220-r1";
-import { notices, shareContact } from "./steering.js?rev=20261220-r1";
-import { listen, scanBearing } from "./hearing.js?rev=20261220-r1";
-import { screened } from "./smoke.js?rev=20261220-r1";
-import { freePatch, shelterFrom } from "./maneuver.js?rev=20261220-r1";
-import { infantryReach } from "./fireteams.js?rev=20261220-r1";
-export { volley } from "./fireteams.js?rev=20261220-r1";
-export { planManeuver, sidestep } from "./maneuver.js?rev=20261220-r1";
+import { clamp, distance, lineOfSight } from "./core.js?rev=20261226-r1";
+import { canEngage, heavyHull, hullCenter } from "./armor.js?rev=20261226-r1";
+import { DIFFICULTIES } from "./config.js?rev=20261226-r1";
+import { carries } from "./modes.js?rev=20261226-r1";
+import { signalWing } from "./squads.js?rev=20261226-r1";
+import { notices, shareContact } from "./steering.js?rev=20261226-r1";
+import { listen, scanBearing } from "./hearing.js?rev=20261226-r1";
+import { screened } from "./smoke.js?rev=20261226-r1";
+import { freePatch, shelterFrom } from "./maneuver.js?rev=20261226-r1";
+import { infantryReach } from "./fireteams.js?rev=20261226-r1";
+import { warning } from "./barrage.js?rev=20261226-r1";
+export { volley } from "./fireteams.js?rev=20261226-r1";
+export { planManeuver, sidestep } from "./maneuver.js?rev=20261226-r1";
 
 export function sightPoint(g, u) {
   if (u.chassis) return hullCenter(u);
@@ -98,6 +100,15 @@ export function watchPoint(g, b, next) {
     return memory.kind === "sound" ? scanBearing(b, memory, g.time) : memory;
   const mark = designation(g, b);
   if (mark && (!next || mark.until > g.time + 2.8)) return mark;
+  // At a cutoff, look back up the advertised route. The beacon only
+  // directs the head; sight, smoke and reaction still gate the shot.
+  if (
+    g.signal?.side === -b.team &&
+    signalWing(b) &&
+    !(g.order && b.team === 1 && b.squad === 0) &&
+    distance(b, g.signal) < 42
+  )
+    return g.signal;
   const report = b.column?.contact;
   if (
     report?.until > g.time &&
@@ -226,6 +237,23 @@ export function obstructed(
   return false;
 }
 export function hazardEscape(g, b) {
+  // Incoming rockets are radio-announced. Like a player, a squad has a
+  // brief window to sprint clear, but gets no early look at planned marks.
+  const rocket = warning(g, b, b.team, 1.62 - ((b.id ?? 0) % 5) * 0.119);
+  if (rocket && Math.abs(rocket.end.y - b.y) < 4) {
+    const a = rocket.end;
+    const away = Math.atan2(b.x - a.x, b.z - a.z);
+    for (const turn of [0, 0.6, -0.6, 1.25, -1.25]) {
+      const x = b.x + 9 * Math.sin(away + turn),
+        z = b.z + 9 * Math.cos(away + turn);
+      if (
+        !freePatch(g, b, { x, z }) ||
+        !lineOfSight(sightPoint(g, b), { x, y: b.y + 1, z }, g.world.obstacles)
+      )
+        continue;
+      return { x, z, until: rocket.start + rocket.duration + 0.58 };
+    }
+  }
   // React only to a nearby, visible in-game hazard; pick a free exit,
   // not its future landing point. The normal route and speed still apply.
   for (const hazard of g.grenades) {

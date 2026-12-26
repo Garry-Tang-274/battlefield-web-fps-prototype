@@ -60,7 +60,7 @@ function operation(mode = "conquest", size = 32, map = MAPS.breakwater) {
   });
   const fleet = Object.keys(FLEET).map((id) => vehicle(id));
   for (const side of [-1, 1])
-    for (const id of ["bison", "atlas", "orca", "kite"])
+    for (const id of ["bison", "atlas", "orca", "kite", "squall"])
       fleet.push(vehicle(id, side));
   positionFleet(fleet, size, mode, "scout");
   const points =
@@ -437,7 +437,7 @@ test("more flags drain tickets; skirmish uses the selected roster target", () =>
   }
 });
 
-test("thirteen player bays plus four shuttles and four combat vehicles on full conquest; compact substitutes compatible chassis", () => {
+test("fourteen player bays, four shuttles, four mobile combat vehicles and two batteries; compact substitutes compatible chassis", () => {
   const { fleet } = operation().world;
   const available = () => fleet.filter((v) => v.enabled);
   assert.deepEqual(
@@ -447,10 +447,17 @@ test("thirteen player bays plus four shuttles and four combat vehicles on full c
       .sort(),
     Object.keys(FLEET).sort(),
   );
-  assert.equal(available().length, 21);
-  assert.equal(new Set(available().map((v) => [v.x, v.z].join())).size, 21);
+  assert.equal(available().length, 24);
+  assert.equal(new Set(available().map((v) => [v.x, v.z].join())).size, 24);
+  assert.equal(
+    available().filter((v) => v.ai && v.chassis.artillery).length,
+    2,
+  );
+  positionFleet(fleet, 16, "conquest", "squall");
+  assert.equal(available().length, 22);
+  assert.ok(!available().some((v) => v.ai && v.chassis.artillery));
   positionFleet(fleet, 16, "training", "ray");
-  assert.equal(available().length, 14);
+  assert.equal(available().length, 15);
   assert.deepEqual(
     available()
       .filter((v) => v.dummy)

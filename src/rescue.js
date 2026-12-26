@@ -4,15 +4,17 @@ import {
   lineOfSight,
   surfaceHeight,
   moveCircle,
-} from "./core.js?rev=20261220-r1";
-import { flooded } from "./theatre.js?rev=20261220-r1";
-import { carries } from "./modes.js?rev=20261220-r1";
-import { medicalBoost } from "./field-kit.js?rev=20261220-r1";
+} from "./core.js?rev=20261226-r1";
+import { flooded } from "./theatre.js?rev=20261226-r1";
+import { carries } from "./modes.js?rev=20261226-r1";
+import { medicalBoost } from "./field-kit.js?rev=20261226-r1";
 
 export const AID_SECONDS = 1.65;
 export const PULL_SECONDS = 3.5;
 export const aidEnabled = (g) =>
-  ["conquest", "breakthrough", "signal", "escort"].includes(g.mode);
+  ["conquest", "breakthrough", "signal", "escort", "broadside"].includes(
+    g.mode,
+  );
 export function aidState() {
   return {
     rescuing: null,

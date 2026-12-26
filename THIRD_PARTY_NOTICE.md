@@ -65,9 +65,9 @@ The following models, surfaces and sky photographs are [Poly Haven assets](https
 
 [*Northbound*](tools/music/) was composed and arranged for this project. Its orchestral parts use the [listed instrument notes](tools/music/orchestra.json) from VSCO 2 Community Edition (CC0 1.0), recorded by Sam Gossner and Simon Dalzell and cut by Elan Hickler (Soundemote).
 
-[编曲脚本](tools/music/score.py)将采样与合成的钢索拨弦、低音簧片、底鼓和浮标钟声混合。`assets/music/` 收录六段独立乐句和一条末线分轨[《破浪》](assets/music/crest.ogg)，不附原始采样库。
+[编曲脚本](tools/music/score.py)将采样与合成的钢索拨弦、低音簧片、底鼓和浮标钟声混合。`assets/music/` 收录六段独立乐句和两条分轨[《破浪》](assets/music/crest.ogg)与[《暗流》](assets/music/undertow.ogg)，不附原始采样库。
 
-The [arrangement](tools/music/score.py) mixes these samples with synthesized steel strings, bass reeds, kick and buoy bells. The game ships six standalone cues and one final-line stem, [*Crest*](assets/music/crest.ogg), without the source sample library.
+The [arrangement](tools/music/score.py) mixes these samples with synthesized steel strings, bass reeds, kick and buoy bells. The game ships six standalone cues and two layers, [*Crest*](assets/music/crest.ogg) and [*Undertow*](assets/music/undertow.ogg), without the source sample library.
 
 ## 普通话语音 / Mandarin voice lines
 
@@ -81,17 +81,17 @@ The [script and mixing tools](tools/radio/) include two edited dry masters of th
 
 ## 项目原创 / Original work
 
-[建模工作间](tools/art/)提供 27 个原创模型的源码，包括角色、手套与手表、六套手持装备、十三款可驾驶载具、铁路车辆、运输机和货轮。模型表面使用上表所列材质及程序化纹理。
+[建模工作间](tools/art/)提供 28 个原创模型的源码，包括角色、手套与手表、六套手持装备、十四款可驾驶载具、铁路车辆、运输机和货轮。模型表面使用上表所列材质及程序化纹理。
 
-The [model workshop](tools/art/) contains sources for 27 original models: characters, gloves and watch, six hand-held props, thirteen playable vehicles, rolling stock, supply aircraft and a coaster. Model finishes combine the credited materials above with procedural textures.
+The [model workshop](tools/art/) contains sources for 28 original models: characters, gloves and watch, six hand-held props, fourteen playable vehicles, rolling stock, supply aircraft and a coaster. Model finishes combine the credited materials above with procedural textures.
 
 | 资源 / Assets | 来源 / Production |
 | --- | --- |
 | `assets/loadout.webp` | [从五件首发装备模型绘制的剪影 / Silhouettes rendered from the five starting weapons](tools/art/silhouettes.mjs) |
-| `assets/sorties/` | 「精选行动」的四张简报图，取自游戏实景 / Four Featured Ops briefing stills captured in-engine |
+| `assets/sorties/` | 「精选行动」的六张简报图，取自游戏实景 / Six Featured Ops briefing stills captured in-engine |
 | `assets/sights/` | 靶场腰射和开镜画面，用于准星预览 / Hip-fire and aimed views captured at the range for the reticle preview |
 | `assets/breakwater.jpg`、`assets/screenshots/` | 载入图和文档截图，取自游戏实景 / Loading image and documentation screenshots captured in-engine |
 
-本项目在运行时生成海岛、棕榈、植被摆动、电站与闸门、风机、架空线、靶场、护送航标、黑匣、支援站、降落伞、残骸特效和界面。交火、动作、载具和海岸环境音效由项目代码通过 Web Audio 合成。
+本项目在运行时生成海岛、棕榈、植被摆动、电站与闸门、断舰、护卫舰、火控器、雷幕炮架与无人机、风机、架空线、靶场、护送航标、黑匣、支援站、降落伞、残骸特效和界面。交火、动作、载具和海岸环境音效由项目代码通过 Web Audio 合成。
 
-The game generates the islands, palms, vegetation motion, power plant and gates, wind turbines, overhead cables, firing range, escort drones, black boxes, field stations, parachutes, wreck effects and interface at runtime. Project code synthesizes combat, movement, vehicle and coastal sound effects with Web Audio.
+The game generates the islands, palms, vegetation motion, power plant and gates, split hulls, frigates, relay masts, the Rainline rack and quadcopter, wind turbines, overhead cables, firing range, escort drones, black boxes, field stations, parachutes, wreck effects and interface at runtime. Project code synthesizes combat, movement, vehicle and coastal sound effects with Web Audio.

@@ -1,6 +1,6 @@
-import { clamp } from "./core.js?rev=20261220-r1";
-import { actionsOf } from "./drive-powers.js?rev=20261220-r1";
-import { gunReadyIn } from "./coaxial.js?rev=20261220-r1";
+import { clamp } from "./core.js?rev=20261226-r1";
+import { actionsOf } from "./drive-powers.js?rev=20261226-r1";
+import { gunReadyIn } from "./coaxial.js?rev=20261226-r1";
 
 // Let the rider glance down at the gauges before tipping the viewmodel
 // away from the sight line. A quad's high mirrors need extra clearance

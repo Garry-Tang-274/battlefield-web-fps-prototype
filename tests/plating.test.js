@@ -51,7 +51,7 @@ test("a real shot, a sight and the reflex normal use the yawed hull, not its enc
 test("facing matters only for penetrators on tracked hulls; turning the turret or moving after release cannot fake a flank", () => {
   const p = { x: 0, z: 30 },
     g = { player: p, mode: "conquest" };
-  for (const id of ["orca", "bison"]) {
+  for (const id of ["orca", "bison", "squall"]) {
     const v = tank(id),
       from = { x: 0, z: -30 };
     for (const [yaw, face, ap, charge] of [

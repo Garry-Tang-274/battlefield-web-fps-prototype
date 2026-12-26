@@ -5,16 +5,16 @@ import {
   canvasMap,
   srgb,
   maps,
-} from "./art.js?rev=20261220-r1";
-import { skipHidden } from "./staging.js?rev=20261220-r1";
-import { contact } from "./ground.js?rev=20261220-r1";
+} from "./art.js?rev=20261226-r1";
+import { skipHidden } from "./staging.js?rev=20261226-r1";
+import { contact } from "./ground.js?rev=20261226-r1";
 import {
   fieldBatches,
   patrolRig,
   portraitKit,
-} from "./field-rig.js?rev=20261220-r1";
-import { fieldRole } from "./field-loadout.js?rev=20261220-r1";
-import { fittings, showBuild } from "./armory-view.js?rev=20261220-r1";
+} from "./field-rig.js?rev=20261226-r1";
+import { fieldRole } from "./field-loadout.js?rev=20261226-r1";
+import { fittings, showBuild } from "./armory-view.js?rev=20261226-r1";
 import {
   group,
   cube,
@@ -22,8 +22,8 @@ import {
   material,
   sign,
   sides,
-} from "./scenery.js?rev=20261220-r1";
-import { clamp, damp, lerp } from "./core.js?rev=20261220-r1";
+} from "./scenery.js?rev=20261226-r1";
+import { clamp, damp, lerp } from "./core.js?rev=20261226-r1";
 import {
   castingArm,
   castPose,
@@ -36,7 +36,7 @@ import {
   turnRate,
   insertionPose,
   suspendedArms,
-} from "./body-motion.js?rev=20261220-r1";
+} from "./body-motion.js?rev=20261226-r1";
 
 const T = window.THREE;
 
@@ -62,7 +62,8 @@ function makeRig(parent, lead = false) {
     arms = group(carrier, 0, -1.44, 0.078);
   const carried = at("carried"),
     launcher = at("launcher"),
-    uplink = at("uplink");
+    uplink = at("uplink"),
+    relayPack = at("relayPack");
   jack.add(at("chest"), head);
   arms.add(carried);
   const left = at("sleeveL"),
@@ -74,6 +75,7 @@ function makeRig(parent, lead = false) {
   let elbow;
   if (!lead) {
     arms.add(launcher, uplink);
+    jack.add(relayPack);
     elbow = group(arms, -0.218, 1.442, -0.078);
     elbow.add(left);
     left.position.sub(elbow.position);
@@ -90,6 +92,7 @@ function makeRig(parent, lead = false) {
     carried,
     launcher,
     uplink,
+    relayPack,
     wrist: at("elbowL"),
     magazine: at("magazine"),
     arms,
@@ -112,7 +115,7 @@ import {
   hipDrop,
   footTarget,
   kneeAngles,
-} from "./gait.js?rev=20261220-r1";
+} from "./gait.js?rev=20261226-r1";
 export { stepLength };
 // The collision capsule and hit volumes stay simulation-owned.
 function animateLegs(
@@ -490,6 +493,7 @@ export function createSoldier(scene, team, stamp, patrol) {
     camera,
     helpingPlayer = false,
     watchingPlayer = false,
+    link,
   ) {
     const d2 = body.position.distanceToSquared(camera.position);
     const flight = insertionPose(bot, time);
@@ -511,6 +515,7 @@ export function createSoldier(scene, team, stamp, patrol) {
       (arc ||
         (bot.specialist && bot.arcAt - time > 8 && time - bot.lastFired < 0.2));
     active.launcher.visible = !!usingRift;
+    active.relayPack.visible = link?.carrier === bot;
     active.carried.visible = active.magazine.visible = !usingRift;
     muzzle.visible = !bot.insertion && (bot.flash > 0 || arc || glint);
     flash = 0;
@@ -552,16 +557,9 @@ export function createSoldier(scene, team, stamp, patrol) {
     const h = bot.passenger
       ? stepStance({ ...bot, stance: cabin }, dt, helpingPlayer)
       : (bot.stance ?? cabin);
-    const {
-      amount,
-      forward,
-      side,
-      working,
-      assisting,
-      engagement,
-      pressure,
-      tucked,
-    } = h;
+    const { amount, forward, side, assisting, engagement, pressure, tucked } =
+      h;
+    const working = T.MathUtils.smoothstep(h.working, 0, 1);
     rise = bot.revived ? damp(rise, 0, 13, dt) : 0;
     const help = Math.max(assisting, rise);
     const busy = Math.max(help, working);
@@ -587,9 +585,11 @@ export function createSoldier(scene, team, stamp, patrol) {
             ? 0.68
             : 1);
     const load = reloadPose(
-      usingRift || flight || busy > 0.1 || toss
+      usingRift || flight || toss
         ? 0
         : (bot.reloadTime * 2.4) / (bot.gun?.reload ?? 2.4),
+      1 - busy,
+      bot.gun?.id,
     );
     const t = (bot.walk * Math.PI) / stepLength,
       look = time * 1.78 + bot.id;
@@ -632,7 +632,8 @@ export function createSoldier(scene, team, stamp, patrol) {
         0.09 * help,
     );
     active.head.rotation.y =
-      Math.sin(look * 0.63) * 0.21 * (bot.target ? 0.17 : 1) -
+      Math.sin(look * 0.63) * 0.21 * (bot.target ? 0.17 : 1) * (1 - working) +
+      0.43 * working -
       active.torso.rotation.y * 0.7 +
       0.17 * turn +
       0.11 * across;
@@ -650,7 +651,7 @@ export function createSoldier(scene, team, stamp, patrol) {
       0.02 +
       inclination * tracking -
       0.27 * help -
-      0.071 * working -
+      0.17 * working -
       0.13 * pressure -
       0.244 * load.ready -
       tracking * 0.73 * active.torso.rotation.x +
@@ -663,7 +664,7 @@ export function createSoldier(scene, team, stamp, patrol) {
     active.carrier.position.set(
       -0.027 * tracking,
       1.44 + 0.047 * tracking,
-      -0.078 + 0.027 * kick,
+      -0.078 + 0.027 * kick - 0.045 * load.ready - 0.026 * load.stow,
     );
     active.carrier.rotation.set(
       rest +
@@ -682,14 +683,14 @@ export function createSoldier(scene, team, stamp, patrol) {
         0.39 * rush -
         0.355 * busy +
         0.227 * throwingWeight +
-        0.19 * load.ready,
+        0.058 * load.ready,
       -load.ready * 0.218 -
         0.07 * amount +
         0.18 * rush +
         0.204 * busy -
         0.225 * across,
     );
-    arm.apply(load, help, working, time);
+    arm.apply(load, help, working, time, link?.work);
     if (toss) throwing.apply(toss);
     else if (!active.right.visible) throwing.reset();
     if (flight) suspension.apply(flight);
@@ -720,7 +721,10 @@ export function createSoldier(scene, team, stamp, patrol) {
     flash = 0;
     muzzle.visible = false;
     active.carried.visible = active.magazine.visible = true;
-    active.launcher.visible = active.uplink.visible = false;
+    active.launcher.visible =
+      active.uplink.visible =
+      active.relayPack.visible =
+        false;
     const elapsed = (bot.fallTime ?? time) - lastFall;
     lastFall = bot.fallTime ?? time;
     // Follow the real interaction, including faster medical recovery. An
@@ -739,6 +743,7 @@ export function createSoldier(scene, team, stamp, patrol) {
     footTurn = turn = flash = 0;
     cabin = atRest();
     arm.reset();
+    active.relayPack.visible = false;
     throwing.reset();
     active.carrier.position.set(0, 1.44, -0.078);
     if (!down) rise = 0;

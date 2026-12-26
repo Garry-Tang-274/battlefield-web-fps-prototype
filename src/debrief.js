@@ -3,12 +3,13 @@ import {
   readTrace,
   continuous,
   featuredMoments,
-} from "./battle-trace.js?rev=20261220-r1";
-import { chartSpan } from "./theatre.js?rev=20261220-r1";
-import { clamp } from "./core.js?rev=20261220-r1";
-import { MODES } from "./modes.js?rev=20261220-r1";
-import { BLACKOUT } from "./blackout.js?rev=20261220-r1";
-import { formatTime } from "./match-ui.js?rev=20261220-r1";
+} from "./battle-trace.js?rev=20261226-r1";
+import { chartSpan } from "./theatre.js?rev=20261226-r1";
+import { navalMap } from "./naval-map.js?rev=20261226-r1";
+import { clamp } from "./core.js?rev=20261226-r1";
+import { MODES } from "./modes.js?rev=20261226-r1";
+import { BLACKOUT } from "./blackout.js?rev=20261226-r1";
+import { formatTime } from "./match-ui.js?rev=20261226-r1";
 
 const $ = (id) => document.getElementById(id);
 const gold = "#ffdb96",
@@ -197,6 +198,15 @@ function draw(
     if (q.contested) disk(x(q), z(q), 18, null, gold, 1.5);
   }
   if (f.signal) marker(f.signal, "◆", f.signal.team);
+  if (f.broadside)
+    navalMap(
+      c,
+      f.broadside,
+      (n) => x({ x: n }),
+      (n) => z({ z: n }),
+      scale,
+      2.15,
+    );
   c.save();
   c.translate(x(me), z(me));
   c.strokeStyle = ink;

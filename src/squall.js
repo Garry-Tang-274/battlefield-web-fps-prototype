@@ -1,5 +1,5 @@
-import { rainSize, terrainFields } from "./terrain-fields.js?rev=20261220-r1";
-import { rng } from "./core.js?rev=20261220-r1";
+import { rainSize, terrainFields } from "./terrain-fields.js?rev=20261226-r1";
+import { rng } from "./core.js?rev=20261226-r1";
 const T = window.THREE;
 
 // Project roofs and cover into a small height map. A nearest sample keeps

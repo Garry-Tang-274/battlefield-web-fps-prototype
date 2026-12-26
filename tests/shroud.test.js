@@ -37,14 +37,14 @@ function match(id = "orca") {
     world: { obstacles: [], fleet: [ride] },
   };
 }
-test("Y projects a fast, short screen only on the four surface armour types", () => {
+test("Y projects a fast, short screen only on the five surface armour types", () => {
   assert.deepEqual(
     Object.keys(FLEET)
       .filter((id) => rack(match(id).player.ride))
       .sort(),
-    ["bastion", "bison", "marlin", "orca"],
+    ["bastion", "bison", "marlin", "orca", "squall"],
   );
-  for (const id of ["bastion", "bison", "marlin", "orca"]) {
+  for (const id of ["bastion", "bison", "marlin", "orca", "squall"]) {
     const g = match(id),
       v = g.player.ride;
     const at = eject(g, v);

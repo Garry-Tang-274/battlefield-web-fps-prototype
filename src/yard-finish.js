@@ -1,7 +1,7 @@
 // Service equipment around the outer islands. Keep the cell fingers, fan
 // guards and louvres out of the shadow pass and in one opaque scenery draw.
-import { canvasMap } from "./art.js?rev=20261220-r1";
-import { rng } from "./core.js?rev=20261220-r1";
+import { canvasMap } from "./art.js?rev=20261226-r1";
+import { rng } from "./core.js?rev=20261226-r1";
 
 const T = window.THREE;
 const tiles = {

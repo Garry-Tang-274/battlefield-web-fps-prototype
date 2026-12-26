@@ -1,4 +1,4 @@
-import { twilight } from "./daylight.js?rev=20261220-r1";
+import { twilight } from "./daylight.js?rev=20261226-r1";
 
 // All cached maps share the window materials, but only one island is on
 // screen. Two positions, a squared service radius and an elapsed time per

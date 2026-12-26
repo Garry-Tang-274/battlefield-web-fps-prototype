@@ -1,13 +1,13 @@
 // A finite ray against the same stance used to draw a soldier. Work in
 // local metres, not triangle data or the last rendered (possibly culled) pose.
-import { isRange } from "./modes.js?rev=20261220-r1";
+import { isRange } from "./modes.js?rev=20261226-r1";
 import {
   clamp,
   lerp,
   raySphere,
   castWorld,
   surfaceHeight,
-} from "./core.js?rev=20261220-r1";
+} from "./core.js?rev=20261226-r1";
 import {
   atRest,
   posture,
@@ -15,8 +15,8 @@ import {
   kneeAngles,
   hipDrop,
   stepLength,
-} from "./gait.js?rev=20261220-r1";
-import { insertionPose } from "./body-motion.js?rev=20261220-r1";
+} from "./gait.js?rev=20261226-r1";
+import { insertionPose } from "./body-motion.js?rev=20261226-r1";
 
 const idle = atRest();
 export const SILHOUETTE = 0.92;
@@ -227,17 +227,33 @@ function rayUnit(g, origin, dir, unit, range) {
   return soldierHit(origin, dir, unit, range, g.time);
 }
 // Pure probe shared by the ranging optic, shots and the exterior camera.
-export function sightProbe(g, origin, dir, range, source, omitHull) {
+export function sightProbe(
+  g,
+  origin,
+  dir,
+  range,
+  source,
+  omitHull,
+  pierced = null,
+) {
   const { player: p, world } = g,
     rangeMode = isRange(g.mode);
-  const env = castWorld(
+  let env = castWorld(
     origin,
     dir,
     omitHull?.obstacles ?? world.obstacles,
     range,
     0,
     surfaceHeight,
+    pierced,
   );
+  if (g.broadside) {
+    for (const q of g.broadside.lanes) {
+      if (!q.bodies) continue;
+      const contact = castWorld(origin, dir, q.bodies, env?.distance ?? range);
+      if (contact) env = contact;
+    }
+  }
   let length = env?.distance ?? range,
     target = null,
     lower = false,

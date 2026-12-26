@@ -1,7 +1,7 @@
 // Offline mono takes for the field kit. A pair of firing sounds shares
 // neither its excitation nor the exact resonance. Everything after load is
 // a sample start, even a burst of fragments or a vehicle's volley.
-import { castWorld, clamp } from "./core.js?rev=20261220-r1";
+import { castWorld, clamp, surfaceHeight } from "./core.js?rev=20261226-r1";
 
 // Body (Hz), cracking edge (Hz), full tail (s), level, mechanism speed.
 // The last number is independent of the fire interval: the lock can
@@ -158,16 +158,50 @@ export function powerVoice(v, crew) {
   }
 }
 
-// Two returns at most, from opposite halves of the view. Query the live
+// Keep the listener's immediate shelter even for a source on the other
+// island. One ray, with the terrain and the same moving faces as sight.
+// A thin screen transmits more than masonry. Grazing a top or side edge
+// lets in a little more of the crack without losing the physical block.
+export function soundShadow(ear, source, d, walls) {
+  if (!walls?.length || d <= 0.1) return 0;
+  const dir = {
+    x: (source.x - ear.x) / d,
+    y: ((source.y ?? 0) - ear.y) / d,
+    z: (source.z - ear.z) / d,
+  };
+  const hit = castWorld(
+    ear,
+    dir,
+    walls,
+    Math.min(72, d - 0.1),
+    0,
+    surfaceHeight,
+  );
+  if (!hit) return 0;
+  const { collider: b, normal: n, distance: r } = hit;
+  if (b.ground) return 1;
+  const opacity =
+    b.surface === "wood" ? 0.55 : b.surface === "metal" ? 0.91 : 1;
+  if (n.y || !(n.x || n.z)) return opacity;
+  const lateral = n.x ? ear.z + dir.z * r : ear.x + dir.x * r;
+  const gap = Math.min(
+    b.maxY - ear.y - dir.y * r,
+    lateral - (n.x ? b.minZ : b.minX),
+    (n.x ? b.maxZ : b.maxX) - lateral,
+  );
+  return opacity * (0.23 + 0.77 * clamp(gap / 0.62, 0, 1));
+}
+
+// One return from each side, and a short roof response under cover. Query the live
 // geometry only for the local shot. Doors, crates and walls disappear from
 // this path at exactly the same time they disappear from the sightline.
-export function reflections(ear, walls) {
+export function reflections(ear, walls, inside = false) {
   if (!walls?.length) return [];
   const c = Math.cos(ear.yaw),
     s = Math.sin(ear.yaw);
   const taps = [];
   for (const side of [-1, 1]) {
-    let closest = 29,
+    let closest = inside ? 29 : 74,
       tap;
     for (const bearing of [0.24, 1.19, 2.33]) {
       const right = Math.sin(bearing) * side,
@@ -183,22 +217,122 @@ export function reflections(ear, walls) {
       const incidence = Math.abs(dir.x * normal.x + dir.z * normal.z);
       if (incidence < 0.31) continue;
       closest = d;
-      const hardness =
-        collider.surface === "wood"
-          ? 0.53
-          : collider.surface === "metal"
-            ? 1.16
-            : 1;
+      const wood = collider.surface === "wood";
+      const plate = collider.surface === "metal";
+      const far = d >= 29;
+      const hardness = wood ? 0.52 : plate ? 1.21 : 1;
       tap = {
-        gain: (hardness * 0.48 * incidence) / (1 + d * 0.054),
-        rate: clamp(1.03 - d * 0.011, 0.72, 1.04),
+        name: far
+          ? "shoreReturn"
+          : plate
+            ? "steelReturn"
+            : wood
+              ? "timberReturn"
+              : "return",
+        gain: (hardness * (far ? 0.797 : 0.559) * incidence) / (1 + d * 0.043),
+        rate: far ? 1.19 - d * 0.0051 : clamp(1.03 - d * 0.011, 0.72, 1.04),
         pan: right * 0.91,
         delay: (d * 2) / 343,
       };
     }
     if (tap) taps.push(tap);
   }
+  if (inside) {
+    const d = castWorld(ear, { x: 0, y: 1, z: 0 }, walls, 12)?.distance;
+    if (d > 0.16)
+      taps.push({
+        name: "roomReturn",
+        gain: 0.886 / (1 + 0.063 * d),
+        rate: clamp(1.146 - 0.054 * d, 0.76, 1.12),
+        pan: 0,
+        delay: (2 * d) / 343,
+      });
+  }
   return taps;
+}
+
+// Diffuse bounces are baked rather than spawning a delay line for every
+// rifle. Each return costs one voice, whether it's timber or a shipyard.
+export function returnBank(add) {
+  add(
+    "steelReturn",
+    0.342,
+    (ring, rub, grit) => {
+      rub(0, 0.094, 421, 8137, 1.84, 0.00027);
+      rub(0.003, 0.162, 124, 2061, 1.23, 0.00094);
+      ring(0.001, 0.172, 715, 673, 0.457);
+      ring(0.002, 0.216, 1453, 1421, 0.299);
+      ring(0.003, 0.128, 3297, 3281, 0.183);
+      rub(0.018, 0.173, 916, 5940, 0.967);
+      ring(0.032, 0.282, 341, 329, 0.362, 0.005);
+      grit(0.023, 0.136, 33, 7120, 0.514);
+      rub(0.053, 0.252, 91, 1336, 0.839, 0.008);
+    },
+    2,
+  );
+  add(
+    "timberReturn",
+    0.18,
+    (ring, rub, grit) => {
+      rub(0, 0.061, 183, 2210, 1.59, 0.00084);
+      ring(0.002, 0.097, 287, 151, 0.857);
+      ring(0.004, 0.085, 613, 394, 0.427);
+      rub(0.018, 0.131, 71, 1170, 1.36);
+      grit(0.024, 0.085, 24, 2523, 0.586);
+    },
+    2,
+  );
+  add(
+    "roomReturn",
+    0.548,
+    (ring, rub) => {
+      // Low modes build after several rapid slaps from the ceiling.
+      for (const t of [0, 0.012, 0.021, 0.037, 0.057, 0.086, 0.127, 0.171]) {
+        const level = 1 / (1 + 13 * t);
+        rub(t, 0.073, 236, 4582, 1.479 * level, 0.00054);
+        rub(t + 0.004, 0.126, 108, 1114, 1.59 * level, 0.003);
+      }
+      for (const f of [94, 153, 196, 312, 583])
+        ring(0.01, 0.417, f * 1.031, f, 0.347, 0.013);
+      rub(0.064, 0.456, 74, 985, 1.69, 0.031);
+      rub(0.144, 0.272, 497, 3217, 0.548, 0.023);
+      rub(0.098, 0.227, 314, 3531, 0.771, 0.004);
+      rub(0.168, 0.283, 134, 1798, 0.643, 0.007);
+      ring(0.073, 0.443, 243, 217, 0.263, 0.017);
+    },
+    2,
+  );
+  add(
+    "shoreReturn",
+    0.674,
+    (ring, rub) => {
+      for (const t of [0, 0.037, 0.081, 0.132, 0.187]) {
+        const level = 1.22 / (1 + 7 * t);
+        rub(t, 0.141, 137, 2384, level, 0.003);
+        rub(t + 0.009, 0.224, 49, 531, level * 1.39, 0.013);
+      }
+      ring(0.008, 0.236, 173, 98, 0.406, 0.006);
+      rub(0.138, 0.516, 66, 864, 1.014, 0.039);
+    },
+    2,
+    24000,
+  );
+}
+
+// A short compression pulse followed by rarefaction. Unlike a swept
+// sine it has a single push and pull. Duration follows the bore rather
+// than the length of the reverberant tail.
+function pressure(row, rate, start, root, gain) {
+  const at = Math.round(rate * start),
+    k = (2 * Math.PI * root) / rate;
+  const end = Math.min(row.length, at + Math.ceil(10 / k));
+  const decay = Math.exp(-k);
+  let level = gain;
+  for (let i = at; i < end; i++) {
+    const n = i - at;
+    row[i] += Math.min(1, n / 4) * (1 - n * k) * level;
+    level *= decay;
+  }
 }
 
 function reports(add, random) {
@@ -206,19 +340,22 @@ function reports(add, random) {
     add(
       name,
       span,
-      (ring, rub, grit) => {
+      (ring, rub, grit, row, rate) => {
         const root = pitch * (0.945 + 0.111 * random());
         const crack = 0.004 + random() * 0.003;
         const top = edge * (0.84 + 0.32 * random());
         // Air crack, gas, low kick, body, scattered roll. Offset the low
         // end so the first audible contact stays sharp on small speakers.
         const bite = name === "smg" ? 0.49 : name === "shotgun" ? 0.77 : 1;
-        rub(0, 0.016, 1300, 13300, 2.41 * bite, 0.00012);
-        rub(0.0006, 0.029, 290, top, 1.94 * bite, 0.00019);
+        pressure(row, rate, 0, root * 4.3, 1.48 * bite);
+        pressure(row, rate, 0.002, root * 0.78, 2.14);
+        pressure(row, rate, crack * 1.6, root * 0.575, -1.347);
+        rub(0, 0.016, 1300, 13300, 2.236 * bite, 0.00012);
+        rub(0.0006, 0.029, 290, top, 1.892 * bite, 0.00019);
         ring(0.0014, 0.058, root * 4.8, root * 2.15, 0.556, 0.00021);
-        rub(crack, span * 0.43, 336, top * 0.79, 1.21, 0.0008);
-        rub(crack * 0.8, span * 0.73, 54, 820, 1.14, 0.0014);
-        ring(0.003, span * 0.59, root * 1.52, root * 0.78, 0.752, 0.0019);
+        rub(crack, span * 0.385, 336, top * 0.79, 1.08, 0.0008);
+        rub(crack * 0.8, span * 0.715, 54, 820, 1.06, 0.0014);
+        ring(0.003, span * 0.54, root * 1.52, root * 0.78, 0.856, 0.0019);
         rub(
           0.007,
           span * 0.77,
@@ -232,33 +369,51 @@ function reports(add, random) {
         // A second, slower pressure front under a short hard crack.
         // Keep the upper action free; it carries through small speakers.
         if (name === "rifle" || name === "turret" || name === "sniper") {
-          ring(0.005, 0.176, root * 0.98, root * 0.55, 0.763, 0.003);
+          ring(0.005, 0.201, root * 0.98, root * 0.55, 0.811, 0.003);
           ring(crack, 0.077, root * 11.8, root * 6.72, 0.314, 0.0003);
         }
+        if (name === "rifle") {
+          // Short, offset port snap with space for the returning bolt.
+          pressure(row, rate, 0.013 + crack, root * 2.72, 1.24);
+          ring(0.014, 0.068, root * 8.6, root * 6.26, 0.25);
+          ring(0.032, 0.136, root * 2.9, root * 1.39, 0.293, 0.003);
+        }
         if (name === "smg") {
-          ring(0.008, 0.142, 314, 155, 0.72);
-          rub(0.024, 0.106, 1425, 5446, 0.66);
+          ring(0.008, 0.126, 314, 155, 0.68);
+          ring(0.018, 0.064, 1112, 683, 0.394);
+          rub(0.024, 0.076, 1425, 5446, 0.91);
+          pressure(row, rate, 0.031, root * 1.14, 1.268);
         }
         if (name === "pistol") {
           rub(0.004, 0.061, 2621, 10280, 1.1);
           ring(0.017, 0.084, 1431, 1134, 0.247);
-          ring(0.027, 0.131, 621, 431, 0.398);
+          ring(0.027, 0.112, 621, 431, 0.341);
+          pressure(row, rate, 0.028, root * 0.86, 1.46);
+          ring(0.041, 0.067, 2268, 2173, 0.223);
         }
         if (name === "shotgun") {
           // A broad, ragged double crack instead of a deeper rifle hit.
           rub(0.012, 0.136, 240, 6010, 1.31, 0.002);
-          rub(0.034, 0.182, 483, 2713, 1.16, 0.003);
+          rub(0.034, 0.182, 483, 2713, 1.24, 0.003);
+          pressure(row, rate, 0.019 + crack, root * 0.817, 1.773);
+          ring(0.024, 0.341, 161, 58, 0.807, 0.002);
+          ring(0.057, 0.192, 891, 371, 0.287, 0.004);
           grit(0.015, 0.099, 21, 4400, 0.38);
           rub(0.081, 0.41, 69, 710, 0.92, 0.016);
         }
         if (name === "sniper") {
-          rub(0.003, 0.065, 2250, 10000, 1.03);
+          rub(0.003, 0.048, 2250, 11500, 1.369);
+          pressure(row, rate, 0.012, root * 2.47, 1.616);
+          ring(0.017, 0.263, 203, 66, 0.66, 0.001);
           ring(0.008, 0.127, 1995, 1632, 0.267);
-          rub(0.097, 0.258, 327, 4711, 1.18, 0.001);
+          rub(0.097, 0.258, 327, 4711, 0.934, 0.001);
           rub(0.191, 0.471, 162, 1856, 0.67, 0.013);
           ring(0.126, 0.163, 2483, 2153, 0.172);
         }
         if (name === "turret") {
+          pressure(row, rate, 0.021, root * 0.824, 1.383);
+          ring(0.024, 0.227, 197, 113, 0.644);
+          ring(0.046, 0.117, 1107, 984, 0.317);
           rub(0.012, 0.115, 852, 5616, 1.21);
           ring(0.053, 0.177, 713, 658, 0.31);
           rub(0.057, 0.13, 168, 3397, 0.92);
@@ -503,12 +658,17 @@ function contacts(add, random) {
   add(
     "hurt",
     0.288,
-    (ring, rub, grit) => {
-      rub(0, 0.083, 110, 4990, 1.32);
-      ring(0, 0.194, 179, 57, 0.84);
-      rub(0.014, 0.209, 71, 767, 1.63);
-      grit(0.017, 0.11, 29, 4300, 0.37);
-      rub(0.037, 0.23, 270, 2687, 0.972, 0.011);
+    (ring, rub, grit, row, rate) => {
+      // A weave tearing close to the ear, then a heavy, muffled catch.
+      rub(0, 0.049, 1184, 6910, 1.193, 0.00024);
+      pressure(row, rate, 0.002, 113, 1.795);
+      ring(0.003, 0.219, 191, 63, 0.963);
+      rub(0.012, 0.208, 56, 745, 1.67);
+      grit(0.013, 0.094, 29, 5300, 0.584);
+      ring(0.02, 0.093, 627, 273, 0.449);
+      pressure(row, rate, 0.046, 107, 1.15);
+      rub(0.043, 0.234, 233, 1897, 1.012, 0.009);
+      ring(0.052, 0.216, 117, 57, 0.598, 0.007);
     },
     2,
   );
@@ -707,8 +867,11 @@ function ordnance(add, random) {
   add(
     "cannon",
     1.157,
-    (ring, rub, grit) => {
+    (ring, rub, grit, row, rate) => {
       rub(0, 0.065, 461, 9572, 1.87, 0.00021);
+      pressure(row, rate, 0.001, 71, 2.341);
+      pressure(row, rate, 0.009, 51, -1.373);
+      ring(0.027, 0.472, 159, 47, 0.837, 0.004);
       ring(0.003, 0.381, 181, 38, 1.13);
       rub(0.006, 0.209, 149, 3910, 1.81);
       rub(0.013, 0.592, 51, 661, 1.53);
@@ -730,8 +893,10 @@ function hardpoints(add, random) {
   add(
     "coax",
     0.23,
-    (ring, rub, grit) => {
+    (ring, rub, grit, row, rate) => {
       const bore = 157 + random() * 15;
+      pressure(row, rate, 0.002, bore * 0.81, 1.778);
+      pressure(row, rate, 0.012, bore * 0.72, -1.214);
       rub(0, 0.016, 1180, 9340, 1.83, 0.00016);
       rub(0.001, 0.053, 380, 5390, 1.73, 0.0003);
       ring(0.001, 0.064, 794, 425, 0.577, 0.00022);

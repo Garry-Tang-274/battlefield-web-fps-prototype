@@ -1,6 +1,6 @@
-import { clamp } from "./core.js?rev=20261220-r1";
-import { sides } from "./scenery.js?rev=20261220-r1";
-import { trackTravel } from "./vehicle-pose.js?rev=20261220-r1";
+import { clamp } from "./core.js?rev=20261226-r1";
+import { sides } from "./scenery.js?rev=20261226-r1";
+import { trackTravel } from "./vehicle-pose.js?rev=20261226-r1";
 
 const T = window.THREE;
 // Keep glTF's quantized payload and dequantization transform. One instance

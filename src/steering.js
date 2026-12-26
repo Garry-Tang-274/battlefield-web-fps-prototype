@@ -4,9 +4,10 @@ import {
   circleFree,
   moveCircle,
   surfaceHeight,
-} from "./core.js?rev=20261220-r1";
-import { carries } from "./modes.js?rev=20261220-r1";
-import { following } from "./tactics.js?rev=20261220-r1";
+} from "./core.js?rev=20261226-r1";
+import { carries } from "./modes.js?rev=20261226-r1";
+import { following } from "./tactics.js?rev=20261226-r1";
+import { relayEscort } from "./squads.js?rev=20261226-r1";
 
 // Movement draws peripheral vision. Even a full sprint directly behind
 // the guard has to make a sound and turn them before it becomes a target.
@@ -144,21 +145,64 @@ export function routeTo(g, nav, b, goal) {
   b.routeUntil = g.time + 4.5;
 }
 
+// A turning vehicle can leave a walker outside its rotated hull, but
+// inside a corner of its larger navigation box. A path cannot start
+// there. Step out along the hull normal; never cut through a real face.
+function clearHullCorner(g, b, dt) {
+  const radius = 0.43;
+  for (const wall of g.world.mobile) {
+    const v = wall.vehicle;
+    if (!v?.obstacles || circleFree(b.x, b.z, radius, [wall], b.y)) continue;
+    const { halfLength, halfWidth } = v.chassis;
+    const c = Math.cos(v.yaw),
+      s = Math.sin(v.yaw);
+    const x = b.x - v.x,
+      z = b.z - v.z;
+    const u = c * x - s * z,
+      w = s * x + c * z;
+    const across = u - clamp(u, -halfWidth, halfWidth);
+    const along = w - clamp(w, -halfLength, halfLength);
+    const clearance = Math.hypot(across, along);
+    if (clearance < radius - 1e-6) return;
+    // Each component of the outward step increases separation. Keep
+    // the normal collision sweep against every other vehicle and wall.
+    const step = (2.8 * dt) / clearance;
+    moveCircle(
+      b,
+      (c * across + s * along) * step,
+      (-s * across + c * along) * step,
+      radius,
+      v.obstacles,
+      b.y,
+      1.8,
+      g.world.limit - 3,
+    );
+    if (circleFree(b.x, b.z, radius, g.world.mobile, b.y)) b.navTime = 0;
+    return;
+  }
+}
+
 export function walkRoute(g, b, next, walls, dt) {
   const length = b.dest ? distance(b, b.dest) : 0;
   const action = b.coverTime > 0 && b.coverDest?.kind;
-  if (
-    !next ||
-    length < b.dest.stop ||
+  const waiting =
     (action === "support" &&
       !b.evade &&
       !b.assisting &&
       g.player.medic !== b) ||
     b.assistTime > 0 ||
-    (g.player.medic === b && g.player.aid > 0)
-  ) {
+    (g.player.medic === b && g.player.aid > 0);
+  if (!next || length < b.dest.stop || waiting) {
     b.stalled = 0;
     b.strideX = b.strideZ = 0;
+    if (
+      !next &&
+      !waiting &&
+      b.column &&
+      length > Math.max(1.5, b.dest?.stop ?? 0) &&
+      g.world.mobile?.length
+    )
+      clearHullCorner(g, b, dt);
     return;
   }
   const dx = next.x - b.x,
@@ -182,7 +226,7 @@ export function walkRoute(g, b, next, walls, dt) {
   // signal. This only extends the usual sprint; aiming still slows it.
   const chase =
     g.signal?.side &&
-    b.column?.rank === 0 &&
+    (b.column?.rank === 0 || relayEscort(g, b)) &&
     length > 7 &&
     !b.assisting &&
     g.player.medic !== b &&

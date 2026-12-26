@@ -1,4 +1,4 @@
-import { clamp, surfaceHeight } from "./core.js?rev=20261220-r1";
+import { clamp, surfaceHeight } from "./core.js?rev=20261226-r1";
 
 // The hull is drawn YXZ. Undo that rotation on the sight vector, not on
 // its Euler angles: on a side slope, a traversed gun sees roll as pitch.

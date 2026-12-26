@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#07161e">
   <title>出击手册 · 群岛前线 / Archipelago Frontline</title>
-  <meta name="description" content="七种开局，实机截图和上手按键。选择群岛前线的地图、行动与出击载具组合，复制链接，或直接进入部署菜单。">
+  <meta name="description" content="十种开局，实机截图和上手按键。选择群岛前线的地图、行动与出击载具组合，复制链接，或直接进入部署菜单。">
   <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="sortie.css">
-  <script type="module" src="menu.js"></script>
+  <link rel="stylesheet" href="sortie.css?rev=20261226-r1">
+  <script type="module" src="menu.js?rev=20261226-r1"></script>
 </head>
 <body>
   <main>
@@ -21,7 +21,7 @@
     </header>
     <div class="title">
       <h1>出击手册 <span lang="en">Sorties</span></h1>
-      <p>单人 · 32 对 32 · 键鼠 <small lang="en">Single player · AI teams · Mouse & keyboard</small></p>
+      <p>单人 · 最高 32 对 32 · 键鼠 <small lang="en">Single player · AI teams · Mouse & keyboard</small></p>
     </div>
     <div class="layout">
       <nav aria-label="选择出击方案">
@@ -31,17 +31,17 @@
       </nav>
       <article aria-live="polite">
         <figure>
-          <img id="shot" src="../assets/screenshots/airborne.jpg" alt="小队伞降" width="1600" height="900">
-          <figcaption><span id="number">01 / 07</span> IN GAME</figcaption>
+          <img id="shot" src="../assets/screenshots/tide.jpg" alt="铁潮行动" width="1600" height="900">
+          <figcaption><span id="number">01 / 10</span> IN GAME</figcaption>
         </figure>
         <div class="brief">
           <div class="brief-title">
-            <h2 id="heading">小队伞降</h2>
-            <span id="mission">潮门电站 · 航标护送</span>
+            <h2 id="heading">铁潮行动</h2>
+            <span id="mission">断舰湾 · 舰队决战</span>
           </div>
           <p id="tip"></p><p lang="en" id="hint"></p>
           <div class="actions">
-            <a class="primary" id="launch" href="../?map=floodgate&amp;operation=escort&amp;insertion=air">进入部署 <span>DEPLOY →</span></a>
+            <a class="primary" id="launch" href="../?sortie=tide">进入部署 <span>DEPLOY →</span></a>
             <button id="copy" type="button">复制出击链接</button>
           </div>
           <p role="status" id="message"></p>

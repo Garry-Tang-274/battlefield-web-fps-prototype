@@ -1,7 +1,44 @@
-import { maps } from "./art.js?rev=20261220-r1";
-import { WATER as level } from "./theatre.js?rev=20261220-r1";
-import { swellShader } from "./swell.js?rev=20261220-r1";
+import { maps } from "./art.js?rev=20261226-r1";
+import { WATER as level } from "./theatre.js?rev=20261226-r1";
+import { swellShader } from "./swell.js?rev=20261226-r1";
+import { reefSpan } from "./reef-field.js?rev=20261226-r1";
+import { BERTHS, HULL_SECTIONS } from "./flotilla.js?rev=20261226-r1";
 const T = window.THREE;
+
+// Fit the boot stripe of the actual frigate. The bow recedes below the
+// flared deck; interpolating the same stations keeps the wash against the
+// hull. Emit constants once rather than sampling another map every frame.
+function waterline() {
+  const stations = HULL_SECTIONS.map(([z, x]) => [
+    z + 1.7 * Math.max(0, (-z - 18) / 20),
+    0.87 * x,
+  ]);
+  const berth = ({ x, z }) => `vec2(${x.toFixed(2)},${z.toFixed(2)})`;
+  const [start, width] = stations[0],
+    end = stations.at(-1)[0];
+  let profile = `float beam=${width.toFixed(4)};\n`;
+  for (let i = 1; i < stations.length; i++) {
+    const [a, u] = stations[i - 1],
+      [b, v] = stations[i];
+    if (u === v) continue;
+    profile += `beam+=(${(v - u).toFixed(4)})*clamp((local.y-(${a.toFixed(4)}))*${(1 / (b - a)).toFixed(6)},0.,1.);\n`;
+  }
+  return `
+    if(afloat>.5){
+      vec2 local=p.x<0. ? p-${berth(BERTHS[0])} : ${berth(BERTHS[1])}-p;
+      if(abs(local.x)<8. && abs(local.y)<40.){
+        ${profile}
+        float edge=max(abs(local.x)-beam,max(${start.toFixed(3)}-local.y,local.y-${end.toFixed(3)}));
+        float shade=1.-smoothstep(-.28,2.91,edge);
+        colour*=1.-.53*shade;
+        float surge=.13*sin(1.33*local.y+.47*local.x+time*1.8)+.31*(a.x+b.y-1.);
+        float rim=1.-smoothstep(.02,.46+.11*rain,abs(edge-.094+surge));
+        float broken=smoothstep(.08,.93,.67*grains+.27+.23*sin(chop*1.53));
+        foam+=rim*broken*(.63+.16*rain)+shade*grains*grains*.113;
+      }
+    }
+  `;
+}
 
 // Only distant scenery occupies layer 1. Mirror that layer on the open
 // water, not the hundreds of occluded buildings and props behind the beach.
@@ -79,6 +116,7 @@ export function ocean(scene, renderer, state, sun, skyFunctions, coast) {
     waves: { value: maps.get("shale-nr") },
     seabed: { value: maps.get("shale") },
     mirror: { value: 0 },
+    afloat: { value: 0 },
     distant: { value: null },
     reflection: { value: new T.Matrix4() },
   };
@@ -108,8 +146,8 @@ export function ocean(scene, renderer, state, sun, skyFunctions, coast) {
       #include <fog_pars_fragment>
       varying vec3 point;
       varying vec4 projected;
-      uniform float time,mirror;
-      uniform sampler2D waves,distant,seabed;
+      uniform float time,mirror,afloat;
+      uniform sampler2D waves,distant,seabed,reefs;
       uniform vec4 hulls[2];
       uniform vec2 thrust;
       ${skyFunctions}
@@ -121,11 +159,14 @@ export function ocean(scene, renderer, state, sun, skyFunctions, coast) {
         vec2 a=texture2D(waves,p*vec2(.032,.094)+vec2(-.006,.019)*time).gr;
         vec2 b=texture2D(waves,p.yx*vec2(.136,.063)-vec2(.021,.012)*time).rg;
         vec2 c=texture2D(waves,p*vec2(.183,.29)+vec2(.049,-.018)*time).rg;
-        float across=.18*p.x+.34*p.y+time*.89;
-        float chop=.36*p.x-.192*p.y+.6*sin(across*.39)+time*1.32;
-        float gust=sin(.063*p.x+time*.7+sin(.41*across));
+        vec4 bank=texture2D(reefs,p*${1 / reefSpan}+.5);
+        float eddy=bank.a-.5;
+        float across=.18*p.x+.34*p.y+time*.89+3.7*eddy;
+        float chop=.36*p.x-.192*p.y+.6*sin(across*.39)+time*1.32+4.1*eddy;
+        float gust=.61*sin(.063*p.x+time*.7+sin(.41*across)+5.7*eddy)
+          +.39*sin(.127*p.y+.084*p.x-time*.34+4.1*eddy);
         vec2 swell=vec2(sin(across+cos(chop)),cos(chop+gust));
-        swell=(swell*.047+(a+b-1.)*.52+(c-.5)*.47*detail)*(.36+.64*detail);
+        swell=(swell*(.009+.038*detail)+(a+b-1.)*.52+(c-.5)*.47*detail)*(.36+.64*detail);
         swell*=(1.+rain*.77)*(1.+gust*.25);
         vec3 n=normalize(vec3(swell.x,1.,swell.y));
         vec3 r=reflect(-v,n);
@@ -148,14 +189,18 @@ export function ocean(scene, renderer, state, sun, skyFunctions, coast) {
         float inlet=(1.-smoothstep(18.,32.,cut))*smoothstep(10.,19.,channel);
         float bed=3.75*max(smoothstep(293.,327.,outside),inlet);
         float depth=max(0.,bed+point.y);
+        float shelf=max(0.,1.-bank.r+.095*eddy+.016*gust);
+        depth=min(depth,.098+2.39*smoothstep(.01,.91,shelf));
+        float lee=max(0.,dot(bank.gb*2.-1.,sunDir.xz))*bank.r;
         float path=depth*inversesqrt(.44+.56*incidence*incidence);
-        float lagoon=1.-smoothstep(0.,4.1,path+.23*sin(chop));
+        float lagoon=1.-smoothstep(0.,4.1,path+mix(.54*eddy,.23*sin(chop),detail));
         float silt=texture2D(seabed,p*.113+swell*.31).g;
         float refracted=1.-smoothstep(.07,1.39,path);
         vec3 blue=mix(vec3(.031,.197,.254),vec3(.087,.502,.466),lagoon);
         blue=mix(blue,vec3(.428,.548,.456)*(.42+1.28*silt),refracted);
         blue=mix(blue,blue*vec3(.81,.72,.83)+vec3(.028,.046,.048),rain);
-        blue+=vec3(.017,.038,.046)*gust*(.43+.57*detail);
+        blue+=vec3(.017,.038,.046)*(gust*detail+eddy*1.1);
+        blue*=1.-lee*(.49-.32*rain);
         blue*=mix(vec3(1.),vec3(.42,.48,.69),dusk);
         fresnel*=1.+dusk*.098;
         vec3 colour=mix(blue,reflected*vec3(.79,.86,.9),fresnel);
@@ -166,13 +211,15 @@ export function ocean(scene, renderer, state, sun, skyFunctions, coast) {
         colour+=dusk*vec3(.256,.057,.013)*pow(sunPath,42.)*(1.-.87*rain);
         // One thin retreating fringe and a broken line of incoming surf.
         // Wave displacement moves their common wet edge across the sand.
-        float surf=depth+.077*sin(chop*1.87)+.053*gust+.24*(a.x+b.y-1.);
+        float surf=depth+mix(.13*eddy,.077*sin(chop*1.87)+.053*gust,detail)+.24*(a.x+b.y-1.);
         float grains=clamp((a.x+b.x+c.x-1.39)*5.3,0.,1.);
         float fringe=1.-smoothstep(.03,.25+.1*rain,surf);
         float rolling=sin(surf*6.7+time*1.46+gust*.93);
         float foam=fringe*(.43+.61*grains)+
           smoothstep(.49,.99,rolling)*grains*.69*(1.-smoothstep(.19,1.02,surf));
         foam+=(.26+.39*rain)*smoothstep(.65,.84,a.x+b.x-.54)*detail;
+        float breaker=sin(shelf*23.+time*1.12+eddy*3.1+gust*.24);
+        foam+=bank.r*bank.r*(.31+.48*grains)*smoothstep(.57,.98,breaker);
         // The split bow leaves two separate contact lines. Seat even a
         // motionless boat in the surface instead of hovering above the water.
         for(int i=0;i<2;i++){
@@ -195,6 +242,7 @@ export function ocean(scene, renderer, state, sun, skyFunctions, coast) {
           wash*=1.-smoothstep(.05,.59+max(0.,aft)*.24,span+.28*(b.y-.5));
           foam+=spray+wash*(.32+grains)*speed;
         }
+        ${waterline()}
         vec3 crest=mix(vec3(.86,.936,.935),vec3(.45,.59,.738),dusk);
         colour=mix(colour,crest,clamp(foam,0.,.86));
         // Match the depth haze of the banks, especially above a rain squall.
@@ -205,12 +253,13 @@ export function ocean(scene, renderer, state, sun, skyFunctions, coast) {
         gl_FragColor.a=clamp(.28+swell.x+swell.y*.43,.07,.49);
         // Thin the sea into the actual sky colour, even from a high cockpit.
         if(range>332.) {
-          vec3 horizon=pow(1.-exp(-radiance(-v)*1.44),vec3(.4545));
+          vec3 horizon=skyColour(-v);
           gl_FragColor.rgb=mix(gl_FragColor.rgb,horizon,smoothstep(332.,767.,range));
         }
       }`,
   });
   const mesh = new T.Mesh(seaGrid(), mat);
+  mesh.name = "Archipelago sea";
   mesh.frustumCulled = false;
   mesh.rotation.x = -Math.PI / 2;
   mesh.position.y = level;

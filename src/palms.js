@@ -1,9 +1,9 @@
 // A coastal coconut palm, from the flared roots to the unopened spears.
 // Distances are in metres. Each frond is a folded strip transported along
 // its curved midrib, not a camera-facing quad.
-import { clamp, rng, terrainHeight } from "./core.js?rev=20261220-r1";
-import { canvasMap, rainfall, srgb } from "./art.js?rev=20261220-r1";
-import { groundMeshHeight } from "./ground.js?rev=20261220-r1";
+import { clamp, rng, terrainHeight } from "./core.js?rev=20261226-r1";
+import { canvasMap, rainfall, srgb } from "./art.js?rev=20261226-r1";
+import { groundMeshHeight } from "./ground.js?rev=20261226-r1";
 
 const T = window.THREE;
 const { cos, sin, PI } = Math;
@@ -285,7 +285,9 @@ export function palm(trunks, leaves, x, z, h, r, simple = false) {
   const span = (0.739 + 0.024 * h) * (0.871 + 0.251 * rand());
   const skirt = 3 + Math.round(4 * exposure),
     spears = 2 + Math.round(2 * habit);
+  const stemStart = trunks.idx.length;
   bole(trunks, x, y, z, h, dx, dz, salt, simple);
+  (trunks.trees ??= []).push({ start: stemStart, end: trunks.idx.length });
   const start = leaves.idx.length;
   let extent = 0;
   for (let i = -skirt; i < count + spears; i++) {

@@ -1,7 +1,7 @@
 // One event per confirmed elimination, not per pellet or vehicle pulse.
 // Symbols match the original Breaking Tide in-engine trailer's helmet mark.
-import { clamp } from "./core.js?rev=20261220-r1";
-import { CHAIN_SECONDS } from "./commendations.js?rev=20261220-r1";
+import { clamp } from "./core.js?rev=20261226-r1";
+import { CHAIN_SECONDS } from "./commendations.js?rev=20261226-r1";
 const node = (id) => document.getElementById(id);
 const helmet =
   "M2 9 4.4 4.7 9 2h6l4.6 2.7L22 9v5l-3.5 2.5-.9 4-4.6 1.7V19h-2v3.2l-4.6-1.7-.9-4L2 14ZM3 8l6-1h6l6 1-1-1.4L15 5.5H9L4 6.6ZM4 10l5 1 3 1.5 3-1.5 5-1-1 3-3 1.5-4-1-4 1L5 13Zm6.6 7.6h2.8L12 15Z";
@@ -51,7 +51,14 @@ export class Feedback {
     });
     node("damageTally").textContent = "";
   }
-  hit(kill = false, head = false, kind = "unit", amount = 0, unit = null) {
+  hit(
+    kill = false,
+    head = false,
+    kind = "unit",
+    amount = 0,
+    unit = null,
+    through = false,
+  ) {
     const marker = this.marker;
     const hull = kind === "hull" || kind === "vehicle";
     // Alternating contacts can share a frame. Count each target separately
@@ -72,6 +79,15 @@ export class Feedback {
       label.textContent = String(Math.round(this.damage));
       label.style.opacity = "1";
       label.classList.toggle("hull", hull);
+      label.classList.toggle("precision", head);
+      label.classList.toggle("through", through);
+      // The two segments measure recent damage from this player only.
+      // They are not the target's health or a second score.
+      const maximum = unit.chassis?.health ?? 100;
+      const percent = (n) =>
+        clamp((n * 100) / maximum, 0, 100).toFixed(1) + "%";
+      label.style.setProperty("--previous", percent(total - amount));
+      label.style.setProperty("--damage", percent(total));
     } else if (this.tallyLife > 0) {
       // A range plate scores points, not the previous target's damage.
       this.tallyLife = 0;
@@ -81,6 +97,7 @@ export class Feedback {
     this.flash = this.full = kill ? 0.32 : 0.18;
     marker.classList.toggle("kill", kill);
     marker.classList.toggle("precision", head);
+    marker.classList.toggle("through", through);
     marker.classList.toggle("armor", hull);
     marker.classList.toggle("plate", kind === "plate");
     marker.style.opacity = "1";
@@ -169,6 +186,14 @@ export class Feedback {
       this.marker.style.opacity = Math.min(1, this.flash * 12);
       this.marker.style.scale =
         1 + this.settings.shake * 0.49 * Math.exp(-t * 21);
+      if (this.marker.classList.contains("kill")) {
+        const f = clamp(t / 0.22, 0, 1);
+        this.marker.style.setProperty(
+          "--release",
+          1 + this.settings.shake * 0.42 * f * (2 - f),
+        );
+        this.marker.style.setProperty("--echo", 0.92 * (1 - f * f));
+      }
     }
     if (this.tallyLife > 0) {
       this.tallyLife = Math.max(0, this.tallyLife - dt);

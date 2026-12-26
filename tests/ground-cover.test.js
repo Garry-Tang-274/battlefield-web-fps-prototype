@@ -6,7 +6,86 @@ import { bedrock, fractureField } from "../src/bedrock.js";
 
 globalThis.window = globalThis;
 const T = globalThis.THREE;
-const { groundMeshHeight, trackCover } = await import("../src/ground.js");
+const { groundMeshHeight, trackCover, islandMesh } = await import(
+  "../src/ground.js"
+);
+const { drawRegion } = await import("../src/scenery.js");
+const { relayLand, fuelSites } = await import("../src/relay-land.js");
+
+test("a scoped hill, a second map at the same revision, and the chart share unmodified terrain", () => {
+  const { geometry, select } = islandMesh();
+  const { position, normal } = geometry.attributes;
+  const index = geometry.index;
+  const original = index.array.slice();
+  const full = [{ start: 0, count: index.count, materialIndex: 0 }];
+  assert.deepEqual(geometry.groups, full);
+  assert.equal(index.usage, T.StaticDrawUsage);
+  const relay = relayLand(geometry, new T.Texture(), { value: 0 });
+  const feed = new T.Layers();
+  feed.set(3);
+  const mirror = new T.Layers();
+  mirror.set(1);
+  relay.traverse((part) => {
+    assert.ok(feed.test(part.layers));
+    assert.ok(!mirror.test(part.layers) && !new T.Layers().test(part.layers));
+  });
+  assert.equal(relay.children.length, 1);
+  assert.equal(relay.children[0].count, fuelSites.length);
+  assert.equal(relay.geometry.attributes.position, position);
+  assert.equal(relay.geometry.attributes.normal, normal);
+  const distant = relay.geometry.index;
+  assert.notEqual(distant, index);
+  assert.ok(distant.count < index.count / 10);
+  assert.equal(distant.array[0], 0);
+  assert.equal(distant.array.at(-2), position.count - 1);
+  const camera = new T.PerspectiveCamera(22, 1, 0.08, 1100);
+  const sun = new T.Vector3(0, 1, 0);
+  for (const side of [-1, 1]) {
+    // Each theatre owns its own frustum, even when it enters at serial 1.
+    const view = drawRegion(sun);
+    const x = side * 266,
+      z = 104;
+    camera.position.set(x, 42, z);
+    camera.lookAt(x, 0, z + 0.1);
+    const region = view(camera);
+    assert.equal(region.serial, 1);
+    select(region);
+    let count = 0,
+      end = -1;
+    const active = new Set();
+    for (const group of geometry.groups) {
+      assert.equal(group.materialIndex, 0);
+      assert.ok(group.start > end && group.count > 0);
+      assert.equal(group.start % 3, 0);
+      assert.equal(group.count % 3, 0);
+      end = group.start + group.count;
+      assert.ok(end <= index.count);
+      count += group.count;
+      for (const i of index.array.subarray(group.start, end)) active.add(i);
+    }
+    assert.ok(count > 0 && count < index.count / 10);
+    let near = 0;
+    for (let i = 0; i < position.count; i++)
+      if (Math.hypot(position.getX(i) - x, position.getZ(i) - z) < 4) {
+        assert.ok(active.has(i));
+        assert.ok(normal.getY(i) < 1);
+        near++;
+      }
+    assert.ok(near > 1);
+    const group = geometry.groups[0];
+    select(view(camera));
+    assert.equal(geometry.groups[0], group);
+    assert.equal(index.version, 0);
+  }
+  select({ serial: 1, visible: () => false });
+  assert.equal(geometry.groups.length, 0);
+  assert.equal(distant.version, 0);
+  assert.ok(relay.geometry.drawRange.count >= distant.count);
+  select(null);
+  assert.deepEqual(geometry.groups, full);
+  assert.equal(index.version, 0);
+  assert.deepEqual(index.array, original);
+});
 
 test("both off-road trails stay bare, with soft shoulders and no gap in the central district", () => {
   for (const side of [-1, 1]) {

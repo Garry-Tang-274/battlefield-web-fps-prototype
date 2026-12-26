@@ -1,6 +1,6 @@
-import { clamp, lineOfSight } from "./core.js?rev=20261220-r1";
-import { hullCenter } from "./armor.js?rev=20261220-r1";
-import { screened } from "./smoke.js?rev=20261220-r1";
+import { clamp, lineOfSight } from "./core.js?rev=20261226-r1";
+import { hullCenter } from "./armor.js?rev=20261226-r1";
+import { screened } from "./smoke.js?rev=20261226-r1";
 
 // Share the last observed position, never a target handle. A small allowance
 // for a distant silhouette still requires a clear ray through the reticle.

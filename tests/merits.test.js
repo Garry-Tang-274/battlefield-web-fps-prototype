@@ -80,7 +80,10 @@ test("an existing locker keeps its first three awards, and the new paths cannot 
   const score = { spotAssists: 2, disruptions: 2, cuts: 1 };
   assert.deepEqual(recordMerits(book, "training", score), []);
   assert.deepEqual(recordMerits(book, "challenge", score), []);
-  assert.deepEqual(recordMerits(book, "breakthrough", score), MERITS.slice(3));
+  assert.deepEqual(
+    recordMerits(book, "breakthrough", score),
+    MERITS.slice(3, 6),
+  );
   assert.deepEqual(recordMerits(book, "breakthrough", score), []);
 });
 
@@ -104,19 +107,26 @@ test("pause shows the best available path in this round without overwriting care
   const board = meritBoard(g, saved);
   assert.deepEqual(
     board.map((i) => i.key),
-    ["clears", "armorHits", "suppressions", "bestChain", "revives"],
+    [
+      "clears",
+      "armorHits",
+      "suppressions",
+      "bestChain",
+      "salvoHits",
+      "revives",
+    ],
   );
   assert.equal(board[0].fraction, 1);
   assert.equal(board[0].owned, false);
-  assert.equal(board[4].fraction, 0);
-  assert.equal(board[4].owned, true);
+  assert.equal(board[5].fraction, 0);
+  assert.equal(board[5].owned, true);
   assert.equal(saved.clears, 0);
   assert.equal(saved.armorHits, 0);
   g.world.fleet[1].enabled = false;
   g.attack = 1;
   assert.deepEqual(
     meritBoard(g, saved).map((i) => i.key),
-    ["suppressions", "bestChain", "cuts", "revives"],
+    ["suppressions", "bestChain", "cuts", "salvoHits", "revives"],
   );
   for (const mode of ["training", "challenge"])
     assert.deepEqual(meritBoard({ mode }, saved), []);
@@ -132,4 +142,24 @@ test("pause shows the best available path in this round without overwriting care
           : undefined,
     );
   }
+});
+
+test("the new signal patterns append to legacy lockers and show only reachable objectives", () => {
+  const old = bests({ spotAssists: 2, clears: 1 });
+  assert.equal(old.throughKills, 0);
+  assert.equal(old.intercepts, 0);
+  assert.deepEqual(
+    MERITS.filter((m) => earned(old, m)).map((m) => m.name[1]),
+    ["AURORA", "NIGHTJAR"],
+  );
+  const g = { ...newRound("broadside"), world: { fleet: [] } };
+  g.stats.intercepts = 1;
+  g.stats.throughKills = 1;
+  const board = meritBoard(g, old);
+  assert.deepEqual(
+    board.slice(0, 2).map((m) => m.key),
+    ["intercepts", "throughKills"],
+  );
+  assert.deepEqual(recordMerits(old, g.mode, g.stats), MERITS.slice(6));
+  assert.deepEqual(recordMerits(old, g.mode, g.stats), []);
 });

@@ -1,5 +1,5 @@
-import { clamp, distance, rng, surfaceHeight } from "./core.js?rev=20261220-r1";
-import { CROSSINGS, highway } from "./theatre.js?rev=20261220-r1";
+import { clamp, distance, rng, surfaceHeight } from "./core.js?rev=20261226-r1";
+import { CROSSINGS, highway } from "./theatre.js?rev=20261226-r1";
 
 // All three maps share the channels, western light and the flight
 // paths of the four flocks drawn by atmosphere.js. The calls stay in the

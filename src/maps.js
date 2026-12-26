@@ -1,4 +1,4 @@
-import { POINTS } from "./config.js?rev=20261220-r1";
+import { POINTS } from "./config.js?rev=20261226-r1";
 
 export const MAPS = {
   breakwater: {
@@ -50,6 +50,25 @@ export const MAPS = {
     tagline: "TURN THE TIDE.",
     camera: [6, 2.6, 40],
     look: [-9, 9, 0],
+  },
+  shipbreak: {
+    id: "shipbreak",
+    name: "断舰湾",
+    en: "SHIPBREAK",
+    number: "04",
+    points: [
+      { id: "A", name: "绞盘场", en: "WINCH YARD", x: -29, z: 25 },
+      { id: "B", name: "龙骨口", en: "KEEL CUT", x: 0, z: -8 },
+      { id: "C", name: "分段台", en: "CUTTING BED", x: 32, z: -35 },
+    ],
+    brief: [
+      "沿公路直取龙骨口，或穿过底舱包抄。",
+      "Push down the road or flank through the holds.",
+    ],
+    title: "巨轮断处，<br/>两军交锋",
+    tagline: "FIGHT THROUGH THE HULL.",
+    camera: [17, 3.1, 41],
+    look: [-19, 8.8, -8],
   },
 };
 // Shared shoreline, aircraft routes and apron. Each layout has a different

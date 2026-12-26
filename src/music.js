@@ -1,7 +1,7 @@
-import { BUILD } from "./config.js?rev=20261220-r1";
-import { SPRINT_METRES } from "./escort.js?rev=20261220-r1";
-import { clamp, distance } from "./core.js?rev=20261220-r1";
-import { home, teamKey, HOLD_SECONDS, LINES } from "./modes.js?rev=20261220-r1";
+import { BUILD } from "./config.js?rev=20261226-r1";
+import { SPRINT_METRES } from "./escort.js?rev=20261226-r1";
+import { clamp, distance } from "./core.js?rev=20261226-r1";
+import { home, teamKey, HOLD_SECONDS, LINES } from "./modes.js?rev=20261226-r1";
 
 // Northbound is a set of one-shot phrases. Outside a cue there is no
 // running music source, not even a silent loop.
@@ -14,12 +14,19 @@ const cues = {
   surge: { file: "beacon", offset: lastBars },
   alarm: { file: "soundings", offset: lastBars },
   crosscurrent: { file: "crosscurrent" },
+  undertow: { file: "undertow", optional: true },
   relief: { file: "beacon", offset: lastBars },
   setback: { file: "wake" },
   arrival: { file: "arrival" },
   adrift: { file: "adrift" },
 };
-const files = [...new Set(Object.values(cues).map((c) => c.file))];
+const files = [
+  ...new Set(
+    Object.values(cues)
+      .filter((c) => !c.optional)
+      .map((c) => c.file),
+  ),
+];
 
 // The first hit in every render follows the same 75 ms pickup. Lock to
 // the outgoing beat, taking the offbeat if a whole beat would feel late.
@@ -35,6 +42,25 @@ function handoff(start, now) {
 // Return the side making a consequential push. Hysteresis on the compact
 // map and the courier keeps a bobble at the threshold from sounding a loss.
 function push(g, previous) {
+  if (g.broadside) {
+    // Count a volley, not just the nearest mast. Launching a missile
+    // transfers its point to flight; impact transfers it to the score.
+    // Neither transition means the attackers have lost their foothold.
+    let { blue, red } = g.tickets;
+    if (Math.max(blue, red) >= g.goal) return previous;
+    for (const q of g.broadside.lanes) {
+      if (
+        q.phase !== "flight" &&
+        !(q.phase === "link" && q.left <= lastBars + 0.09)
+      )
+        continue;
+      if (q.side === 1) blue++;
+      else if (q.side === -1) red++;
+    }
+    // Keep the current phrase when both broadsides can still sink a ship.
+    if (blue >= g.goal && red >= g.goal) return previous || -1;
+    return blue >= g.goal ? 1 : red >= g.goal ? -1 : 0;
+  }
   if (g.mode === "breakthrough" && g.blackout) {
     // A single active panel need not be enough to break the line.
     // Only a real breach countdown that survives its first six seconds
@@ -79,6 +105,7 @@ function push(g, previous) {
 // that its downbeat resolves just before the hold or countdown finishes.
 function phrase(g, side) {
   if (!side) return null;
+  if (g.broadside) return side > 0 ? "undertow" : "danger";
   if (g.front || g.blackout) {
     const left = g.blackout ? g.blackout.critical : HOLD_SECONDS - g.front.hold;
     if (g.stage === 0) {
@@ -396,7 +423,23 @@ export class Score {
       this.stemRound = g.stats;
       this.load("crest");
     }
-    if (name) this.play(name, finale);
+    // Warm the sea phrase only for this mode. If its download misses the
+    // launch window, keep the rally theme in time without a late splice.
+    if (
+      g.phase === "active" &&
+      g.broadside &&
+      this.ctx &&
+      this.level &&
+      (g.stats !== this.seaRound || name === "undertow")
+    ) {
+      this.seaRound = g.stats;
+      this.load("undertow");
+    }
+    if (name)
+      this.play(
+        name === "undertow" && !this.tracks.has("undertow") ? "rise" : name,
+        finale,
+      );
   }
 
   get state() {

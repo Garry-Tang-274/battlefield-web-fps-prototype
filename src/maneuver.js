@@ -7,11 +7,11 @@ import {
   lineOfSight,
   local,
   surfaceHeight,
-} from "./core.js?rev=20261220-r1";
-import { carries } from "./modes.js?rev=20261220-r1";
-import { screened } from "./smoke.js?rev=20261220-r1";
-import { following } from "./tactics.js?rev=20261220-r1";
-import { lowMagazine, OPTIC_MIN } from "./fireteams.js?rev=20261220-r1";
+} from "./core.js?rev=20261226-r1";
+import { carries } from "./modes.js?rev=20261226-r1";
+import { screened } from "./smoke.js?rev=20261226-r1";
+import { following } from "./tactics.js?rev=20261226-r1";
+import { lowMagazine, OPTIC_MIN } from "./fireteams.js?rev=20261226-r1";
 
 export function freePatch(g, b, c) {
   if (Math.max(Math.abs(c.x), Math.abs(c.z)) > g.world.limit - 5) return false;
@@ -105,12 +105,19 @@ function canLook(g, c, mark) {
 
 // Walk across the reported bearing. Try the outward side of the formation
 // first, then the other side, and never run through a crate to get there.
-function angle(g, nav, b, mark, kind) {
+function angle(g, nav, b, mark, kind, cover = null) {
   const d = distance(b, mark);
   if (d < 1) return null;
   const x = (mark.x - b.x) / d,
     z = (mark.z - b.z) / d;
-  const side = b.id % 2 ? 1 : -1;
+  // Measure the runner's side of the covering rifle, not their roster
+  // number. The whole bound should stay on one side of that firing lane.
+  const flank = cover
+    ? (at) =>
+        (mark.x - cover.x) * (at.z - cover.z) -
+        (mark.z - cover.z) * (at.x - cover.x)
+    : null;
+  const side = (flank && Math.sign(flank(b))) || (b.id % 2 ? 1 : -1);
   const bound = kind === "bound";
   let span = [3.5, 2.2],
     push = 0;
@@ -128,6 +135,7 @@ function angle(g, nav, b, mark, kind) {
         x: b.x + x * push - z * offset,
         z: b.z + z * push + x * offset,
       };
+      if (flank && flank(c) * side < 1.1 * distance(cover, mark)) continue;
       if (
         (bound || kind === "space") &&
         b.post &&
@@ -173,6 +181,8 @@ export function sidestep(g, b, enemy, nav) {
 function available(g, b) {
   if (
     !b.alive ||
+    b.insertion ||
+    b.passenger ||
     b.screenCast ||
     b.coverTime > 0 ||
     b.tacticTime > 0 ||
@@ -193,6 +203,22 @@ function available(g, b) {
   return !g.escort || (b.slot !== 3 && Math.abs(b.post?.speed || 0) < 1.5);
 }
 
+function pairedBound(g, nav, cover, runner) {
+  const mark = cover.recalled;
+  const c = angle(g, nav, runner, mark, "bound", cover);
+  if (!c) return false;
+  // Reserve space and time only. Each soldier must still see a target
+  // personally and stop firing if a friendly crosses or sight is lost.
+  const seconds = distance(runner, c) / 5.1 + 0.48;
+  reserve(cover, cover, "support", seconds, 5.5);
+  reserve(runner, c, "bound", seconds, 5.5);
+  return true;
+}
+
+function canCover(d) {
+  return d >= 14 && d <= 47;
+}
+
 function fireAndMove(g, nav, b) {
   if (!b.target || b.target.chassis || !available(g, b)) return;
   const mark = b.recalled;
@@ -209,6 +235,26 @@ function fireAndMove(g, nav, b) {
   }
   if (b.gun?.id === "smg") {
     if (d > 22) {
+      // The human can occupy slot zero. A runner can still ask a nearby
+      // rifle already engaging the same target to cover the crossing.
+      const cover =
+        b.column &&
+        g.bots.find(
+          (mate) =>
+            mate.column === b.column &&
+            mate.team === b.team &&
+            mate.gun?.id === "ar" &&
+            mate.target === b.target &&
+            mate.recalled?.kind === "sight" &&
+            distance(mate, b) <= 17 &&
+            canCover(distance(mate, mate.recalled)) &&
+            available(g, mate),
+        );
+      if (cover) {
+        // A blocked flank is not permission to rush across the lane.
+        pairedBound(g, nav, cover, b);
+        return;
+      }
       const c = angle(g, nav, b, mark, "bound");
       if (c) reserve(b, c, "bound", distance(b, c) / 5.1 + 0.38, 3.6);
     }
@@ -220,26 +266,19 @@ function fireAndMove(g, nav, b) {
     : b.column
       ? b.slot === 1
       : b.role % 3 === 1;
-  if (!anchor || d < 14 || d > 47) return;
+  if (!anchor || !canCover(d)) return;
   for (const mate of g.bots) {
     if (
       mate === b ||
       mate.team !== b.team ||
       mate.column !== b.column ||
       mate.gun?.id === "dmr" ||
-      mate.target?.chassis ||
+      (mate.target && mate.target !== b.target) ||
       distance(mate, b) > 17 ||
       !available(g, mate)
     )
       continue;
-    const c = angle(g, nav, mate, mark, "bound");
-    if (!c) continue;
-    // One remains steady, the other sprints to a lateral firing angle.
-    // The second member must acquire a target through their own eyes.
-    const seconds = distance(mate, c) / 5.1 + 0.48;
-    reserve(b, b, "support", seconds, 5.5);
-    reserve(mate, c, "bound", seconds, 5.5);
-    return;
+    if (pairedBound(g, nav, b, mate)) return;
   }
 }
 

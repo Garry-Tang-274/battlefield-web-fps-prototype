@@ -226,8 +226,26 @@ export function handlingView() {
       left.position.y -= clear * (pistol ? 0.054 : 0.086);
       left.quaternion.slerp(wrist, grip);
       left.rotation.z += clear * 0.21;
+      // On an empty reload the thumb comes off the seated magazine to
+      // hit the side release. A tactical swap keeps its chambered round;
+      // an induction cell locks itself and has no release to strike.
+      const slap =
+        !charged && !cell && reload
+          ? ease(t, 0.76, 0.812) - ease(t, 0.839, 0.946)
+          : 0;
+      if (slap) {
+        const touch = ease(t, 0.789, 0.815) - ease(t, 0.817, 0.853);
+        palm.set(
+          -0.039 + 0.03 * touch,
+          pistol ? -0.033 : -0.026,
+          pistol ? 0.022 : -0.024,
+        );
+        left.position.lerp(palm, slap);
+        left.rotation.x += 0.28 * slap;
+        left.rotation.z -= 0.11 * slap;
+      }
       action.trigger = Math.max(lift, grip);
-      action.open = clear * 0.41;
+      action.open = Math.max(clear * 0.41, slap * 0.29);
     }
     action.trigger = Math.max(
       action.trigger,

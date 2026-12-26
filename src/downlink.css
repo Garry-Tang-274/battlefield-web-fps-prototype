@@ -1,0 +1,253 @@
+/* Drone feed. Keep the actual scene and mark visible; align information
+   to the edges so a shell can be observed at any zoom. */
+body.piloting #game canvas {
+  cursor: none;
+}
+#hud.overwatch
+  > :not(
+    #dronePanel,
+    #salvoFeed,
+    #pauseButton,
+    #scoreboard,
+    #payout,
+    #damageVignette,
+    #killFeed,
+    #chainGauge
+  ) {
+  display: none !important;
+}
+#hud.overwatch #payout {
+  top: 13%;
+  max-width: 40%;
+}
+#hud.overwatch #chainGauge {
+  display: none;
+}
+#hud.overwatch #killFeed {
+  top: 162px;
+}
+#dronePanel {
+  --accent: #8bffde;
+  position: absolute;
+  inset: 0;
+  color: #f5fff8;
+  background:
+    radial-gradient(ellipse at center, transparent 59%, #001a2394),
+    repeating-linear-gradient(0deg, #05172209 0 1px, transparent 1px 4px);
+  font-size: clamp(12px, 1.5vh, 16px);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.065em;
+}
+#droneLens {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#dronePanel small {
+  color: #d9ece6;
+  font-size: 0.86em;
+}
+#dronePanel::after {
+  content: "";
+  position: absolute;
+  inset: 16px;
+  background:
+    linear-gradient(#e6fff7ad 0 0) left top,
+    linear-gradient(#e6fff7ad 0 0) left top,
+    linear-gradient(#e6fff7ad 0 0) right top,
+    linear-gradient(#e6fff7ad 0 0) right top,
+    linear-gradient(#e6fff7ad 0 0) left bottom,
+    linear-gradient(#e6fff7ad 0 0) left bottom,
+    linear-gradient(#e6fff7ad 0 0) right bottom,
+    linear-gradient(#e6fff7ad 0 0) right bottom;
+  background-size:
+    22px 2px,
+    2px 22px;
+  background-repeat: no-repeat;
+}
+.drone-bug,
+.drone-lens-info,
+.drone-solution,
+.drone-help {
+  position: absolute;
+  background: #071c24d9;
+  backdrop-filter: blur(6px);
+}
+.drone-bug {
+  left: 30px;
+  top: 30px;
+  padding: 11px 15px;
+  border-left: 3px solid var(--accent);
+}
+.drone-bug b {
+  font-size: 1.26em;
+}
+.drone-bug span {
+  margin-left: 1.4em;
+  color: var(--accent);
+}
+.drone-bug span:before {
+  content: "";
+  display: inline-block;
+  width: 0.53em;
+  height: 0.53em;
+  margin-right: 0.5em;
+  background: currentColor;
+  border-radius: 50%;
+  vertical-align: 0.08em;
+}
+.drone-bug small {
+  display: block;
+  margin-top: 4px;
+  white-space: pre;
+}
+.drone-lens-info {
+  top: 30px;
+  right: 80px;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  padding: 10px 13px;
+  gap: 4px 18px;
+}
+.drone-lens-info b {
+  font-size: 1.8em;
+  grid-row: span 2;
+  color: var(--accent);
+}
+.drone-solution {
+  bottom: 30px;
+  right: 30px;
+  width: clamp(212px, 19vw, 290px);
+  padding: 12px 14px;
+  border-top: 2px solid #ffcd83;
+}
+#droneStatus {
+  font-size: 1.13em;
+  color: #ffdc9c;
+  letter-spacing: 0.045em;
+}
+#droneStatus.invalid {
+  color: #ff916f;
+}
+.drone-solution div {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.4em;
+  align-items: baseline;
+  margin-top: 8px;
+}
+.drone-solution div:last-child {
+  align-items: center;
+}
+#droneCount {
+  margin-left: 0.4em;
+  font-size: 1.9em;
+  line-height: 1.1;
+}
+#tubeRow {
+  flex: 1;
+  display: flex;
+  gap: 3px;
+}
+#tubeRow i {
+  height: 18px;
+  flex: 1;
+  background: #ffcd83;
+  transform: skewX(-9deg);
+}
+#tubeRow .spent {
+  background: #46616a;
+}
+#tubeRow .effective {
+  box-shadow: inset 0 -5px var(--accent);
+}
+.drone-help {
+  bottom: 30px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 11px 18px;
+  text-align: center;
+}
+.drone-help span,
+.drone-help b {
+  display: block;
+  line-height: 1.65;
+}
+.drone-help :is(b, span) {
+  white-space: nowrap;
+}
+.drone-help b {
+  color: var(--accent);
+}
+.drone-help small {
+  font-weight: 500;
+}
+@media (max-width: 1120px) {
+  .drone-help {
+    font-size: 12px;
+    letter-spacing: 0.02em;
+  }
+  .drone-help span small {
+    display: none;
+  }
+  .drone-help b small {
+    display: block;
+  }
+  .drone-solution {
+    width: 212px;
+    letter-spacing: 0;
+  }
+}
+@media (max-width: 805px), (max-height: 538px) {
+  .drone-help {
+    bottom: 22px;
+    padding: 6px;
+    left: 44%;
+    font-size: 11px;
+  }
+  .drone-help b small {
+    display: none;
+  }
+  .drone-solution {
+    right: 22px;
+    bottom: 22px;
+    font-size: 11px;
+    width: 184px;
+    padding: 6px 8px;
+  }
+  .drone-bug,
+  .drone-lens-info {
+    top: 22px;
+    font-size: 11px;
+    padding: 6px 9px;
+  }
+  .drone-bug small,
+  .drone-lens-info span:first-of-type {
+    display: none !important;
+  }
+  .drone-solution div {
+    margin-top: 3px;
+  }
+}
+@media (max-width: 645px) {
+  .drone-help {
+    bottom: 104px;
+    left: 50%;
+  }
+  .drone-bug span {
+    display: none;
+  }
+}
+#rainSlot {
+  color: #ffe1a6;
+  border-color: #e9b671;
+}
+#rainSlot.reloading {
+  color: #b0c5c9;
+  border-color: #7b8c89;
+}
+#hud.trial #rainSlot {
+  display: none;
+}

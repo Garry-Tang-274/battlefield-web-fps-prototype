@@ -1,6 +1,6 @@
 // Gameplay scores are credited once here. The short combo and the life
 // streak measure different things; no UI timer or audio callback changes XP.
-import { distance } from "./core.js?rev=20261220-r1";
+import { distance } from "./core.js?rev=20261226-r1";
 
 export const CHAIN_SECONDS = 4;
 // Routes and objective radii use ground distance. A hit from the air or
@@ -39,6 +39,13 @@ export function endLife(g, source) {
 function locationAward(g, u) {
   if (g.salvage && u.haul) return "截获 / INTERCEPT";
   if (g.signal?.carrier === u) return "拦截 / INTERCEPT";
+  if (g.broadside) {
+    for (const q of g.broadside.lanes) {
+      if (q.carrier === u) return "夺回火控 / INTERDICT";
+      if (q.phase === "link" && distance(q, u) < 12)
+        return q.side === 1 ? "守护天线 / PROTECT" : "破阵 / BREACH";
+    }
+  }
   const points = g.escort?.lanes ?? g.world.points;
   for (const q of points) {
     if (
@@ -80,6 +87,7 @@ export function elimination(
   head,
   shotFrom = null,
   impact = unit,
+  through = false,
 ) {
   const book = g.combat,
     s = g.stats;
@@ -100,6 +108,7 @@ export function elimination(
   if (revenge) book.rival = null;
   const metres = strikeRange(shotFrom ?? g.player, impact);
   s.kills++;
+  if (through) s.throughKills++;
   if (!g.player.dead) s.streak++;
   if (head) s.headshots++;
   s.score += points;
@@ -121,7 +130,7 @@ export function elimination(
               : head
                 ? "精准击杀 / HEADSHOT"
                 : "击杀 / ELIMINATION",
-    note: style(g, unit, weapon, revenge, metres),
+    note: through ? "穿透 / THROUGH" : style(g, unit, weapon, revenge, metres),
     distance: metres,
     weapon,
     stamps: book.stamps.slice(),

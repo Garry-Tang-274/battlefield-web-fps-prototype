@@ -42,6 +42,33 @@ test("briefings reset conflicting deployment choices while leaving weapon, field
     );
   }
 });
+test("the launcher lesson and Iron Tide select different full fields without leaking their flags", () => {
+  const ui = { settings: { dusk: true }, assaultRide: "squall" };
+  assert.equal(selectSortie(ui, "rainline"), "shipbreak");
+  assert.ok(ui.drill && ui.rocketDrill && !ui.settings.dusk);
+  assert.equal(ui.assaultRide, "foot");
+  assert.equal(ui.mode, "training");
+  const g = { course: createCourse(ui.teamSize > 6, ui.rocketDrill), time: 0 };
+  assert.equal(courseEvent(g, "armor"), false);
+  for (const key of ["drone", "salvo", "direct"]) {
+    assert.equal(g.course.current, key);
+    assert.equal(courseEvent(g, key), true);
+    assert.equal(courseEvent(g, key), false);
+  }
+  assert.equal(g.course.current, null);
+  assert.equal(selectSortie(ui, "tide"), "shipbreak");
+  assert.ok(!ui.drill && !ui.rocketDrill && ui.settings.dusk);
+  assert.equal(ui.mode, "broadside");
+  assert.equal(ui.teamSize, 32);
+  selectSortie(ui, "rainline");
+  selectSortie(ui, "first");
+  assert.ok(ui.drill && !ui.rocketDrill);
+  assert.deepEqual(createCourse(false, true).steps, [
+    "plate",
+    "smoke",
+    "slide",
+  ]);
+});
 test("the full range counts real tasks once, even when completed out of order", () => {
   const g = { course: createCourse(true), time: 12 };
   const c = g.course;

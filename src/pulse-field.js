@@ -2,29 +2,37 @@ import {
   castWorld,
   lineOfSight,
   surfaceHeight,
-} from "./core.js?rev=20261220-r1";
-import { isRange, carries } from "./modes.js?rev=20261220-r1";
-import { screened } from "./smoke.js?rev=20261220-r1";
-import { obstructed } from "./awareness.js?rev=20261220-r1";
-import { WATER } from "./theatre.js?rev=20261220-r1";
+} from "./core.js?rev=20261226-r1";
+import { isRange, carries } from "./modes.js?rev=20261226-r1";
+import { blastLinks } from "./broadside.js?rev=20261226-r1";
+import { screened } from "./smoke.js?rev=20261226-r1";
+import { obstructed } from "./awareness.js?rev=20261226-r1";
+import { WATER } from "./theatre.js?rev=20261226-r1";
 import {
   GUNS,
   layGun,
   podOrigin,
   pulseTime,
   loadShell,
-} from "./ordnance.js?rev=20261220-r1";
-import { identify, trackGun } from "./gunnery.js?rev=20261220-r1";
-import { flyRound } from "./ballistics.js?rev=20261220-r1";
-import { sightProbe } from "./hit-volume.js?rev=20261220-r1";
-import { exposure } from "./blast.js?rev=20261220-r1";
-import { gunReadyIn } from "./coaxial.js?rev=20261220-r1";
+} from "./ordnance.js?rev=20261226-r1";
+import { identify, trackGun } from "./gunnery.js?rev=20261226-r1";
+import { flyRound } from "./ballistics.js?rev=20261226-r1";
+import {
+  dispatchBattery,
+  launchArc,
+  stepArc,
+  stepBattery,
+  warning,
+} from "./barrage.js?rev=20261226-r1";
+import { sightProbe } from "./hit-volume.js?rev=20261226-r1";
+import { exposure } from "./blast.js?rev=20261226-r1";
+import { gunReadyIn } from "./coaxial.js?rev=20261226-r1";
 import {
   actionsOf,
   pattern,
   spendPower,
   refillPower,
-} from "./drive-powers.js?rev=20261220-r1";
+} from "./drive-powers.js?rev=20261226-r1";
 
 const length = (a, b) => Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
 const pointOf = (u) => ({
@@ -66,6 +74,7 @@ function offset(origin, aim, dir, beat) {
 export function pulseField(g, io) {
   const pending = [];
   const shells = [];
+  const rockets = (g.rockets = []);
   const p = g.player;
 
   function targets(v, team) {
@@ -120,10 +129,12 @@ export function pulseField(g, io) {
   }
   function launch(v, origin, aim, dir, special = false, crew = false) {
     if (v.destroyed || !v.enabled || v.dummy) return false;
+    const indirect = special && v.chassis.artillery;
+    if (indirect && !v.barrage) return false;
     const nova = special && v.chassis.jet;
     const marks = nova ? paint(v, origin, dir) : [];
     if (nova && !marks.length) return false;
-    if (!v.ai && !crew && !spendPower(v, special)) return false;
+    if ((!v.ai || indirect) && !crew && !spendPower(v, special)) return false;
     const s = v.power,
       spec = actionsOf(v);
     const tracked = GUNS[v.id] && !special;
@@ -153,7 +164,7 @@ export function pulseField(g, io) {
       s.crewCasts++;
     } else if (v.ai) {
       s.flash = 1;
-      s.casts++;
+      if (!indirect) s.casts++;
     } else {
       p.invulnerable = 0;
       p.lastShot = g.time;
@@ -163,6 +174,10 @@ export function pulseField(g, io) {
     s.firedAt = g.time;
     v.report = { x: v.x, y: v.y + v.chassis.roof * 0.87, z: v.z };
     for (const beat of pattern(v, special, crew, marks)) {
+      if (beat.arc) {
+        rockets.push(launchArc(g, cast, beat));
+        continue;
+      }
       if (tracked) {
         const shot = loadShell(cast, aim, beat);
         shells.push(shot);
@@ -187,23 +202,27 @@ export function pulseField(g, io) {
         flying: false,
       });
     }
-    io.start(v, special, crew);
+    if (!indirect) io.start(v, special, crew);
     return true;
   }
 
   function hurt(cast, unit, amount, at, centre = false) {
-    const { actor, v, state, label } = cast;
+    const { actor, v, label } = cast;
+    const before = unit.health;
     if (unit.chassis) {
       if (unit.destroyed || !unit.enabled) return;
       const siege =
-        cast.ap || v.chassis.combat || (v.chassis.jet && cast.special);
+        cast.ap ||
+        !!cast.rack ||
+        v.chassis.combat ||
+        (v.chassis.jet && cast.special);
       if (
         io.hull(
           unit,
           cast.ap ? amount : amount * 1.24,
           actor,
           siege ? "siege" : "pulse",
-          centre ? cast : null,
+          centre || cast.rack ? cast : null,
         ) === false
       )
         return;
@@ -211,11 +230,29 @@ export function pulseField(g, io) {
       if (unit === p ? p.dead || p.invulnerable > 0 : !unit.alive) return;
       io.unit(unit, amount, actor, label, false, cast.origin);
     }
+    if (cast.rack && before > unit.health) {
+      // Applied damage only: exclude armor mitigation, cover and overkill.
+      cast.rack.damage += before - unit.health;
+      if (unit.dummy) io.drillHit?.();
+    }
+    credit(cast, unit, at);
+  }
+  function credit(cast, unit, at) {
+    const { state, v } = cast;
     state.lastHit = g.time;
-    if (cast.crew && !cast.hit) {
+    if (cast.hit) return;
+    if (
+      cast.actor === p &&
+      (cast.rack || (v.chassis.artillery && cast.special))
+    )
+      g.stats.salvoHits++;
+    if (cast.crew) {
       g.stats.crewHits++;
       if (state.crewAim) state.crewAim.hit = true;
-    } else if (!v.ai && !cast.hit) {
+    } else if (cast.rack) {
+      g.stats.hits++;
+      io.confirm(unit, at);
+    } else if (!v.ai) {
       g.stats.hits++;
       g.stats.vehicleHits++;
       if (
@@ -282,9 +319,31 @@ export function pulseField(g, io) {
       cast.caught?.add(unit);
       linked?.add(unit);
     }
-    io.impact(cast, sample, beat, wall);
+    const damage = cast.rack?.damage;
+    // Relays have their own colliders and health, outside the unit list.
+    // Credit the actual loss, including when the mast is the only target.
+    const linkLoss = g.broadside
+      ? blastLinks(
+          g,
+          sample,
+          beat.radius,
+          beat.strength * 1.6,
+          side,
+          cast.actor,
+        )
+      : 0;
+    if (linkLoss && cast.rack) cast.rack.damage += linkLoss;
+    io.impact(cast, sample, beat, wall, event, linkLoss);
     for (const { unit, pt, amount, centre } of affected)
       hurt(cast, unit, amount, pt, centre);
+    if (linkLoss && (cast.rack || (v.chassis.artillery && cast.special)))
+      credit(cast, null, sample);
+    // The drone counts effective rockets, not targets. Accuracy and merit
+    // credit above remain one hit per complete fire order.
+    if (cast.rack) {
+      event.applied = cast.rack.damage - damage;
+      if (event.applied > 0) cast.rack.hits++;
+    }
     if (!linked) return;
     let prev = sample;
     for (let i = 0; i < beat.links; i++) {
@@ -454,13 +513,61 @@ export function pulseField(g, io) {
     }
   }
 
+  function stepRockets() {
+    const danger = !p.dead && warning(g, p, 1, 1.25);
+    if (danger && !danger.cast.warned) {
+      io.incoming?.(danger);
+      danger.cast.warned = true;
+    }
+    for (let i = rockets.length - 1; i >= 0; i--) {
+      const shot = rockets[i];
+      if (g.time < shot.start) continue;
+      const { cast, beat, plan } = shot;
+      if (!shot.airborne) {
+        // A wreck invalidates only the tubes still in the launcher.
+        if (cast.rack) {
+          cast.rack.fired++;
+          cast.rack.flashAt = g.time;
+        } else if (
+          cast.v.destroyed ||
+          !cast.v.enabled ||
+          cast.v.power !== cast.state
+        ) {
+          rockets.splice(i, 1);
+          continue;
+        }
+        shot.airborne = true;
+        plan.last = beat.tube;
+        plan.flashAt = g.time;
+        io.launch?.(shot);
+      }
+      if (
+        cast.rack &&
+        !shot.approaching &&
+        g.time >= shot.start + shot.duration - 0.5
+      ) {
+        shot.approaching = true;
+        io.fall?.(shot);
+      }
+      if (!stepArc(g, shot)) continue;
+      shot.impactAt = g.time;
+      rockets.splice(i, 1);
+      resolve(shot);
+      io.breach?.(shot.at, beat.strength, beat.radius, cast, shot.wall);
+    }
+  }
+
   function step(dt) {
     for (const v of g.world.fleet) {
       if (v.destroyed || !v.enabled) continue;
       const gun = p.ride === v && GUNS[v.id] && actionsOf(v);
       const loading = gun && gunReadyIn(v, gun) > 0;
       const ready = refillPower(v, dt, g.time);
-      if (v.ai && (GUNS[v.id] || v.id === "kite"))
+      if (v.chassis.artillery) {
+        if (v.ai) dispatchBattery(g, v);
+        if (v.barrage) stepBattery(g, v, dt, launch, io);
+        if (ready && p.ride === v) io.ready(v);
+      } else if (v.ai && (GUNS[v.id] || v.id === "kite"))
         trackGun(g, v, dt, observe, launch);
       else if (v.ai) convoy(v);
       else if (p.ride === v) {
@@ -470,6 +577,7 @@ export function pulseField(g, io) {
       }
     }
     stepShells(dt);
+    if (rockets.length) stepRockets();
     for (let i = pending.length - 1; i >= 0; i--) {
       const event = pending[i];
       if (g.time < event.when) continue;
@@ -516,6 +624,7 @@ export function pulseField(g, io) {
     reset() {
       pending.length = 0;
       shells.length = 0;
+      rockets.length = 0;
     },
   };
 }
