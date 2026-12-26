@@ -14,15 +14,19 @@ import {
   fireRainline,
   stepRainline,
 } from "../src/rainline.js";
+import { opticalContact, outlineArcs } from "../src/downlink.js";
 import {
-  moveCursor,
-  pointUnder,
+  enterSight,
+  lowerSight,
+  stepSight,
+  steerSight,
   zoomDrone,
-  opticalContact,
-  mapTarget,
-  outlineArcs,
+  sightPlot,
+  commitSight,
   focusOrder,
-} from "../src/downlink.js";
+  flightCamera,
+  patternKey,
+} from "../src/salvo-sight.js";
 import { nextMove } from "../src/pause-report.js";
 
 function runRange() {
@@ -54,7 +58,8 @@ function runRange() {
   const run = (seconds, step = 1 / 120) => {
     for (let i = 0; i < Math.round(seconds / step); i++) {
       g.time += step;
-      stepRainline(g, step);
+      stepRainline(g);
+      stepSight(g, step, 1.6);
       field.step(step);
     }
   };
@@ -92,34 +97,95 @@ test("only a free operator on open ground can unfold; free recall before release
   assert.match(deployRainline(g), /GUNS/);
 });
 
-test("flight, relative cursor and zoom stay registered to ground without steering the operator", () => {
+test("RMB opens immediately above the real world, never at an M pin; steering moves all 12 marks before the camera", () => {
   const { g, p, run } = runRange();
-  deployRainline(g);
-  run(1);
+  g.guide = { pin: { at: { x: 100, z: 180 } } };
+  assert.equal(enterSight(g, 16 / 9), false);
+  assert.equal(deployRainline(g), true);
+  run(1.2);
+  assert.equal(g.rainline.sight, null);
+  assert.match(nextMove(g)[1], /RMB/);
+  assert.equal(enterSight(g, 16 / 9), true);
   const s = g.rainline.sight;
+  assert.deepEqual(s.aim, { x: 0, z: -36 });
+  const camera = {
+    position: {
+      set(...values) {
+        this.xyz = values;
+      },
+    },
+    rotation: {
+      set(...values) {
+        this.xyz = values;
+      },
+    },
+    updateProjectionMatrix() {},
+    updateMatrixWorld() {},
+  };
+  flightCamera(g, camera);
+  assert.deepEqual(camera.position.xyz, [0, 108, -36]);
+  assert.equal(camera.rotation.xyz[0], -Math.PI / 2);
+  const before = sightPlot(g);
   s.keys.add("KeyD");
-  run(0.5);
-  assert.ok(s.x > 35.9);
+  run(0.13);
+  const after = sightPlot(g);
+  assert.equal(s.x, 0);
+  assert.ok(s.aim.x > 1);
+  for (const [i, m] of after.marks.entries()) {
+    assert.ok(Math.abs(m.x - before.marks[i].x - s.aim.x) < 1e-8);
+    assert.equal(m.z, before.marks[i].z);
+  }
+  s.keys.clear();
+  for (const direction of [1, 1, -1, -1]) {
+    zoomDrone(g, 16 / 9, direction);
+    assert.deepEqual(sightPlot(g), after);
+  }
+  assert.equal(s.zoom, 1);
+  steerSight(g, "KeyW", 1.6);
+  s.keys.delete("KeyW");
+  assert.ok(s.aim.z < after.centre.z - 0.5);
+  steerSight(g, "ArrowDown", 1.6);
+  s.keys.delete("ArrowDown");
   assert.equal(p.x, 0);
+  assert.equal(p.z, 60);
   assert.equal(p.yaw, 0);
-  moveCursor(s, { clientX: 1120, clientY: 580 }, false, 1600, 900);
-  const ground = pointUnder(g, 16 / 9);
-  for (let i = 0; i < 4; i++) zoomDrone(g, 16 / 9, 1);
-  assert.equal(s.zoom, 4);
-  assert.ok(distance(ground, pointUnder(g, 16 / 9)) < 0.002);
-  moveCursor(
-    s,
-    { type: "mousemove", movementX: -80, movementY: 18 },
-    true,
-    1600,
-    900,
-  );
-  assert.ok(Math.abs(s.u - 0.65) < 1e-6);
-  assert.ok(distance(ground, pointUnder(g, 16 / 9)) > 2);
   assert.equal(p.pitch, 0.32);
+  assert.match(nextMove(g)[0], /12/);
+  lowerSight(g);
+  assert.equal(g.rainline.ready, 0);
+  assert.equal(enterSight(g, 16 / 9), true);
+  assert.deepEqual(sightPlot(g), after);
+});
+test("first-frame release is one immutable order even if keys, observation and handset change during flight", () => {
+  const { g, run, log } = runRange();
+  deployRainline(g);
+  enterSight(g, 16 / 9);
+  const plot = sightPlot(g);
+  assert.equal(commitSight(g), true);
+  assert.equal(commitSight(g), false);
+  const s = g.rainline.sight;
+  s.keys.add("KeyW");
+  s.keys.add("ShiftRight");
+  run(0.46);
+  assert.ok(s.z < -75);
+  assert.equal(patternKey(g, "KeyR", 16 / 9), false);
+  assert.deepEqual(sightPlot(g), plot);
+  assert.deepEqual(
+    g.rockets.map((r) => r.end),
+    plot.marks,
+  );
+  assert.equal(g.rainline.rack.opened, 1);
+  lowerSight(g);
+  assert.equal(enterSight(g, 16 / 9), true);
+  assert.equal(commitSight(g), false);
+  assert.deepEqual(sightPlot(g), plot);
+  recallRainline(g);
+  run(8);
+  assert.equal(log.impact.length, 12);
+  assert.equal(g.stats.shots, 1);
 });
 
-test("tap blankets the reticle; dragging defines a directional strip, never one shell", () => {
+test("area covers the reticle; sweep endpoints define a directional strip, never one shell", () => {
   const point = pattern(at);
   assert.equal(point.marks.length, 12);
   assert.equal(point.sweep, false);
@@ -136,6 +202,7 @@ test("reframe shows the ordered strip, not a moving target, and cannot repeat a 
   const { g, run } = runRange();
   g.mode = "training";
   deployRainline(g);
+  enterSight(g, 1.6);
   run(1);
   const s = g.rainline.sight;
   assert.equal(focusOrder(g, 1.6), false);
@@ -155,10 +222,9 @@ test("reframe shows the ordered strip, not a moving target, and cannot repeat a 
   run(10.1);
   assert.equal(deployRainline(g), true);
   run(1.1);
-  const next = g.rainline.sight;
-  next.drag = at;
   assert.equal(focusOrder(g, 1.6), false);
-  next.drag = null;
+  enterSight(g, 1.6);
+  const next = g.rainline.sight;
   assert.equal(focusOrder(g, 1.6), true);
   assert.equal(next.z, s.z);
   assert.equal(g.stats.shots, 1);
@@ -199,19 +265,87 @@ test("the swath shows exposed edges only, including gaps on long sweeps and arcs
     }
   }
 });
-test("the inset converts north-up clicks to camera coordinates, clamped at the edge", () => {
+test("short taps between ticks move the 4× footprint and adjust a sweep without panning the camera", () => {
+  const { g } = runRange();
+  deployRainline(g);
+  enterSight(g, 1.6);
+  zoomDrone(g, 1.6, 1);
+  const s = g.rainline.sight;
+  const tap = (code) => {
+    steerSight(g, code, 1.6);
+    s.keys.delete(code);
+  };
+  const cameraZ = s.z;
+  const before = sightPlot(g);
+  tap("KeyW");
+  const after = sightPlot(g);
+  assert.equal(s.z, cameraZ);
+  for (const [i, m] of before.marks.entries())
+    assert.ok(after.marks[i].z < m.z);
+  patternKey(g, "KeyR", 1.6);
+  const strip = sightPlot(g);
+  tap("KeyQ");
+  const turned = sightPlot(g);
+  assert.ok(distance(strip.centre, turned.centre) < 1e-8);
+  assert.ok(distance(strip.marks[0], turned.marks[0]) > 0.5);
+  tap("KeyE");
+  assert.deepEqual(sightPlot(g), strip);
+});
+
+test("keyboard-only sweep rotates around its center, fits the view and fires the actual preview", () => {
   const { g, run } = runRange();
   deployRainline(g);
-  run(1);
+  enterSight(g, 1.6);
   const s = g.rainline.sight;
-  assert.equal(mapTarget(g, 1440, 900), null);
-  moveCursor(s, { clientX: 126.5, clientY: 773.5 }, false, 1440, 900);
-  assert.ok(distance(mapTarget(g, 1440, 900), { x: 0, z: 0 }) < 1e-9);
-  moveCursor(s, { clientX: 222, clientY: 678 }, false, 1440, 900);
-  assert.deepEqual(mapTarget(g, 1440, 900), { x: 320, z: -320 });
-  assert.equal(mapTarget(g, 540, 310), null);
-  assert.match(nextMove(g)[0], /12/);
+  zoomDrone(g, 1.6, 1);
+  assert.equal(s.zoom, 4);
+  assert.equal(patternKey(g, "KeyR", 1.6), true);
+  for (let i = 0; i < 13; i++) patternKey(g, "BracketRight", 1.6);
+  assert.equal(s.length, 84);
+  s.keys.add("KeyE");
+  run(0.88);
+  s.keys.clear();
+  const plot = sightPlot(g);
+  assert.equal(s.zoom, 1);
+  assert.ok(distance(plot.centre, s.aim) < 1e-8);
+  assert.ok(plot.sweep && plot.span > 83.99);
+  assert.equal(plot.marks.length, 12);
+  assert.equal(commitSight(g), true);
+  assert.deepEqual(
+    g.rockets.map((r) => r.end),
+    plot.marks,
+  );
 });
+
+test("arrows, boost, diagonals, limits and rejected orders keep the shooter in place and the rack ready", () => {
+  const { g, p, run } = runRange();
+  deployRainline(g);
+  enterSight(g, 1.6);
+  const s = g.rainline.sight;
+  const start = { ...s.aim };
+  s.keys.add("ArrowRight");
+  s.keys.add("ArrowDown");
+  s.keys.add("ShiftLeft");
+  run(0.5);
+  const moved = distance(start, s.aim);
+  assert.ok(Math.abs(moved - 82 / Math.sqrt(2)) < 1e-6);
+  assert.ok(Math.abs(s.aim.x - s.aim.z + start.z) < 1e-6);
+  assert.ok(s.x > 0 && s.z > start.z);
+  run(5);
+  assert.deepEqual(s.aim, { x: 320, z: 320 });
+  assert.match(commitSight(g), /OUTSIDE/);
+  assert.equal(g.rockets.length, 0);
+  assert.equal(g.rainline.ready, 0);
+  s.keys.clear();
+  s.aim = { x: p.x, z: p.z };
+  assert.match(sightPlot(g).reason, /MIN/);
+  assert.match(commitSight(g), /MIN/);
+  s.aim = { x: 260, z: -300 };
+  assert.match(commitSight(g), /MAX/);
+  assert.equal(g.stats.shots, 0);
+  assert.equal(p.z, 60);
+});
+
 test("live feedback uses applied damage and counts an effective rocket only once across multiple casualties", () => {
   const { g, run, io } = runRange();
   const b = {
@@ -230,6 +364,7 @@ test("live feedback uses applied damage and counts an effective rocket only once
     target.alive = target.health > 0;
   };
   deployRainline(g);
+  enterSight(g, 1.6);
   run(1);
   const rack = g.rainline.rack;
   assert.equal(fireRainline(g, at), true);
@@ -247,6 +382,7 @@ test("a salvo can break an exposed enemy uplink and report its remaining HP only
   const q = g.broadside.lanes[0];
   Object.assign(q, at, { phase: "link", side: -1, health: LINK_HP, left: 7 });
   deployRainline(g);
+  enterSight(g, 1.6);
   run(1);
   const rack = g.rainline.rack;
   assert.equal(fireRainline(g, at), true);
@@ -268,6 +404,7 @@ test("a salvo can break an exposed enemy uplink and report its remaining HP only
 test("overshoot, short rounds or a blocked launch never charge the rack or publish partial volleys", () => {
   const { g, run, walls } = runRange();
   deployRainline(g);
+  enterSight(g, 1.6);
   run(1.1);
   assert.match(fireRainline(g, { x: 0, z: 60 }), /MIN/);
   assert.match(fireRainline(g, { x: 319, z: -301 }), /MAX|OUTSIDE/);
@@ -294,6 +431,7 @@ test("one commit launches twelve independent arcs over three seconds, including 
     };
     g.bots.push(b, { ...b, team: 1 });
     deployRainline(g);
+    enterSight(g, 1.6);
     run(1);
     assert.equal(fireRainline(g, at), true);
     assert.equal(fireRainline(g, at), false);
@@ -328,6 +466,7 @@ test("one commit launches twelve independent arcs over three seconds, including 
 test("a late roof intercepts a rocket above the target, reset clears pending tubes", () => {
   const { g, run, walls, log, field } = runRange();
   deployRainline(g);
+  enterSight(g, 1.6);
   run(1);
   fireRainline(g, at);
   run(0.72);
@@ -347,6 +486,7 @@ test("a late roof intercepts a rocket above the target, reset clears pending tub
 test("the optical feed loses a contact behind smoke, inside cover, in transit, or beyond the zoom frame", () => {
   const { g, run, walls } = runRange();
   deployRainline(g);
+  enterSight(g, 1.6);
   run(1);
   const b = { x: 1, z: -36, y: 0, alive: true, team: -1 };
   assert.ok(opticalContact(g, b, 1.6));

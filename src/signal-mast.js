@@ -1,6 +1,6 @@
 // Weatherproof pilot mast. Bolted to a low foot, never to the point centre:
 // that is a live route through the apron, not another piece of cover.
-import { batchScenery, cube, finish, half } from "./scenery.js?rev=20261226-r1";
+import { batchScenery, cube, finish, half } from "./scenery.js?rev=20261226-r2";
 
 const T = window.THREE;
 const kits = new Map();

@@ -1,10 +1,10 @@
 // Metres on the workshop floor. Bake tyre scrub, flush inspection covers
 // and footprints of static fittings once; no transparent quads or extra
 // point lights near a doorway.
-import { canvasMap, maps, tile } from "./art.js?rev=20261226-r1";
-import { rng } from "./core.js?rev=20261226-r1";
-import { sides } from "./scenery.js?rev=20261226-r1";
-import { twilight } from "./daylight.js?rev=20261226-r1";
+import { canvasMap, maps, tile } from "./art.js?rev=20261226-r2";
+import { rng } from "./core.js?rev=20261226-r2";
+import { sides } from "./scenery.js?rev=20261226-r2";
+import { twilight } from "./daylight.js?rev=20261226-r2";
 
 const T = window.THREE;
 

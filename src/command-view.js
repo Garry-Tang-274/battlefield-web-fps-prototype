@@ -1,7 +1,7 @@
 // Detail and distant rigs share world-facing aim and rotor phase. The only
 // camera-facing surfaces are the instrument panels in the occupied station.
-import { canvasMap, glowMap, srgb } from "./art.js?rev=20261226-r1";
-import { clamp, damp } from "./core.js?rev=20261226-r1";
+import { canvasMap, glowMap, srgb } from "./art.js?rev=20261226-r2";
+import { clamp, damp } from "./core.js?rev=20261226-r2";
 import {
   cube,
   group,
@@ -9,22 +9,22 @@ import {
   sign,
   sides,
   half,
-} from "./scenery.js?rev=20261226-r1";
-import { crawler } from "./running-gear.js?rev=20261226-r1";
-import { windscreen } from "./windscreen.js?rev=20261226-r1";
-import { padPose } from "./walker.js?rev=20261226-r1";
-import { mountAngles } from "./vehicle-pose.js?rev=20261226-r1";
+} from "./scenery.js?rev=20261226-r2";
+import { crawler } from "./running-gear.js?rev=20261226-r2";
+import { windscreen } from "./windscreen.js?rev=20261226-r2";
+import { padPose } from "./walker.js?rev=20261226-r2";
+import { mountAngles } from "./vehicle-pose.js?rev=20261226-r2";
 import {
   GUNS,
   turretAngles,
   recoilTravel,
-} from "./ordnance.js?rev=20261226-r1";
+} from "./ordnance.js?rev=20261226-r2";
 import {
   repeater,
   shellBadge,
   sightCradle,
-} from "./console-rig.js?rev=20261226-r1";
-import { treadSpeeds } from "./station-data.js?rev=20261226-r1";
+} from "./console-rig.js?rev=20261226-r2";
+import { treadSpeeds } from "./station-data.js?rev=20261226-r2";
 
 const T = window.THREE;
 const deckHeight = {

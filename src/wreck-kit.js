@@ -1,5 +1,5 @@
-import { rng } from "./core.js?rev=20261226-r1";
-import { srgb } from "./art.js?rev=20261226-r1";
+import { rng } from "./core.js?rev=20261226-r2";
+import { srgb } from "./art.js?rev=20261226-r2";
 const T = globalThis.THREE;
 
 const black = 0x303037,

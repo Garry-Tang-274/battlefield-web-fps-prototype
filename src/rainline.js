@@ -1,5 +1,5 @@
 // RL-12 Rainline. One field rack, one forward camera and one fire order.
-// A point order blankets a small area; a drag sweeps from first to last.
+// The sight supplies a patch or the two ends of an oriented sweep.
 // The drone never becomes a shooter or acquires a target on the ground.
 import {
   circleFree,
@@ -7,10 +7,10 @@ import {
   distance,
   lineOfSight,
   surfaceHeight,
-} from "./core.js?rev=20261226-r1";
-import { flooded, WATER } from "./theatre.js?rev=20261226-r1";
-import { trajectory } from "./barrage.js?rev=20261226-r1";
-import { carries } from "./modes.js?rev=20261226-r1";
+} from "./core.js?rev=20261226-r2";
+import { flooded, WATER } from "./theatre.js?rev=20261226-r2";
+import { trajectory } from "./barrage.js?rev=20261226-r2";
+import { carries } from "./modes.js?rev=20261226-r2";
 
 export const RAINLINE = {
   tubes: 12,
@@ -27,7 +27,15 @@ export const RAINLINE = {
   label: "雷幕 / RL-12",
 };
 export function newRainline() {
-  return { rack: null, sight: null, ready: 0, lastPlot: null };
+  return {
+    rack: null,
+    equipped: false,
+    sight: null,
+    ready: 0,
+    lastPlot: null,
+    batteryOrder: null,
+    parked: null,
+  };
 }
 const height = (x, z) => Math.max(WATER, surfaceHeight(x, z));
 const outside = (g, x, z) => Math.max(Math.abs(x), Math.abs(z)) > g.world.limit;
@@ -76,6 +84,7 @@ export function deployRainline(g) {
     p.fieldTime ||
     p.reloadTime ||
     carries(g, p) ||
+    r.equipped ||
     r.sight
   )
     return "步兵停稳后架设 / DEPLOY ON FOOT";
@@ -83,20 +92,10 @@ export function deployRainline(g) {
     return "雷幕装填 / RELOAD · " + Math.ceil(r.ready - g.time) + " s";
   const base = pad(g);
   if (!base) return "移到露天平地 / NEED OPEN GROUND";
-  const pin = g.guide?.pin?.at;
-  const reach = g.teamSize > 6 ? 96 : 53;
-  const dummy =
-    g.course?.rocket && g.world.fleet.find((v) => v.dummy && !v.destroyed);
-  const aim =
-    dummy ||
-    (pin &&
-    distance(pin, base) >= RAINLINE.min &&
-    distance(pin, base) <= RAINLINE.max
-      ? pin
-      : { x: p.x - reach * Math.sin(p.yaw), z: p.z - reach * Math.cos(p.yaw) });
-  const limit = g.world.limit;
+  r.equipped = true;
   r.rack = {
     ...base,
+    anchor: { x: p.x, z: p.z },
     yaw: p.yaw,
     elevation: 0.84,
     placed: g.time,
@@ -108,18 +107,6 @@ export function deployRainline(g) {
     hits: 0,
     damage: 0,
   };
-  r.sight = {
-    x: clamp(aim.x, -limit, limit),
-    z: clamp(aim.z, -limit, limit),
-    u: 0.5,
-    v: 0.5,
-    keys: new Set(),
-    zoom: dummy ? 2 : 1,
-    speed: 0,
-    drag: null,
-    anchor: { x: p.x, z: p.z },
-    live: false,
-  };
   p.invulnerable = 0;
   p.vx = p.vz = 0;
   return true;
@@ -127,40 +114,16 @@ export function deployRainline(g) {
 
 export function recallRainline(g) {
   const r = g.rainline;
-  if (!r.sight) return;
   r.sight = null;
-  // After release the sequencer is autonomous; leaving does not stop
-  // the remaining tubes in the middle of a fire order.
+  if (!r.equipped) return;
+  r.equipped = false;
+  // After release the sequencer is autonomous. Stowing the handset never
+  // cancels rounds still in the rack.
   if (!r.rack.shots || r.rack.fired === RAINLINE.tubes) r.rack = null;
   else r.rack.drone = null;
 }
 
-export function moveDrone(g, dt) {
-  const { sight: s, rack: r } = g.rainline;
-  if (!s) return;
-  const elapsed = g.time - r.placed;
-  r.opened = clamp(elapsed / (RAINLINE.deploy * 0.86), 0, 1);
-  s.live = elapsed >= RAINLINE.deploy;
-  if (!s.live) {
-    const altitude = 1.62 + 11 * r.opened * r.opened;
-    r.drone = { x: r.x, y: r.y + altitude, z: r.z, yaw: r.yaw };
-    return;
-  }
-  r.drone = null;
-  const k = s.keys;
-  const key = (a, b) => Number(k.has(a) || k.has(b));
-  const x = key("KeyD", "ArrowRight") - key("KeyA", "ArrowLeft");
-  const z = key("KeyS", "ArrowDown") - key("KeyW", "ArrowUp");
-  const speed = (key("ShiftLeft", "ShiftRight") ? 171 : 72) / Math.sqrt(s.zoom);
-  const step = (speed * dt) / Math.max(1, Math.hypot(x, z));
-  s.speed = x || z ? speed / 171 : 0;
-  const limit = g.world.limit;
-  s.x = clamp(s.x + x * step, -limit, limit);
-  s.z = clamp(s.z + z * step, -limit, limit);
-}
-
-// Ranges are tested against the actually illuminated strip, not against
-// the distance of the aircraft. A short click is centred on the reticle.
+// The displayed footprint and the fire order use the same world points.
 export function pattern(start, end = start) {
   const span = distance(start, end),
     sweep = span >= 5;
@@ -170,7 +133,7 @@ export function pattern(start, end = start) {
   const marks = [];
   for (let i = 0; i < RAINLINE.tubes; i++) {
     // A woven sweep keeps succeeding impacts moving down the selected
-    // lane. A tap distributes three rows over the same patch.
+    // lane. The area pattern distributes three rows over the same patch.
     const a = sweep
       ? (i * len) / (RAINLINE.tubes - 1)
       : (Math.floor(i / 4) - 1) * 5.1;
@@ -232,6 +195,7 @@ export function aimRainline(g, start, end = start) {
   }
   return {
     ...plot,
+    radius: RAINLINE.radius,
     centre,
     metres: distance(r, centre),
     reason,
@@ -243,7 +207,8 @@ export function aimRainline(g, start, end = start) {
 export function fireRainline(g, start, end = start) {
   const { rack, sight } = g.rainline;
   if (
-    !sight?.live ||
+    !sight ||
+    sight.battery ||
     !rack ||
     g.paused ||
     g.player.dead ||
@@ -291,15 +256,32 @@ export function fireRainline(g, start, end = start) {
   g.rainline.ready =
     g.time + (g.mode === "training" ? RAINLINE.practice : RAINLINE.reload);
   g.player.invulnerable = 0;
-  sight.drag = null;
+  sight.order = rack;
   return true;
 }
 
-export function stepRainline(g, dt) {
+export function stepRainline(g) {
   const r = g.rainline,
     rack = r.rack;
   if (!rack) return;
-  moveDrone(g, dt);
+  const age = g.time - rack.placed;
+  rack.opened = clamp(
+    Math.max(
+      age / (RAINLINE.deploy * 0.86),
+      rack.shots ? (g.time - rack.sent) / RAINLINE.align : 0,
+    ),
+    0,
+    1,
+  );
+  rack.drone =
+    r.equipped && age < RAINLINE.deploy
+      ? {
+          x: rack.x,
+          y: rack.y + 1.62 + 11 * rack.opened ** 2,
+          z: rack.z,
+          yaw: rack.yaw,
+        }
+      : null;
   if (rack.shots) {
     const next = rack.shots[rack.fired];
     if (next) {
@@ -307,6 +289,6 @@ export function stepRainline(g, dt) {
       const a = next.plan.yaw - rack.yaw;
       rack.yaw += Math.atan2(Math.sin(a), Math.cos(a)) * f;
       rack.elevation += (next.plan.elevation - rack.elevation) * f;
-    } else if (!r.sight) r.rack = null;
+    } else if (!r.equipped) r.rack = null;
   }
 }

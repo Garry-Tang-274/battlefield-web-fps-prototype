@@ -2,11 +2,11 @@ import {
   castWorld,
   lineOfSight,
   surfaceHeight,
-} from "./core.js?rev=20261226-r1";
-import { GEAR, RIFT } from "./config.js?rev=20261226-r1";
-import { screened } from "./smoke.js?rev=20261226-r1";
-import { hullFace } from "./hull-fault.js?rev=20261226-r1";
-import { interference } from "./decoys.js?rev=20261226-r1";
+} from "./core.js?rev=20261226-r2";
+import { GEAR, RIFT } from "./config.js?rev=20261226-r2";
+import { screened } from "./smoke.js?rev=20261226-r2";
+import { hullFace } from "./hull-fault.js?rev=20261226-r2";
+import { interference } from "./decoys.js?rev=20261226-r2";
 
 // Arcade damage classes. Every route, including AI, goes through this rule.
 // Light hits can make sparks, but they cannot chip away a heavy health bar.

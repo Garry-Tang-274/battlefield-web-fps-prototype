@@ -8,25 +8,25 @@ import {
   runningGear,
   spatialLoop,
   trafficMixer,
-} from "./motor-audio.js?rev=20261226-r1";
-import { Score } from "./music.js?rev=20261226-r1";
-import { Dispatch } from "./dispatch.js?rev=20261226-r1";
-import { Coast } from "./coast-audio.js?rev=20261226-r1";
-import { audibleArc } from "./audio-naval.js?rev=20261226-r1";
-import { RainlineMix, fallingRound } from "./audio-rainline.js?rev=20261226-r1";
-import { clamp, lineOfSight, rng } from "./core.js?rev=20261226-r1";
-import { foleyBank } from "./foley.js?rev=20261226-r1";
-import { GEAR } from "./config.js?rev=20261226-r1";
-import { flareWarning } from "./canopy.js?rev=20261226-r1";
+} from "./motor-audio.js?rev=20261226-r2";
+import { Score } from "./music.js?rev=20261226-r2";
+import { Dispatch } from "./dispatch.js?rev=20261226-r2";
+import { Coast } from "./coast-audio.js?rev=20261226-r2";
+import { audibleArc } from "./audio-naval.js?rev=20261226-r2";
+import { RainlineMix, fallingRound } from "./audio-rainline.js?rev=20261226-r2";
+import { clamp, lineOfSight, rng } from "./core.js?rev=20261226-r2";
+import { foleyBank } from "./foley.js?rev=20261226-r2";
+import { GEAR } from "./config.js?rev=20261226-r2";
+import { flareWarning } from "./canopy.js?rev=20261226-r2";
 import {
   FieldHearing,
   shotVoice,
   soundShadow,
   reflections,
   powerVoice,
-} from "./combat-audio.js?rev=20261226-r1";
-import { GATE_SECONDS } from "./gates.js?rev=20261226-r1";
-import { DOCK_HEIGHT } from "./escort.js?rev=20261226-r1";
+} from "./combat-audio.js?rev=20261226-r2";
+import { GATE_SECONDS } from "./gates.js?rev=20261226-r2";
+import { DOCK_HEIGHT } from "./escort.js?rev=20261226-r2";
 
 const commsCues = {
   pin: ["map", 0.3],

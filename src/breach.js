@@ -5,8 +5,8 @@ import {
   moveCircle,
   rayBox,
   surfaceHeight,
-} from "./core.js?rev=20261226-r1";
-import { FULL_LIMIT } from "./theatre.js?rev=20261226-r1";
+} from "./core.js?rev=20261226-r2";
+import { FULL_LIMIT } from "./theatre.js?rev=20261226-r2";
 
 // Each physical seam can become a passage. Adjacent segments share the exact
 // same edge (not the few cm of daylight between the scanned meshes).

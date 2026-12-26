@@ -1,8 +1,8 @@
 // Front-surface coating only: no scene copy, secondary reticle or displaced
 // image. The centre of the reflex sight always transmits the original pixels.
-import { maps, rainfall, canvasMap } from "./art.js?rev=20261226-r1";
-import { sunlight } from "./atmosphere.js?rev=20261226-r1";
-import { twilight } from "./daylight.js?rev=20261226-r1";
+import { maps, rainfall, canvasMap } from "./art.js?rev=20261226-r2";
+import { sunlight } from "./atmosphere.js?rev=20261226-r2";
+import { twilight } from "./daylight.js?rev=20261226-r2";
 
 const T = window.THREE;
 

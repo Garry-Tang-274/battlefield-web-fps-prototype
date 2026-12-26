@@ -1,5 +1,18 @@
 # 验证记录 / Playtest record
 
+## v0.8.1 · 俯瞰齐射 / Overhead salvos
+
+`20261226-r2` · Windows · Chrome · ANGLE / Direct3D 11
+
+- **[33 秒实机 / Gameplay with input display](https://github.com/Garry-Tang-274/battlefield-web-fps-prototype/releases/download/v0.8.1/Archipelago-Frontline-Overhead.mp4)**。前 18.5 秒是 32 对 32 舰队决战。徒步按 7，点右键，按 A 和 Shift + W，放大到 4×。在 236 米处按下左键，12 枚全部落地，6 枚有效，摧毁敌方暴雨，结算 385 点伤害、320 分。后半段是暴雨靶场：右键俯瞰，移动落区，R 切横列，左键连发四枚。两段均未开地图。
+- **Recording.** The first 18.5 seconds show Broadside with 63 bots. The player deploys Rainline, right-clicks, uses A and Shift + W, then zooms to 4×. At 236 m all twelve rockets land. Six deal damage, destroying an enemy Squall for 385 HP and 320 points. The second take shows Squall in Free Range switching to a four-rocket line. Neither take uses a map.
+- **落点与操作。** 在断舰湾靶场用 WASD 移动全部 12 个落点，变焦及移动鼠标不改变落点，演练完成 3/3。暴雨的四个飞行目标与预览坐标逐一相等。验证了暂停、回看、重新开镜、退出后链炮与驾驶、首发前取消、装填中禁止重复发射。预先设置的地图标记不影响右键瞄准。
+- **Controls.** Moved all twelve marks with WASD and cleared the drill 3/3. Mouse movement and zoom preserved the marks. Squall’s four rocket destinations matched the preview individually. Checked pause, refocus, re-entry, the chain gun and driving after exit, cancellation before launch and rejection during reload. A pre-existing map pin did not affect the sight.
+- **受击与输入。** 靶场分别在下令前后施加 7 点测试伤害，均中断遥控。下令前没有冷却，下令后所有 12 枚照常升空。Chrome 实机采用窗口操作；另用模拟锁鼠状态检查右键按住与点按、Q / E 和切回步枪。未测试系统级原始鼠标输入。
+- **Interruption and input.** A staged 7 HP hit interrupted the feed. Before release it cost no charge; after release all twelve rockets still launched. Chrome gameplay used windowed controls. A simulated pointer-capture state checked hold and tap, Q / E and returning to rifle aim. OS-level raw input was not exercised.
+
+746 项自动测试、89 项资源检查及入口检查通过。 / 746 tests, 89 asset checks and entry-point checks passed.
+
 ## v0.8.0 · 铁潮行动 / Iron Tide
 
 `20261226-r1` · Windows · Chrome（无头 / headless）· ANGLE / Direct3D 11

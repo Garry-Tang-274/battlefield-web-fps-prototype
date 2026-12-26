@@ -1,5 +1,5 @@
-import { castWorld, damp, clamp, lineOfSight } from "./core.js?rev=20261226-r1";
-import { armed } from "./gunplay.js?rev=20261226-r1";
+import { castWorld, damp, clamp, lineOfSight } from "./core.js?rev=20261226-r2";
+import { armed } from "./gunplay.js?rev=20261226-r2";
 
 // Pull a long weapon back at the wall rather than poking the muzzle into it.
 // No input or aim changes here. A stable sight above a ledge or a deliberate

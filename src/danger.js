@@ -1,5 +1,5 @@
-import { clamp, lineOfSight } from "./core.js?rev=20261226-r1";
-import { CONTACT_AT } from "./close-quarters.js?rev=20261226-r1";
+import { clamp, lineOfSight } from "./core.js?rev=20261226-r2";
+import { CONTACT_AT } from "./close-quarters.js?rev=20261226-r2";
 
 // A warning describes a live projectile at its current position. The player
 // gets neither a through-wall locator nor the AI's predicted landing point.

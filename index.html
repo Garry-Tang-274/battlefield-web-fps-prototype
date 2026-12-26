@@ -9,7 +9,7 @@
     <meta name="theme-color" content="#101e22" />
     <meta
       name="description"
-      content="群岛前线 · 铁潮行动 / Archipelago Frontline — 在断舰湾争夺火控器，用无人机划出十二枚火箭的覆盖线。单人键鼠与 AI 小队，四张地图、十种玩法、十四款可驾驶载具。"
+      content="群岛前线 · 铁潮行动 / Archipelago Frontline — 右键俯瞰断舰湾，WASD 移动落区，左键连续发射十二枚火箭。单人键鼠与 AI 小队，四张地图、十种玩法、十四款可驾驶载具。"
     />
     <title>群岛前线 · ARCHIPELAGO FRONTLINE</title>
     <meta property="og:type" content="website" />
@@ -19,7 +19,7 @@
     />
     <meta
       property="og:description"
-      content="携火控器穿过断舰，守住天线 7 秒。用雷幕火箭炮掩护队友突破。 / Fight for the fleet on Shipbreak. Draw a 12-rocket sweep from a drone. Up to 32v32 with AI."
+      content="携火控器穿过断舰，守住天线 7 秒。用雷幕火箭炮掩护队友突破。 / Fight for the fleet on Shipbreak. Aim from above and fire a 12-rocket salvo. Up to 32v32 with AI."
     />
     <meta
       property="og:image"
@@ -31,40 +31,40 @@
     />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="src/style.css?rev=20261226-r1" />
-    <link rel="stylesheet" href="src/briefings.css?rev=20261226-r1" />
-    <link rel="stylesheet" href="src/instruments.css?rev=20261226-r1" />
-    <link rel="stylesheet" href="src/downlink.css?rev=20261226-r1" />
+    <link rel="stylesheet" href="src/style.css?rev=20261226-r2" />
+    <link rel="stylesheet" href="src/briefings.css?rev=20261226-r2" />
+    <link rel="stylesheet" href="src/instruments.css?rev=20261226-r2" />
+    <link rel="stylesheet" href="src/downlink.css?rev=20261226-r2" />
     <!-- Fetch the roots of the deepest scene branches with the entry script. -->
-    <link rel="modulepreload" href="src/fleet.js?rev=20261226-r1" />
-    <link rel="modulepreload" href="src/districts.js?rev=20261226-r1" />
-    <link rel="modulepreload" href="src/aviation.js?rev=20261226-r1" />
-    <link rel="modulepreload" href="src/operation-view.js?rev=20261226-r1" />
+    <link rel="modulepreload" href="src/fleet.js?rev=20261226-r2" />
+    <link rel="modulepreload" href="src/districts.js?rev=20261226-r2" />
+    <link rel="modulepreload" href="src/aviation.js?rev=20261226-r2" />
+    <link rel="modulepreload" href="src/operation-view.js?rev=20261226-r2" />
     <!-- Let large first-batch transfers fill the gaps between script imports. -->
     <link
       rel="preload"
-      href="assets/models/lead.glb?rev=20261226-r1"
+      href="assets/models/lead.glb?rev=20261226-r2"
       as="fetch"
       crossorigin
       fetchpriority="low"
     />
     <link
       rel="preload"
-      href="assets/models/kite.glb?rev=20261226-r1"
+      href="assets/models/kite.glb?rev=20261226-r2"
       as="fetch"
       crossorigin
       fetchpriority="low"
     />
     <link
       rel="preload"
-      href="assets/models/peregrine.glb?rev=20261226-r1"
+      href="assets/models/peregrine.glb?rev=20261226-r2"
       as="fetch"
       crossorigin
       fetchpriority="low"
     />
     <link
       rel="preload"
-      href="assets/models/scout.glb?rev=20261226-r1"
+      href="assets/models/scout.glb?rev=20261226-r2"
       as="fetch"
       crossorigin
       fetchpriority="low"
@@ -80,7 +80,7 @@
     <section id="menu" class="screen">
       <div id="launch">
         <img
-          src="assets/breakwater.jpg?rev=20261226-r1"
+          src="assets/breakwater.jpg?rev=20261226-r2"
           alt=""
           fetchpriority="high"
         />
@@ -109,7 +109,7 @@
           ><span class="brand-symbol">A<span>F</span></span
           ><span>群岛前线 <small>ARCHIPELAGO FRONTLINE</small></span></a
         ><span class="build-label"
-          >SINGLE PLAYER <i></i> v0.8.0 / 20261226-r1</span
+          >SINGLE PLAYER <i></i> v0.8.1 / 20261226-r2</span
         >
       </header>
       <main class="menu-content">
@@ -547,12 +547,16 @@
       <div id="dronePanel" hidden>
         <canvas id="droneLens" aria-hidden="true"></canvas>
         <div class="drone-bug">
-          <b>雷幕　RL-12</b><span>无人机 / LIVE</span>
+          <b id="droneWeapon">雷幕　RL-12</b><span>俯瞰 / LIVE</span>
           <small id="droneCoord"></small>
         </div>
         <div class="drone-lens-info">
           <b id="droneZoom">1×</b><span>ALT 108 m</span
-          ><span>生命 / HP　<strong id="droneLife"></strong></span>
+          ><span
+            ><span id="droneUnit">生命 / HP</span>　<strong
+              id="droneLife"
+            ></strong
+          ></span>
         </div>
         <div class="drone-solution">
           <strong id="droneStatus"></strong>
@@ -562,36 +566,47 @@
           </div>
           <div>
             <span id="tubeRow"></span><strong id="droneCount"></strong
-            ><span>/ 12</span>
+            ><span id="droneCapacity">/ 12</span>
           </div>
         </div>
         <div class="drone-help">
+          <b id="droneBlocked" hidden></b>
           <b id="droneFireHint"
-            >左键点击覆盖，或拖出一条线松开发射
-            <small>CLICK AREA · DRAG TO SWEEP</small></b
+            >WASD 移动落区　·　左键齐射 <small>MOVE ZONE · LMB FIRE</small></b
           >
           <b id="droneDrillHint" hidden
-            >按住左键划过装甲靶，松手连射 12 枚
-            <small>DRAG ACROSS THE TANK · RELEASE TO FIRE</small></b
+            >WASD 对准装甲靶　·　左键连射 12 枚
+            <small>COVER THE TANK · LMB FIRE</small></b
           >
-          <b id="droneDragHint" hidden
-            >松开发射，右键取消
-            <small>RELEASE TO FIRE · RMB TO CANCEL</small></b
+          <b id="droneBraceHint" hidden
+            >正在架炮　·　G 取消 <small>BRACING · G CANCEL</small></b
           >
-          <b id="droneFlightHint"
-            >火箭自动连发，可留空观察
-            <small>AUTO SALVO · OBSERVE IMPACTS</small></b
+          <b id="droneFlightHint" hidden
+            >落区已锁定　·　自动连发 <small>ZONE LOCKED · AUTO SALVO</small></b
           >
           <b id="droneHitReport" hidden></b>
           <b id="dronePassed" hidden
             >3 / 3　演练完成 <small>DRILL COMPLETE</small></b
           >
-          <span
-            >WASD 移动 <small>MOVE</small>　⇧ 加速
-            <small>BOOST</small>　滚轮变焦 <small>ZOOM</small>　7 返回
-            <small>EXIT</small></span
+          <span id="droneSweepHint" hidden
+            >Q / E 旋转 <small>ROTATE</small>　[ / ] 调长度
+            <small>LENGTH</small></span
+          >
+          <span id="droneAimHint"
+            >⇧ 加速 <small>BOOST</small>　R 弹幕
+            <small>PATTERN</small>　滚轮变焦 <small>ZOOM</small>　右键返回
+            <small>RMB EXIT</small></span
+          >
+          <span id="droneLookHint" hidden
+            >WASD 移镜 <small>PAN</small>　F 回看 <small>FOCUS</small>　右键返回
+            <small>RMB EXIT</small></span
           >
         </div>
+      </div>
+      <div id="rackReady" hidden>
+        <b>右键　俯瞰瞄准 <small>RMB · OVERHEAD SIGHT</small></b>
+        <b hidden>右键　观察落弹 <small>RMB · WATCH IMPACTS</small></b>
+        <span>WASD 移动落区　·　左键齐射　·　X 收起</span>
       </div>
       <div id="salvoFeed" hidden>
         <div><b></b><time></time></div>
@@ -1241,7 +1256,7 @@
             载具 <small>VEHICLES</small>
           </button>
           <button aria-pressed="false" aria-controls="manualFire">
-            枪械 <small>WEAPONS</small>
+            武器 <small>WEAPONS</small>
           </button>
         </div>
         <div
@@ -1359,34 +1374,34 @@
           <section id="manualFire" hidden>
             <h3 class="manual-title">7　雷幕十二管火箭炮 / RL-12 RAINLINE</h3>
             <p class="manual-note">
-              徒步到露天平地，按 7
-              架炮。无人机画面上方是北。点左下角小地图转场，WASD 移动，Shift
-              加速，滚轮切换 1×、2×、4×。本体留在原地，受击会退出遥控。<br /><span
-                >Press 7 on open ground. North is up. Click the inset to move
-                the drone, pan with WASD, boost with Shift and zoom with the
-                wheel. Taking damage returns you to your operator.</span
+              徒步到露天平地按 7 架炮，点右键直接俯瞰战场。WASD
+              或方向键把整片落区移到目标上，按左键连续发射 12
+              枚火箭。想先练习，选「精选行动 → 俯瞰齐射」，开局已架好炮。<br /><span>
+                Deploy on open ground with 7. Right-click for a live overhead
+                view. Move the zone with WASD or the arrows. Left-click to fire
+                all 12 rockets. Featured Ops → Rainline starts with the launcher
+                ready.</span
               >
             </p>
             <p class="manual-note">
-              左键点一下，火箭会覆盖一片区域。也可以沿道路或战壕拖出 5–84
-              米的线，松手后 12 枚火箭依次扫过。整条弹幕要落在 30–420
-              米内。虚线是预计覆盖边界，屋顶能拦截火箭。小窗显示已发数量，右下角显示余弹。<br /><span
-                >Click to blanket an area, or drag a 5–84 m line. Release to
-                sweep it with 12 rockets. Keep all marks 30–420 m from the
-                launcher. The outline shows potential coverage. Roofs can
-                intercept rockets. The inset counts launches; the lower right
-                counts remaining rounds.</span
+              画面上方是北。Shift 加速，滚轮变焦。默认集中覆盖，按 R 切换扫射，Q
+              / E 旋转方向，[ / ] 调长度。虚线内是预期覆盖范围；落点必须全部在
+              30–420 米内。屋顶会提前引爆火箭。<br /><span>
+                North is up. Shift boosts movement. Use the wheel to zoom. R
+                switches from an area to a sweep. Rotate with Q / E and adjust
+                length with [ / ]. Keep all marks 30–420 m away. The outline
+                estimates coverage; roofs can intercept rockets.</span
               >
             </p>
             <p class="manual-note">
-              划线中按右键取消。按 F 回看上次落区。按 7
-              返回，未下令不耗弹；下令后离开，齐射仍会打完。装填 42 秒，靶场 10
-              秒。限时挑战禁用。练习选「精选行动 → 空中划线」。<br /><span
-                >RMB cancels a drag. F returns to the last strike area. Press 7
-                to exit. Until release you spend nothing; afterwards the salvo
-                runs to completion. Reload: 42 s, or 10 s in Free Range.
-                Unavailable in Time Trial. Practise in Featured Ops →
-                Rainline.</span
+              下令后落区固定，WASD 只移镜，F 回看。再点右键回到地面，X
+              收炮。也可按住右键瞄准，松手返回。受击会中断遥控，但已经下令的齐射会继续。实战装填
+              42 秒，靶场 10 秒，限时挑战禁用。<br /><span>
+                Once committed, WASD pans without steering the rockets. F
+                returns to the strike. Click RMB again to return, or hold and
+                release RMB to aim. X packs up. Taking damage interrupts the
+                feed but not the volley. Reload: 42 s, or 10 s in Free Range.
+                Disabled in Time Trial.</span
               >
             </p>
             <h3 class="manual-title">先看射程，再选枪 / PICK YOUR RANGE</h3>
@@ -1914,15 +1929,25 @@
             </dl>
           </section>
           <section id="manualFleet" hidden>
-            <h3 class="manual-title">G　暴雨履带火箭炮车 / SQUALL</h3>
+            <h3 class="manual-title">右键　暴雨履带火箭炮车 / SQUALL</h3>
             <p class="manual-note">
-              近处左键打链炮。远处停车，按 M 在地图上点选落点（32–310 米），按 R
-              切换集中或横列，G 驻锄 1.55 秒后齐射四枚重型火箭。不标点时按 G
-              瞄向准星。首发前可再按 G 取消。装填 18 秒。<br /><span
-                >LMB fires the chain gun. Stop and mark a point 32–310 m away on
-                M, or use the reticle. R switches between a cluster and a line.
-                G braces for 1.55 s and fires four heavy rockets. Press G again
-                before launch to cancel. Reload: 18 s.</span
+              右键直接俯瞰并制动。WASD 移动落区，R
+              切换集中或横列，停稳后左键下令。炮车驻锄 1.55
+              秒，连发四枚重型火箭。射程 32–310 米，装填 18 秒。首发前按 G
+              取消。<br /><span>
+                Right-click to brake and aim from above. Move the zone with
+                WASD. R selects a cluster or line. Once stopped, click LMB to
+                brace for 1.55 s and fire four rockets. Range: 32–310 m. Reload:
+                18 s. G cancels before launch.</span
+              >
+            </p>
+            <p class="manual-note">
+              再点右键回车，左键改用链炮。Shift +
+              右键瞄准链炮（窗口模式下拖动，Q 放大）。地面视角下仍可按 G
+              向已有地图标记或准星所指处齐射。<br /><span>
+                Right-click again to return. LMB now fires the chain gun. Aim it
+                with Shift + RMB (drag in windowed mode, Q to zoom). From the
+                ground, G can still fire at a map pin or the reticle.</span
               >
             </p>
             <h3 class="manual-title">2× / 4×　火控镜 / GUN SIGHT</h3>
@@ -2017,12 +2042,13 @@
               >
             </p>
             <p class="manual-note">
-              所有载具：左键主攻，按 G
-              释放专属技能。右下角显示两项充能，自动恢复。按住右键切回座舱瞄准，窗口操作用
+              左键主攻，按 G
+              释放专属技能。右下角显示两项充能，自动恢复。暴雨用右键俯瞰，其他载具按住右键切回座舱瞄准，窗口操作用
               Q。<br /><span
-                >All vehicles: LMB for the primary action, G for the special.
-                Both recharge automatically on the lower-right display. Hold RMB
-                for the cockpit view, or Q in windowed controls.</span
+                >LMB for primary fire, G for the special. Both recharge
+                automatically. RMB opens Squall’s overhead sight. On other
+                vehicles hold RMB for cockpit aim, or use Q in windowed
+                controls.</span
               >
             </p>
             <h3 class="manual-title">机甲与水翼 / WALKER &amp; HYDROFOIL</h3>
@@ -2416,9 +2442,9 @@
         true,
       );
     </script>
-    <script src="vendor/three.min.js?rev=20261226-r1"></script>
+    <script src="vendor/three.min.js?rev=20261226-r2"></script>
     <script src="vendor/meshopt_decoder.js"></script>
     <script src="vendor/GLTFLoader.js"></script>
-    <script type="module" src="src/game.js?rev=20261226-r1"></script>
+    <script type="module" src="src/game.js?rev=20261226-r2"></script>
   </body>
 </html>

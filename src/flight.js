@@ -1,4 +1,4 @@
-import { model, glowMap, canvasMap } from "./art.js?rev=20261226-r1";
+import { model, glowMap, canvasMap } from "./art.js?rev=20261226-r2";
 const T = window.THREE;
 
 // Shared origin and heading keep the cargo aligned with the rear ramp.

@@ -1,7 +1,7 @@
-import { GEAR, RIFT } from "./config.js?rev=20261226-r1";
-import { distance } from "./core.js?rev=20261226-r1";
-import { screened } from "./smoke.js?rev=20261226-r1";
-import { hullCenter } from "./armor.js?rev=20261226-r1";
+import { GEAR, RIFT } from "./config.js?rev=20261226-r2";
+import { distance } from "./core.js?rev=20261226-r2";
+import { screened } from "./smoke.js?rev=20261226-r2";
+import { hullCenter } from "./armor.js?rev=20261226-r2";
 
 // Progress comes from actual contacts, movement and equipment events.
 // Nothing is scripted onto the island: complete drills early, skip one,
@@ -78,8 +78,12 @@ function cue(g, key) {
     case "drone":
       return [
         "雷幕 / RL-12",
-        "在露天平地按 7，架炮并放飞无人机。",
-        "On open ground, press 7 to launch your drone.",
+        g.rainline.equipped
+          ? "右键俯瞰靶场。"
+          : "在露天平地按 7 架炮，再按右键俯瞰。",
+        g.rainline.equipped
+          ? "Right-click to look down on the range."
+          : "Press 7 in the open, then right-click.",
       ];
     case "salvo":
     case "direct": {
@@ -88,14 +92,16 @@ function cue(g, key) {
       if (left > 0)
         return [
           "重新装填 / RELOAD",
-          "还有 " + left + " 秒。下一轮划过车顶中心。",
-          "Draw through the middle of the tank.",
+          "还有 " + left + " 秒。下一轮让落区中心对准靶车。",
+          "Center the next volley on the tank.",
           v,
         ];
       return [
         "连续覆盖 / SALVO",
-        "按 7 升空，左键拖过红色靶车，松手发射。",
-        "Press 7 and drag across the red tank. Release to fire.",
+        (g.rainline.equipped ? "" : "按 7 架炮，") +
+          "右键俯瞰，WASD 对准靶车，左键齐射。",
+        (g.rainline.equipped ? "" : "Press 7. ") +
+          "RMB sight · WASD move zone · LMB fire.",
         v,
       ];
     }

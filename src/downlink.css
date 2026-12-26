@@ -3,6 +3,33 @@
 body.piloting #game canvas {
   cursor: none;
 }
+#rackReady {
+  position: absolute;
+  left: 50%;
+  top: 40%;
+  transform: translate(-50%, -50%);
+  padding: 12px 20px;
+  border-top: 2px solid #8bffde;
+  color: #f4fffa;
+  background: #071c24d9;
+  text-align: center;
+  line-height: 1.7;
+  font-size: clamp(12px, 1.6vh, 16px);
+  white-space: nowrap;
+}
+#rackReady b {
+  display: block;
+  color: #8bffde;
+  font-size: 1.14em;
+}
+#rackReady small {
+  font-size: 0.79em;
+  font-weight: 500;
+}
+#hud:has(#rackReady:not([hidden]))
+  :is(#crosshair, #magazine, #bottomHint, #friendlyID, .equipment) {
+  display: none;
+}
 #hud.overwatch
   > :not(
     #dronePanel,
@@ -131,6 +158,18 @@ body.piloting #game canvas {
 #droneStatus.invalid {
   color: #ff916f;
 }
+#droneBlocked {
+  color: #ffac8f;
+}
+#droneStatus.ready {
+  color: var(--accent);
+}
+.drone-solution:has(.ready) {
+  border-color: var(--accent);
+}
+.drone-solution:has(.invalid) {
+  border-color: #ff916f;
+}
 .drone-solution div {
   display: flex;
   justify-content: space-between;
@@ -224,7 +263,7 @@ body.piloting #game canvas {
     padding: 6px 9px;
   }
   .drone-bug small,
-  .drone-lens-info span:first-of-type {
+  .drone-lens-info > span:first-of-type {
     display: none !important;
   }
   .drone-solution div {
@@ -244,7 +283,12 @@ body.piloting #game canvas {
   color: #ffe1a6;
   border-color: #e9b671;
 }
-#rainSlot.reloading {
+#rainSlot.active {
+  color: #092227;
+  background: #8bffde;
+  border-color: #8bffde;
+}
+#rainSlot.reloading:not(.active) {
   color: #b0c5c9;
   border-color: #7b8c89;
 }

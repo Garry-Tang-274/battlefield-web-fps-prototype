@@ -1,7 +1,7 @@
 // One event per confirmed elimination, not per pellet or vehicle pulse.
 // Symbols match the original Breaking Tide in-engine trailer's helmet mark.
-import { clamp } from "./core.js?rev=20261226-r1";
-import { CHAIN_SECONDS } from "./commendations.js?rev=20261226-r1";
+import { clamp } from "./core.js?rev=20261226-r2";
+import { CHAIN_SECONDS } from "./commendations.js?rev=20261226-r2";
 const node = (id) => document.getElementById(id);
 const helmet =
   "M2 9 4.4 4.7 9 2h6l4.6 2.7L22 9v5l-3.5 2.5-.9 4-4.6 1.7V19h-2v3.2l-4.6-1.7-.9-4L2 14ZM3 8l6-1h6l6 1-1-1.4L15 5.5H9L4 6.6ZM4 10l5 1 3 1.5 3-1.5 5-1-1 3-3 1.5-4-1-4 1L5 13Zm6.6 7.6h2.8L12 15Z";

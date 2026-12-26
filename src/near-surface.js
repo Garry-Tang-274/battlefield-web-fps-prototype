@@ -1,7 +1,7 @@
 // Foreground-only treatment. A palm-width tile carries brushed metal,
 // leather pores and a two-over-two twill. Generate mipmaps once so tiny
 // threads fade out with distance instead of crawling when the player moves.
-import { rng } from "./core.js?rev=20261226-r1";
+import { rng } from "./core.js?rev=20261226-r2";
 
 const T = window.THREE;
 

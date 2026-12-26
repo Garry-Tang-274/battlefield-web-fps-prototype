@@ -1,6 +1,6 @@
 // A second fire circuit on four heavy hulls. The mount shares its heat
 // across seats, but not its trigger, cooling or rounds with the pulse system.
-import { feedSeconds } from "./hull-fault.js?rev=20261226-r1";
+import { feedSeconds } from "./hull-fault.js?rev=20261226-r2";
 export const AUX = {
   orca: {
     code: "MG-33",

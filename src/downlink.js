@@ -1,85 +1,19 @@
 // Optical artillery sight. The live world is drawn once with the game's
 // perspective camera looking down. The 2D layer contains instrumentation
-// only: drag marks, timing, range rings and a north-up locator.
+// only: the world-space footprint, optical contacts and launch telemetry.
+import { clamp, lineOfSight } from "./core.js?rev=20261226-r2";
+import { RAINLINE } from "./rainline.js?rev=20261226-r2";
+import { BATTERY } from "./barrage.js?rev=20261226-r2";
 import {
-  castWorld,
-  clamp,
-  lineOfSight,
-  surfaceHeight,
-} from "./core.js?rev=20261226-r1";
-import { chartSpan, WATER } from "./theatre.js?rev=20261226-r1";
-import { RAINLINE, aimRainline } from "./rainline.js?rev=20261226-r1";
-import { LINK_HP, LINK_TIME } from "./broadside.js?rev=20261226-r1";
+  altitude,
+  span,
+  sightPlot,
+  reticlePoint,
+} from "./salvo-sight.js?rev=20261226-r2";
+import { LINK_HP, LINK_TIME } from "./broadside.js?rev=20261226-r2";
+import { laneCode, laneName } from "./escort.js?rev=20261226-r2";
+import { screened } from "./smoke.js?rev=20261226-r2";
 
-import { screened } from "./smoke.js?rev=20261226-r1";
-const altitude = 108;
-const span = (s) => 112 / s.zoom;
-const floor = (x, z) => Math.max(WATER, surfaceHeight(x, z));
-export function flightCamera(g, camera) {
-  const s = g.rainline.sight;
-  camera.position.set(s.x, altitude, s.z);
-  camera.rotation.set(-Math.PI / 2, 0, 0, "YXZ");
-  camera.fov = (Math.atan(span(s) / (2 * altitude)) * 360) / Math.PI;
-  camera.updateProjectionMatrix();
-  camera.updateMatrixWorld();
-}
-export function pointUnder(g, aspect) {
-  const s = g.rainline.sight;
-  const x = (s.u - 0.5) * span(s) * aspect,
-    z = (s.v - 0.5) * span(s);
-  const d = Math.hypot(x, z, altitude);
-  const dir = { x: x / d, y: -altitude / d, z: z / d };
-  const hit = castWorld(
-    { x: s.x, y: altitude, z: s.z },
-    dir,
-    g.world.obstacles,
-    d * 1.12,
-    0,
-    floor,
-  );
-  const t = (hit?.distance ?? d) / d;
-  return { x: s.x + x * t, z: s.z + z * t, y: altitude * (1 - t) };
-}
-export function zoomDrone(g, aspect, direction) {
-  const s = g.rainline.sight;
-  if (!s?.live || !direction) return;
-  const old = pointUnder(g, aspect);
-  s.zoom = clamp(s.zoom * (direction > 0 ? 2 : 0.5), 1, 4);
-  const t = span(s) * (1 - old.y / altitude),
-    limit = g.world.limit;
-  s.x = clamp(old.x - (s.u - 0.5) * t * aspect, -limit, limit);
-  s.z = clamp(old.z - (s.v - 0.5) * t, -limit, limit);
-}
-// Recall the last order even after reloading. Zoom out only if needed
-// to show both ends, with room for the blast edges.
-export function focusOrder(g, aspect) {
-  const { sight: s, lastPlot: plot } = g.rainline;
-  if (!s?.live || s.drag || !plot) return false;
-  const { x, z } = plot.centre;
-  s.x = x;
-  s.z = z;
-  for (const m of plot.marks) {
-    const reach = Math.max(
-      (Math.abs(m.x - x) + RAINLINE.radius) / aspect,
-      Math.abs(m.z - z) + RAINLINE.radius,
-    );
-    while (s.zoom > 1 && reach > span(s) * 0.45 * (1 - m.y / altitude))
-      s.zoom *= 0.5;
-  }
-  s.errorUntil = 0;
-  return true;
-}
-export function moveCursor(s, e, locked, w, h) {
-  if (!s.live) return;
-  if (locked) {
-    if (e.type !== "mousemove") return;
-    s.u = clamp(s.u + e.movementX / w, 0, 1);
-    s.v = clamp(s.v + e.movementY / h, 0, 1);
-  } else {
-    s.u = clamp(e.clientX / w, 0, 1);
-    s.v = clamp(e.clientY / h, 0, 1);
-  }
-}
 // Local image recognition only. Never mark an obscured body, reveal a
 // hidden occupant, tag anyone for allies or attach a rocket to a mover.
 export function opticalContact(g, u, aspect) {
@@ -131,129 +65,6 @@ function stroke(c, x, y, X, Y, color) {
   c.lineTo(X, Y);
   c.stroke();
 }
-function locator(g, w, h) {
-  const size = Math.min(191, Math.floor(Math.min(w * 0.154, h * 0.22)));
-  if (size < 88) return null;
-  const scale = size / (2 * chartSpan(g.teamSize > 6));
-  return { size, scale, cx: 31 + size * 0.5, cy: h - 31 - size * 0.5 };
-}
-// Reserve the inset for fast camera travel. An input over the map must
-// never spend the salvo on terrain that is hidden beneath the inset.
-export function mapTarget(g, w, h) {
-  const s = g.rainline.sight,
-    box = locator(g, w, h);
-  if (!s?.live || !box) return null;
-  const { size, scale, cx, cy } = box;
-  const dx = s.u * w - cx,
-    dz = s.v * h - cy;
-  if (Math.max(Math.abs(dx), Math.abs(dz)) > size * 0.5 + 1) return null;
-  const limit = g.world.limit;
-  return {
-    x: clamp(dx / scale, -limit, limit),
-    z: clamp(dz / scale, -limit, limit),
-  };
-}
-function locate(c, chart, g, s, rack, w, h, hover) {
-  const box = locator(g, w, h);
-  if (!box || !chart) return;
-  const { size, scale, cx, cy } = box;
-  c.save();
-  c.translate(cx, cy);
-  c.strokeStyle = hover ? mint : "#bfe7dfad";
-  c.strokeRect(-size * 0.5 - 1, -size * 0.5 - 1, size + 2, size + 2);
-  if (size >= 112) {
-    c.font = "bold 11px system-ui,sans-serif";
-    c.textAlign = "center";
-    c.fillStyle = "#041921d1";
-    c.fillRect(-size * 0.5 - 1, -size * 0.5 - 22, size + 2, 20);
-    c.fillStyle = hover ? mint : ink;
-    c.fillText(
-      s.drag ? "松开取消 / CANCEL" : "点击转场 / RELOCATE",
-      0,
-      -size * 0.5 - 8,
-    );
-    if (g.rainline.lastPlot && !s.drag) {
-      c.fillStyle = "#041921d1";
-      c.fillRect(-size * 0.5 - 1, size * 0.5 + 2, size + 2, 19);
-      c.fillStyle = amber;
-      c.fillText("F  回看落区 / FOCUS", 0, size * 0.5 + 15);
-    }
-  }
-  c.beginPath();
-  c.rect(-size * 0.5, -size * 0.5, size, size);
-  c.clip();
-  c.drawImage(chart, -size * 0.5, -size * 0.5, size, size);
-  c.fillStyle = "#081c2388";
-  c.fillRect(-size * 0.5, -size * 0.5, size, size);
-  c.setLineDash([3, 4]);
-  for (const radius of [RAINLINE.min, RAINLINE.max])
-    rangeCircle(
-      c,
-      rack.x * scale,
-      rack.z * scale,
-      radius * scale,
-      null,
-      amber + "8a",
-    );
-  c.setLineDash([]);
-  for (const q of g.broadside?.lanes ?? g.escort?.lanes ?? g.world.points) {
-    if (
-      g.mode === "training" ||
-      (g.mode === "breakthrough" && g.teamSize > 6 && q.band !== g.stage)
-    )
-      continue;
-    const color =
-      (q.owner ?? q.side) === 1 ? mint : (q.owner ?? q.side) === -1 ? red : ink;
-    rangeCircle(c, q.x * scale, q.z * scale, 3.2, color, "#083347");
-    if (g.broadside && q.phase === "link") {
-      c.beginPath();
-      c.arc(
-        q.x * scale,
-        q.z * scale,
-        7,
-        -Math.PI * 0.5,
-        ((q.left / LINK_TIME) * 2 - 0.5) * Math.PI,
-      );
-      c.lineWidth = 2;
-      c.strokeStyle = color;
-      c.stroke();
-      c.lineWidth = 1;
-    }
-  }
-  if (g.guide?.pin)
-    rangeCircle(
-      c,
-      g.guide.pin.at.x * scale,
-      g.guide.pin.at.z * scale,
-      3,
-      amber,
-      ink,
-    );
-  if (rack.plot) {
-    for (const m of rack.plot.marks)
-      rangeCircle(c, m.x * scale, m.z * scale, 1.6, amber);
-  } else if (g.rainline.lastPlot) {
-    const p = g.rainline.lastPlot.centre;
-    rangeCircle(c, p.x * scale, p.z * scale, 5, null, amber);
-  }
-  stroke(
-    c,
-    rack.x * scale,
-    rack.z * scale,
-    s.x * scale,
-    s.z * scale,
-    ink + "84",
-  );
-  rangeCircle(c, rack.x * scale, rack.z * scale, 4, mint, "#122125");
-  const view = span(s) * scale;
-  c.translate(s.x * scale, s.z * scale);
-  c.fillStyle = amber + "16";
-  c.strokeStyle = amber;
-  c.fillRect(((-view * w) / h) * 0.5, -view * 0.5, (view * w) / h, view);
-  c.strokeRect(((-view * w) / h) * 0.5, -view * 0.5, (view * w) / h, view);
-  c.restore();
-  if (hover) boxCursor(c, s.u * w, s.v * h, s.drag ? red : mint, 10);
-}
 function boxCursor(c, x, y, tone, scale = 13) {
   c.save();
   c.translate(x, y);
@@ -272,7 +83,7 @@ function boxCursor(c, x, y, tone, scale = 13) {
   rangeCircle(c, 0, 0, 2, tone);
   c.restore();
 }
-function contacts(c, g, w, h, project) {
+function contacts(c, g, w, h, project, plot) {
   const s = g.rainline.sight;
   c.save();
   c.lineWidth = 1.7;
@@ -300,21 +111,42 @@ function contacts(c, g, w, h, project) {
       c.lineTo(x + 6, y - 6);
       c.fill();
       if (u.chassis) stroke(c, x - 7, y - 10, x + 7, y - 10, red);
-      if (u.dummy && g.course?.rocket) {
+      if (u.dummy && g.mode === "training") {
         const text = "装甲靶 / TARGET   " + Math.ceil(u.health);
         c.font = "bold 12px system-ui,sans-serif";
         const width = c.measureText(text).width + 18;
-        c.fillStyle = "#041a24de";
-        c.fillRect(x - width / 2, y - 41, width, 23);
-        c.fillStyle = ink;
-        c.fillText(text, x - width / 2 + 9, y - 25);
-        c.fillStyle = red;
-        c.fillRect(
-          x - width / 2,
-          y - 20,
-          (width * u.health) / u.chassis.health,
-          2,
+        // Keep the plate clear of the burst, including the inner two
+        // circles in the top row when the tank is centred.
+        const left = clamp(x - width / 2, 12, w - width - 12);
+        let top = y - 42 - Math.min(95, (3.8 * h) / span(s));
+        const dots = plot.marks.map(project);
+        while (
+          top > 45 &&
+          dots.some(
+            (p) =>
+              p.x > left - 9 &&
+              p.x < left + width + 9 &&
+              p.y > top - 10 &&
+              p.y < top + 33,
+          )
+        )
+          top -= 32;
+        if (top < 45) top = loc.y + d + 44;
+        const above = top < y;
+        stroke(
+          c,
+          x,
+          above ? y - 13 : loc.y + d + 4,
+          x,
+          above ? top + 23 : top,
+          red + "bc",
         );
+        c.fillStyle = "#041a24de";
+        c.fillRect(left, top, width, 23);
+        c.fillStyle = ink;
+        c.fillText(text, left + 9, top + 16);
+        c.fillStyle = red;
+        c.fillRect(left, top + 21, (width * u.health) / u.chassis.health, 2);
       }
     }
   };
@@ -347,7 +179,7 @@ function contacts(c, g, w, h, project) {
   }
   c.restore();
 }
-// Outline the union of the twelve projected blast circles. Thin streaks
+// Outline the union of the projected blast circles. Thin streaks
 // between widely spaced rockets are less effective than a tight cluster:
 // do not fill them in with an oversized pill. This is pre-occlusion.
 export function outlineArcs(a, discs) {
@@ -382,7 +214,7 @@ export function outlineArcs(a, discs) {
 function swath(c, plot, project, px, tone, t) {
   const discs = plot.marks.map((m) => ({
     ...project(m),
-    r: (RAINLINE.radius * px * altitude) / (altitude - m.y),
+    r: (plot.radius * px * altitude) / (altitude - m.y),
   }));
   c.save();
   c.beginPath();
@@ -390,7 +222,7 @@ function swath(c, plot, project, px, tone, t) {
     c.moveTo(x + r, y);
     c.arc(x, y, r, 0, 2 * Math.PI);
   }
-  c.fillStyle = tone + "17";
+  c.fillStyle = tone + "27";
   c.fill();
   c.beginPath();
   for (const a of discs)
@@ -398,8 +230,11 @@ function swath(c, plot, project, px, tone, t) {
       c.moveTo(a.x + a.r * Math.cos(lo), a.y + a.r * Math.sin(lo));
       c.arc(a.x, a.y, a.r, lo, hi);
     }
-  c.lineWidth = 1.65;
-  c.strokeStyle = tone + "db";
+  c.lineWidth = 4.2;
+  c.strokeStyle = "#04171dc9";
+  c.stroke();
+  c.lineWidth = 2.1;
+  c.strokeStyle = tone;
   c.stroke();
   if (plot.sweep) {
     const mid = (i, j) => ({
@@ -442,6 +277,73 @@ function tape(c, w, h, s) {
   c.fillText(unit + " m", px, -11);
   c.restore();
 }
+
+// A single bearing replaces the old clickable chart. Only public sites
+// qualify; never use a bot, a carried case or a personal map pin.
+function bearingCue(c, g, w, h) {
+  const s = g.rainline.sight;
+  let site = s.order?.plot.centre,
+    best = Infinity;
+  if (!site) {
+    const flags = g.mode === "conquest" || g.mode === "breakthrough";
+    const points =
+      g.broadside?.lanes ?? g.escort?.lanes ?? (flags ? g.world.points : []);
+    for (const q of points) {
+      if (g.broadside && !["link", "case"].includes(q.phase)) continue;
+      if (
+        g.mode === "breakthrough" &&
+        (g.front ? q.band !== g.stage : q !== points[g.stage])
+      )
+        continue;
+      const d = Math.hypot(q.x - s.x, q.z - s.z);
+      if (d < best) {
+        site = q;
+        best = d;
+      }
+    }
+  }
+  if (!site) return;
+  const dx = site.x - s.x,
+    dz = site.z - s.z;
+  const metres = Math.hypot(dx, dz);
+  const edge = Math.max((Math.abs(dx) * h) / w, Math.abs(dz)) / span(s);
+  if (edge < 0.49 || w < 700 || h < 450) return;
+  const scale = (h * 0.5) / (span(s) * edge);
+  const y = clamp(h / 2 + dz * scale, 113, h - 140);
+  const color = s.order
+    ? amber
+    : (site.owner ?? site.side) === -1
+      ? red
+      : (site.owner ?? site.side) === 1
+        ? mint
+        : ink;
+  c.save();
+  c.font = "bold 12px system-ui,sans-serif";
+  // W / M / E are lane names, not the movement or map hotkeys.
+  const label = s.order
+    ? "F"
+    : site.lane != null
+      ? laneName[site.lane + 1] + " " + laneCode[site.lane + 1]
+      : site.id;
+  const text = label + "   " + Math.round(metres) + " m";
+  const half = Math.ceil(c.measureText(text).width / 2) + 17;
+  const x = clamp(w / 2 + dx * scale, half + 22, w - half - 22);
+  c.translate(x, y);
+  c.globalAlpha = clamp((edge - 0.49) * 9, 0, 1);
+  c.fillStyle = "#041a24d9";
+  c.fillRect(-half, -11, 2 * half, 22);
+  c.fillStyle = color;
+  c.fillText(text, 25 - half, 4);
+  c.translate(12 - half, 0);
+  c.rotate(Math.atan2(dz, dx));
+  c.beginPath();
+  c.moveTo(7, 0);
+  c.lineTo(-6, 5);
+  c.lineTo(-3, 0);
+  c.lineTo(-6, -5);
+  c.fill();
+  c.restore();
+}
 function write(el, text) {
   if (el.textContent !== text) el.textContent = text;
 }
@@ -454,9 +356,9 @@ export function downlinkDisplay(settings) {
   for (let i = 0; i < RAINLINE.tubes; i++)
     units.appendChild(document.createElement("i"));
   let current = false;
-  return function draw(g, chart) {
-    const { sight: s, rack } = g.rainline;
-    const live = !!s?.live;
+  return function draw(g) {
+    const s = g.rainline.sight;
+    const live = !!s;
     if (current !== live) {
       current = live;
       hud.classList.toggle("overwatch", live);
@@ -476,11 +378,13 @@ export function downlinkDisplay(settings) {
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
     c.clearRect(0, 0, w, h);
-    const hover = chart && mapTarget(g, w, h);
-    const at = pointUnder(g, w / h),
-      t = g.time;
-    const plot = rack.plot ?? aimRainline(g, s.drag ?? at, at);
-    const tone = plot.reason ? red : rack.shots ? amber : mint;
+    const { battery, order } = s;
+    const source = battery || g.rainline.rack;
+    const weapon = battery ? BATTERY : RAINLINE;
+    const plot = sightPlot(g);
+    const t = g.time;
+    const rejected = !order && (s.errorUntil > t || !!plot.reason);
+    const tone = rejected ? red : order ? amber : mint;
     const px = h / span(s);
     const project = (q) => {
       const scale = (px * altitude) / (altitude - q.y);
@@ -492,24 +396,29 @@ export function downlinkDisplay(settings) {
     c.lineWidth = 1.1;
     c.setLineDash([8, 7]);
     c.lineDashOffset = -t * 11;
-    const home = project({ ...rack, y: rack.y });
-    for (const range of [RAINLINE.min, RAINLINE.max]) {
+    const home = project(source);
+    for (const range of [weapon.min, weapon.max]) {
       rangeCircle(
         c,
         home.x,
         home.y,
-        (range * px * altitude) / (altitude - rack.y),
+        (range * px * altitude) / (altitude - source.y),
         null,
         red + "c8",
       );
     }
-    if (!rack.shots && !hover) swath(c, plot, project, px, tone, t);
+    const bracing = battery && order && !order.launched;
+    const age = order ? t - (order.ready ?? order.sent) : 0;
+    if (!order || age < 0.64) {
+      c.globalAlpha = order ? clamp(1 - age / 0.64, 0, 1) : 1;
+      swath(c, plot, project, px, tone, t);
+      c.globalAlpha = 1;
+    }
     c.setLineDash([]);
     let struck = 0,
       next = Infinity;
     for (const [i, m] of plot.marks.entries()) {
-      if (hover && !rack.shots) break;
-      const shot = rack.shots?.[i],
+      const shot = order?.shots[i],
         done = shot?.impactAt != null;
       const q = project(done ? shot.at : m);
       if (done) {
@@ -551,12 +460,13 @@ export function downlinkDisplay(settings) {
             c,
             q.x,
             q.y,
-            RAINLINE.radius * px,
+            (plot.radius * px * altitude) / (altitude - m.y),
             color + "0c",
             color + "63",
           );
         c.lineWidth = 1.6;
-        const dot = clamp(px * 0.4, 3.4, 6);
+        const dot = clamp(px * 0.4, 3.5, 6);
+        rangeCircle(c, q.x, q.y, dot + 1.4, "#041b22dc");
         rangeCircle(
           c,
           q.x,
@@ -572,93 +482,92 @@ export function downlinkDisplay(settings) {
           rangeCircle(c, q.x, q.y, Math.max(4, left * px * 9), null, red);
       }
     }
-    if (!rack.shots && !hover) {
-      if (s.drag) {
-        const a = project(s.drag);
-        boxCursor(c, a.x, a.y, ink, 9);
-      }
-      boxCursor(c, s.u * w, s.v * h, tone);
+    if (!order) {
+      const centre = project(reticlePoint(s));
+      boxCursor(c, centre.x, centre.y, tone, 15);
     }
     c.restore();
-    contacts(c, g, w, h, project);
+    contacts(c, g, w, h, project, plot);
     tape(c, w, h, s);
-    locate(c, chart, g, s, rack, w, h, hover);
-    if (rack.shots && !hover) boxCursor(c, s.u * w, s.v * h, ink + "97", 8);
-    const n = RAINLINE.tubes - rack.fired;
-    const phase =
-      hover && !rack.shots
-        ? s.drag
-          ? "取消 / CANCEL"
-          : "移镜 / RELOCATE"
-        : s.errorUntil > t
-          ? s.error
-          : plot.reason ||
-            (rack.shots
-              ? struck === RAINLINE.tubes
-                ? "覆盖完成 / COMPLETE"
-                : struck > 0
-                  ? "落弹 / IMPACTS　" + struck + " / 12"
-                  : n
-                    ? "连续发射 / FIRING"
-                    : "飞行中 / IN FLIGHT"
-              : plot.sweep
-                ? "沿线覆盖 / SWEEP　" + Math.round(plot.span) + " m"
-                : "集中覆盖 / AREA");
+    bearingCue(c, g, w, h);
+    const count = weapon.tubes;
+    const fired = order?.fired ?? (battery?.power.charge < 1 ? count : 0);
+    const n = count - fired;
+    const phase = bracing
+      ? "架设 / BRACING　" + Math.round(battery.brace * 100) + "%"
+      : order
+        ? struck === count
+          ? "覆盖完成 / COMPLETE"
+          : struck
+            ? "落弹 / IMPACTS　" + struck + " / " + count
+            : n
+              ? "连续发射 / FIRING"
+              : "飞行中 / IN FLIGHT"
+        : plot.sweep
+          ? "扫射 / SWEEP　" + Math.round(plot.span) + " m"
+          : plot.line
+            ? "横列覆盖 / LINE"
+            : "集中覆盖 / AREA";
     const status = by("droneStatus");
     write(status, phase);
-    status.classList.toggle(
-      "invalid",
-      !hover && (!!plot.reason || s.errorUntil > t),
-    );
+    status.classList.toggle("invalid", rejected);
+    status.classList.toggle("ready", !rejected && !order);
+    write(by("droneWeapon"), battery ? "暴雨　SQUALL" : "雷幕　RL-12");
     write(by("droneCount"), String(n).padStart(2, "0"));
+    write(by("droneCapacity"), "/ " + count);
     write(by("droneZoom"), s.zoom + "×");
+    write(by("droneRange"), Math.round(plot.metres) + " m");
+    const eta = bracing
+      ? order.ready + order.flight - t
+      : next !== Infinity
+        ? next
+        : order
+          ? 0
+          : plot.eta;
+    write(by("droneETA"), rejected ? "—" : Math.max(0, eta).toFixed(1) + " s");
+    const pos = plot.centre;
     write(
-      by("droneRange"),
-      hover && !rack.shots ? "—" : Math.round(plot.metres) + " m",
+      by("droneCoord"),
+      "X " + Math.round(pos.x) + "   Z " + Math.round(pos.z),
     );
-    write(
-      by("droneETA"),
-      !rack.shots && (hover || plot.reason)
-        ? "—"
-        : (next === Infinity
-            ? rack.shots
-              ? 0
-              : plot.eta
-            : Math.max(0, next)
-          ).toFixed(1) + " s",
-    );
-    write(by("droneCoord"), "X " + Math.round(s.x) + "   Z " + Math.round(s.z));
-    write(by("droneLife"), String(Math.ceil(g.player.health)));
-    for (let i = 0; i < RAINLINE.tubes; i++) {
-      units.children[i].classList.toggle("spent", i < rack.fired);
-      units.children[i].classList.toggle(
-        "effective",
-        rack.shots?.[i].applied > 0,
-      );
+    write(by("droneUnit"), battery ? "耐久 / HULL" : "生命 / HP");
+    write(by("droneLife"), String(Math.ceil((battery || g.player).health)));
+    for (let i = 0; i < units.children.length; i++) {
+      const cell = units.children[i];
+      cell.hidden = i >= count;
+      cell.classList.toggle("spent", i < fired);
+      cell.classList.toggle("effective", order?.shots[i]?.applied > 0);
     }
-    const drill = g.course?.rocket && !!g.course.current;
-    by("droneFireHint").hidden = !!rack.shots || !!s.drag || !!drill;
-    by("droneDrillHint").hidden = !!rack.shots || !!s.drag || !drill;
+    const drill = !battery && g.course?.rocket && !!g.course.current;
+    const warning = by("droneBlocked");
+    warning.hidden = !rejected;
+    if (rejected) write(warning, s.errorUntil > t ? s.error : plot.reason);
+    by("droneFireHint").hidden = rejected || !!order || !!drill;
+    by("droneDrillHint").hidden = rejected || !!order || !drill;
     by("dronePassed").hidden = !(
-      rack.shots &&
+      !battery &&
+      order &&
       g.course?.rocket &&
       !g.course.current &&
       !g.course.skipped &&
-      g.course.changed >= rack.sent
+      g.course.changed >= order.sent
     );
-    by("droneDragHint").hidden = !s.drag;
-    by("droneFlightHint").hidden = !rack.shots || struck > 0;
+    by("droneSweepHint").hidden = !!order || !s.sweep;
+    by("droneBraceHint").hidden = !bracing;
+    by("droneFlightHint").hidden = !order || !!bracing || struck > 0;
+    by("droneLookHint").hidden = !order;
+    by("droneAimHint").hidden = !!order;
     const hit = by("droneHitReport");
     hit.hidden = struck === 0;
     if (struck)
       write(
         hit,
         "有效命中 / HITS　" +
-          rack.hits +
+          order.hits +
           " / " +
           struck +
           (settings.hitValues
-            ? "　·　总伤害 / TOTAL　" + Math.round(rack.damage)
+            ? "　·　总伤害 / TOTAL　" + Math.round(order.damage)
             : ""),
       );
   };

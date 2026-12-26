@@ -1,22 +1,22 @@
 // Pure match rules. game.js owns the live round and dispatches returned events.
-import { MATCH_SECONDS, START_TICKETS } from "./config.js?rev=20261226-r1";
-import { blackoutStep } from "./blackout.js?rev=20261226-r1";
+import { MATCH_SECONDS, START_TICKETS } from "./config.js?rev=20261226-r2";
+import { blackoutStep } from "./blackout.js?rev=20261226-r2";
 import {
   newBroadside,
   broadsideStep,
   carriedLink,
-} from "./broadside.js?rev=20261226-r1";
-import { newEscort, escortStep } from "./escort.js?rev=20261226-r1";
-import { newSalvage, salvageStep } from "./salvage.js?rev=20261226-r1";
-import { newField } from "./field-kit.js?rev=20261226-r1";
-import { newRadio } from "./radio-support.js?rev=20261226-r1";
-import { combatLog } from "./commendations.js?rev=20261226-r1";
+} from "./broadside.js?rev=20261226-r2";
+import { newEscort, escortStep } from "./escort.js?rev=20261226-r2";
+import { newSalvage, salvageStep } from "./salvage.js?rev=20261226-r2";
+import { newField } from "./field-kit.js?rev=20261226-r2";
+import { newRadio } from "./radio-support.js?rev=20261226-r2";
+import { combatLog } from "./commendations.js?rev=20261226-r2";
 import {
   clamp,
   distance,
   ticketDrain,
   updateCapture,
-} from "./core.js?rev=20261226-r1";
+} from "./core.js?rev=20261226-r2";
 
 export const MODES = {
   broadside: {

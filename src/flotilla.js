@@ -1,6 +1,6 @@
 // Both frigates lie alongside the inland shore. Keep the through lane and
 // the lighthouse clear. Local -Z points to the bow of the allied vessel.
-import { box } from "./core.js?rev=20261226-r1";
+import { box } from "./core.js?rev=20261226-r2";
 
 export const HULL_SECTIONS = [
   // along, half beam at the knuckle, deck level

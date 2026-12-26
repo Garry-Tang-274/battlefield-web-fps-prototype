@@ -1,11 +1,11 @@
 // RL · 12 — a portable rocket rack and its reconnaissance quad.
 // The simulation owns the ground centre, the launch axis and shot clock.
 // Artwork is batched by joint; only a new discharge changes the cap count.
-import { canvasMap, glowMap } from "./art.js?rev=20261226-r1";
-import { clamp, surfaceHeight } from "./core.js?rev=20261226-r1";
-import { group, half, sides, sign } from "./scenery.js?rev=20261226-r1";
-import { Yard } from "./shipyard.js?rev=20261226-r1";
-import { skipHidden } from "./staging.js?rev=20261226-r1";
+import { canvasMap, glowMap } from "./art.js?rev=20261226-r2";
+import { clamp, surfaceHeight } from "./core.js?rev=20261226-r2";
+import { group, half, sides, sign } from "./scenery.js?rev=20261226-r2";
+import { Yard } from "./shipyard.js?rev=20261226-r2";
+import { skipHidden } from "./staging.js?rev=20261226-r2";
 
 const T = window.THREE;
 const tau = 2 * Math.PI;

@@ -1,8 +1,8 @@
 // Crew-served guns. The observer samples world positions, while the
 // gunner slews the actual mount on the simulation clock. Never touch a
 // player-controlled optic, or use the target's live coordinates between scans.
-import { clamp } from "./core.js?rev=20261226-r1";
-import { layGun, FEED_TIME } from "./ordnance.js?rev=20261226-r1";
+import { clamp } from "./core.js?rev=20261226-r2";
+import { layGun, FEED_TIME } from "./ordnance.js?rev=20261226-r2";
 
 export const yawDelta = (a, b) => Math.atan2(Math.sin(a - b), Math.cos(a - b));
 

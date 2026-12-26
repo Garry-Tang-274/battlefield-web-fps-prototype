@@ -1,6 +1,6 @@
 # 架构说明 / Architecture
 
-群岛前线 · v0.8.0 铁潮行动 / Archipelago Frontline · Iron Tide
+群岛前线 · v0.8.1 铁潮行动 / Archipelago Frontline · Iron Tide
 
 [index.html](../index.html) 负责部署、战场界面、暂停、重部署和结算。[主循环 `game.js`](../src/game.js) 持有唯一的对局状态。四张地图共用边长 166 米的近距战区和边长 640 米的全域战区。6 对 6、16 对 16 和 32 对 32 是本机编制，最大规模为一名玩家和 63 名 AI 士兵，自动驾驶与炮手另算。没有联机服务器。
 
@@ -124,9 +124,13 @@ Durability, charge, heat and cooldown belong to the hull and persist across seat
 
 ### 连续覆盖 / Rocket salvos
 
-[雷幕](../src/rainline.js)把点选或划线转换为十二个世界坐标。整组通过射程和炮口净空检查后才扣一次弹药、记一次出手。每枚独立计算发射时刻和弧线。[无人机视图](../src/downlink.js)把真实相机转到俯视位置，光标向地表投射，放大时保持光标下的位置。虚线只勾画预期爆炸圆的外缘，不预测建筑阻挡、伤害或移动目标。小地图只操作相机，不触发放弹。放弃未提交的指令不会进入冷却；提交后关闭视图不影响后续发射。
+[俯瞰瞄具](../src/salvo-sight.js)由雷幕和暴雨共用。右键把主相机切到 108 米高、正北朝上的俯视位置。开火前 WASD 改变落区中心，短按先移动落点，长按镜头跟随；变焦不改变地面坐标。镜头不读取鼠标位置或战术地图标记。步兵停在炮架旁，炮车独立制动。左键按下时提交整组坐标。提交后 WASD 只移动观察镜头，F 回到原落区。
 
-Rainline converts the click or drag to twelve world positions. A range or muzzle failure rejects the entire order before any charge or statistics change. Each rocket has its own clock and arc. The overhead camera projects through the cursor, retaining the selected ground position across zooms. The outline follows the exposed edges of the projected blast circles, before cover or target movement. The inset only moves the camera. Exiting before release is free; a committed rack finishes firing autonomously.
+Both launchers use the same north-up sight. RMB puts the main camera 108 m above the scene. WASD nudges the impact zone before the camera follows. Zoom preserves the world points. Neither cursor position nor a map pin selects the destination. The soldier stays put and the vehicle brakes. LMB commits the group on press. WASD then moves only the camera; F reframes the strike.
+
+[雷幕](../src/rainline.js)把集中或沿线覆盖转换为十二个世界坐标。整组通过射程和炮口净空检查后才开始装填、记一次出手。每枚独立计算发射时刻和弧线。提交后关闭视图不影响后续发射。[画面叠层](../src/downlink.js)把预计落点投影到实景上，虚线勾画爆炸圆的外缘。实际碰撞后改画真实爆点，屋顶遮挡或目标移动都会影响命中。
+
+Rainline generates twelve world points for a cluster or sweep. A range or muzzle failure rejects the entire order before any charge or statistics change. Each rocket has its own clock and arc. A committed rack finishes firing autonomously. The overlay projects the planned points and outlines the union of blast circles. Actual collision points replace the estimates. Roofs and target movement affect the result.
 
 暴雨的四枚重型火箭与雷幕共用 [barrage.js](../src/barrage.js) 和 [pulse-field.js](../src/pulse-field.js) 的分步碰撞及伤害结算。AI 需要两个新鲜目击报告或一份地面载具报告，发射前复查友军位置。每枚命中按实际扣减的步兵生命、车体或天线耐久计伤；同一枚击中多个目标只算一枚有效，整个指令最多增加一次个人命中。炮车在齐射中被毁只取消未发出的火箭。
 

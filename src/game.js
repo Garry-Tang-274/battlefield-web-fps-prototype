@@ -6,7 +6,7 @@ import {
   convoyStep,
   canRespawn,
   supportStep,
-} from "./transport.js?rev=20261226-r1";
+} from "./transport.js?rev=20261226-r2";
 import {
   formSquads,
   planColumns,
@@ -16,28 +16,31 @@ import {
   directRelief,
   canDirect,
   crewFocus,
-} from "./squads.js?rev=20261226-r1";
-import { freshPower, actionsOf } from "./drive-powers.js?rev=20261226-r1";
-import { deployBattery, cancelBattery } from "./barrage.js?rev=20261226-r1";
-import { barrageView } from "./barrage-view.js?rev=20261226-r1";
+} from "./squads.js?rev=20261226-r2";
+import { freshPower, actionsOf } from "./drive-powers.js?rev=20261226-r2";
+import { deployBattery, cancelBattery } from "./barrage.js?rev=20261226-r2";
+import { barrageView } from "./barrage-view.js?rev=20261226-r2";
 import {
   newRainline,
   deployRainline,
   recallRainline,
   stepRainline,
-  fireRainline,
-} from "./rainline.js?rev=20261226-r1";
+} from "./rainline.js?rev=20261226-r2";
 import {
-  downlinkDisplay,
+  enterSight,
+  lowerSight,
+  stepSight,
+  steerSight,
+  commitSight,
+  patternKey,
+  sightPlot,
   flightCamera,
-  pointUnder,
   zoomDrone,
-  moveCursor,
-  mapTarget,
   focusOrder,
-} from "./downlink.js?rev=20261226-r1";
-import { rainlineView } from "./rainline-view.js?rev=20261226-r1";
-import { strikeSystem } from "./hull-fault.js?rev=20261226-r1";
+} from "./salvo-sight.js?rev=20261226-r2";
+import { downlinkDisplay } from "./downlink.js?rev=20261226-r2";
+import { rainlineView } from "./rainline-view.js?rev=20261226-r2";
+import { strikeSystem } from "./hull-fault.js?rev=20261226-r2";
 import {
   AUX,
   HMG,
@@ -46,23 +49,23 @@ import {
   spreadAux,
   fireAux,
   mountHeight,
-} from "./coaxial.js?rev=20261226-r1";
+} from "./coaxial.js?rev=20261226-r2";
 import {
   mountRound,
   gunSight,
   setPower,
-} from "./fire-control.js?rev=20261226-r1";
-import { pulseField } from "./pulse-field.js?rev=20261226-r1";
-import { blastProps, exposure } from "./blast.js?rev=20261226-r1";
-import { ranging, yawDelta } from "./gunnery.js?rev=20261226-r1";
-import { recordLoss } from "./reentry.js?rev=20261226-r1";
-import { bindSorties, selectSortie } from "./sorties.js?rev=20261226-r1";
+} from "./fire-control.js?rev=20261226-r2";
+import { pulseField } from "./pulse-field.js?rev=20261226-r2";
+import { blastProps, exposure } from "./blast.js?rev=20261226-r2";
+import { ranging, yawDelta } from "./gunnery.js?rev=20261226-r2";
+import { recordLoss } from "./reentry.js?rev=20261226-r2";
+import { bindSorties, selectSortie } from "./sorties.js?rev=20261226-r2";
 import {
   createShortcuts,
   lastSlot,
   scrollSlot,
-} from "./shortcuts.js?rev=20261226-r1";
-import { createCourse, courseEvent } from "./range-course.js?rev=20261226-r1";
+} from "./shortcuts.js?rev=20261226-r2";
+import { createCourse, courseEvent } from "./range-course.js?rev=20261226-r2";
 import {
   infantryKit,
   infantryWeapon,
@@ -73,7 +76,7 @@ import {
   predictedPoint,
   infantryRound,
   creditRound,
-} from "./fireteams.js?rev=20261226-r1";
+} from "./fireteams.js?rev=20261226-r2";
 import {
   GUNS,
   BORE_RANGE,
@@ -81,17 +84,17 @@ import {
   layGun,
   shock,
   travel,
-} from "./ordnance.js?rev=20261226-r1";
-import { routeTo, walkRoute } from "./steering.js?rev=20261226-r1";
-import { stepStance } from "./gait.js?rev=20261226-r1";
-import { footView } from "./foot-view.js?rev=20261226-r1";
-import { sightProbe } from "./hit-volume.js?rev=20261226-r1";
+} from "./ordnance.js?rev=20261226-r2";
+import { routeTo, walkRoute } from "./steering.js?rev=20261226-r2";
+import { stepStance } from "./gait.js?rev=20261226-r2";
+import { footView } from "./foot-view.js?rev=20261226-r2";
+import { sightProbe } from "./hit-volume.js?rev=20261226-r2";
 import {
   newOrbit,
   orbitLook,
   orbitZoom,
   orbitFrame,
-} from "./vehicle-camera.js?rev=20261226-r1";
+} from "./vehicle-camera.js?rev=20261226-r2";
 import {
   acquire,
   visible,
@@ -103,14 +106,14 @@ import {
   watchPoint,
   volley,
   hazardEscape,
-} from "./awareness.js?rev=20261226-r1";
-import { screenOrders } from "./squad-screen.js?rev=20261226-r1";
+} from "./awareness.js?rev=20261226-r2";
+import { screenOrders } from "./squad-screen.js?rev=20261226-r2";
 import {
   requestCoverFire,
   trimCoverFire,
   coverDuty,
   coverVolley,
-} from "./cover-fire.js?rev=20261226-r1";
+} from "./cover-fire.js?rev=20261226-r2";
 import {
   armorFace,
   deflection,
@@ -120,65 +123,65 @@ import {
   riftSight,
   hullCenter,
   pendingArc,
-} from "./armor.js?rev=20261226-r1";
-import { createFinishes } from "./finishes.js?rev=20261226-r1";
-import { pauseReport } from "./pause-report.js?rev=20261226-r1";
-import { fieldManual } from "./field-manual.js?rev=20261226-r1";
-import { locker } from "./locker.js?rev=20261226-r1";
-import { MAPS } from "./maps.js?rev=20261226-r1";
+} from "./armor.js?rev=20261226-r2";
+import { createFinishes } from "./finishes.js?rev=20261226-r2";
+import { pauseReport } from "./pause-report.js?rev=20261226-r2";
+import { fieldManual } from "./field-manual.js?rev=20261226-r2";
+import { locker } from "./locker.js?rev=20261226-r2";
+import { MAPS } from "./maps.js?rev=20261226-r2";
 import {
   startBlackout,
   setPanelWalls,
   reachablePanel,
   panelPrompt,
   CUT_SECONDS,
-} from "./blackout.js?rev=20261226-r1";
+} from "./blackout.js?rev=20261226-r2";
 import {
   weatherName,
   rainLevel,
   thunderCrossing,
-} from "./weather.js?rev=20261226-r1";
-import { orderAt, orderName, trackOrder } from "./orders.js?rev=20261226-r1";
-import { createOrderWheel } from "./order-wheel.js?rev=20261226-r1";
+} from "./weather.js?rev=20261226-r2";
+import { orderAt, orderName, trackOrder } from "./orders.js?rev=20261226-r2";
+import { createOrderWheel } from "./order-wheel.js?rev=20261226-r2";
 import {
   createPlotter,
   newGuide,
   pinAt,
   setPin,
   updateGuide,
-} from "./route-guide.js?rev=20261226-r1";
+} from "./route-guide.js?rev=20261226-r2";
 import {
   missionTarget,
   redeployByAir,
   hasLanes,
-} from "./match-ui.js?rev=20261226-r1";
-import { gateInReach, gateStep, toggleGate } from "./gates.js?rev=20261226-r1";
-import { dropCargo } from "./salvage.js?rev=20261226-r1";
+} from "./match-ui.js?rev=20261226-r2";
+import { gateInReach, gateStep, toggleGate } from "./gates.js?rev=20261226-r2";
+import { dropCargo } from "./salvage.js?rev=20261226-r2";
 import {
   blastLinks,
   carriedLink,
   damageLink,
   linkPrompt,
   linkSite,
-} from "./broadside.js?rev=20261226-r1";
+} from "./broadside.js?rev=20261226-r2";
 import {
   prepareLinks,
   planRunners,
   broadsideGoal,
   linkThreat,
-} from "./broadside-tactics.js?rev=20261226-r1";
-import { berthShips, salvoPoint } from "./flotilla.js?rev=20261226-r1";
-import { navalView } from "./naval-view.js?rev=20261226-r1";
-import { SPRINT_METRES } from "./escort.js?rev=20261226-r1";
-import { placeStation, fieldStep, KITS } from "./field-kit.js?rev=20261226-r1";
-import { dispatch, radioStep, RADIO } from "./radio-support.js?rev=20261226-r1";
+} from "./broadside-tactics.js?rev=20261226-r2";
+import { berthShips, salvoPoint } from "./flotilla.js?rev=20261226-r2";
+import { navalView } from "./naval-view.js?rev=20261226-r2";
+import { SPRINT_METRES } from "./escort.js?rev=20261226-r2";
+import { placeStation, fieldStep, KITS } from "./field-kit.js?rev=20261226-r2";
+import { dispatch, radioStep, RADIO } from "./radio-support.js?rev=20261226-r2";
 import {
   elimination,
   strikeRange,
   endLife,
   alliedCredit,
   CHAIN_SECONDS,
-} from "./commendations.js?rev=20261226-r1";
+} from "./commendations.js?rev=20261226-r2";
 import {
   stepRoad,
   stepAir,
@@ -186,7 +189,7 @@ import {
   stationHeight,
   availableRide,
   safeExit,
-} from "./vehicles.js?rev=20261226-r1";
+} from "./vehicles.js?rev=20261226-r2";
 import {
   aidState,
   AID_SECONDS,
@@ -204,20 +207,20 @@ import {
   releaseRescue,
   findRescues,
   tendSquad,
-} from "./rescue.js?rev=20261226-r1";
+} from "./rescue.js?rev=20261226-r2";
 import {
   motionState,
   stance,
   moveFoot,
   postureKey,
-} from "./movement.js?rev=20261226-r1";
+} from "./movement.js?rev=20261226-r2";
 import {
   openCanopy,
   DROP_HEIGHT,
   setReef,
   approachRun,
-} from "./canopy.js?rev=20261226-r1";
-import { deploySection, descendMate } from "./air-section.js?rev=20261226-r1";
+} from "./canopy.js?rev=20261226-r2";
+import { deploySection, descendMate } from "./air-section.js?rev=20261226-r2";
 import {
   LIFT_HEIGHT,
   PICKUP_RANGE,
@@ -226,7 +229,7 @@ import {
   stepAirlift,
   landed,
   rampPose,
-} from "./airlift.js?rev=20261226-r1";
+} from "./airlift.js?rev=20261226-r2";
 import {
   MODES,
   isRange,
@@ -239,7 +242,7 @@ import {
   carries,
   HOLD_SECONDS,
   FRONT_BONUS,
-} from "./modes.js?rev=20261226-r1";
+} from "./modes.js?rev=20261226-r2";
 import {
   assignGoal,
   chooseSpawn,
@@ -247,19 +250,19 @@ import {
   deployHeading,
   rallyTarget,
   following,
-} from "./tactics.js?rev=20261226-r1";
-import { missionProps } from "./mission-props.js?rev=20261226-r1";
-import { squadPost, radioPost } from "./reinforcement.js?rev=20261226-r1";
-import { exposedPost, usePost } from "./forward-post.js?rev=20261226-r1";
-import { createFlight } from "./flight.js?rev=20261226-r1";
+} from "./tactics.js?rev=20261226-r2";
+import { missionProps } from "./mission-props.js?rev=20261226-r2";
+import { squadPost, radioPost } from "./reinforcement.js?rev=20261226-r2";
+import { exposedPost, usePost } from "./forward-post.js?rev=20261226-r2";
+import { createFlight } from "./flight.js?rev=20261226-r2";
 import {
   warmUp,
   warmScenes,
   paint,
   survey,
   primeGeometry,
-} from "./staging.js?rev=20261226-r1";
-import { createCinema } from "./cinema.js?rev=20261226-r1";
+} from "./staging.js?rev=20261226-r2";
+import { createCinema } from "./cinema.js?rev=20261226-r2";
 import {
   createSoldier,
   createPatrolBatch,
@@ -267,9 +270,9 @@ import {
   createTarget,
   createPortrait,
   stepLength,
-} from "./actors.js?rev=20261226-r1";
-import { loadArt } from "./art.js?rev=20261226-r1";
-import { sunlight } from "./atmosphere.js?rev=20261226-r1";
+} from "./actors.js?rev=20261226-r2";
+import { loadArt } from "./art.js?rev=20261226-r2";
+import { sunlight } from "./atmosphere.js?rev=20261226-r2";
 import {
   FIXED_DT,
   RECOVER_AFTER,
@@ -279,7 +282,7 @@ import {
   DIFFICULTIES,
   VERSION,
   BUILD,
-} from "./config.js?rev=20261226-r1";
+} from "./config.js?rev=20261226-r2";
 import {
   clamp,
   damp,
@@ -291,39 +294,39 @@ import {
   lineOfSight,
   damageAtRange,
   createNav,
-} from "./core.js?rev=20261226-r1";
-import { buildWorld, stageWorld } from "./world.js?rev=20261226-r1";
-import { BattlefieldAudio } from "./audio.js?rev=20261226-r1";
-import { reportFor } from "./reports.js?rev=20261226-r1";
-import { createWreckage } from "./wreckage.js?rev=20261226-r1";
-import { Effects } from "./effects.js?rev=20261226-r1";
-import { WeaponView } from "./weapon-view.js?rev=20261226-r1";
-import { Interface, readSettings, $, show } from "./ui.js?rev=20261226-r1";
-import { LookInput, applyLook } from "./look-input.js?rev=20261226-r1";
-import { beginTrace } from "./battle-trace.js?rev=20261226-r1";
-import { releaseSmoke, smokeStep, screened } from "./smoke.js?rev=20261226-r1";
+} from "./core.js?rev=20261226-r2";
+import { buildWorld, stageWorld } from "./world.js?rev=20261226-r2";
+import { BattlefieldAudio } from "./audio.js?rev=20261226-r2";
+import { reportFor } from "./reports.js?rev=20261226-r2";
+import { createWreckage } from "./wreckage.js?rev=20261226-r2";
+import { Effects } from "./effects.js?rev=20261226-r2";
+import { WeaponView } from "./weapon-view.js?rev=20261226-r2";
+import { Interface, readSettings, $, show } from "./ui.js?rev=20261226-r2";
+import { LookInput, applyLook } from "./look-input.js?rev=20261226-r2";
+import { beginTrace } from "./battle-trace.js?rev=20261226-r2";
+import { releaseSmoke, smokeStep, screened } from "./smoke.js?rev=20261226-r2";
 import {
   chargeSource,
   eject,
   rallyScreen,
   rack,
   rackTime,
-} from "./shroud.js?rev=20261226-r1";
+} from "./shroud.js?rev=20261226-r2";
 import {
   FLARE_HEIGHT,
   interference,
   releaseFlares,
   flareCharge,
   reactToCharge,
-} from "./decoys.js?rev=20261226-r1";
-import { flareView } from "./flare-view.js?rev=20261226-r1";
-import { smokeView } from "./smoke-view.js?rev=20261226-r1";
-import { makeThrow, stepThrow, throwGuide } from "./throw.js?rev=20261226-r1";
+} from "./decoys.js?rev=20261226-r2";
+import { flareView } from "./flare-view.js?rev=20261226-r2";
+import { smokeView } from "./smoke-view.js?rev=20261226-r2";
+import { makeThrow, stepThrow, throwGuide } from "./throw.js?rev=20261226-r2";
 import {
   designate,
   nearPass,
   applyPressure,
-} from "./contact.js?rev=20261226-r1";
+} from "./contact.js?rev=20261226-r2";
 import {
   lensFov,
   rangeReading,
@@ -332,18 +335,18 @@ import {
   launchRound,
   advanceRound,
   tallyRound,
-} from "./ballistics.js?rev=20261226-r1";
+} from "./ballistics.js?rev=20261226-r2";
 import {
   shoulders,
   STRIKE,
   CONTACT_AT,
   strikeTarget,
-} from "./close-quarters.js?rev=20261226-r1";
+} from "./close-quarters.js?rev=20261226-r2";
 import {
   canSwing,
   returnFrag,
   shoutWarning,
-} from "./danger.js?rev=20261226-r1";
+} from "./danger.js?rev=20261226-r2";
 import {
   gunState,
   armed,
@@ -361,8 +364,8 @@ import {
   loadStep,
   loadPhase,
   aimScale,
-} from "./gunplay.js?rev=20261226-r1";
-import { createDebrief } from "./debrief.js?rev=20261226-r1";
+} from "./gunplay.js?rev=20261226-r2";
+import { createDebrief } from "./debrief.js?rev=20261226-r2";
 
 const T = window.THREE;
 const settings = readSettings();
@@ -501,11 +504,7 @@ const pulses = pulseField(game, {
   },
   launch(shot) {
     if (shot.cast.rack) {
-      audio.rainline(
-        "launch",
-        game.rainline.sight?.live ? null : shot.origin,
-        shot,
-      );
+      audio.rainline("launch", game.rainline.sight ? null : shot.origin, shot);
       return;
     }
     const inside = p.ride === shot.cast.v;
@@ -571,7 +570,7 @@ const pulses = pulseField(game, {
       if (c.vehicle) audio.penetration(pos);
     } else {
       fx.pulseImpact(cast, pos, beat);
-      if (cast.rack) audio.rainline("impact", at, shot);
+      if (cast.rack || cast.report) audio.rainline("impact", at, shot);
       else audio.resonance(at, beat.radius, beat.ride);
       if (!beat.ride)
         concuss(pos, beat.radius, Math.min(0.95, beat.strength / 145));
@@ -1034,9 +1033,9 @@ async function init() {
         },
         rainline: {
           readyIn: Math.max(0, game.rainline.ready - game.time),
-          status: game.rainline.sight?.live
+          status: game.rainline.sight
             ? "air"
-            : game.rainline.sight
+            : game.rainline.equipped
               ? "deploy"
               : "off",
           rack: game.rainline.rack && {
@@ -1050,11 +1049,7 @@ async function init() {
               game.rainline.rack.shots?.filter((r) => r.impactAt != null)
                 .length ?? 0,
           },
-          drone: game.rainline.sight && {
-            x: game.rainline.sight.x,
-            z: game.rainline.sight.z,
-            zoom: game.rainline.sight.zoom,
-          },
+          drone: sightSnapshot(),
           airborne: game.rockets.filter((r) => r.airborne && r.cast.rack)
             .length,
         },
@@ -1529,7 +1524,7 @@ async function stageLighting(shadows) {
     world.update(environmentTime, 0, camera, activeQuality === "high", active);
     cinema.battlefield(scene, camera, p.inspect, game.smoke);
     if (!active) cinema.menu(scene, camera, portrait, environmentTime);
-    else if (!p.dead && !p.vehicle && !game.rainline.sight?.live)
+    else if (!p.dead && !p.vehicle && !game.rainline.sight)
       weaponView.render(renderer);
   }
   if (stage.close) closeModal("settingsMenu");
@@ -1598,7 +1593,8 @@ function clearInput() {
   const sight = game.rainline.sight;
   if (sight) {
     sight.keys.clear();
-    sight.drag = null;
+    sight.downAt = null;
+    sight.speed = sight.held = 0;
   }
   p.using = null;
   game.call = null;
@@ -1655,7 +1651,9 @@ function pointerFailure(error) {
   show("resumeButton", canRetry);
   $("pauseHint").textContent = canRetry
     ? "未能锁定鼠标。可重试，或选择窗口操作。 / Retry capture or use windowed controls."
-    : "窗口操作：右键拖动观察，Q 切换瞄准。 / Drag RMB to look. Q toggles aim.";
+    : game.rainline.equipped || p.ride?.chassis.artillery
+      ? "右键俯瞰，WASD 移动落区，左键齐射。 / RMB sight · WASD move zone · LMB fire."
+      : "窗口操作：右键拖动观察，Q 切换瞄准。 / Drag RMB to look. Q toggles aim.";
   if (error) console.info("Pointer capture:", error.name, error.message);
 }
 function hideScreens() {
@@ -1697,7 +1695,7 @@ function startMatch() {
   pulses.reset();
   game.rainline = newRainline();
   drawRack(null, game.time, camera);
-  drawDownlink(game, ui.chart);
+  drawDownlink(game);
   audio.downlink(null);
   world.reset(nav.refresh);
   fx.reset();
@@ -1801,6 +1799,7 @@ function startMatch() {
     game.mode !== "challenge" &&
     world.fleet.find((v) => v.enabled && !v.ai && v.id === ui.startVehicle);
   if (mount) board(mount);
+  else if (game.course?.rocket) equipRainline();
   else if (game.mode === "skirmish")
     ui.message(
       `全队率先取得 ${game.goal} 次击倒 / FIRST TEAM TO ${game.goal}`,
@@ -2147,7 +2146,7 @@ function returnToMenu() {
   pulses.reset();
   game.rainline = newRainline();
   drawRack(null, game.time, camera);
-  drawDownlink(game, ui.chart);
+  drawDownlink(game);
   audio.downlink(null);
   world.scale(ui.fieldSize, ui.mode, ui.startVehicle, ui.attack);
   world.reset(nav.refresh);
@@ -2245,6 +2244,7 @@ function bindMenus() {
       settings,
       active ? p.vehicle : ui.startVehicle !== "foot",
       active && game.windowed,
+      active ? game.rainline.equipped : ui.rocketDrill,
     );
     openModal("helpMenu");
   };
@@ -2386,7 +2386,12 @@ function installControls() {
     press(e, e.code);
   });
   function press(e, button) {
-    const code = shortcuts.press(button, game.windowed, e.repeat);
+    // In the sight Q is a rotation key, not the infantry quick slot.
+    const code = shortcuts.press(
+      button,
+      game.windowed || !!game.rainline.sight,
+      e.repeat,
+    );
     if (!code) return;
     if (code === "KeyX" && orders.pending) orders.cancel();
     if (
@@ -2422,6 +2427,18 @@ function installControls() {
     if (game.rainline.sight) {
       if (!e.repeat) droneKey(code);
       return;
+    }
+    // A movement key held while leaving a sight must be released before
+    // it can move the soldier or cancel a vehicle's brace.
+    if (e.repeat && !input.keys.has(code)) return;
+    if (game.rainline.equipped) {
+      if (code === "Digit7") return;
+      if (["KeyX", "Backquote", "KeyE"].includes(code)) return exitDrone();
+      if (code === "KeyQ" && game.windowed) return aimSalvo();
+      if (!["Tab", "KeyK", "KeyH", "ShiftLeft", "ShiftRight"].includes(code)) {
+        recallRainline(game);
+        hudClock = 1 / 30;
+      }
     }
     input.keys.add(code);
     if (code === "Tab") show("scoreboard");
@@ -2569,17 +2586,7 @@ function installControls() {
         /^Digit[1-6]$/.test(code))
     )
       p.using = null;
-    if (code === "Digit7" && !p.vehicle) {
-      const result = deployRainline(game);
-      if (result !== true) return ui.message(result, 1.4);
-      clearInput();
-      show("hud");
-      show("scoreboard", false);
-      courseEvent(game, "drone");
-      audio.rainline("deploy");
-      ui.message("雷幕 · 放飞无人机 / RL-12 · LINKING", 0.93);
-      return;
-    }
+    if (code === "Digit7" && !p.vehicle) return equipRainline();
     if (code === "KeyZ" && p.ride?.id === "kite") changeSeat();
     if (code === "KeyZ" && p.ride?.airlift) {
       const event = liftOrder(game, nav, p.ride);
@@ -2768,14 +2775,7 @@ function installControls() {
   }
   document.addEventListener("mousemove", (e) => {
     if (game.phase !== "active" || game.paused || p.dead) return;
-    if (game.rainline.sight)
-      return moveCursor(
-        game.rainline.sight,
-        e,
-        locked(),
-        innerWidth,
-        innerHeight,
-      );
+    if (game.rainline.sight) return;
     if (orders.open) return orders.move(e.movementX, e.movementY);
     if (plotter.planning) return plotter.move(e, locked());
     if (locked()) look.relative(e.movementX, e.movementY);
@@ -2810,20 +2810,24 @@ function installControls() {
       return;
     }
     if (e.target !== renderer.domElement && !locked()) return;
-    const sight = game.rainline.sight;
+    const { sight, equipped } = game.rainline;
     if (sight) {
       e.preventDefault();
-      if (e.button === 2) {
-        if (sight.drag) sight.drag = null;
-        else exitDrone();
-      } else if (e.button === 0 && sight.live) {
-        moveCursor(sight, e, locked(), innerWidth, innerHeight);
-        const target = ui.chart && mapTarget(game, innerWidth, innerHeight);
-        if (target) return relocate(target);
-        if (game.rainline.rack.shots) return;
-        sight.drag = pointUnder(game, camera.aspect);
-        sight.errorUntil = 0;
-      }
+      if (e.button === 2) exitDrone(false);
+      else if (e.button === 0) sendSalvo();
+      return;
+    }
+    if (
+      e.button === 2 &&
+      !game.showcase &&
+      (equipped || (p.ride?.chassis.artillery && !e.shiftKey))
+    ) {
+      e.preventDefault();
+      return aimSalvo(e.timeStamp);
+    }
+    if (equipped) {
+      e.preventDefault();
+      if (e.button === 0) ui.message("先按右键俯瞰 / RMB TO AIM", 1);
       return;
     }
     if (e.button === 1) {
@@ -2854,9 +2858,12 @@ function installControls() {
       return;
     }
     if (e.button === 1) releaseCall("mouse");
-    if (e.button === 0 && game.rainline.sight?.drag && !game.paused) {
-      moveCursor(game.rainline.sight, e, locked(), innerWidth, innerHeight);
-      sendRainline();
+    const sight = game.rainline.sight;
+    if (e.button === 2 && sight && sight.downAt != null) {
+      // A quick click toggles, a held RMB behaves like normal ADS.
+      if (!settings.toggleAim && e.timeStamp - sight.downAt >= 320)
+        exitDrone(false);
+      else sight.downAt = null;
     }
     if (e.button === 0) input.fire = false;
     if (e.button === 2) {
@@ -2874,6 +2881,9 @@ function installControls() {
       if ((!locked() && !game.windowed) || game.paused || p.dead) return;
       e.preventDefault();
       if (game.rainline.sight) return zoomDrone(game, camera.aspect, -e.deltaY);
+      if (game.rainline.equipped && settings.wheelCycle !== "off") {
+        return exitDrone();
+      }
       if (orders.open) return orders.rotate(e.deltaY);
       if (plotter.planning) return plotter.zoom(-e.deltaY);
       if (game.showcase)
@@ -2913,48 +2923,81 @@ function installControls() {
   window.addEventListener("blur", () => pause());
 }
 
-function exitDrone() {
-  recallRainline(game);
-  drawDownlink(game, ui.chart);
+function sightSnapshot() {
+  const s = game.rainline.sight;
+  if (!s) return null;
+  const plot = sightPlot(game);
+  return {
+    x: s.x,
+    z: s.z,
+    zoom: s.zoom,
+    weapon: s.battery ? "squall" : "rainline",
+    centre: { ...plot.centre },
+    marks: plot.marks.map((m) => ({ ...m })),
+    reason: plot.reason ?? null,
+    locked: !!s.order,
+    fired: s.order?.fired ?? 0,
+    hits: s.order?.hits ?? 0,
+    damage: Math.round(s.order?.damage ?? 0),
+    impacts: s.order?.shots.filter((t) => t.impactAt != null).length ?? 0,
+  };
+}
+
+function equipRainline() {
+  if (game.rainline.equipped) return;
+  const result = deployRainline(game);
+  if (result !== true) return ui.message(result, 1.4);
+  clearInput();
+  show("hud");
+  show("scoreboard", false);
+  hudClock = 1 / 30;
+  audio.motion("cloth");
+}
+function aimSalvo(downAt) {
+  if (!enterSight(game, camera.aspect)) return;
+  clearInput();
+  show("hud");
+  show("scoreboard", false);
+  hudClock = 1 / 30;
+  const s = game.rainline.sight;
+  s.downAt = downAt;
+  if (!s.battery) courseEvent(game, "drone");
+  audio.rainline("deploy");
+}
+function exitDrone(stow = true) {
+  if (stow) recallRainline(game);
+  else lowerSight(game);
+  drawDownlink(game);
   audio.downlink(null);
   clearInput();
   camera.fov = settings.fov;
   camera.updateProjectionMatrix();
   hudClock = 1 / 30;
 }
-
-function relocate({ x, z }) {
-  const { sight } = game.rainline;
-  sight.x = x;
-  sight.z = z;
-  sight.drag = null;
-  sight.errorUntil = 0;
-  audio.ui("select");
-}
-function sendRainline() {
+function sendSalvo() {
   const { sight, rack } = game.rainline;
-  const target = ui.chart && mapTarget(game, innerWidth, innerHeight);
-  if (target) {
-    if (sight.drag) sight.drag = null;
-    else relocate(target);
-    return;
-  }
-  const aim = pointUnder(game, camera.aspect);
-  const result = fireRainline(game, sight.drag ?? aim, aim);
-  sight.drag = null;
+  const result = commitSight(game);
   if (result !== true) {
     if (result) {
-      sight.error = result;
-      sight.errorUntil = game.time + 1;
+      // A live range, speed or reload warning clears the instant it is
+      // resolved. Only latch a failure found during the release check.
+      if (!sightPlot(game).reason) {
+        sight.error = result;
+        sight.errorUntil = game.time + 1;
+      }
       audio.comms("invalid");
     }
     return;
   }
   sight.errorUntil = 0;
+  // Keep the impact zone in view if the trigger was pressed mid-pan.
+  sight.keys.clear();
+  sight.panned = false;
+  audio.rainline("mark");
+  if (sight.battery) return;
   p.lastShot = game.time;
   p.report = { x: rack.x, y: rack.y + 0.94, z: rack.z };
   courseEvent(game, "salvo");
-  audio.rainline("mark");
   trace?.mark(
     game.time,
     "雷幕覆盖 / RAINLINE",
@@ -2968,17 +3011,20 @@ function sendRainline() {
 }
 function droneKey(code) {
   const { sight } = game.rainline;
-  if (["Digit7", "KeyE", "KeyX", "Backquote"].includes(code))
-    return exitDrone();
-  if (/^Digit[1-6]$/.test(code)) {
+  if (["Digit7", "KeyX", "Backquote"].includes(code)) return exitDrone();
+  if (!sight.battery && /^Digit[1-6]$/.test(code)) {
     exitDrone();
     return switchWeapon(Number(code.slice(5)) - 1);
   }
-  if (/^(Key[WASD]|Arrow|Shift)/.test(code)) sight.keys.add(code);
-  if (!sight.live) return;
+  if (code === "KeyG" && sight.battery) {
+    if (cancelBattery(game, sight.battery)) audio.comms("dismiss");
+    return;
+  }
+  if (steerSight(game, code, camera.aspect)) return;
+  if (patternKey(game, code, camera.aspect)) return audio.radio("select");
   if (code === "KeyF" && focusOrder(game, camera.aspect))
     return audio.ui("select");
-  if (code === "Enter" || code === "Space") return sendRainline();
+  if (code === "Enter" || code === "Space") return sendSalvo();
   if (code === "Equal" || code === "NumpadAdd")
     return zoomDrone(game, camera.aspect, 1);
   if (code === "Minus" || code === "NumpadSubtract")
@@ -3574,7 +3620,7 @@ function hitUnit(
   if (!(amount > 0)) return;
   if (unit === p) {
     if (p.dead || p.invulnerable > 0) return;
-    if (game.rainline.sight) {
+    if (game.rainline.sight || game.rainline.equipped) {
       exitDrone();
       ui.message("本体受击 · 退出遥控 / UNDER FIRE", 1.5);
     }
@@ -3710,7 +3756,7 @@ function hitUnit(
     dropCargo(game, unit, (source === p ? 1 : source?.team) === -unit.team);
 }
 function die(source) {
-  if (game.rainline.sight) exitDrone();
+  if (game.rainline.sight || game.rainline.equipped) exitDrone();
   audio.casualty("down");
   trace?.mark(
     game.time,
@@ -4425,7 +4471,7 @@ function chaseScout(dt, kick) {
 }
 function updateCamera(dt, foot = p) {
   const view = game.rainline.sight;
-  if (view?.live) {
+  if (view) {
     flightCamera(game, camera);
     audio.setListener(
       { x: view.x, y: surfaceHeight(view.x, view.z) + 8, z: view.z },
@@ -4641,9 +4687,10 @@ function changeSeat() {
     2.5,
   );
 }
+const sightBrake = new Set(["Space"]);
 function updateVehicle(dt) {
   const j = p.ride,
-    k = input.keys;
+    k = game.rainline.sight?.battery === j ? sightBrake : input.keys;
   if (j.chassis.air) {
     const turn = stepAir(
       j,
@@ -4786,7 +4833,7 @@ function damageVehicle(j, amount, source, kind = "collision", cast = null) {
       j.ai &&
       j.team < 0 &&
       p.contact !== j &&
-      !(cast?.rack && game.rainline.sight) &&
+      !((cast?.rack || cast?.report) && game.rainline.sight) &&
       (kind === "rift" || kind === "siege")
     )
       ui.score(
@@ -4973,7 +5020,7 @@ function board(j) {
   audio.motion("cloth");
   ui.message(
     j.chassis.artillery
-      ? "停车 · M 标点 · R 弹着模式 · G 齐射 / STOP · M MARK · R PATTERN · G SALVO"
+      ? "右键俯瞰 · WASD 移动落区 · 左键齐射 / RMB SIGHT · WASD MOVE · LMB FIRE"
       : j.chassis.walker
         ? "WASD 平移 · 空格锚定 · N 机枪 / STRAFE · SPACE BRACE · N COAX"
         : j.id === "marlin"
@@ -6240,7 +6287,7 @@ function updateWorldState(dt) {
   game.interaction = findInteraction();
 }
 function endMatch(event) {
-  if (game.rainline.sight) exitDrone();
+  if (game.rainline.sight || game.rainline.equipped) exitDrone();
   game.outcome = event;
   game.phase = "ended";
   trace?.finish(game);
@@ -6278,14 +6325,20 @@ function simulate(dt) {
   smokeStep(game);
   world.stepCargo(dt);
   if (game.spot && game.time >= game.spot.until) game.spot = null;
-  stepRainline(game, dt);
+  stepRainline(game);
+  stepSight(game, dt, camera.aspect);
   updatePlayer(dt);
-  const { sight, rack } = game.rainline;
+  const { sight, rack, equipped } = game.rainline;
   if (
-    sight &&
-    (game.time >= rack.returnAt ||
-      carries(game, p) ||
-      distance(sight.anchor, p) > 0.92)
+    (equipped &&
+      (game.time >= rack.returnAt ||
+        carries(game, p) ||
+        p.vehicle ||
+        distance(rack.anchor, p) > 0.92)) ||
+    (sight?.battery &&
+      (p.ride !== sight.battery ||
+        sight.battery.destroyed ||
+        game.time >= sight.order?.returnAt))
   )
     exitDrone();
   if (game.call) updateCall();
@@ -6416,7 +6469,7 @@ function frame(nowMs) {
     naval.update(game, camera);
     drawBarrage(game);
     drawRack(game.rainline.rack, game.time, camera);
-    drawDownlink(game, ui.chart);
+    drawDownlink(game);
     fx.project(camera);
     projectSmoke(game);
     projectFlares(game);
@@ -6486,7 +6539,7 @@ function frame(nowMs) {
     weaponView.update(elapsed, {
       motion: p,
       uplink: !!game.broadside,
-      radio: game.rainline.sight ? game.rainline.rack.opened : null,
+      radio: game.rainline.equipped ? game.rainline.rack.opened : null,
       view: camera,
       shake: settings.shake,
       gait: foot.gait,
@@ -6494,7 +6547,7 @@ function frame(nowMs) {
       slide: p.slideWeight,
       lean: p.lean,
       prone: p.prone,
-      rescue: p.rescuing || p.operating || game.rainline.sight ? 1 : 0,
+      rescue: p.rescuing || p.operating || game.rainline.equipped ? 1 : 0,
       inspect: p.inspect,
       rotation: camera.quaternion,
       shade: !!castWorld(camera.position, sunlight, world.colliders, 60),
@@ -6523,7 +6576,7 @@ function frame(nowMs) {
         navMilliseconds += performance.now() - started;
       }
     }
-    if (!game.showcase && !game.rainline.sight?.live)
+    if (!game.showcase && !game.rainline.sight)
       ui.project(
         game,
         p.ride && (chase.reach !== null || p.ride !== world.jeep || p.sensor)
@@ -6574,7 +6627,7 @@ function frame(nowMs) {
     camera,
     world.fleet,
     running &&
-      !game.rainline.sight?.live &&
+      !game.rainline.sight &&
       !p.dead &&
       !$("hud").classList.contains("hidden"),
   );
@@ -6582,12 +6635,7 @@ function frame(nowMs) {
   if (game.phase === "menu")
     cinema.menu(scene, camera, portrait, environmentTime);
   else cinema.battlefield(scene, camera, p.inspect, game.smoke);
-  if (
-    game.phase === "active" &&
-    !game.rainline.sight?.live &&
-    !p.dead &&
-    !p.vehicle
-  )
+  if (game.phase === "active" && !game.rainline.sight && !p.dead && !p.vehicle)
     weaponView.render(renderer);
   naval.draw(
     game,

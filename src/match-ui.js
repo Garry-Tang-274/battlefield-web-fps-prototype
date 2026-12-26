@@ -10,45 +10,45 @@ import {
   FRONT_BONUS,
   HOLD_SECONDS,
   LINES,
-} from "./modes.js?rev=20261226-r1";
-import { clamp, distance } from "./core.js?rev=20261226-r1";
+} from "./modes.js?rev=20261226-r2";
+import { clamp, distance } from "./core.js?rev=20261226-r2";
 import {
   carriedLink,
   linkSite,
   LINK_TIME,
   LINK_HP,
   pastLine,
-} from "./broadside.js?rev=20261226-r1";
-import { linkDestination } from "./broadside-tactics.js?rev=20261226-r1";
+} from "./broadside.js?rev=20261226-r2";
+import { linkDestination } from "./broadside-tactics.js?rev=20261226-r2";
 import {
   BLACKOUT,
   ARM_SECONDS,
   CLEAR_SECONDS,
   CUT_SECONDS,
-} from "./blackout.js?rev=20261226-r1";
-import { fieldLimit } from "./theatre.js?rev=20261226-r1";
+} from "./blackout.js?rev=20261226-r2";
+import { fieldLimit } from "./theatre.js?rev=20261226-r2";
 import {
   salvageTarget,
   BANK_TIME,
   PACK_LIMIT,
-} from "./salvage.js?rev=20261226-r1";
+} from "./salvage.js?rev=20261226-r2";
 import {
   SPRINT_METRES,
   SURGE_SPEED,
   RELAY_SECONDS,
-} from "./escort.js?rev=20261226-r1";
-import { orderName } from "./orders.js?rev=20261226-r1";
-import { radioPost } from "./reinforcement.js?rev=20261226-r1";
+} from "./escort.js?rev=20261226-r2";
+import { orderName } from "./orders.js?rev=20261226-r2";
+import { radioPost } from "./reinforcement.js?rev=20261226-r2";
 import {
   playerBase,
   mobilePost,
   combatBay,
-} from "./transport.js?rev=20261226-r1";
+} from "./transport.js?rev=20261226-r2";
 import {
   linePoint,
   laneObjective,
   commandPoint,
-} from "./squads.js?rev=20261226-r1";
+} from "./squads.js?rev=20261226-r2";
 
 const $ = (id) => document.getElementById(id);
 const visible = (id, v) => $(id).classList.toggle("hidden", !v);
@@ -267,8 +267,8 @@ export function modePicker(ui) {
     );
     let [zh, en] = ui.attack === -1 && m.defend ? m.defend : m.copy;
     if (id === "training" && ui.rocketDrill) {
-      zh = "按 7 升空。用左键拖过靶车，松手连续覆盖。";
-      en = "Press 7. Drag across the tank and release to fire.";
+      zh = "右键俯瞰，WASD 移动落区，左键连续覆盖。";
+      en = "RMB overhead · WASD move zone · LMB fire.";
     } else if (id === "training" && ui.drill) {
       zh = large
         ? "跟随提示练习瞄准、投烟和反甲。"

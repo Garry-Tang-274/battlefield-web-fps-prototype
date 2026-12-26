@@ -1,5 +1,5 @@
-import { clamp, transferAmmo } from "./core.js?rev=20261226-r1";
-import { GEAR, RIFT } from "./config.js?rev=20261226-r1";
+import { clamp, transferAmmo } from "./core.js?rev=20261226-r2";
+import { GEAR, RIFT } from "./config.js?rev=20261226-r2";
 
 // Handling is independent of the player's input angles. Kick rises quickly,
 // then decays to the *current* aim, never to a saved yaw from before a turn.

@@ -1,8 +1,8 @@
-import { group } from "./scenery.js?rev=20261226-r1";
-import { glowMap } from "./art.js?rev=20261226-r1";
-import { Yard } from "./shipyard.js?rev=20261226-r1";
-import { LINK_TIME } from "./broadside.js?rev=20261226-r1";
-import { distance } from "./core.js?rev=20261226-r1";
+import { group } from "./scenery.js?rev=20261226-r2";
+import { glowMap } from "./art.js?rev=20261226-r2";
+import { Yard } from "./shipyard.js?rev=20261226-r2";
+import { LINK_TIME } from "./broadside.js?rev=20261226-r2";
+import { distance } from "./core.js?rev=20261226-r2";
 const T = window.THREE;
 const shell = 0x43555b,
   ink = 0x161f23,

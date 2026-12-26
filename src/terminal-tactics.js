@@ -1,6 +1,6 @@
 // A blackout assignment is an intention only. The mode decides who is
 // actually in reach, who has line of sight and whether work completes.
-import { clamp, distance } from "./core.js?rev=20261226-r1";
+import { clamp, distance } from "./core.js?rev=20261226-r2";
 
 export function redirectOffline(g, groups) {
   const open = g.world.points.filter(

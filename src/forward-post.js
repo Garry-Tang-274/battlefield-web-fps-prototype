@@ -1,6 +1,6 @@
 // A radio mast anchors new infantry lives; a standing soldier never moves
 // when the post comes online. Keep a separate charge for the player.
-import { distance, lineOfSight } from "./core.js?rev=20261226-r1";
+import { distance, lineOfSight } from "./core.js?rev=20261226-r2";
 
 export const LINK_TIME = 3;
 export const OVERRUN_TIME = 2.5;

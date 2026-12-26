@@ -1,4 +1,4 @@
-import { SHORTCUTS, WHEEL } from "./shortcuts.js?rev=20261226-r1";
+import { SHORTCUTS, WHEEL } from "./shortcuts.js?rev=20261226-r2";
 
 const fold = (text) =>
   text
@@ -105,7 +105,7 @@ export function fieldManual() {
       } else if (e.code !== "Escape") e.stopPropagation();
     }
   });
-  return (settings, vehicle, windowed) => {
+  return (settings, vehicle, windowed, rainline = false) => {
     const {
       toggleAim,
       toggleSprint,
@@ -132,6 +132,6 @@ export function fieldManual() {
     el("helpBack").textContent = SHORTCUTS[mouseBack];
     el("helpForward").textContent = SHORTCUTS[mouseForward];
     el("helpWheel").textContent = WHEEL[wheelCycle];
-    read(vehicle ? 3 : 0);
+    read(vehicle ? 3 : rainline ? 4 : 0);
   };
 }

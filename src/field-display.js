@@ -1,8 +1,8 @@
 // Adjust information density, never aim, controls or movement. Shared state
 // is sampled at HUD cadence; the bearing tape follows the view each frame.
-import { isRange } from "./modes.js?rev=20261226-r1";
-import { sightProbe } from "./hit-volume.js?rev=20261226-r1";
-import { screened } from "./smoke.js?rev=20261226-r1";
+import { isRange } from "./modes.js?rev=20261226-r2";
+import { sightProbe } from "./hit-volume.js?rev=20261226-r2";
+import { screened } from "./smoke.js?rev=20261226-r2";
 
 const degrees = 180 / Math.PI;
 const compassPoints = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
@@ -73,7 +73,7 @@ export function createFieldDisplay() {
   const tag = document.getElementById("friendlyID");
   const dir = new window.THREE.Vector3();
   const slots = Array.from(document.querySelectorAll("[data-slot]"));
-  let subject, seen, kit, until, attach, gun, rounds;
+  let subject, seen, kit, until, attach, gun, rounds, terminal;
   function reset() {
     attach = gun = subject = kit = null;
     seen = until = 0;
@@ -114,8 +114,14 @@ export function createFieldDisplay() {
 
   function update(g, w, ammo) {
     const p = g.player;
-    const changed = w !== gun || attach !== p.ride || kit !== p.ride?.crewSeat;
+    const equipped = !!g.rainline?.equipped;
+    const changed =
+      equipped !== terminal ||
+      w !== gun ||
+      attach !== p.ride ||
+      kit !== p.ride?.crewSeat;
     if (changed) {
+      terminal = equipped;
       gun = w;
       attach = p.ride;
       kit = p.ride?.crewSeat;
@@ -123,10 +129,11 @@ export function createFieldDisplay() {
       for (const slot of slots)
         slot.classList.toggle(
           "active",
-          !p.vehicle && Number(slot.dataset.slot) === p.weapon,
+          !p.vehicle && !equipped && Number(slot.dataset.slot) === p.weapon,
         );
     }
     const guide =
+      equipped ||
       g.time < 12 ||
       !!g.course?.current ||
       p.para ||

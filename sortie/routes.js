@@ -1,4 +1,4 @@
-import { BUILD } from "../src/config.js?rev=20261226-r1";
+import { BUILD } from "../src/config.js?rev=20261226-r2";
 
 export const routes = [
   {
@@ -10,14 +10,14 @@ export const routes = [
   {
     id:"rainline",preset:true,photo:"rainline",title:"雷幕十二管火箭炮",en:"RL-12 Rainline",
     map:"shipbreak",operation:"training",
-    tip:"步兵按 7 进入无人机视野。WASD 平移、滚轮变焦，左键拖过靶车，松手连续发射 12 枚火箭。再按 7 返回地面。",
-    hint:"Press 7 on foot. Pan with WASD and zoom with the wheel. Drag across the tank and release to fire 12 rockets. Press 7 to return.",
+    tip:"靶场已架炮，右键直接俯瞰。WASD 把落区移到靶车上，左键连续发射 12 枚火箭。实战先按 7 架炮。",
+    hint:"Right-click for a live overhead view. Use WASD to cover the tank. Click LMB for all 12 rockets. In a match, press 7 first.",
   },
   {
     id:"squall",photo:"squall-mlrs",title:"暴雨履带炮车",en:"Squall",
     map:"shipbreak",operation:"conquest",
-    tip:"停车后按 M 打开地图，左键标记落点。按 R 切换集中或横列，按 G 架设并齐射四枚重型火箭。近敌用左键链炮处理。",
-    hint:"Stop and open the map with M. Click to mark. R changes the pattern and G fires four heavy rockets. Use the chain gun at close range.",
+    tip:"右键俯瞰并自动制动。WASD 移动落区，R 切换集中或横列，左键齐射四枚重型火箭。退出俯瞰后左键是链炮。",
+    hint:"RMB opens the overhead sight and brakes. WASD moves the zone, R changes the pattern and LMB fires four heavy rockets. Outside the sight LMB fires the chain gun.",
   },
   {
     id: "air", photo: "airborne", title: "小队伞降", en: "Air drop",

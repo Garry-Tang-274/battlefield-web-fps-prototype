@@ -1,16 +1,16 @@
-import { clamp, distance, lineOfSight } from "./core.js?rev=20261226-r1";
-import { canEngage, heavyHull, hullCenter } from "./armor.js?rev=20261226-r1";
-import { DIFFICULTIES } from "./config.js?rev=20261226-r1";
-import { carries } from "./modes.js?rev=20261226-r1";
-import { signalWing } from "./squads.js?rev=20261226-r1";
-import { notices, shareContact } from "./steering.js?rev=20261226-r1";
-import { listen, scanBearing } from "./hearing.js?rev=20261226-r1";
-import { screened } from "./smoke.js?rev=20261226-r1";
-import { freePatch, shelterFrom } from "./maneuver.js?rev=20261226-r1";
-import { infantryReach } from "./fireteams.js?rev=20261226-r1";
-import { warning } from "./barrage.js?rev=20261226-r1";
-export { volley } from "./fireteams.js?rev=20261226-r1";
-export { planManeuver, sidestep } from "./maneuver.js?rev=20261226-r1";
+import { clamp, distance, lineOfSight } from "./core.js?rev=20261226-r2";
+import { canEngage, heavyHull, hullCenter } from "./armor.js?rev=20261226-r2";
+import { DIFFICULTIES } from "./config.js?rev=20261226-r2";
+import { carries } from "./modes.js?rev=20261226-r2";
+import { signalWing } from "./squads.js?rev=20261226-r2";
+import { notices, shareContact } from "./steering.js?rev=20261226-r2";
+import { listen, scanBearing } from "./hearing.js?rev=20261226-r2";
+import { screened } from "./smoke.js?rev=20261226-r2";
+import { freePatch, shelterFrom } from "./maneuver.js?rev=20261226-r2";
+import { infantryReach } from "./fireteams.js?rev=20261226-r2";
+import { warning } from "./barrage.js?rev=20261226-r2";
+export { volley } from "./fireteams.js?rev=20261226-r2";
+export { planManeuver, sidestep } from "./maneuver.js?rev=20261226-r2";
 
 export function sightPoint(g, u) {
   if (u.chassis) return hullCenter(u);

@@ -1,8 +1,8 @@
 // In metres, Y up. Batch plates, fittings and tubes into one indexed mesh per
 // articulated assembly. Store UVs in local metres so salt wear and panel seams
 // don't stretch over the long hull or swim as the radar rotates.
-import { srgb, maps, rainfall, canvasMap } from "./art.js?rev=20261226-r1";
-import { rng } from "./core.js?rev=20261226-r1";
+import { srgb, maps, rainfall, canvasMap } from "./art.js?rev=20261226-r2";
+import { rng } from "./core.js?rev=20261226-r2";
 const T = window.THREE;
 const paint = new Map();
 // 18 x 9 m tile: red carries the brightness of each welded plate, green

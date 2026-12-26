@@ -1,9 +1,9 @@
-import { COLLECTION, STANDARD_COUNT } from "./finishes.js?rev=20261226-r1";
-import { MERITS, meritHint } from "./merits.js?rev=20261226-r1";
-import { fieldGear, loadout } from "./art.js?rev=20261226-r1";
-import { FLEET } from "./vehicles.js?rev=20261226-r1";
-import { GEAR, RIFT } from "./config.js?rev=20261226-r1";
-import { BUILDS, profile } from "./gunplay.js?rev=20261226-r1";
+import { COLLECTION, STANDARD_COUNT } from "./finishes.js?rev=20261226-r2";
+import { MERITS, meritHint } from "./merits.js?rev=20261226-r2";
+import { fieldGear, loadout } from "./art.js?rev=20261226-r2";
+import { FLEET } from "./vehicles.js?rev=20261226-r2";
+import { GEAR, RIFT } from "./config.js?rev=20261226-r2";
+import { BUILDS, profile } from "./gunplay.js?rev=20261226-r2";
 
 const $ = (id) => document.getElementById(id);
 const bayNames = {
@@ -63,8 +63,8 @@ const icons = {
 };
 const hints = {
   squall: [
-    "左键链炮。停稳后 M 标点，G 四发曲射。R 切换弹幕。",
-    "Stop · M mark · G launch four rockets · R change pattern.",
+    "右键俯瞰，WASD 移动落区，左键四发齐射。平时左键链炮。",
+    "RMB overhead · WASD move zone · LMB fire four rockets.",
   ],
   bastion: [
     "WASD 平移，空格锚定强化火力。N 机枪，G 环震。",

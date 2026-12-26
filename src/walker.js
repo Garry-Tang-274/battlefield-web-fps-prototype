@@ -1,5 +1,5 @@
-import { clamp, damp } from "./core.js?rev=20261226-r1";
-import { driveScale } from "./hull-fault.js?rev=20261226-r1";
+import { clamp, damp } from "./core.js?rev=20261226-r2";
+import { driveScale } from "./hull-fault.js?rev=20261226-r2";
 
 // Each metre of translation (or of sweep around the hip ring) advances the
 // gait. Steering the view while stationary leaves all four pads planted.

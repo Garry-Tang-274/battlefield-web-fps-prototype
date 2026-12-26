@@ -1,6 +1,6 @@
 // Sparse, persistent tussocks on the 640 m playfield. Only a local patch
 // lives on the GPU; wrapping the patch never changes the seed of a tuft.
-import { rng, circleFree } from "./core.js?rev=20261226-r1";
+import { rng, circleFree } from "./core.js?rev=20261226-r2";
 import {
   noise,
   grassCover,
@@ -8,8 +8,8 @@ import {
   groundMeshHeight,
   trackCover,
   soilPatch,
-} from "./ground.js?rev=20261226-r1";
-import { srgb, canvasMap, rainfall } from "./art.js?rev=20261226-r1";
+} from "./ground.js?rev=20261226-r2";
+import { srgb, canvasMap, rainfall } from "./art.js?rev=20261226-r2";
 const T = window.THREE;
 const cell = 12,
   trials = 282;

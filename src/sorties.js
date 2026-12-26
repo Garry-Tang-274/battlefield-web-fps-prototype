@@ -1,6 +1,6 @@
 // A briefing fills the existing deployment controls. No mode bypass,
 // auto-start, persistent settings writes or separate round simulation.
-import { BUILD } from "./config.js?rev=20261226-r1";
+import { BUILD } from "./config.js?rev=20261226-r2";
 
 export const SORTIES = {
   tide: {
@@ -18,7 +18,7 @@ export const SORTIES = {
       "Carry the case across the line. Hold E and defend the link for 7 s.",
   },
   rainline: {
-    title: "空中划线",
+    title: "俯瞰齐射",
     en: "RAINLINE",
     map: "shipbreak",
     size: 16,
@@ -26,9 +26,9 @@ export const SORTIES = {
     axis: 0,
     label: "十二管火箭炮 · 无人机",
     type: "RL-12 · DRONE",
-    tip: "按 7 放飞无人机。拖过装甲靶，松手打出 12 枚火箭。",
+    tip: "右键俯瞰，WASD 将落区移到靶车上，左键连射 12 枚火箭。",
     description:
-      "Press 7. Drag a line across the tank. Release to fire all 12 rockets.",
+      "Right-click for an overhead view. WASD moves the zone. Left-click fires all 12 rockets.",
   },
   ember: {
     title: "余烬海岸",

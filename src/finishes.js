@@ -1,12 +1,12 @@
-import { canvasMap, fieldGear } from "./art.js?rev=20261226-r1";
-import { rng } from "./core.js?rev=20261226-r1";
-import { FLEET } from "./vehicles.js?rev=20261226-r1";
+import { canvasMap, fieldGear } from "./art.js?rev=20261226-r2";
+import { rng } from "./core.js?rev=20261226-r2";
+import { FLEET } from "./vehicles.js?rev=20261226-r2";
 import {
   MERITS,
   bests,
   earned,
   recordMerits,
-} from "./merits.js?rev=20261226-r1";
+} from "./merits.js?rev=20261226-r2";
 
 // Each stencil repeats in model UVs, so it stays put on moving limbs, doors
 // and small articulated parts. Swatches in the locker sample the same artwork.

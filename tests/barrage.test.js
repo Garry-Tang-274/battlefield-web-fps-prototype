@@ -16,6 +16,16 @@ import {
   warning,
 } from "../src/barrage.js";
 import { hazardEscape } from "../src/awareness.js";
+import { newRainline } from "../src/rainline.js";
+import {
+  commitSight,
+  enterSight,
+  focusOrder,
+  lowerSight,
+  patternKey,
+  sightPlot,
+  stepSight,
+} from "../src/salvo-sight.js";
 
 const target = { x: 0, y: 0, z: -85 };
 const soldier = (x, z, team = -1) => ({
@@ -68,6 +78,7 @@ function range(hostile = false) {
     time: 0,
     bots: [],
     player: p,
+    rainline: newRainline(),
     smoke: [],
     grenades: [],
     world: {
@@ -81,6 +92,7 @@ function range(hostile = false) {
   };
   const log = {
     launch: [],
+    fall: [],
     brace: [],
     impact: [],
     unit: [],
@@ -94,11 +106,135 @@ function range(hostile = false) {
   function run(t, step = 1 / 120) {
     for (let i = 0; i < Math.round(t / step); i++) {
       g.time += step;
+      stepSight(g, step, 16 / 9);
       field.step(step);
     }
   }
   return { g, v, p, field, run, log, walls };
 }
+
+test("Squall uses the live WASD footprint instead of any previous map pin, and tracks its four real impacts after packing", () => {
+  const { g, v, run, log, field } = range();
+  g.guide = { pin: { at: { x: 80, z: 2 } } };
+  assert.equal(enterSight(g, 16 / 9), true);
+  const s = g.rainline.sight;
+  assert.equal(g.rainline.rack, null);
+  assert.equal(s.battery, v);
+  assert.deepEqual(s.aim, { x: 0, z: -96 });
+  s.keys.add("KeyA");
+  s.keys.add("KeyS");
+  run(0.33);
+  s.keys.clear();
+  assert.ok(s.aim.x < -2 && s.aim.z > -94);
+  const box = sightPlot(g);
+  assert.equal(box.marks.length, 4);
+  assert.equal(patternKey(g, "KeyR", 16 / 9), true);
+  const chosen = sightPlot(g);
+  assert.equal(chosen.line, true);
+  assert.notDeepEqual(chosen.marks, box.marks);
+  assert.equal(commitSight(g), true);
+  assert.equal(commitSight(g), false);
+  assert.equal(g.rockets.length, 0);
+  assert.deepEqual(v.barrage.plot, chosen);
+  s.keys.add("KeyW");
+  run(0.7);
+  assert.equal(patternKey(g, "KeyR", 16 / 9), false);
+  assert.ok(s.z < chosen.centre.z - 10);
+  assert.deepEqual(sightPlot(g), chosen);
+  lowerSight(g);
+  run(1.7);
+  assert.equal(g.rockets.length, 4);
+  assert.deepEqual(
+    g.rockets.map((r) => r.end),
+    chosen.marks,
+  );
+  assert.ok(g.rockets.every((r) => !r.cast.rack));
+  run(1.4);
+  assert.equal(v.barrage, null);
+  assert.equal(enterSight(g, 16 / 9), true);
+  const live = g.rainline.sight;
+  assert.equal(live.order.fired, 4);
+  assert.deepEqual(sightPlot(g), chosen);
+  assert.equal(commitSight(g), false);
+  run(2.1);
+  assert.equal(log.impact.length, 4);
+  assert.equal(log.fall.length, 4);
+  assert.ok(live.order.shots.every((r) => r.impactAt && r.applied === 0));
+  assert.equal(g.stats.shots, 1);
+  lowerSight(g);
+  run(3);
+  assert.equal(enterSight(g, 16 / 9), true);
+  assert.match(commitSight(g), /RELOAD/);
+  assert.equal(focusOrder(g, 16 / 9), true);
+  assert.deepEqual(g.rainline.sight.aim, chosen.centre);
+  assert.equal(field.shells.length, 0);
+});
+
+test("Squall counts actual damage once per rocket, keeping armor and vehicle accuracy distinct from Rainline", () => {
+  const { g } = range();
+  const victims = [soldier(0, -96), soldier(0, -96)];
+  g.bots.push(...victims);
+  const log = [];
+  const field = pulseField(g, {
+    confirm: (...args) => log.push(args),
+    impact() {},
+    unit(u, n) {
+      u.health = Math.max(0, u.health - n);
+      u.alive = u.health > 0;
+    },
+  });
+  enterSight(g, 1.6);
+  const s = g.rainline.sight;
+  assert.equal(commitSight(g), true);
+  for (let i = 0; i < 720; i++) {
+    g.time += 1 / 120;
+    field.step(1 / 120);
+  }
+  assert.equal(s.order.hits, 1);
+  assert.equal(s.order.damage, 200);
+  assert.deepEqual(
+    s.order.shots.map((r) => r.applied),
+    [200, 0, 0, 0],
+  );
+  assert.deepEqual(
+    [g.stats.hits, g.stats.salvoHits, g.stats.vehicleHits, log.length],
+    [1, 1, 1, 1],
+  );
+});
+
+test("braking, obstruction, cancellation, pause and map edges cannot consume a hidden or extra Squall order", () => {
+  const { g, v, run, log, walls } = range();
+  enterSight(g, 1.6);
+  const s = g.rainline.sight;
+  v.speed = 7;
+  assert.match(commitSight(g), /STOP/);
+  v.speed = 0;
+  g.paused = true;
+  assert.equal(commitSight(g), false);
+  g.paused = false;
+  walls.push(box(0, -0.5, 6, 0.25, 8, 4));
+  assert.match(commitSight(g), /OVERHEAD/);
+  walls.length = 0;
+  s.aim = { x: v.x, z: v.z };
+  assert.match(sightPlot(g).reason, /MIN/);
+  assert.ok(sightPlot(g).marks.every((m) => Number.isFinite(m.x + m.z)));
+  g.world.limit = 100;
+  s.aim = { x: 0, z: -99 };
+  assert.match(commitSight(g), /OUTSIDE/);
+  s.aim = { x: 0, z: -90 };
+  assert.equal(commitSight(g), true);
+  run(0.6);
+  assert.equal(cancelBattery(g, v), true);
+  run(0.05);
+  assert.equal(s.order, null);
+  assert.deepEqual(s.aim, { x: 0, z: -90 });
+  assert.match(commitSight(g), /PACKING/);
+  run(2);
+  assert.equal(log.launch.length, 0);
+  assert.equal(g.stats.shots, 0);
+  assert.equal(v.power.charge, 1);
+  assert.equal(commitSight(g), true);
+});
 
 test("a stationary mark is sampled once, alternate patterns rotate about the bearing", () => {
   const { v, g, walls } = range();

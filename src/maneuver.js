@@ -7,11 +7,11 @@ import {
   lineOfSight,
   local,
   surfaceHeight,
-} from "./core.js?rev=20261226-r1";
-import { carries } from "./modes.js?rev=20261226-r1";
-import { screened } from "./smoke.js?rev=20261226-r1";
-import { following } from "./tactics.js?rev=20261226-r1";
-import { lowMagazine, OPTIC_MIN } from "./fireteams.js?rev=20261226-r1";
+} from "./core.js?rev=20261226-r2";
+import { carries } from "./modes.js?rev=20261226-r2";
+import { screened } from "./smoke.js?rev=20261226-r2";
+import { following } from "./tactics.js?rev=20261226-r2";
+import { lowMagazine, OPTIC_MIN } from "./fireteams.js?rev=20261226-r2";
 
 export function freePatch(g, b, c) {
   if (Math.max(Math.abs(c.x), Math.abs(c.z)) > g.world.limit - 5) return false;

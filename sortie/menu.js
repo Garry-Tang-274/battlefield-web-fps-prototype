@@ -1,5 +1,6 @@
-import { routes, deployment } from "./routes.js?rev=20261226-r1";
-import { MAPS } from "../src/maps.js?rev=20261226-r1";
+import { routes, deployment } from "./routes.js?rev=20261226-r2";
+import { MAPS } from "../src/maps.js?rev=20261226-r2";
+import { BUILD } from "../src/config.js?rev=20261226-r2";
 
 const $ = id => document.getElementById(id);
 const ordinal = n => String(n).padStart(2, "0");
@@ -14,7 +15,7 @@ function show() {
     b.querySelector("em").textContent = b.value === route.id ? "›" : "";
   }
   $("number").textContent = number + " / " + ordinal(routes.length);
-  $("shot").src = "../assets/screenshots/" + route.photo + ".jpg";
+  $("shot").src = "../assets/screenshots/" + route.photo + ".jpg?rev=" + BUILD;
   $("shot").alt = route.title + " · " + route.en;
   $("heading").textContent = route.title + " · " + route.en;
   $("mission").textContent = MAPS[route.map].name + " · " + names[route.operation];

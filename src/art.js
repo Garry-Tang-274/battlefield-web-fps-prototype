@@ -1,7 +1,7 @@
-import { BUILD } from "./config.js?rev=20261226-r1";
-import { rng } from "./core.js?rev=20261226-r1";
-import { FLEET } from "./vehicles.js?rev=20261226-r1";
-import { streamAssets } from "./asset-stream.js?rev=20261226-r1";
+import { BUILD } from "./config.js?rev=20261226-r2";
+import { rng } from "./core.js?rev=20261226-r2";
+import { FLEET } from "./vehicles.js?rev=20261226-r2";
+import { streamAssets } from "./asset-stream.js?rev=20261226-r2";
 
 const T = globalThis.THREE;
 export const loadout = ["ar", "vx", "m12", "s82", "p17"];

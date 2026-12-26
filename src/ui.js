@@ -1,74 +1,75 @@
-import { MAPS } from "./maps.js?rev=20261226-r1";
-import { SHORTCUTS, WHEEL } from "./shortcuts.js?rev=20261226-r1";
-import { nearbyFrag } from "./danger.js?rev=20261226-r1";
-import { warning, BATTERY, plotBarrage } from "./barrage.js?rev=20261226-r1";
-import { captions } from "./reports.js?rev=20261226-r1";
-import { isSquadCall } from "./dispatch.js?rev=20261226-r1";
-import { ledge } from "./mantle.js?rev=20261226-r1";
-import { flareWarning, landingTime } from "./canopy.js?rev=20261226-r1";
-import { selectSortie } from "./sorties.js?rev=20261226-r1";
-import { displayCourse } from "./range-course.js?rev=20261226-r1";
-import { Feedback } from "./feedback.js?rev=20261226-r1";
-import { createFieldDisplay } from "./field-display.js?rev=20261226-r1";
-import { SPEED, holdAngle } from "./ballistics.js?rev=20261226-r1";
+import { MAPS } from "./maps.js?rev=20261226-r2";
+import { SHORTCUTS, WHEEL } from "./shortcuts.js?rev=20261226-r2";
+import { nearbyFrag } from "./danger.js?rev=20261226-r2";
+import { warning, BATTERY, plotBarrage } from "./barrage.js?rev=20261226-r2";
+import { RAINLINE } from "./rainline.js?rev=20261226-r2";
+import { captions } from "./reports.js?rev=20261226-r2";
+import { isSquadCall } from "./dispatch.js?rev=20261226-r2";
+import { ledge } from "./mantle.js?rev=20261226-r2";
+import { flareWarning, landingTime } from "./canopy.js?rev=20261226-r2";
+import { selectSortie } from "./sorties.js?rev=20261226-r2";
+import { displayCourse } from "./range-course.js?rev=20261226-r2";
+import { Feedback } from "./feedback.js?rev=20261226-r2";
+import { createFieldDisplay } from "./field-display.js?rev=20261226-r2";
+import { SPEED, holdAngle } from "./ballistics.js?rev=20261226-r2";
 import {
   armed,
   fireLabels,
   triggerMode,
   spreadOf,
   loadPhase,
-} from "./gunplay.js?rev=20261226-r1";
-import { vehicleBrief } from "./locker.js?rev=20261226-r1";
-import { LIFT_HEIGHT } from "./airlift.js?rev=20261226-r1";
-import { KITS } from "./field-kit.js?rev=20261226-r1";
-import { salvageTarget } from "./salvage.js?rev=20261226-r1";
-import { linkDestination } from "./broadside-tactics.js?rev=20261226-r1";
-import { stance } from "./movement.js?rev=20261226-r1";
-import { SIZES } from "./theatre.js?rev=20261226-r1";
-import { mobilePost } from "./transport.js?rev=20261226-r1";
-import { actionsOf } from "./drive-powers.js?rev=20261226-r1";
+} from "./gunplay.js?rev=20261226-r2";
+import { vehicleBrief } from "./locker.js?rev=20261226-r2";
+import { LIFT_HEIGHT } from "./airlift.js?rev=20261226-r2";
+import { KITS } from "./field-kit.js?rev=20261226-r2";
+import { salvageTarget } from "./salvage.js?rev=20261226-r2";
+import { linkDestination } from "./broadside-tactics.js?rev=20261226-r2";
+import { stance } from "./movement.js?rev=20261226-r2";
+import { SIZES } from "./theatre.js?rev=20261226-r2";
+import { mobilePost } from "./transport.js?rev=20261226-r2";
+import { actionsOf } from "./drive-powers.js?rev=20261226-r2";
 import {
   AUX,
   withAux,
   gunReadyIn,
   spreadAux,
-} from "./coaxial.js?rev=20261226-r1";
-import { GUNS } from "./ordnance.js?rev=20261226-r1";
+} from "./coaxial.js?rev=20261226-r2";
+import { GUNS } from "./ordnance.js?rev=20261226-r2";
 import {
   chargeSource,
   alarmHeading,
   SHROUD_DELAY,
   rack,
   rackTime,
-} from "./shroud.js?rev=20261226-r1";
+} from "./shroud.js?rev=20261226-r2";
 import {
   FLARE_HEIGHT,
   FLARE_DELAY,
   interference,
   flareCharge,
-} from "./decoys.js?rev=20261226-r1";
-import { ranging } from "./gunnery.js?rev=20261226-r1";
+} from "./decoys.js?rev=20261226-r2";
+import { ranging } from "./gunnery.js?rev=20261226-r2";
 import {
   canDirect,
   commandPoint,
   crewFocus,
-} from "./squads.js?rev=20261226-r1";
-import { drawChart } from "./tactical-map.js?rev=20261226-r1";
-import { createDeployMap } from "./deploy-map.js?rev=20261226-r1";
+} from "./squads.js?rev=20261226-r2";
+import { drawChart } from "./tactical-map.js?rev=20261226-r2";
+import { createDeployMap } from "./deploy-map.js?rev=20261226-r2";
 import {
   AID_SECONDS,
   aidEnabled,
   canRevive,
   aided,
-} from "./rescue.js?rev=20261226-r1";
+} from "./rescue.js?rev=20261226-r2";
 import {
   isRange,
   MODES,
   activePoint,
   home,
   carries,
-} from "./modes.js?rev=20261226-r1";
-import { BLACKOUT } from "./blackout.js?rev=20261226-r1";
+} from "./modes.js?rev=20261226-r2";
+import { BLACKOUT } from "./blackout.js?rev=20261226-r2";
 import {
   modePicker,
   missionHeader,
@@ -78,23 +79,23 @@ import {
   results,
   scoreDetail,
   vehicleReport,
-} from "./match-ui.js?rev=20261226-r1";
+} from "./match-ui.js?rev=20261226-r2";
 import {
   WEAPONS,
   GEAR,
   RECOVER_AFTER,
   RIFT,
   DEFAULT_SETTINGS,
-} from "./config.js?rev=20261226-r1";
+} from "./config.js?rev=20261226-r2";
 import {
   clamp,
   distance,
   surfaceHeight,
   lineOfSight,
-} from "./core.js?rev=20261226-r1";
-import { screened } from "./smoke.js?rev=20261226-r1";
-import { weatherName } from "./weather.js?rev=20261226-r1";
-import { orderName, orderedMarker } from "./orders.js?rev=20261226-r1";
+} from "./core.js?rev=20261226-r2";
+import { screened } from "./smoke.js?rev=20261226-r2";
+import { weatherName } from "./weather.js?rev=20261226-r2";
+import { orderName, orderedMarker } from "./orders.js?rev=20261226-r2";
 
 export const $ = (id) => document.getElementById(id);
 export const show = (id, on = true) => $(id).classList.toggle("hidden", !on);
@@ -258,7 +259,7 @@ function vehicleGauges(g, j) {
         ? plan.launched
           ? "收架后可移动 / HOLD"
           : "G 取消 / CANCEL　·　松开方向键 / STAY STILL"
-        : "M 标点 / MARK　R 弹幕 / PATTERN　G 齐射 / FIRE",
+        : "右键俯瞰 / RMB　WASD 移落区　左键齐射 / LMB",
       bar: plan
         ? j.brace
         : metres
@@ -1679,7 +1680,30 @@ export class Interface {
       ammo = p.inventory[p.weapon],
       jeep = p.ride,
       air = !!jeep?.chassis.air,
-      dial = p.vehicle ? vehicleGauges(g, jeep) : null;
+      launcher = g.rainline?.equipped && g.rainline.rack,
+      dial = p.vehicle
+        ? vehicleGauges(g, jeep)
+        : launcher
+          ? {
+              value: RAINLINE.tubes - launcher.fired,
+              unit: String(RAINLINE.tubes),
+              name: RAINLINE.label,
+              label: "火箭齐射 / SALVO",
+              status: launcher.shots
+                ? "右键回看 / RMB VIEW"
+                : "右键俯瞰 / RMB SIGHT",
+              bar: 1 - launcher.fired / RAINLINE.tubes,
+            }
+          : null;
+    const ready = $("rackReady");
+    ready.hidden = !launcher || !!g.rainline.sight;
+    if (!ready.hidden) {
+      ready.firstElementChild.hidden = !!launcher.shots;
+      ready.children[1].hidden = !launcher.shots;
+      ready.lastElementChild.textContent = launcher.shots
+        ? "已下令　·　X 收起 / SALVO LOCKED · X STOW"
+        : "WASD 移动落区　·　左键齐射　·　X 收起";
+    }
     this.showCondition(g, dt);
     $("staminaBar").style.width = `${p.stamina}%`;
     $("lifeState").textContent = p.vehicle
@@ -1932,13 +1956,16 @@ export class Interface {
         : dial.controls;
       $("scoutView").textContent = g.showcase
         ? "I 退出 / EXIT　F 复位 / RESET　H 界面 / HUD"
-        : p.sensor
-          ? "滚轮 · + / −　变倍 / ZOOM　2× · 4×"
-          : (p.chase
-              ? g.windowed
-                ? "V 车内 / SEAT　Q 瞄准 / AIM"
-                : "V 车内 / SEAT　右键瞄准 / RMB AIM"
-              : "V 车外视角 / CHASE CAM") + "　I 跟拍 / CAM";
+        : jeep.chassis.artillery
+          ? (g.windowed ? "⇧ + 右键拖动 / DRAG" : "⇧ + 右键 / AIM") +
+            "　V 视角 / CAM　I 跟拍 / ORBIT"
+          : p.sensor
+            ? "滚轮 · + / −　变倍 / ZOOM　2× · 4×"
+            : (p.chase
+                ? g.windowed
+                  ? "V 车内 / SEAT　Q 瞄准 / AIM"
+                  : "V 车内 / SEAT　右键瞄准 / RMB AIM"
+                : "V 车外视角 / CHASE CAM") + "　I 跟拍 / CAM";
       if (g.showcase)
         $("orbitStatus").textContent = g.showcase.reach
           ? "跟拍 / TRACKING　" + g.showcase.reach.toFixed(1) + " m"
@@ -2018,6 +2045,9 @@ export class Interface {
               ? "↑ 9 m"
               : "搜索 / SCAN"
             : "";
+      $("driveSkill").firstElementChild.textContent = jeep.chassis.artillery
+        ? "右键 / RMB"
+        : "G";
       driveMeter(
         "driveSkill",
         actions.skill + (nova && count ? " ×" + count : ""),
@@ -2031,6 +2061,7 @@ export class Interface {
       const left = Math.max(0, Math.ceil(g.rainline.ready - g.time));
       const label = left ? left + " s" : "雷幕";
       const slot = $("rainSlot");
+      slot.classList.toggle("active", !!launcher);
       slot.classList.toggle("reloading", left > 0);
       if (slot.lastElementChild.textContent !== label)
         slot.lastElementChild.textContent = label;

@@ -1,8 +1,8 @@
 // The port uses double-faced naval signal cloth. The hoist and the cut fly
 // are physical features; only the stencilled call sign reverses on the back.
-import { canvasMap, maps, rainfall } from "./art.js?rev=20261226-r1";
-import { rng } from "./core.js?rev=20261226-r1";
-import { clothNormals } from "./fabric.js?rev=20261226-r1";
+import { canvasMap, maps, rainfall } from "./art.js?rev=20261226-r2";
+import { rng } from "./core.js?rev=20261226-r2";
+import { clothNormals } from "./fabric.js?rev=20261226-r2";
 
 const T = window.THREE;
 const banners = new Map();

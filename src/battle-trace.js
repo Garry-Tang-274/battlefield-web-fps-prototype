@@ -1,7 +1,7 @@
 // Tactical debrief, not a video. Own only numbers and display strings: no
 // references back to actors, WebGL objects, saved settings or the live match.
-import { activePoint, home, isRange, LINES } from "./modes.js?rev=20261226-r1";
-import { clamp } from "./core.js?rev=20261226-r1";
+import { activePoint, home, isRange, LINES } from "./modes.js?rev=20261226-r2";
+import { clamp } from "./core.js?rev=20261226-r2";
 
 const PERIOD = 0.5;
 const STRIDE = 3;

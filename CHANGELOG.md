@@ -1,5 +1,14 @@
 # 更新记录 / Changelog
 
+## v0.8.1 · 俯瞰齐射 / Overhead salvos
+
+- **右键直达战场上空。** 雷幕和暴雨都用实时 3D 俯视画面。WASD 或方向键移动整片落区，按下左键锁定并连续发射。无需打开 M 地图、标点或拖线。点右键切换视角，默认也可按住瞄准、松开返回。
+- **Aim from above.** Both launchers now use a live 3D view. Right-click or hold RMB. Move the whole footprint with WASD or the arrows and press LMB to commit the salvo. No map, pin or mouse drag is required.
+- **雷幕 RL-12。** 徒步按 7 架炮。「精选行动 → 俯瞰齐射」开局已就绪。12 枚火箭默认集中覆盖，按 R 切换沿线扫射，Q / E 转向，方括号键调长度。发射后 WASD 只移镜，F 回看落区，X 收炮。
+- **Rainline.** Press 7 on foot or start the drill with the launcher ready. Press R to turn the twelve-point cluster into a sweep. Rotate with Q / E and resize with the bracket keys. After firing, WASD pans, F refocuses and X stows the launcher.
+- **暴雨炮车。** 开镜自动刹车，R 换集中或横列。停稳后左键架炮连发四枚，首发前 G 取消。右键返回后左键恢复链炮，Shift + 右键瞄准链炮。地面视角保留 G 快捷齐射。
+- **Squall.** The overhead sight brakes the vehicle. R toggles cluster or line. Once stopped, left-click to brace and fire four rockets. Cancel with G before ignition. Back in ground view, use LMB for the chain gun, Shift + RMB to aim it, or G for a quick salvo.
+
 ## v0.8.0 · 铁潮行动 / Iron Tide
 
 - **雷幕 RL-12。** 步兵按 7 架起十二管火箭炮。从无人机实时俯视战场，点小地图转场，滚轮放大。左键点击集中覆盖，或拖出 5–84 米的线，在松手后连续扫过。能看到炮架逐管发射、实际落点、有效命中和伤害。「精选行动 → 空中划线」有三步演练。

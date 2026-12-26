@@ -1,9 +1,9 @@
-import { sunlight } from "./atmosphere.js?rev=20261226-r1";
-import { twilight } from "./daylight.js?rev=20261226-r1";
-import { practicalPass } from "./harbour-light.js?rev=20261226-r1";
-import { CLOUD_HEIGHT, MAX_CLOUDS } from "./smoke.js?rev=20261226-r1";
-import { WATER } from "./theatre.js?rev=20261226-r1";
-import { queuePrograms } from "./staging.js?rev=20261226-r1";
+import { sunlight } from "./atmosphere.js?rev=20261226-r2";
+import { twilight } from "./daylight.js?rev=20261226-r2";
+import { practicalPass } from "./harbour-light.js?rev=20261226-r2";
+import { CLOUD_HEIGHT, MAX_CLOUDS } from "./smoke.js?rev=20261226-r2";
+import { WATER } from "./theatre.js?rev=20261226-r2";
+import { queuePrograms } from "./staging.js?rev=20261226-r2";
 const T = window.THREE;
 const vertexShader = `
   varying vec2 tex;

@@ -1,5 +1,5 @@
-import { canvasMap } from "./art.js?rev=20261226-r1";
-import { rng } from "./core.js?rev=20261226-r1";
+import { canvasMap } from "./art.js?rev=20261226-r2";
+import { rng } from "./core.js?rev=20261226-r2";
 
 const T = window.THREE;
 

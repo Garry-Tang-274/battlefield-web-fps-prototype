@@ -648,7 +648,7 @@ h1 {
   aspect-ratio: 2;
   margin: auto;
   background: currentColor;
-  mask: url("../assets/loadout.webp?rev=20261226-r1") center var(--pose) / 100%
+  mask: url("../assets/loadout.webp?rev=20261226-r2") center var(--pose) / 100%
     500% no-repeat;
 }
 .loadout svg {
@@ -3831,11 +3831,11 @@ a:hover {
   position: relative;
   height: 166px;
   border: 1px solid #afcfce66;
-  background: #12292e url("../assets/sights/hip.jpg?rev=20261226-r1") center
+  background: #12292e url("../assets/sights/hip.jpg?rev=20261226-r2") center
     no-repeat;
 }
 #calibration > div:last-child {
-  background-image: url("../assets/sights/optic.jpg?rev=20261226-r1");
+  background-image: url("../assets/sights/optic.jpg?rev=20261226-r2");
 }
 #calibration > div > span {
   position: absolute;
@@ -6355,19 +6355,19 @@ noscript {
 }
 .map-tabs [data-map="breakwater"],
 .field-report[data-area="breakwater"] {
-  --view: url("../assets/breakwater.webp?rev=20261226-r1");
+  --view: url("../assets/breakwater.webp?rev=20261226-r2");
 }
 .map-tabs [data-map="railhead"],
 .field-report[data-area="railhead"] {
-  --view: url("../assets/railhead.webp?rev=20261226-r1");
+  --view: url("../assets/railhead.webp?rev=20261226-r2");
 }
 .map-tabs [data-map="floodgate"],
 .field-report[data-area="floodgate"] {
-  --view: url("../assets/floodgate.webp?rev=20261226-r1");
+  --view: url("../assets/floodgate.webp?rev=20261226-r2");
 }
 .map-tabs [data-map="shipbreak"],
 .field-report[data-area="shipbreak"] {
-  --view: url("../assets/shipbreak.webp?rev=20261226-r1");
+  --view: url("../assets/shipbreak.webp?rev=20261226-r2");
 }
 .map-tabs button {
   text-align: left;

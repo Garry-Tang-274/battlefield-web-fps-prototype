@@ -1,6 +1,6 @@
-import { model, canvasMap, glowMap } from "./art.js?rev=20261226-r1";
-import { passPoint, podPoint, FALL } from "./breach-run.js?rev=20261226-r1";
-import { skipHidden } from "./staging.js?rev=20261226-r1";
+import { model, canvasMap, glowMap } from "./art.js?rev=20261226-r2";
+import { passPoint, podPoint, FALL } from "./breach-run.js?rev=20261226-r2";
+import { skipHidden } from "./staging.js?rev=20261226-r2";
 
 const T = window.THREE;
 function light(parent, x, y, z, color, r) {

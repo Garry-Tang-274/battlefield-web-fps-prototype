@@ -1,10 +1,10 @@
 # 路线图 / Roadmap
 
-## v0.8.0 · 铁潮行动 / Iron Tide
+## v0.8.1 · 俯瞰齐射 / Overhead salvos
 
-从「精选行动 → 空中划线」练雷幕火箭齐射，或在「铁潮行动」争夺断舰湾的三条战线。当前有四张地图、十四款可驾驶载具和十种玩法。32 对 32 是一名玩家和 63 名 AI。详见[更新记录](../CHANGELOG.md)和[实测记录](PLAYTEST.md)。
+从「精选行动 → 俯瞰齐射」练习雷幕。右键俯瞰，WASD 移动落区，左键连续覆盖。暴雨炮车使用同一套操作。当前有四张地图、十四款可驾驶载具和十种玩法。32 对 32 是一名玩家和 63 名 AI。详见[更新记录](../CHANGELOG.md)和[实测记录](PLAYTEST.md)。
 
-Practise plotting a rocket sweep with Rainline in Featured Ops, or contest three lanes on Shipbreak in Iron Tide. Four maps, fourteen playable vehicles and ten deployment choices are available. A 32v32 match includes the player and 63 bots. See the [changelog](../CHANGELOG.md) and [playtest record](PLAYTEST.md).
+Practise with Rainline in Featured Ops. Right-click for an overhead view, move the impact zone with WASD and left-click to fire. Squall uses the same controls. Four maps, fourteen playable vehicles and ten deployment choices are available. A 32v32 match includes the player and 63 bots. See the [changelog](../CHANGELOG.md) and [playtest record](PLAYTEST.md).
 
 ## 下一步 / Next
 

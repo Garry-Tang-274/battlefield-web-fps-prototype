@@ -6,12 +6,14 @@ import {
   distance,
   lineOfSight,
   surfaceHeight,
-} from "./core.js?rev=20261226-r1";
-import { WATER } from "./theatre.js?rev=20261226-r1";
-import { screened } from "./smoke.js?rev=20261226-r1";
-import { sightProbe } from "./hit-volume.js?rev=20261226-r1";
+} from "./core.js?rev=20261226-r2";
+import { WATER } from "./theatre.js?rev=20261226-r2";
+import { screened } from "./smoke.js?rev=20261226-r2";
+import { sightProbe } from "./hit-volume.js?rev=20261226-r2";
 
 export const BATTERY = {
+  tubes: 4,
+  radius: 7.3,
   min: 32,
   max: 310,
   deploy: 1.55,
@@ -44,7 +46,7 @@ export function salvoPattern(line) {
     along,
     delay: tube * BATTERY.spacing,
     strength: 129,
-    radius: 7.3,
+    radius: BATTERY.radius,
     arc: true,
   }));
 }
@@ -111,6 +113,24 @@ export function footprint(at, dir, beat) {
   const x = at.x + dir.x * beat.along - dir.z * beat.across;
   const z = at.z + dir.z * beat.along + dir.x * beat.across;
   return { x, y: ground(x, z), z };
+}
+
+// Draw even a rejected solution (e.g. too close) so the player can steer
+// it back into range. Use precisely the offsets later flown by launchArc.
+export function batteryPlot(v, at, plan = plotBarrage(v, at)) {
+  const d = distance(v, at);
+  const bearing = plan.bearing ?? (d ? direction(v, at) : { x: 0, z: -1 });
+  const line = plan.line ?? !!v.power.line;
+  return {
+    centre: { x: at.x, z: at.z },
+    metres: d,
+    marks: salvoPattern(line).map((beat) => footprint(at, bearing, beat)),
+    line,
+    radius: BATTERY.radius,
+    reason: plan.reason,
+    eta: BATTERY.deploy + motorTime(d),
+    yaw: plan.yaw,
+  };
 }
 
 export function launchArc(g, cast, beat) {
@@ -192,6 +212,17 @@ export function deployBattery(g, v, at) {
   const plan = plotBarrage(v, at);
   if (plan.reason) return plan.reason;
   plan.ready = g.time + BATTERY.deploy;
+  if (!v.ai) {
+    // The spades retract before impact. Keep the camera's report attached
+    // to this order, never to the next shot or to the current seat.
+    plan.plot = batteryPlot(v, at, plan);
+    plan.sent = g.time;
+    plan.returnAt =
+      plan.ready + plan.flight + (BATTERY.tubes - 1) * BATTERY.spacing + 2.4;
+    plan.shots = [];
+    plan.fired = plan.damage = plan.hits = 0;
+    if (g.rainline) g.rainline.batteryOrder = { vehicle: v, order: plan };
+  }
   v.barrage = plan;
   v.speed = v.drift = v.yawRate = v.throttle = v.steering = 0;
   return true;

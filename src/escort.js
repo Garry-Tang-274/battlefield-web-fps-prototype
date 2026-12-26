@@ -1,7 +1,7 @@
 // A flight is a continuous tug of war. No actor is moved when a drone docks.
 // Positive progress always points north (the allied delivery direction).
-import { STRIP } from "./theatre.js?rev=20261226-r1";
-import { clamp, distance } from "./core.js?rev=20261226-r1";
+import { STRIP } from "./theatre.js?rev=20261226-r2";
+import { clamp, distance } from "./core.js?rev=20261226-r2";
 
 export const DOCK_HEIGHT = 4.06;
 export const SPRINT_METRES = 100;

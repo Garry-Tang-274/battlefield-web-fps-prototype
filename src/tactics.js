@@ -4,7 +4,7 @@ import {
   distance,
   lineOfSight,
   surfaceHeight,
-} from "./core.js?rev=20261226-r1";
+} from "./core.js?rev=20261226-r2";
 import {
   billet,
   columnGoal,
@@ -14,18 +14,18 @@ import {
   mainPost,
   supportPost,
   laneOf,
-} from "./squads.js?rev=20261226-r1";
+} from "./squads.js?rev=20261226-r2";
 export { laneOf };
 import {
   activePoint,
   carries,
   home,
   teamKey,
-} from "./modes.js?rev=20261226-r1";
-import { escortGoal, escortPost } from "./escort.js?rev=20261226-r1";
-import { salvageGoal } from "./salvage.js?rev=20261226-r1";
-import { squadSlot } from "./orders.js?rev=20261226-r1";
-import { panelGoal } from "./terminal-tactics.js?rev=20261226-r1";
+} from "./modes.js?rev=20261226-r2";
+import { escortGoal, escortPost } from "./escort.js?rev=20261226-r2";
+import { salvageGoal } from "./salvage.js?rev=20261226-r2";
+import { squadSlot } from "./orders.js?rev=20261226-r2";
+import { panelGoal } from "./terminal-tactics.js?rev=20261226-r2";
 
 export function frontAnchor(g, team, lane = 0) {
   if (g.front) return frontPost(g, team, lane);

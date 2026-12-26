@@ -1,7 +1,7 @@
 // A physical handset sits between the curled fingers; its display has
 // five baked channels and a separate progress bar. No per-frame upload.
-import { canvasMap, srgb } from "./art.js?rev=20261226-r1";
-import { clamp } from "./core.js?rev=20261226-r1";
+import { canvasMap, srgb } from "./art.js?rev=20261226-r2";
+import { clamp } from "./core.js?rev=20261226-r2";
 
 const T = window.THREE;
 

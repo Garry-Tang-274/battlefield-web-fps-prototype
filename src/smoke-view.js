@@ -1,6 +1,6 @@
-import { rng } from "./core.js?rev=20261226-r1";
-import { CLOUD_HEIGHT, MAX_CLOUDS } from "./smoke.js?rev=20261226-r1";
-import { twilight } from "./daylight.js?rev=20261226-r1";
+import { rng } from "./core.js?rev=20261226-r2";
+import { CLOUD_HEIGHT, MAX_CLOUDS } from "./smoke.js?rev=20261226-r2";
+import { twilight } from "./daylight.js?rev=20261226-r2";
 
 const T = window.THREE;
 const SLICES = 16;

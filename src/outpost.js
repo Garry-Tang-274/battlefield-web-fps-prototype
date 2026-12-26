@@ -1,5 +1,5 @@
-import { noise } from "./ground.js?rev=20261226-r1";
-import { span } from "./line-span.js?rev=20261226-r1";
+import { noise } from "./ground.js?rev=20261226-r2";
+import { span } from "./line-span.js?rev=20261226-r2";
 import {
   group,
   watchGlass,
@@ -12,13 +12,13 @@ import {
   lamp,
   sides,
   half,
-} from "./scenery.js?rev=20261226-r1";
-import { tile, stencilMap } from "./art.js?rev=20261226-r1";
-import { rng } from "./core.js?rev=20261226-r1";
-import { stationDetails } from "./service-bay.js?rev=20261226-r1";
-import { labelFace } from "./workshop-art.js?rev=20261226-r1";
-import { plate } from "./yard-finish.js?rev=20261226-r1";
-import { fuelSites } from "./relay-land.js?rev=20261226-r1";
+} from "./scenery.js?rev=20261226-r2";
+import { tile, stencilMap } from "./art.js?rev=20261226-r2";
+import { rng } from "./core.js?rev=20261226-r2";
+import { stationDetails } from "./service-bay.js?rev=20261226-r2";
+import { labelFace } from "./workshop-art.js?rev=20261226-r2";
+import { plate } from "./yard-finish.js?rev=20261226-r2";
+import { fuelSites } from "./relay-land.js?rev=20261226-r2";
 
 const T = window.THREE;
 const steel = 0x555952,

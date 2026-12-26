@@ -1,7 +1,7 @@
-import { DIFFICULTIES, GEAR } from "./config.js?rev=20261226-r1";
-import { distance, lineOfSight } from "./core.js?rev=20261226-r1";
-import { screened } from "./smoke.js?rev=20261226-r1";
-import { launchRound } from "./ballistics.js?rev=20261226-r1";
+import { DIFFICULTIES, GEAR } from "./config.js?rev=20261226-r2";
+import { distance, lineOfSight } from "./core.js?rev=20261226-r2";
+import { screened } from "./smoke.js?rev=20261226-r2";
+import { launchRound } from "./ballistics.js?rev=20261226-r2";
 
 // Logical roster positions include the human leader, even though the blue
 // AI array does not. Slot 2 always keeps its rifle and RIFT specialist job.

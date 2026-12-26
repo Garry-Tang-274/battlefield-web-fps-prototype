@@ -1,22 +1,22 @@
 // Match-scale decisions. A four-member squad has a route, an assignment
 // and a short-lived shared sighting; no world-wide target is broadcast.
-import { clamp, distance } from "./core.js?rev=20261226-r1";
-import { carries, home } from "./modes.js?rev=20261226-r1";
-import { STRIP } from "./theatre.js?rev=20261226-r1";
-import { escortPost, escortGoal } from "./escort.js?rev=20261226-r1";
-import { salvageGoal } from "./salvage.js?rev=20261226-r1";
+import { clamp, distance } from "./core.js?rev=20261226-r2";
+import { carries, home } from "./modes.js?rev=20261226-r2";
+import { STRIP } from "./theatre.js?rev=20261226-r2";
+import { escortPost, escortGoal } from "./escort.js?rev=20261226-r2";
+import { salvageGoal } from "./salvage.js?rev=20261226-r2";
 import {
   atRisk,
   leadCovers,
   secureGround,
   securityGoal,
-} from "./consolidation.js?rev=20261226-r1";
+} from "./consolidation.js?rev=20261226-r2";
 import {
   planPanels,
   redirectOffline,
-} from "./terminal-tactics.js?rev=20261226-r1";
+} from "./terminal-tactics.js?rev=20261226-r2";
 
-import { lanePressure } from "./broadside-tactics.js?rev=20261226-r1";
+import { lanePressure } from "./broadside-tactics.js?rev=20261226-r2";
 
 const axes = [-1, 0, 1];
 export const laneOf = (q) => (Math.abs(q.x) < 100 ? 0 : Math.sign(q.x));

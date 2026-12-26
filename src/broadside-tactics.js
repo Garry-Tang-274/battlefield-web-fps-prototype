@@ -4,14 +4,14 @@ import {
   distance,
   lineOfSight,
   surfaceHeight,
-} from "./core.js?rev=20261226-r1";
-import { STRIP } from "./theatre.js?rev=20261226-r1";
-import { screened } from "./smoke.js?rev=20261226-r1";
+} from "./core.js?rev=20261226-r2";
+import { STRIP } from "./theatre.js?rev=20261226-r2";
+import { screened } from "./smoke.js?rev=20261226-r2";
 import {
   LINK_TIME,
   carriedLink,
   linkSite,
-} from "./broadside.js?rev=20261226-r1";
+} from "./broadside.js?rev=20261226-r2";
 
 // Find open spaces on the actual navigation grid, not through roofed depots,
 // and vary the approach after each exchange rather than camping one pad.

@@ -1,10 +1,10 @@
-import { BERTHS, salvoPoint } from "./flotilla.js?rev=20261226-r1";
-import { FLIGHT_TIME } from "./broadside.js?rev=20261226-r1";
-import { group } from "./scenery.js?rev=20261226-r1";
-import { makeFrigate } from "./frigate.js?rev=20261226-r1";
-import { navalEffects } from "./naval-effects.js?rev=20261226-r1";
-import { linkView } from "./link-view.js?rev=20261226-r1";
-import { clamp } from "./core.js?rev=20261226-r1";
+import { BERTHS, salvoPoint } from "./flotilla.js?rev=20261226-r2";
+import { FLIGHT_TIME } from "./broadside.js?rev=20261226-r2";
+import { group } from "./scenery.js?rev=20261226-r2";
+import { makeFrigate } from "./frigate.js?rev=20261226-r2";
+import { navalEffects } from "./naval-effects.js?rev=20261226-r2";
+import { linkView } from "./link-view.js?rev=20261226-r2";
+import { clamp } from "./core.js?rev=20261226-r2";
 const T = window.THREE;
 
 // A brief director feed uses the live models and sky, never soldiers or the
@@ -153,7 +153,9 @@ function director(scene, coast, renderer) {
       g.showcase
     )
       return close();
-    if (g.rainline.sight?.live) return launcher(g.rainline.rack, g.time);
+    const sight = g.rainline.sight;
+    if (sight)
+      return sight.battery ? close() : launcher(g.rainline.rack, g.time);
     if (!g.broadside || g.player.ads > 0.31 || g.player.inspect > 0.1)
       return close();
     const b = g.broadside;

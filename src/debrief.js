@@ -3,13 +3,13 @@ import {
   readTrace,
   continuous,
   featuredMoments,
-} from "./battle-trace.js?rev=20261226-r1";
-import { chartSpan } from "./theatre.js?rev=20261226-r1";
-import { navalMap } from "./naval-map.js?rev=20261226-r1";
-import { clamp } from "./core.js?rev=20261226-r1";
-import { MODES } from "./modes.js?rev=20261226-r1";
-import { BLACKOUT } from "./blackout.js?rev=20261226-r1";
-import { formatTime } from "./match-ui.js?rev=20261226-r1";
+} from "./battle-trace.js?rev=20261226-r2";
+import { chartSpan } from "./theatre.js?rev=20261226-r2";
+import { navalMap } from "./naval-map.js?rev=20261226-r2";
+import { clamp } from "./core.js?rev=20261226-r2";
+import { MODES } from "./modes.js?rev=20261226-r2";
+import { BLACKOUT } from "./blackout.js?rev=20261226-r2";
+import { formatTime } from "./match-ui.js?rev=20261226-r2";
 
 const $ = (id) => document.getElementById(id);
 const gold = "#ffdb96",

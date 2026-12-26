@@ -1,4 +1,4 @@
-import { clamp, rng } from "./core.js?rev=20261226-r1";
+import { clamp, rng } from "./core.js?rev=20261226-r2";
 import {
   canvasMap,
   scan,
@@ -6,15 +6,15 @@ import {
   srgb,
   maps,
   rainfall,
-} from "./art.js?rev=20261226-r1";
-import { smokeTexture } from "./atmosphere.js?rev=20261226-r1";
-import { tumble } from "./breach.js?rev=20261226-r1";
+} from "./art.js?rev=20261226-r2";
+import { smokeTexture } from "./atmosphere.js?rev=20261226-r2";
+import { tumble } from "./breach.js?rev=20261226-r2";
 import {
   barrierBase,
   barrierHeight,
   roadPaint,
   roadShell,
-} from "./road-kit.js?rev=20261226-r1";
+} from "./road-kit.js?rev=20261226-r2";
 const T = window.THREE;
 
 // Project the mark onto the actual scanned surface rather than leaving a

@@ -1,7 +1,7 @@
 // Offline mono takes for the field kit. A pair of firing sounds shares
 // neither its excitation nor the exact resonance. Everything after load is
 // a sample start, even a burst of fragments or a vehicle's volley.
-import { castWorld, clamp, surfaceHeight } from "./core.js?rev=20261226-r1";
+import { castWorld, clamp, surfaceHeight } from "./core.js?rev=20261226-r2";
 
 // Body (Hz), cracking edge (Hz), full tail (s), level, mechanism speed.
 // The last number is independent of the fire interval: the lock can

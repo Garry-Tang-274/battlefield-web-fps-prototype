@@ -5,26 +5,27 @@ import {
   HOLD_SECONDS,
   activePoint,
   isRange,
-} from "./modes.js?rev=20261226-r1";
+} from "./modes.js?rev=20261226-r2";
 import {
   BLACKOUT,
   ARM_SECONDS,
   CLEAR_SECONDS,
   CUT_SECONDS,
-} from "./blackout.js?rev=20261226-r1";
-import { SPRINT_METRES } from "./escort.js?rev=20261226-r1";
-import { BANK_TIME } from "./salvage.js?rev=20261226-r1";
+} from "./blackout.js?rev=20261226-r2";
+import { SPRINT_METRES } from "./escort.js?rev=20261226-r2";
+import { BANK_TIME } from "./salvage.js?rev=20261226-r2";
 import {
   carriedLink,
   pastLine,
   RIG_TIME,
   LINK_TIME,
-} from "./broadside.js?rev=20261226-r1";
-import { RAINLINE } from "./rainline.js?rev=20261226-r1";
-import { meritBoard } from "./merits.js?rev=20261226-r1";
-import { formatTime } from "./match-ui.js?rev=20261226-r1";
-import { armed, BUILDS } from "./gunplay.js?rev=20261226-r1";
-import { GEAR } from "./config.js?rev=20261226-r1";
+} from "./broadside.js?rev=20261226-r2";
+import { RAINLINE } from "./rainline.js?rev=20261226-r2";
+import { BATTERY } from "./barrage.js?rev=20261226-r2";
+import { meritBoard } from "./merits.js?rev=20261226-r2";
+import { formatTime } from "./match-ui.js?rev=20261226-r2";
+import { armed, BUILDS } from "./gunplay.js?rev=20261226-r2";
+import { GEAR } from "./config.js?rev=20261226-r2";
 
 const $ = (id) => document.getElementById(id);
 const node = (tag, label) => {
@@ -36,25 +37,34 @@ const node = (tag, label) => {
 export function nextMove(g) {
   const attack = g.attack === 1;
   const p = g.player;
-  if (g.rainline?.sight)
-    return g.rainline.rack.shots
-      ? [
-          "火箭已按次序发射。按 7 返回，不会中断齐射。",
-          "Press 7 to leave the drone. The salvo will continue.",
-        ]
-      : [
-          "点击小地图移动镜头。左键拖出覆盖线，松手发射 12 枚。",
-          "Click the inset to move. Drag a line and release. Press 7 to exit.",
-        ];
+  const sight = g.rainline?.sight;
+  if (sight?.order) {
+    if (sight.battery && !sight.order.launched)
+      return [
+        "正在架炮，首发前可按 G 取消。",
+        "Bracing. Press G to cancel before ignition.",
+      ];
+    return [
+      "落区已锁定。F 回看，右键返回，不会中断齐射。",
+      "F refocuses the impact zone. RMB exits. The salvo will continue.",
+    ];
+  }
+  if (sight)
+    return [
+      "WASD 移动落区，R 换弹幕，左键连发 " +
+        (sight.battery ? BATTERY.tubes : RAINLINE.tubes) +
+        " 枚。",
+      "WASD moves the zone. R changes the pattern. LMB fires the salvo.",
+    ];
+  if (p.ride?.chassis.artillery || g.rainline?.equipped)
+    return [
+      "右键打开俯瞰瞄准。WASD 移动落区，左键齐射。",
+      "RMB opens the overhead sight. WASD moves the zone. LMB fires.",
+    ];
   if (g.course?.rocket && g.course.current)
     return [
-      "雷幕演练 · 按 7 放飞无人机，左键划过装甲靶。",
-      "Press 7. Drag across the tank and release. Press K to skip.",
-    ];
-  if (p.ride?.chassis.artillery)
-    return [
-      "停车，按 M 标点。R 切换弹幕，按 G 驻锄齐射。",
-      "Stop. Mark on M, change pattern with R and launch with G.",
+      "雷幕演练 · 按 7 架炮，右键俯瞰，WASD 对准靶车，左键齐射。",
+      "Press 7, then RMB. Use WASD to cover the tank. LMB fires.",
     ];
   if (g.broadside) {
     const q = carriedLink(g);
@@ -302,12 +312,20 @@ function practice(g, details) {
         ),
       ),
     );
-  } else if (g.rainline?.sight) {
+  } else if (g.rainline?.equipped || g.rainline?.sight) {
     const { rack, sight } = g.rainline;
+    const vehicle = sight?.battery;
     details.replaceChildren(
-      stat("武器 / GEAR", "RL-12"),
-      stat("变焦 / ZOOM", sight.zoom + "×"),
-      stat("余弹 / LEFT", RAINLINE.tubes - rack.fired),
+      stat("武器 / GEAR", vehicle ? "SQUALL" : "RL-12"),
+      stat("变焦 / ZOOM", sight ? sight.zoom + "×" : "—"),
+      stat(
+        "余弹 / LEFT",
+        vehicle
+          ? BATTERY.tubes -
+              (sight.order?.fired ??
+                (vehicle.power.charge < 1 ? BATTERY.tubes : 0))
+          : RAINLINE.tubes - rack.fired,
+      ),
     );
   } else if (p.ride) {
     const v = p.ride;

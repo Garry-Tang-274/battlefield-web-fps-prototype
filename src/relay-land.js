@@ -1,7 +1,7 @@
 // The director sees the entire island at once; never borrow the player's
 // cropped index or show troop positions, cover damage or tactical markers.
-import { srgb } from "./art.js?rev=20261226-r1";
-import { extent } from "./terrain-fields.js?rev=20261226-r1";
+import { srgb } from "./art.js?rev=20261226-r2";
+import { extent } from "./terrain-fields.js?rev=20261226-r2";
 
 const T = window.THREE;
 

@@ -1,13 +1,13 @@
 // A finite ray against the same stance used to draw a soldier. Work in
 // local metres, not triangle data or the last rendered (possibly culled) pose.
-import { isRange } from "./modes.js?rev=20261226-r1";
+import { isRange } from "./modes.js?rev=20261226-r2";
 import {
   clamp,
   lerp,
   raySphere,
   castWorld,
   surfaceHeight,
-} from "./core.js?rev=20261226-r1";
+} from "./core.js?rev=20261226-r2";
 import {
   atRest,
   posture,
@@ -15,8 +15,8 @@ import {
   kneeAngles,
   hipDrop,
   stepLength,
-} from "./gait.js?rev=20261226-r1";
-import { insertionPose } from "./body-motion.js?rev=20261226-r1";
+} from "./gait.js?rev=20261226-r2";
+import { insertionPose } from "./body-motion.js?rev=20261226-r2";
 
 const idle = atRest();
 export const SILHOUETTE = 0.92;

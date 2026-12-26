@@ -1,19 +1,19 @@
-import { chartSpan } from "./theatre.js?rev=20261226-r1";
-import { squadPost } from "./reinforcement.js?rev=20261226-r1";
-import { spawnFocus } from "./tactics.js?rev=20261226-r1";
-import { isRange } from "./modes.js?rev=20261226-r1";
+import { chartSpan } from "./theatre.js?rev=20261226-r2";
+import { squadPost } from "./reinforcement.js?rev=20261226-r2";
+import { spawnFocus } from "./tactics.js?rev=20261226-r2";
+import { isRange } from "./modes.js?rev=20261226-r2";
 import {
   mobilePost,
   playerBase,
   combatBay,
-} from "./transport.js?rev=20261226-r1";
-import { deployment, formatTime } from "./match-ui.js?rev=20261226-r1";
-import { drawChart, laneCounts } from "./tactical-map.js?rev=20261226-r1";
+} from "./transport.js?rev=20261226-r2";
+import { deployment, formatTime } from "./match-ui.js?rev=20261226-r2";
+import { drawChart, laneCounts } from "./tactical-map.js?rev=20261226-r2";
 import {
   lastExchange,
   reliefLane,
   spreadPosts,
-} from "./reentry.js?rev=20261226-r1";
+} from "./reentry.js?rev=20261226-r2";
 
 function recap($, p) {
   const loss = lastExchange(p);

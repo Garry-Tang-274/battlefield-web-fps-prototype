@@ -1,5 +1,5 @@
-import { chartSpan, CROSSINGS } from "./theatre.js?rev=20261226-r1";
-import { TRACKS } from "./maps.js?rev=20261226-r1";
+import { chartSpan, CROSSINGS } from "./theatre.js?rev=20261226-r2";
+import { TRACKS } from "./maps.js?rev=20261226-r2";
 // Finish initial shader compilation and static uploads while the progress
 // screen is still visible. Cold WebGL drivers may take several seconds here.
 const T = window.THREE;

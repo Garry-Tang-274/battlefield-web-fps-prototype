@@ -2,37 +2,37 @@ import {
   castWorld,
   lineOfSight,
   surfaceHeight,
-} from "./core.js?rev=20261226-r1";
-import { isRange, carries } from "./modes.js?rev=20261226-r1";
-import { blastLinks } from "./broadside.js?rev=20261226-r1";
-import { screened } from "./smoke.js?rev=20261226-r1";
-import { obstructed } from "./awareness.js?rev=20261226-r1";
-import { WATER } from "./theatre.js?rev=20261226-r1";
+} from "./core.js?rev=20261226-r2";
+import { isRange, carries } from "./modes.js?rev=20261226-r2";
+import { blastLinks } from "./broadside.js?rev=20261226-r2";
+import { screened } from "./smoke.js?rev=20261226-r2";
+import { obstructed } from "./awareness.js?rev=20261226-r2";
+import { WATER } from "./theatre.js?rev=20261226-r2";
 import {
   GUNS,
   layGun,
   podOrigin,
   pulseTime,
   loadShell,
-} from "./ordnance.js?rev=20261226-r1";
-import { identify, trackGun } from "./gunnery.js?rev=20261226-r1";
-import { flyRound } from "./ballistics.js?rev=20261226-r1";
+} from "./ordnance.js?rev=20261226-r2";
+import { identify, trackGun } from "./gunnery.js?rev=20261226-r2";
+import { flyRound } from "./ballistics.js?rev=20261226-r2";
 import {
   dispatchBattery,
   launchArc,
   stepArc,
   stepBattery,
   warning,
-} from "./barrage.js?rev=20261226-r1";
-import { sightProbe } from "./hit-volume.js?rev=20261226-r1";
-import { exposure } from "./blast.js?rev=20261226-r1";
-import { gunReadyIn } from "./coaxial.js?rev=20261226-r1";
+} from "./barrage.js?rev=20261226-r2";
+import { sightProbe } from "./hit-volume.js?rev=20261226-r2";
+import { exposure } from "./blast.js?rev=20261226-r2";
+import { gunReadyIn } from "./coaxial.js?rev=20261226-r2";
 import {
   actionsOf,
   pattern,
   spendPower,
   refillPower,
-} from "./drive-powers.js?rev=20261226-r1";
+} from "./drive-powers.js?rev=20261226-r2";
 
 const length = (a, b) => Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
 const pointOf = (u) => ({
@@ -142,6 +142,7 @@ export function pulseField(g, io) {
     if (nova) s.marks = [];
     const cast = {
       v,
+      report: indirect && !v.ai ? v.barrage : null,
       state: s,
       origin,
       ap,
@@ -175,7 +176,9 @@ export function pulseField(g, io) {
     v.report = { x: v.x, y: v.y + v.chassis.roof * 0.87, z: v.z };
     for (const beat of pattern(v, special, crew, marks)) {
       if (beat.arc) {
-        rockets.push(launchArc(g, cast, beat));
+        const shot = launchArc(g, cast, beat);
+        rockets.push(shot);
+        cast.report?.shots.push(shot);
         continue;
       }
       if (tracked) {
@@ -230,10 +233,11 @@ export function pulseField(g, io) {
       if (unit === p ? p.dead || p.invulnerable > 0 : !unit.alive) return;
       io.unit(unit, amount, actor, label, false, cast.origin);
     }
-    if (cast.rack && before > unit.health) {
+    const report = cast.rack ?? cast.report;
+    if (report && before > unit.health) {
       // Applied damage only: exclude armor mitigation, cover and overkill.
-      cast.rack.damage += before - unit.health;
-      if (unit.dummy) io.drillHit?.();
+      report.damage += before - unit.health;
+      if (unit.dummy && cast.rack) io.drillHit?.();
     }
     credit(cast, unit, at);
   }
@@ -319,7 +323,8 @@ export function pulseField(g, io) {
       cast.caught?.add(unit);
       linked?.add(unit);
     }
-    const damage = cast.rack?.damage;
+    const report = cast.rack ?? cast.report;
+    const damage = report?.damage;
     // Relays have their own colliders and health, outside the unit list.
     // Credit the actual loss, including when the mast is the only target.
     const linkLoss = g.broadside
@@ -332,7 +337,7 @@ export function pulseField(g, io) {
           cast.actor,
         )
       : 0;
-    if (linkLoss && cast.rack) cast.rack.damage += linkLoss;
+    if (linkLoss && report) report.damage += linkLoss;
     io.impact(cast, sample, beat, wall, event, linkLoss);
     for (const { unit, pt, amount, centre } of affected)
       hurt(cast, unit, amount, pt, centre);
@@ -340,9 +345,9 @@ export function pulseField(g, io) {
       credit(cast, null, sample);
     // The drone counts effective rockets, not targets. Accuracy and merit
     // credit above remain one hit per complete fire order.
-    if (cast.rack) {
-      event.applied = cast.rack.damage - damage;
-      if (event.applied > 0) cast.rack.hits++;
+    if (report) {
+      event.applied = report.damage - damage;
+      if (event.applied > 0) report.hits++;
     }
     if (!linked) return;
     let prev = sample;
@@ -537,12 +542,13 @@ export function pulseField(g, io) {
           continue;
         }
         shot.airborne = true;
+        if (cast.report) cast.report.fired++;
         plan.last = beat.tube;
         plan.flashAt = g.time;
         io.launch?.(shot);
       }
       if (
-        cast.rack &&
+        (cast.rack || cast.report) &&
         !shot.approaching &&
         g.time >= shot.start + shot.duration - 0.5
       ) {

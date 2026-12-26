@@ -4,10 +4,10 @@ import {
   circleFree,
   moveCircle,
   surfaceHeight,
-} from "./core.js?rev=20261226-r1";
-import { carries } from "./modes.js?rev=20261226-r1";
-import { following } from "./tactics.js?rev=20261226-r1";
-import { relayEscort } from "./squads.js?rev=20261226-r1";
+} from "./core.js?rev=20261226-r2";
+import { carries } from "./modes.js?rev=20261226-r2";
+import { following } from "./tactics.js?rev=20261226-r2";
+import { relayEscort } from "./squads.js?rev=20261226-r2";
 
 // Movement draws peripheral vision. Even a full sprint directly behind
 // the guard has to make a sound and turn them before it becomes a target.
