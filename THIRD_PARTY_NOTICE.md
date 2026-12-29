@@ -88,10 +88,11 @@ The [model workshop](tools/art/) contains sources for 28 original models: charac
 | 资源 / Assets | 来源 / Production |
 | --- | --- |
 | `assets/loadout.webp` | [从五件首发装备模型绘制的剪影 / Silhouettes rendered from the five starting weapons](tools/art/silhouettes.mjs) |
-| `assets/sorties/` | 「精选行动」的六张简报图，取自游戏实景 / Six Featured Ops briefing stills captured in-engine |
+| `assets/sorties/` | 「精选行动」的八张简报图，取自游戏实景 / Eight Featured Ops briefing stills captured in-engine |
+| `assets/bellmarket.webp` | 钟楼街地图预览，取自游戏实景 / Bellmarket map preview captured in-engine |
 | `assets/sights/` | 靶场腰射和开镜画面，用于准星预览 / Hip-fire and aimed views captured at the range for the reticle preview |
 | `assets/breakwater.jpg`、`assets/screenshots/` | 载入图和文档截图，取自游戏实景 / Loading image and documentation screenshots captured in-engine |
 
-本项目在运行时生成海岛、棕榈、植被摆动、电站与闸门、断舰、护卫舰、火控器、雷幕炮架与无人机、风机、架空线、靶场、护送航标、黑匣、支援站、降落伞、残骸特效和界面。交火、动作、载具和海岸环境音效由项目代码通过 Web Audio 合成。
+本项目在运行时生成海岛、棕榈、植被摆动、电站与闸门、钟楼街店铺与钟楼、破门楔、断舰、护卫舰、火控器、雷幕炮架与无人机、风机、架空线、靶场、护送航标、黑匣、支援站、降落伞、残骸特效和界面。交火、破拆、钟声、动作、载具和海岸环境音效由项目代码通过 Web Audio 合成。
 
-The game generates the islands, palms, vegetation motion, power plant and gates, split hulls, frigates, relay masts, the Rainline rack and quadcopter, wind turbines, overhead cables, firing range, escort drones, black boxes, field stations, parachutes, wreck effects and interface at runtime. Project code synthesizes combat, movement, vehicle and coastal sound effects with Web Audio.
+The game generates the islands, palms, vegetation motion, power plant and gates, Bellmarket shops and clock tower, the Wedge, split hulls, frigates, relay masts, the Rainline rack and quadcopter, wind turbines, overhead cables, firing range, escort drones, black boxes, field stations, parachutes, wreck effects and interface at runtime. Project code synthesizes combat, breaching, bell, movement, vehicle and coastal sound effects with Web Audio.

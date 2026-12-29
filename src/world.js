@@ -1,73 +1,74 @@
-import { positionFleet } from "./transport.js?rev=20261226-r3";
-import { districts } from "./districts.js?rev=20261226-r3";
-import { reserveShips } from "./flotilla.js?rev=20261226-r3";
-import { reservePanel, setPanelWalls } from "./blackout.js?rev=20261226-r3";
-import { breachCover, sections } from "./breach.js?rev=20261226-r3";
+import { positionFleet } from "./transport.js?rev=20261229-r1";
+import { districts } from "./districts.js?rev=20261229-r1";
+import { reserveShips } from "./flotilla.js?rev=20261229-r1";
+import { reservePanel, setPanelWalls } from "./blackout.js?rev=20261229-r1";
+import { breachCover, sections } from "./breach.js?rev=20261229-r1";
 import {
   ROW,
   stackAt,
   restoreStack,
   hitStack,
   settleStack,
-} from "./cargo.js?rev=20261226-r3";
-import { breachView, scar } from "./breach-view.js?rev=20261226-r3";
+} from "./cargo.js?rev=20261229-r1";
+import { breachView, scar } from "./breach-view.js?rev=20261229-r1";
 import {
   barrierBase,
   barrierHeight,
   markRun,
-} from "./road-kit.js?rev=20261226-r3";
-import { objective } from "./objectives.js?rev=20261226-r3";
+} from "./road-kit.js?rev=20261229-r1";
+import { objective } from "./objectives.js?rev=20261229-r1";
 import {
   largePoints,
   assaultPoints,
   channelBlocks,
   flooded,
   fieldLimit,
-} from "./theatre.js?rev=20261226-r3";
-import { paint, skipHidden } from "./staging.js?rev=20261226-r3";
-import { prepareFields } from "./terrain-fields.js?rev=20261226-r3";
-import { createFleet } from "./fleet.js?rev=20261226-r3";
-import { riderDeck } from "./console-rig.js?rev=20261226-r3";
-import { drivetrain, FLEET } from "./vehicles.js?rev=20261226-r3";
-import { createTracks } from "./tracks.js?rev=20261226-r3";
-import { createAirdrop } from "./airdrop.js?rev=20261226-r3";
-import { createSquall } from "./squall.js?rev=20261226-r3";
-import { fitOut } from "./interiors.js?rev=20261226-r3";
+} from "./theatre.js?rev=20261229-r1";
+import { paint, skipHidden } from "./staging.js?rev=20261229-r1";
+import { prepareFields } from "./terrain-fields.js?rev=20261229-r1";
+import { createFleet } from "./fleet.js?rev=20261229-r1";
+import { riderDeck } from "./console-rig.js?rev=20261229-r1";
+import { drivetrain, FLEET } from "./vehicles.js?rev=20261229-r1";
+import { createTracks } from "./tracks.js?rev=20261229-r1";
+import { createAirdrop } from "./airdrop.js?rev=20261229-r1";
+import { createSquall } from "./squall.js?rev=20261229-r1";
+import { fitOut } from "./interiors.js?rev=20261229-r1";
 import {
   box,
   surfaceHeight,
   indexWalls,
   local,
-} from "./core.js?rev=20261226-r3";
-import { MAPS, TRACKS, railSurface } from "./maps.js?rev=20261226-r3";
-import { breakwater } from "./breakwater.js?rev=20261226-r3";
-import { railhead } from "./railhead.js?rev=20261226-r3";
-import { floodgate } from "./floodgate.js?rev=20261226-r3";
-import { shipbreak } from "./shipbreak.js?rev=20261226-r3";
-import { resetGate } from "./gates.js?rev=20261226-r3";
-import { relaySite } from "./escort.js?rev=20261226-r3";
-import { model, glowMap, srgb, rainfall } from "./art.js?rev=20261226-r3";
+} from "./core.js?rev=20261229-r1";
+import { MAPS, TRACKS, railSurface } from "./maps.js?rev=20261229-r1";
+import { breakwater } from "./breakwater.js?rev=20261229-r1";
+import { railhead } from "./railhead.js?rev=20261229-r1";
+import { floodgate } from "./floodgate.js?rev=20261229-r1";
+import { shipbreak } from "./shipbreak.js?rev=20261229-r1";
+import { bellmarket } from "./bellmarket.js?rev=20261229-r1";
+import { resetGate } from "./gates.js?rev=20261229-r1";
+import { relaySite } from "./escort.js?rev=20261229-r1";
+import { model, glowMap, srgb, rainfall } from "./art.js?rev=20261229-r1";
 import {
   atmosphere,
   prepareSky,
   sunlight,
-} from "./atmosphere.js?rev=20261226-r3";
-import { portLights } from "./harbour-light.js?rev=20261226-r3";
-import { firingRange } from "./range-view.js?rev=20261226-r3";
+} from "./atmosphere.js?rev=20261229-r1";
+import { portLights } from "./harbour-light.js?rev=20261229-r1";
+import { firingRange } from "./range-view.js?rev=20261229-r1";
 import {
   makeGround,
   contact,
   grassCover,
   paved,
-} from "./ground.js?rev=20261226-r3";
-import { vegetation } from "./nature.js?rev=20261226-r3";
+} from "./ground.js?rev=20261229-r1";
+import { vegetation } from "./nature.js?rev=20261229-r1";
 import {
   station,
   freight,
   harbour,
   pad,
   checkpoint,
-} from "./outpost.js?rev=20261226-r3";
+} from "./outpost.js?rev=20261229-r1";
 import {
   group as subgroup,
   cube,
@@ -80,7 +81,7 @@ import {
   half,
   batchScenery,
   drawRegion,
-} from "./scenery.js?rev=20261226-r3";
+} from "./scenery.js?rev=20261229-r1";
 const T = window.THREE;
 
 // Opening deployment has its own loading screen and can paint between
@@ -407,7 +408,9 @@ function* assembleWorld(
     solid(0, z, 11.5, 1, 0.52, "metal", 4.9);
   }
   const yard = map === MAPS.railhead;
-  const build = { breakwater, railhead, floodgate, shipbreak }[map.id];
+  const build = { breakwater, railhead, floodgate, shipbreak, bellmarket }[
+    map.id
+  ];
   const layout = build({
     root,
     pads,
@@ -420,6 +423,17 @@ function* assembleWorld(
     supply,
     workshop,
     revetment,
+    panel(item, paint) {
+      const g = subgroup(
+        pallets,
+        item.x,
+        item.y,
+        item.z,
+        item.row.along ? half : 0,
+      );
+      paint(g);
+      registerCover(item, g);
+    },
   });
   yield 0.28;
 
@@ -490,6 +504,7 @@ function* assembleWorld(
     rain,
     clock,
     sharedAir ? null : air.coast,
+    layout.pavedDistrict,
   );
   yield 0.76;
   const small = map.points.map((p) => objective(scene, p)),
@@ -506,6 +521,13 @@ function* assembleWorld(
   const selectPallets = batchScenery(pallets, breakables, true, scar);
   yield 0.86;
   const rubble = breachView(pallets, colliders, rain, barricades.length);
+  function cut(item, at, refresh) {
+    item.health = 0;
+    item.hit = { ...at };
+    breakCover(item);
+    refresh(item.collider);
+    rubble.scatter(item, at, item.max);
+  }
   function breach(at, strength, radius, refresh) {
     return breachCover(
       colliders,
@@ -672,6 +694,8 @@ function* assembleWorld(
     hitCargo,
     stepCargo,
     barricades,
+    chime: layout.chime,
+    cut,
     breach,
     breakCover,
     jeep,

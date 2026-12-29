@@ -9,12 +9,13 @@ import {
   place,
   batchScenery,
   finish,
-} from "./scenery.js?rev=20261226-r3";
-import { showObjective } from "./objectives.js?rev=20261226-r3";
-import { gridView } from "./grid-view.js?rev=20261226-r3";
-import { operationView } from "./operation-view.js?rev=20261226-r3";
-import { home, HOME_RADIUS, UPLINK_TIME } from "./modes.js?rev=20261226-r3";
-import { surfaceHeight } from "./core.js?rev=20261226-r3";
+} from "./scenery.js?rev=20261229-r1";
+import { EXIT, EXIT_RADIUS } from "./entry-course.js?rev=20261229-r1";
+import { showObjective } from "./objectives.js?rev=20261229-r1";
+import { gridView } from "./grid-view.js?rev=20261229-r1";
+import { operationView } from "./operation-view.js?rev=20261229-r1";
+import { home, HOME_RADIUS, UPLINK_TIME } from "./modes.js?rev=20261229-r1";
+import { surfaceHeight } from "./core.js?rev=20261229-r1";
 const T = window.THREE;
 
 function receiver(parent, team) {
@@ -114,13 +115,28 @@ export function missionProps(scene) {
     receivers = sides.map((side) => receiver(relay, side)),
     kit = createCase(relay),
     rails = rangeRails(scene);
-  relay.visible = rails.visible = false;
+  const finish = new T.Mesh(
+    new T.RingGeometry(EXIT_RADIUS - 0.16, EXIT_RADIUS, 64),
+    new T.MeshBasicMaterial({
+      color: 0x68ffdb,
+      transparent: true,
+      depthWrite: false,
+      toneMapped: false,
+    }),
+  );
+  finish.rotation.x = -half;
+  finish.position.set(EXIT.x, 0.052, EXIT.z);
+  scene.add(finish);
+  finish.visible = relay.visible = rails.visible = false;
   return function update(g) {
     operations(g);
     grid(g);
     const active = g.phase === "active";
     for (const q of g.world.points) showObjective(g, q);
     rails.visible = active && g.mode === "challenge";
+    finish.visible = active && g.course?.current === "exit";
+    if (finish.visible)
+      finish.material.opacity = 0.78 + 0.22 * Math.sin(g.time * 7);
     const s = g.signal;
     relay.visible = active && !!s;
     if (!relay.visible) return;

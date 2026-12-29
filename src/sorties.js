@@ -1,8 +1,34 @@
 // A briefing fills the existing deployment controls. No mode bypass,
 // auto-start, persistent settings writes or separate round simulation.
-import { BUILD } from "./config.js?rev=20261226-r3";
+import { BUILD } from "./config.js?rev=20261229-r1";
 
 export const SORTIES = {
+  entry: {
+    title: "破门竞速",
+    en: "BREACH & CLEAR",
+    map: "bellmarket",
+    size: 6,
+    mode: "training",
+    axis: 0,
+    label: "钟楼街 · 计时清房",
+    type: "BELLMARKET · TIME ATTACK",
+    tip: "按 8 装楔，亮绿灯再按 8 破门。击倒四靶，冲出北门。",
+    description:
+      "Press 8 to plant, then 8 on green. Clear four plates and sprint out.",
+  },
+  market: {
+    title: "钟楼交锋",
+    en: "HIGH NOON",
+    map: "bellmarket",
+    size: 6,
+    mode: "conquest",
+    axis: 0,
+    label: "钟楼街 · 据点争夺",
+    type: "BELLMARKET · CONQUEST",
+    tip: "对准黄叉按 T，小队门侧待命。按 8 装楔，绿灯后再按 8。",
+    description:
+      "Tap T at a yellow X to stack up. Press 8 to plant, then 8 on green.",
+  },
   tide: {
     title: "铁潮行动",
     en: "IRON TIDE",
@@ -90,6 +116,7 @@ export const SORTIES = {
 export function selectSortie(ui, id) {
   if (!Object.hasOwn(SORTIES, id)) return false;
   const plan = SORTIES[id];
+  ui.sortie = id;
   ui.mode = plan.mode;
   ui.teamSize = plan.size;
   ui.blackout = !!plan.blackout;
@@ -99,7 +126,7 @@ export function selectSortie(ui, id) {
   ui.assaultRide = plan.ride ?? "foot";
   ui.settings.dusk = !!plan.dusk;
   ui.rocketDrill = id === "rainline";
-  ui.drill = id === "first" || ui.rocketDrill;
+  ui.drill = id === "first" || id === "entry" || ui.rocketDrill;
   return plan.map;
 }
 export function bindSorties(onPick) {

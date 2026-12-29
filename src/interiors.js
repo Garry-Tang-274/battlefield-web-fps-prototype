@@ -1,7 +1,7 @@
-import { canvasMap, maps } from "./art.js?rev=20261226-r3";
-import { sealedFloor, traffic } from "./bay-floor.js?rev=20261226-r3";
-import { rng } from "./core.js?rev=20261226-r3";
-import { labelFace } from "./workshop-art.js?rev=20261226-r3";
+import { canvasMap, maps } from "./art.js?rev=20261229-r1";
+import { sealedFloor, traffic } from "./bay-floor.js?rev=20261229-r1";
+import { rng } from "./core.js?rev=20261229-r1";
+import { labelFace } from "./workshop-art.js?rev=20261229-r1";
 import {
   group,
   cube,
@@ -15,7 +15,7 @@ import {
   sides,
   half,
   batchScenery,
-} from "./scenery.js?rev=20261226-r3";
+} from "./scenery.js?rev=20261229-r1";
 const T = window.THREE;
 const black = 0x222a2c,
   zinc = 0x88887d,

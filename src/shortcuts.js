@@ -5,6 +5,7 @@ export const SHORTCUTS = {
   Digit5: "手枪 / Pistol",
   Digit6: "裂甲 / RIFT",
   Digit7: "雷幕 / RL-12",
+  Digit8: "破门楔 / Wedge",
   KeyV: "近战 / Melee",
   KeyC: "蹲伏 / Crouch",
   KeyJ: "标记 / Spot",

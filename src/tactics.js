@@ -4,7 +4,7 @@ import {
   distance,
   lineOfSight,
   surfaceHeight,
-} from "./core.js?rev=20261226-r3";
+} from "./core.js?rev=20261229-r1";
 import {
   billet,
   columnGoal,
@@ -14,26 +14,27 @@ import {
   mainPost,
   supportPost,
   laneOf,
-} from "./squads.js?rev=20261226-r3";
+} from "./squads.js?rev=20261229-r1";
 export { laneOf };
 import {
   activePoint,
   carries,
   home,
   teamKey,
-} from "./modes.js?rev=20261226-r3";
-import { escortGoal, escortPost } from "./escort.js?rev=20261226-r3";
-import { salvageGoal } from "./salvage.js?rev=20261226-r3";
-import { squadSlot } from "./orders.js?rev=20261226-r3";
-import { panelGoal } from "./terminal-tactics.js?rev=20261226-r3";
+} from "./modes.js?rev=20261229-r1";
+import { escortGoal, escortPost } from "./escort.js?rev=20261229-r1";
+import { salvageGoal } from "./salvage.js?rev=20261229-r1";
+import { squadSlot } from "./orders.js?rev=20261229-r1";
+import { panelGoal } from "./terminal-tactics.js?rev=20261229-r1";
 
 export function frontAnchor(g, team, lane = 0) {
   if (g.front) return frontPost(g, team, lane);
   const points = g.world.points;
-  const q = points[Math.min(g.stage, points.length - 1)];
+  const stage = Math.min(g.stage, points.length - 1);
+  const q = points[stage];
   const dir = team === g.attack ? -1 : 1;
   const next =
-    points[g.stage + dir] ||
+    points[stage + dir] ||
     (dir === -1 ? { x: q.x + 6, z: q.z + 36 } : { x: q.x + 10, z: q.z - 34 });
   const scale = (dir === -1 ? 30 : 25) / distance(q, next);
   return { x: q.x + (next.x - q.x) * scale, z: q.z + (next.z - q.z) * scale };
@@ -233,6 +234,70 @@ export function deployHeading(g, spawn, team, lane = 0) {
     : Math.atan2(spawn.x - goal.x, spawn.z - goal.z);
 }
 
+// Close pushes always follow A → B → C, even with blue on defence. Sweep
+// the opposing approach when idle; a report or an order takes precedence.
+export function patrolBearing(g, bot) {
+  if (g.mode !== "breakthrough" || g.front || g.blackout)
+    return (g.front ? g.attack : 1) * bot.team === 1 ? 0 : Math.PI;
+  const at = frontAnchor(g, -bot.team);
+  return Math.atan2(bot.x - at.x, bot.z - at.z);
+}
+
+// Stagger the teams by 30° around the incoming road. Defenders 2 and 4
+// cover opposite wings, both staffed even with a human in the blue squad.
+const screenArc = [-1, 1, -3, 5, 3, -5];
+const assaultArc = [2, 6, -2, 0, 4, -4];
+
+function reachablePost(g, nav, x, z) {
+  if (!circleFree(x, z, 0.72, g.world.obstacles ?? [], surfaceHeight(x, z)))
+    return false;
+  if (!nav) return true;
+  const cell = nav.anchor({ x, z }, 2.4);
+  return !!cell && nav.clear(cell, { x, z }, g.world.mobile, 0.43);
+}
+
+function sectorSlot(g, bot, role, q, nav) {
+  const defend = bot.team !== g.attack;
+  const sector = (defend ? screenArc : assaultArc)[role];
+  const wing = Math.abs(sector) === 3;
+  const outer = wing && !q.pressure && !q.contested;
+  const push = frontAnchor(g, g.attack);
+  const approach = Math.atan2(push.z - q.z, push.x - q.x);
+  const angle = approach + (sector * Math.PI) / 6;
+  const radius = q.radius ?? 8;
+  const preferred = outer
+    ? 1.26
+    : role === 3 || wing
+      ? 0.72
+      : role === 1
+        ? 0.46
+        : 0.58;
+  const entry = {
+    x: q.x + radius * Math.cos(approach),
+    z: q.z + radius * Math.sin(approach),
+  };
+  entry.y = surfaceHeight(entry.x, entry.z) + 1.5;
+  const walls = g.world.obstacles ?? [];
+  let reserve = null;
+  // Keep the same wing if a door is shut or the flag is contested. A
+  // clear floor still needs a walkable last step from the routing grid.
+  for (const fraction of [preferred, outer ? 1.14 : 0.65, 0.52, 0.41]) {
+    for (const bias of [0, 0.24, -0.24, 0.45, -0.45]) {
+      const x = q.x + Math.cos(angle + bias) * radius * fraction;
+      const z = q.z + Math.sin(angle + bias) * radius * fraction;
+      const y = surfaceHeight(x, z);
+      const goal = { x, z, stop: 1.2 };
+      if (!reachablePost(g, nav, x, z)) continue;
+      // Look for a view of the entrance, not of any hidden enemy. When
+      // the entire road is screened, hold the first usable post instead.
+      if (!defend || lineOfSight({ x, y: y + 1.5, z }, entry, walls))
+        return goal;
+      reserve ??= goal;
+    }
+  }
+  return reserve ?? { x: q.x, z: q.z, stop: 1.2 };
+}
+
 // Orders only affect the player's squad and never redirect a live courier.
 export function following(g, bot) {
   return (
@@ -242,27 +307,22 @@ export function following(g, bot) {
     !carries(g, bot)
   );
 }
-export function assignGoal(g, bot) {
+export function assignGoal(g, bot, nav) {
   const points = g.world.points;
   const role = bot.role ?? (bot.team === 1 ? bot.id : bot.id - 5);
   const flank = role % 2 ? -1 : 1;
-  if (following(g, bot)) return squadSlot(g, bot);
+  if (following(g, bot)) return squadSlot(g, bot, nav);
   if (g.blackout && bot.panelJob) return panelGoal(g, bot);
   if (bot.column) return columnGoal(g, bot);
   if (g.escort) return escortGoal(g, bot);
   if (g.salvage) return salvageGoal(g, bot);
   if (g.mode === "breakthrough") {
     const q = points[Math.min(g.stage, points.length - 1)];
+    if (!g.front && !g.blackout) return sectorSlot(g, bot, role, q, nav);
     // Fan out across the sector rather than stacking on a flag pole.
     const angle = role * 2.39996 + (bot.team === g.attack ? 0 : Math.PI / 6);
-    // Perimeter guards return to separate posts inside the circle as
-    // soon as the attackers gain ground. Blackout uses its own panel jobs.
     const radius =
-      bot.team === g.attack
-        ? 2.4 + (role % 4)
-        : !g.front && !g.blackout && q.pressure > 0
-          ? 3.5 + (role % 4) * 0.8
-          : [4.6, 6.25, 10.5][role % 3];
+      bot.team === g.attack ? 2.4 + (role % 4) : [4.6, 6.25, 10.5][role % 3];
     return {
       x: q.x + Math.cos(angle) * radius,
       z: q.z + Math.sin(angle) * radius,
@@ -353,11 +413,25 @@ export function assignGoal(g, bot) {
   else if (role === 3 || (role >= 4 && secure(mid))) q = away;
   const sector = role * 2.39996 + (bot.team > 0 ? 0 : Math.PI);
   const spread = (q.radius ?? 8) * (role % 2 ? 0.7 : 0.43);
-  return {
-    x: q.x + Math.sin(sector) * spread,
-    z: q.z + Math.cos(sector) * spread,
-    stop: 1.25,
-  };
+  // Slide a blocked post along its own capture arc. A route that ends
+  // at a wall is not a defence, even if the flag itself is reachable.
+  for (const arc of [
+    0,
+    0.34,
+    -0.34,
+    0.72,
+    -0.72,
+    1.18,
+    -1.18,
+    1.65,
+    -1.65,
+    Math.PI,
+  ]) {
+    const x = q.x + Math.sin(sector + arc) * spread;
+    const z = q.z + Math.cos(sector + arc) * spread;
+    if (reachablePost(g, nav, x, z)) return { x, z, stop: 1.25 };
+  }
+  return { x: q.x, z: q.z, stop: 1.25 };
 }
 
 export function rallyTarget(g, origin, dir, reach) {

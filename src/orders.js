@@ -1,13 +1,20 @@
 // Ground orders affect only the player's own squad. An order carries
 // coordinates, never a live actor reference; ordinary nav, aid and evasion
 // remain in charge of actually getting each teammate there.
-import { clamp, distance } from "./core.js?rev=20261226-r3";
-import { activePoint, carries, home } from "./modes.js?rev=20261226-r3";
-import { salvageTarget } from "./salvage.js?rev=20261226-r3";
-import { flooded } from "./theatre.js?rev=20261226-r3";
+import { clamp, distance } from "./core.js?rev=20261229-r1";
+import { activePoint, carries, home } from "./modes.js?rev=20261229-r1";
+import { salvageTarget } from "./salvage.js?rev=20261229-r1";
+import {
+  doorOrder,
+  doorSlot,
+  trackDoor,
+} from "./door-order.js?rev=20261229-r1";
+import { flooded } from "./theatre.js?rev=20261229-r1";
 
 export const orderNames = {
   rally: "集结 / RALLY",
+  stack: "门侧待命 / STACK",
+  clear: "突入 / CLEAR",
   task: "任务 / OBJECTIVE",
   follow: "随行 / FOLLOW",
   guard: "驻守 / HOLD",
@@ -78,6 +85,7 @@ function task(g) {
 }
 
 export function orderAt(g, kind, marker) {
+  if (kind === "stack") return marker ? doorOrder(g, marker) : null;
   const p = g.player;
   const dest = kind === "rally" ? marker : kind === "task" ? task(g) : p;
   if (
@@ -113,6 +121,7 @@ export function trackOrder(g, dt) {
   const o = g.order,
     p = g.player;
   if (g.time >= o.until) return false;
+  if (o.panel != null) return trackDoor(g, o);
   if (o.relayId) {
     const q = g.escort?.lanes.find((q) => q.id === o.relayId);
     if (!q || q.locked || !q.relay || q.relay.team) return false;
@@ -147,7 +156,8 @@ export function trackOrder(g, dt) {
   return true;
 }
 
-export function squadSlot(g, b) {
+export function squadSlot(g, b, nav) {
+  if (g.order.panel != null) return doorSlot(g, b, nav);
   const o = g.order,
     side = b.id === 2 ? 0 : b.id === 1 ? -1 : 1;
   const follow = o.kind === "follow",

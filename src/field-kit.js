@@ -3,16 +3,16 @@ import {
   distance,
   lineOfSight,
   surfaceHeight,
-} from "./core.js?rev=20261226-r3";
-import { flooded } from "./theatre.js?rev=20261226-r3";
-import { screened } from "./smoke.js?rev=20261226-r3";
-import { supplyPulse } from "./resupply.js?rev=20261226-r3";
-import { repairSystem } from "./hull-fault.js?rev=20261226-r3";
+} from "./core.js?rev=20261229-r1";
+import { flooded } from "./theatre.js?rev=20261229-r1";
+import { screened } from "./smoke.js?rev=20261229-r1";
+import { supplyPulse } from "./resupply.js?rev=20261229-r1";
+import { repairSystem } from "./hull-fault.js?rev=20261229-r1";
 import {
   linkPost,
   updatePost,
   insideObjective,
-} from "./forward-post.js?rev=20261226-r3";
+} from "./forward-post.js?rev=20261229-r1";
 
 // A shared clock survives redeployment and a change of role. The current
 // beacon keeps its original job until it goes dark.

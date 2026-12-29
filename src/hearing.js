@@ -1,4 +1,4 @@
-import { lineOfSight } from "./core.js?rev=20261226-r3";
+import { lineOfSight } from "./core.js?rev=20261229-r1";
 
 // Audible reach in open air. A boot on the rail deck carries further than
 // one on the dunes; the surface and muzzle build are frozen at emission.
@@ -6,6 +6,7 @@ const cues = {
   step: { radius: 7, weight: 0.24, hold: 0.94 },
   run: { radius: 14, weight: 0.36, hold: 1.18 },
   land: { radius: 18, weight: 0.54, hold: 1.18 },
+  breach: { radius: 34, weight: 1, hold: 2.1 },
   shot: { radius: 38, weight: 0.85, hold: 1.8 },
   hush: { radius: 13, weight: 0.5, hold: 1.8 },
 };
@@ -82,7 +83,13 @@ export function listen(g, b, ear) {
   }
   // A shooter can move, go prone, board or die before the next scan.
   // Only the reports and their original timestamps matter to the ear.
-  if (b.team < 0) infantry(g.player, g.player.lastShot);
+  if (b.team < 0) {
+    infantry(g.player, g.player.lastShot);
+    const opening = g.wedge?.report;
+    if (opening) sample(opening, opening.time);
+  }
+  const cut = g.sappers?.[-b.team]?.report;
+  if (cut) sample(cut, cut.time);
   for (const u of g.bots) if (u.team !== b.team) infantry(u, u.lastFired);
   for (const v of g.world.fleet)
     if (v.team !== b.team && v.report)

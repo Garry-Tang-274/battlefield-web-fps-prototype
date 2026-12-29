@@ -8,25 +8,25 @@ import {
   runningGear,
   spatialLoop,
   trafficMixer,
-} from "./motor-audio.js?rev=20261226-r3";
-import { Score } from "./music.js?rev=20261226-r3";
-import { Dispatch } from "./dispatch.js?rev=20261226-r3";
-import { Coast } from "./coast-audio.js?rev=20261226-r3";
-import { audibleArc } from "./audio-naval.js?rev=20261226-r3";
-import { RainlineMix, fallingRound } from "./audio-rainline.js?rev=20261226-r3";
-import { clamp, lineOfSight, rng } from "./core.js?rev=20261226-r3";
-import { foleyBank } from "./foley.js?rev=20261226-r3";
-import { GEAR } from "./config.js?rev=20261226-r3";
-import { flareWarning } from "./canopy.js?rev=20261226-r3";
+} from "./motor-audio.js?rev=20261229-r1";
+import { Score } from "./music.js?rev=20261229-r1";
+import { Dispatch } from "./dispatch.js?rev=20261229-r1";
+import { Coast } from "./coast-audio.js?rev=20261229-r1";
+import { audibleArc } from "./audio-naval.js?rev=20261229-r1";
+import { RainlineMix, fallingRound } from "./audio-rainline.js?rev=20261229-r1";
+import { clamp, lineOfSight, rng } from "./core.js?rev=20261229-r1";
+import { foleyBank } from "./foley.js?rev=20261229-r1";
+import { GEAR } from "./config.js?rev=20261229-r1";
+import { flareWarning } from "./canopy.js?rev=20261229-r1";
 import {
   FieldHearing,
   shotVoice,
   soundShadow,
   reflections,
   powerVoice,
-} from "./combat-audio.js?rev=20261226-r3";
-import { GATE_SECONDS } from "./gates.js?rev=20261226-r3";
-import { DOCK_HEIGHT } from "./escort.js?rev=20261226-r3";
+} from "./combat-audio.js?rev=20261229-r1";
+import { GATE_SECONDS } from "./gates.js?rev=20261229-r1";
+import { DOCK_HEIGHT } from "./escort.js?rev=20261229-r1";
 
 const commsCues = {
   pin: ["map", 0.3],
@@ -1758,6 +1758,65 @@ export class BattlefieldAudio {
         report: true,
       },
     );
+  }
+  wedge(event, position) {
+    if (!this.volume) return;
+    if (event === "switch") {
+      this.sample("catch", 0.52, 1.43, -0.31, { dry: true, priority: true });
+      return;
+    }
+    if (event === "plant") {
+      this.sample("cloth", 0.39, 1.15, 0, { position });
+      this.sample("catch", 0.77, 0.83, 0, {
+        position,
+        delay: 0.095,
+        priority: true,
+      });
+      this.sample("catch", 0.47, 1.26, 0, { position, delay: 0.17 });
+      return;
+    }
+    const ready = event === "armed";
+    const b = this.bus(
+      ready ? null : position,
+      ready ? 0.21 : 0.92,
+      !ready,
+      true,
+      {
+        spread: 0.68,
+        report: !ready,
+      },
+    );
+    if (b) {
+      const t = b.arrival;
+      if (ready) {
+        this.tone(b, t, 0.043, 1290, 1230, 0.24);
+        this.finish(b, this.tone(b, t + 0.06, 0.082, 1740, 1630, 0.26));
+      } else {
+        this.noiseBurst(b, t, 0.105, 1.52, 4720);
+        this.tone(b, t, 0.26, 186, 47, 0.75, "triangle");
+        this.noiseBurst(b, t + 0.026, 0.49, 1.67, 730);
+        this.finish(b, this.tone(b, t + 0.035, 0.57, 90, 37, 0.45));
+      }
+    }
+    if (!ready) this.breach(position, 1);
+  }
+  toll(position) {
+    // One bronze impact, with the upper partials dying before the hum.
+    if (!this.volume) return;
+    const b = this.bus(position, 1.13, true, true, { spread: 0.25 });
+    if (!b) return;
+    const t = b.arrival;
+    this.noiseBurst(b, t, 0.112, 0.57, 1920);
+    for (const [hz, gain, decay] of [
+      [1583, 0.09, 1.18],
+      [1197, 0.085, 2.08],
+      [716, 0.16, 2.68],
+      [527, 0.132, 3.5],
+      [422.7, 0.21, 4],
+      [420.6, 0.18, 4.15],
+    ])
+      this.tone(b, t, decay, hz, hz, gain, "sine", 0.009);
+    this.finish(b, this.tone(b, t, 4.66, 209, 209, 0.24, "sine", 0.03));
   }
   breach(position, count) {
     if (!position || !(count > 0) || !this.volume) return;

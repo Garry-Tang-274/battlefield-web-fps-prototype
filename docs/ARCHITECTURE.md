@@ -1,10 +1,10 @@
 # 架构说明 / Architecture
 
-群岛前线 · v0.8.2 战场平衡 / Archipelago Frontline · Field Balance
+群岛前线 · v0.9.0 钟楼巷战 / Archipelago Frontline · Breach & Clear
 
-[index.html](../index.html) 负责部署、战场界面、暂停、重部署和结算。[主循环 `game.js`](../src/game.js) 持有唯一的对局状态。四张地图共用边长 166 米的近距战区和边长 640 米的全域战区。6 对 6、16 对 16 和 32 对 32 是本机编制，最大规模为一名玩家和 63 名 AI 士兵，自动驾驶与炮手另算。没有联机服务器。
+[index.html](../index.html) 负责部署、战场界面、暂停、重部署和结算。[主循环 `game.js`](../src/game.js) 持有唯一的对局状态。五张地图共用边长 166 米的近距战区和边长 640 米的全域战区。6 对 6、16 对 16 和 32 对 32 是本机编制，最大规模为一名玩家和 63 名 AI 士兵，自动驾驶与炮手另算。没有联机服务器。
 
-The page hosts deployment, the heads-up display (HUD), pause, re-entry and results. `game.js` owns the single match state. All four maps support 166 m and 640 m squares. The 6v6, 16v16 and 32v32 rosters run locally: at most one human and 63 AI soldiers, plus automated vehicle crews. There is no networked simulation.
+The page hosts deployment, the heads-up display (HUD), pause, re-entry and results. `game.js` owns the single match state. All five maps support 166 m and 640 m squares. The 6v6, 16v16 and 32v32 rosters run locally: at most one human and 63 AI soldiers, plus automated vehicle crews. There is no networked simulation.
 
 ## 一帧如何运行 / Frame lifecycle
 
@@ -54,11 +54,25 @@ Throw previews and live grenades share gravity, sweeps, rebounds and friction. P
 
 Simulation and rendering share evolving smoke volumes. Smoke interferes with identification, ranging and locks, but does not stop rounds, block blast damage or silence movement.
 
+### 钟楼街与破门 / Bellmarket and the Wedge
+
+[`bellmarket-plan.js`](../src/bellmarket-plan.js) 统一给出店面、门楣、开口和货摊的位置。渲染、射线、步兵碰撞与导航共用这份布局。封板是一个可单独破坏的路障段。[`wedge.js`](../src/wedge.js) 用视线检测找出实际碰到的面，安装、就绪和冷却都按对局时间推进。开口后刷新局部导航，再从缺口检查视线并施加压制。破门声提供的是缺口位置，不是遥控者的位置。
+
+The street plan supplies walls, lintels, openings and stalls to both rendering and simulation. Each seal is a single barricade section. The Wedge mounts on the face hit by a sight probe. Arming and cooldown use match time. Opening a panel refreshes nearby navigation before testing exposure to the short pressure pulse. The sound cue points to the breach, not the operator.
+
+[`door-order.js`](../src/door-order.js) 根据封板编号和法线安排门侧站位。只有封板碰撞失效才从待命转为突入。前两人分别走门洞中线两侧，通道被载具堵住时回到普通寻路。[`breach-team.js`](../src/breach-team.js) 仅在据点争夺、普通推进和团队交锋中为双方 AI 各分配一个独立装置；侧翼队员从当前路线选择捷径，必须能走到门边，遇敌、救援或接到命令时让出任务。
+
+A stack order stores a panel index and face normal. The first pair splits across the threshold only after collision is disabled. A blocked passage falls back to ordinary routing. In Conquest, ordinary Breakthrough and Skirmish each AI side shares one independent kit. Flankers choose a shortcut from their route, walk up to the door and yield to contacts, rescue or explicit orders.
+
+[`entry-course.js`](../src/entry-course.js) 从 131 号店的平面推导出生位置、靶位和终点。破门竞速沿用靶场弹道，四靶仅接受玩家常规枪械的伤害。K 重试重建演练，保留当前输入方式和本次练习最快完整一局的分段。离开后不保存。
+
+The time attack derives its spawn, targets and exit from shop 131. Plates use range ballistics and accept only the player's standard gun hits. A retry preserves the input mode and the splits from the fastest complete run, not a synthetic best for each segment. Leaving the session clears this record.
+
 ## 任务、指挥与 AI / Objectives, orders and AI
 
-[`modes.js`](../src/modes.js) 的 `newRound` 建立每局状态，`tickRound` 更新任务并返回事件，`game.js` 据此处理奖励、提示和声音。菜单十个入口对应九个基础模式：断电奇袭沿用推进的攻守、地图和防线，改用 [`blackout.js`](../src/blackout.js) 的终端规则。`sorties.js` 的 `sortie` 参数可选 `tide`、`rainline`、`ember`、`steel`、`wind` 或 `first`，只预填部署选项，不自动开局或覆盖偏好。
+[`modes.js`](../src/modes.js) 的 `newRound` 建立每局状态，`tickRound` 更新任务并返回事件，`game.js` 据此处理奖励、提示和声音。菜单十个入口对应九个基础模式：断电奇袭沿用推进的攻守、地图和防线，改用 [`blackout.js`](../src/blackout.js) 的终端规则。`sorties.js` 的 `sortie` 参数可选 `market`、`entry`、`tide`、`rainline`、`ember`、`steel`、`wind` 或 `first`，只预填部署选项，不自动开局或覆盖偏好。
 
-`newRound` creates match state. `tickRound` returns objective events for scoring, UI and audio. Ten menu entries expose nine base modes: Blackout reuses Breakthrough’s teams, layout and lines but replaces capture with terminal work. Six sortie presets populate ordinary deployment controls without auto-starting or overwriting preferences.
+`newRound` creates match state. `tickRound` returns objective events for scoring, UI and audio. Ten menu entries expose nine base modes: Blackout reuses Breakthrough’s teams, layout and lines but replaces capture with terminal work. Eight sortie presets populate ordinary deployment controls without auto-starting or overwriting preferences.
 
 | 任务 / Operation | 决胜条件与状态 / Rules and state |
 | --- | --- |
@@ -97,6 +111,10 @@ On a single lane, a carrier under pressure or rigging within 9 m of the line or 
 - **交火 / Engagement.** `fireteams.js` 区分 AR-4、VX-9 和 S-82 的交战距离、连射与伤害。远距射手要停稳，受压或丢失目标会重新瞄准。定向射击前复核遮挡和友军。符合条件的近处队友在穿过玩家瞄准线前压低身体；头盔、枪口和命中体一起下降，仍有碰撞。 / Riflemen, close fighters and marksmen have distinct ranges, bursts and damage. Marksmen must settle at distance; pressure or lost sight interrupts aim. Directed fire rechecks cover and allies. Nearby allies can duck when crossing a clear player firing lane. Helmet, muzzle and hit volumes lower together; collision stays active.
 - **追逐 / Pursuit.** `steering.js` 让瞄准中的 AI 持标者使用普通持枪速度。追兵只在已经盯住持标者、落后且没有受到压制时，利用点射间歇追赶。 / Aiming with the signal uses the normal AI weapon pace. Pursuers can close between bursts only when behind, tracking the carrier and free of pressure.
 - **移动 / Routing.** `core.js` 的四邻接 A\* 在 2 米步兵网格上用二叉堆选点，检查完整连边。每显示帧近距最多处理一个步兵寻路任务，全域三个。障碍变化只刷新附近区域。`steering.js` 和 `maneuver.js` 负责让路、绕车与找掩体。 / Four-connected A\* uses a binary heap and checks whole edges on a 2 m infantry grid. Each frame budgets one close or three full-map infantry route jobs. Obstacle changes refresh nearby cells. Local steering handles yielding, vehicle avoidance and cover.
+
+近距推进的守军依据上一条进攻路线分守两翼，受压时回到圈内。队形目标在墙内时，`steering.js` 为普通站位寻找邻近可走的格子，不挪动终端交互点。[`lane-clearance.js`](../src/lane-clearance.js) 按瞄准线和前进方向选择小幅侧移。人物仍有碰撞体，不能隔着队友射击。
+
+In close Breakthrough, defenders watch the approach from opposite wings and move in under pressure. Close formations replace blocked posts with nearby walkable cells without moving interaction points. Allies take short sidesteps based on aim and travel direction. Their bodies still block shots.
 
 ### 指令、支援与重返战场 / Orders, support and re-entry
 

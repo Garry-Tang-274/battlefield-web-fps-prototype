@@ -1,21 +1,30 @@
-import { GEAR, RIFT } from "./config.js?rev=20261226-r3";
-import { distance } from "./core.js?rev=20261226-r3";
-import { screened } from "./smoke.js?rev=20261226-r3";
-import { hullCenter } from "./armor.js?rev=20261226-r3";
+import { GEAR, RIFT } from "./config.js?rev=20261229-r1";
+import { entryCue, atExit, race } from "./entry-course.js?rev=20261229-r1";
+import { distance } from "./core.js?rev=20261229-r1";
+import { screened } from "./smoke.js?rev=20261229-r1";
+import { hullCenter } from "./armor.js?rev=20261229-r1";
 
 // Progress comes from actual contacts, movement and equipment events.
 // Nothing is scripted onto the island: complete drills early, skip one,
 // leave the range or keep playing after the last step.
-export function createCourse(full, rocket = false) {
+export function createCourse(
+  full,
+  rocket = false,
+  entry = false,
+  previous = null,
+) {
   const steps =
-    full && rocket
-      ? ["drone", "salvo", "direct"]
-      : full
-        ? ["plate", "armor", "smoke", "slide", "board", "coax"]
-        : ["plate", "smoke", "slide"];
+    !full && entry
+      ? ["plant", "breach", "clear", "exit"]
+      : full && rocket
+        ? ["drone", "salvo", "direct"]
+        : full
+          ? ["plate", "armor", "smoke", "slide", "board", "coax"]
+          : ["plate", "smoke", "slide"];
   return {
     steps,
     rocket: full && rocket,
+    entry: !full && entry ? race(previous) : null,
     current: steps[0],
     done: new Set(),
     skipped: 0,
@@ -26,6 +35,7 @@ export function createCourse(full, rocket = false) {
 export function courseEvent(g, action) {
   const c = g.course;
   if (!c?.current) return false;
+  if (c.entry && action !== c.current) return false;
   const skip = action === "skip";
   const key = skip ? c.current : action;
   if (!c.steps.includes(key) || c.done.has(key)) return false;
@@ -36,6 +46,35 @@ export function courseEvent(g, action) {
   c.current = c.steps.find((step) => !c.done.has(step)) ?? null;
   c.changed = g.time;
   return true;
+}
+
+// Activate plates only at the first real opening. A grenade thrown in
+// through a side window before the clock starts cannot pre-clear a run.
+export function startEntry(g) {
+  if (!g.course?.entry || !courseEvent(g, "breach")) return;
+  const e = g.course.entry;
+  e.start = g.time;
+  e.shots = g.stats.shots;
+  for (const t of g.targets) {
+    t.alive = true;
+    t.model.group.visible = true;
+  }
+}
+export function stepEntry(g) {
+  const c = g.course;
+  if (!c?.entry || !c.current || c.entry.start === null) return false;
+  const e = c.entry;
+  if (c.current === "clear") {
+    const down = g.targets.reduce((n, t) => n + Number(!t.alive), 0);
+    while (e.splits.length < down) e.splits.push(g.time - e.start);
+    if (down === g.targets.length) courseEvent(g, "clear");
+  }
+  if (c.current !== "exit" || !atExit(g.player)) return false;
+  e.elapsed = g.time - e.start;
+  e.shots = g.stats.shots - e.shots;
+  e.record = e.best === null || e.elapsed < e.best;
+  if (e.record) e.best = e.elapsed;
+  return courseEvent(g, "exit");
 }
 
 const plates = (g) => g.targets.find((t) => t.alive);
@@ -52,6 +91,7 @@ const aimTips = (g, v) =>
 function cue(g, key) {
   const p = g.player,
     ride = p.ride;
+  if (g.course.entry) return entryCue(g, key);
   if (!key)
     return [
       "演练结束 / FINISH",
@@ -217,7 +257,8 @@ export function displayCourse(g, pos) {
   const root = document.getElementById("rangeCourse"),
     c = g.course;
   const mark = document.getElementById("practiceTarget");
-  const off = !c || g.player.dead || (!c.current && g.time - c.changed > 6);
+  const off =
+    !c || g.player.dead || (!c.current && !c.entry && g.time - c.changed > 6);
   if (root.hidden !== off) root.hidden = off;
   if (off) {
     if (!mark.hidden) mark.hidden = true;
@@ -225,7 +266,7 @@ export function displayCourse(g, pos) {
   }
   const [title, zh, en, at] = cue(g, c.current);
   const index = c.current ? c.steps.indexOf(c.current) + 1 : c.steps.length;
-  const line = index + " / " + c.steps.length + "　" + title;
+  const line = c.entry ? title : index + " / " + c.steps.length + "　" + title;
   const nodes = root.children;
   for (const [i, text] of [line, zh, en].entries())
     if (nodes[i].textContent !== text) nodes[i].textContent = text;
@@ -257,10 +298,24 @@ export function displayCourse(g, pos) {
         "px";
   }
   if (mark.hidden === onScreen) mark.hidden = !onScreen;
-  if (nodes[4].hidden === !!c.current) nodes[4].hidden = !c.current;
+  const skip = nodes[4];
+  const footer = c.entry ? " 重试 / RETRY" : " 跳过本项 / SKIP";
+  if (skip.lastChild.nodeValue !== footer) skip.lastChild.nodeValue = footer;
+  skip.hidden = !c.current && !c.entry;
   root.classList.toggle("cleared", !c.current);
-  if (root.dataset.step !== line) {
-    root.dataset.step = line;
+  const splits = nodes[5];
+  splits.hidden = !c.entry || c.entry.start === null;
+  if (!splits.hidden)
+    for (const [i, node] of [...splits.children].entries()) {
+      const split = c.entry.splits[i];
+      const display = split == null ? "—" : split.toFixed(2);
+      if (node.textContent !== display) node.textContent = display;
+      node.classList.toggle("next", i === c.entry.splits.length);
+      node.classList.toggle("hit", split != null);
+    }
+  const step = c.entry ? "entry-" + c.current : line;
+  if (root.dataset.step !== step) {
+    root.dataset.step = step;
     root.style.setProperty(
       "--course",
       (100 * (index - Number(!!c.current))) / c.steps.length + "%",

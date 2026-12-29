@@ -5,13 +5,13 @@ import {
   distance,
   lineOfSight,
   surfaceHeight,
-} from "./core.js?rev=20261226-r3";
-import { flooded } from "./theatre.js?rev=20261226-r3";
-import { releaseSmoke } from "./smoke.js?rev=20261226-r3";
-import { supplyPulse } from "./resupply.js?rev=20261226-r3";
-import { GEAR, RIFT } from "./config.js?rev=20261226-r3";
-import { repairSystem } from "./hull-fault.js?rev=20261226-r3";
-import { runPlan, runStep, RUN_RADIUS } from "./breach-run.js?rev=20261226-r3";
+} from "./core.js?rev=20261229-r1";
+import { flooded } from "./theatre.js?rev=20261229-r1";
+import { releaseSmoke } from "./smoke.js?rev=20261229-r1";
+import { supplyPulse } from "./resupply.js?rev=20261229-r1";
+import { GEAR, RIFT } from "./config.js?rev=20261229-r1";
+import { repairSystem } from "./hull-fault.js?rev=20261229-r1";
+import { runPlan, runStep, RUN_RADIUS } from "./breach-run.js?rev=20261229-r1";
 
 export const RADIO = {
   supply: {

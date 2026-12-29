@@ -1,17 +1,17 @@
-import { damp, lerp } from "./core.js?rev=20261226-r3";
+import { damp, lerp } from "./core.js?rev=20261229-r1";
 import {
   model,
   fieldGear,
   srgb,
   glowMap,
   canvasMap,
-} from "./art.js?rev=20261226-r3";
-import { sunlight, smokeTexture } from "./atmosphere.js?rev=20261226-r3";
-import { handMotion, triggerGrip } from "./hand-motion.js?rev=20261226-r3";
-import { canopyHands } from "./canopy-view.js?rev=20261226-r3";
-import { skipHidden } from "./staging.js?rev=20261226-r3";
-import { lens, watchFace } from "./optic.js?rev=20261226-r3";
-import { nearSurfaces } from "./near-surface.js?rev=20261226-r3";
+} from "./art.js?rev=20261229-r1";
+import { sunlight, smokeTexture } from "./atmosphere.js?rev=20261229-r1";
+import { handMotion, triggerGrip } from "./hand-motion.js?rev=20261229-r1";
+import { canopyHands } from "./canopy-view.js?rev=20261229-r1";
+import { skipHidden } from "./staging.js?rev=20261229-r1";
+import { lens, watchFace } from "./optic.js?rev=20261229-r1";
+import { nearSurfaces } from "./near-surface.js?rev=20261229-r1";
 import {
   fittings,
   flashAtlas,
@@ -20,16 +20,16 @@ import {
   muzzle,
   feedTray,
   scopeWindow,
-} from "./armory-view.js?rev=20261226-r3";
-import { profile } from "./gunplay.js?rev=20261226-r3";
-import { travelPhase, weaponMotion } from "./weapon-motion.js?rev=20261226-r3";
-import { instrument } from "./weapon-inlays.js?rev=20261226-r3";
+} from "./armory-view.js?rev=20261229-r1";
+import { profile } from "./gunplay.js?rev=20261229-r1";
+import { travelPhase, weaponMotion } from "./weapon-motion.js?rev=20261229-r1";
+import { instrument } from "./weapon-inlays.js?rev=20261229-r1";
 import {
   handlingView,
   offAxis,
   receiverDip,
   EXCHANGE,
-} from "./handling-view.js?rev=20261226-r3";
+} from "./handling-view.js?rev=20261229-r1";
 
 const T = window.THREE;
 // All offsets are local to the authored model, independent of the world FOV.
@@ -321,6 +321,7 @@ export class WeaponView {
       motion,
       uplink = false,
       radio = null,
+      wedge = null,
       view,
       shake = 1,
       ads = 0,
@@ -558,6 +559,7 @@ export class WeaponView {
         handling.open,
         uplink,
         radio,
+        wedge,
       );
     else this.arms.reset(handling.open);
     if (returning) {

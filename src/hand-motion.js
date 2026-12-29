@@ -1,11 +1,11 @@
 // The foreground rig is a child of the camera carrier. An unoccupied hand can
 // move in camera space while the carried item settles independently. No pose
 // writes to the action timers, simulation, view direction or collision tests.
-import { canvasMap, srgb } from "./art.js?rev=20261226-r3";
-import { clamp, damp } from "./core.js?rev=20261226-r3";
-import { DIVE_SECONDS } from "./movement.js?rev=20261226-r3";
-import { AID_SECONDS } from "./rescue.js?rev=20261226-r3";
-import { handset } from "./uplink-handset.js?rev=20261226-r3";
+import { canvasMap, srgb } from "./art.js?rev=20261229-r1";
+import { clamp, damp } from "./core.js?rev=20261229-r1";
+import { DIVE_SECONDS } from "./movement.js?rev=20261229-r1";
+import { AID_SECONDS } from "./rescue.js?rev=20261229-r1";
+import { handset } from "./uplink-handset.js?rev=20261229-r1";
 
 const T = window.THREE;
 const smooth = T.MathUtils.smoothstep;
@@ -221,6 +221,8 @@ function indicator(wrist, pivot, normal) {
     ["tech", 0xffc469],
     ["recon", 0x6adfff],
     ["post", 0xcebeff],
+    ["pair", 0xffb347],
+    ["ready", 0x63ffcb],
   ]) {
     const map = canvasMap(256, 256, (ctx) => {
       ctx.translate(128, 128);
@@ -241,6 +243,16 @@ function indicator(wrist, pivot, normal) {
       if (id === "medic") {
         ctx.fillRect(-19, -55, 38, 110);
         ctx.fillRect(-55, -19, 110, 38);
+      } else if (id === "pair" || id === "ready") {
+        for (const side of [-1, 1]) {
+          ctx.beginPath();
+          ctx.moveTo(-39, -17 + side * 37);
+          ctx.lineTo(39, -17 - side * 37);
+          ctx.stroke();
+        }
+        ctx.textAlign = "center";
+        ctx.font = "900 37px Arial";
+        ctx.fillText("08", 0, 69);
       } else if (id === "post") {
         // A pennant and two splayed mast feet, distinct from recon waves.
         ctx.beginPath();
@@ -427,6 +439,7 @@ export function handMotion(root, left, pivot, normal, terminal) {
     releaseGrip = 0,
     uplink = false,
     radio = null,
+    wedge = null,
   ) {
     const gait = p.gait,
       hip = 1 - p.ads,
@@ -523,7 +536,11 @@ export function handMotion(root, left, pivot, normal, terminal) {
         releaseGrip,
       ),
     );
-    face(null);
+    // The watch mirrors the remote even if we are looking away from the
+    // door. Revives, field kits and the controller own the wrist while in use.
+    const pairing = wedge != null && wedge < 1;
+    if (wedge == null || working || channel) face(null);
+    else face(pairing ? "pair" : "ready", wedge);
     link(null);
     if (swim > 0.01) {
       reach(
@@ -575,7 +592,7 @@ export function handMotion(root, left, pivot, normal, terminal) {
         0.43,
         -0.61,
       );
-      if (strength > 0.18 && towing < 0.3)
+      if (strength > 0.18 && towing < 0.3 && !(pairing && field))
         face(
           field ? p.fieldKit || "tech" : "medic",
           field ? put * 2.35 : assisted,

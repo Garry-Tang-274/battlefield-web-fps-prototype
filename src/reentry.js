@@ -1,5 +1,5 @@
-import { linePoint } from "./squads.js?rev=20261226-r3";
-import { CLEAR_SECONDS } from "./blackout.js?rev=20261226-r3";
+import { linePoint } from "./squads.js?rev=20261229-r1";
+import { CLEAR_SECONDS } from "./blackout.js?rev=20261229-r1";
 
 // Only what actually reached this player. Keep damage after armor/health
 // clamping and freeze the bearing on impact: this is NOT a live killer cam.

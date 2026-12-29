@@ -1,22 +1,24 @@
 # 群岛前线 · Archipelago Frontline
 
-**v0.8.2 · 战场平衡 / Field Balance** · [32 对 32 舰队决战 / Play now](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261226-r3&sortie=tide) · [练习火箭齐射 / Try RL-12](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261226-r3&sortie=rainline) · [下载 / Download](https://github.com/Garry-Tang-274/battlefield-web-fps-prototype/releases/tag/v0.8.2) · [操作 / Controls](#操作--controls) · [实测 / Playtest](docs/PLAYTEST.md) · [更新 / Changelog](CHANGELOG.md)
+**v0.9.0 · 钟楼巷战 / Breach & Clear** · [小队破门 / High Noon](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261229-r1&sortie=market) · [四靶竞速 / Time attack](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261229-r1&sortie=entry) · [32 秒实机 / Gameplay](https://github.com/Garry-Tang-274/battlefield-web-fps-prototype/releases/download/v0.9.0/Archipelago-Frontline-Bellmarket.mp4) · [下载 / Download](https://github.com/Garry-Tang-274/battlefield-web-fps-prototype/releases/tag/v0.9.0) · [操作 / Controls](#操作--controls) · [实测 / Playtest](docs/PLAYTEST.md) · [更新 / Changelog](CHANGELOG.md)
 
-两艘护卫舰隔海对峙。穿过断舰的船舱，把火控器送过敌方标线，架起天线，守住 **7 秒**。也可以在后方按 **7** 架起雷幕，**右键俯瞰战场，WASD 移动落区，左键连发十二枚火箭**。
+**第一局试试[钟楼交锋](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261229-r1&sortie=market)。** 开场正对 131 号店。瞄准黄叉轻按 **T**，等队友分守两侧。走近按 **8** 装上破门楔，退开，腕表亮绿后再按 **8**。跟队友穿过店铺，从南市侧攻 B 点。对手也能从封板后面开路。
 
-Two frigates face off across the channel. Carry a transmitter through the broken hull, set up beyond the enemy line and defend it for **7 seconds**. Or press **7** in the rear to deploy Rainline. **Right-click for a live overhead view, move the impact zone with WASD and left-click to fire all twelve rockets.**
+**Start with [High Noon](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261229-r1&sortie=market).** Face shop 131 and tap **T** at the yellow X. Wait for your squad to cover both sides. Move up, press **8** to plant the Wedge and step back. Press **8** again when your watch turns green. Follow the team through South Market to flank B. The other side can open shortcuts too.
 
-![暮色下，反舰导弹击中断舰湾的护卫舰 / A missile strikes a frigate off Shipbreak at dusk](assets/screenshots/tide.jpg)
+![131 号店门前，队员分守两侧，腕表和破门楔均已亮绿 / Squad stacked at shop 131, Wedge ready](assets/screenshots/bellmarket.jpg)
 
-**本版上手。** 选 [6 对 6 据点争夺](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261226-r3&map=breakwater&operation=conquest&size=6)，蓝方守 A、红方守 C，先抢中立的 B。贴身带 VX-9，中距离用 AR-4；遇到重甲按 **6** 切裂甲。队友倒地时按住 **E**，原地救起能为全队拿回一张增援票。
+**[破门竞速](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261229-r1&sortie=entry)** 用同一家店练习。门开才计时，用枪击倒店内三靶和北门外一靶，冲进青色光圈。按 **K** 立即重试。四次倒靶的累计用时会与本次练习最快一局对比，成绩不写入生涯。
 
-**Try this match.** In [6v6 Conquest](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261226-r3&map=breakwater&operation=conquest&size=6), blue holds A and red holds C. Race for neutral B. Take the VX-9 up close or the AR-4 for mid-range; switch to Rift with **6** against heavy armor. Hold **E** to revive a teammate and return a ticket to your team.
+**[Breach & Clear](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261229-r1&sortie=entry)** turns the same shop into a time attack. The breach starts the clock. Shoot three plates inside and one beyond the north door, then run into the teal ring. Press **K** to retry. Compare the four splits with your fastest complete run this session. Practice does not affect your career.
 
-**[出击手册 · 选一种开局 / Choose a start](https://garry-tang-274.github.io/battlefield-web-fps-prototype/sortie/?build=20261226-r3)**
+[32 对 32 舰队决战 / Iron Tide](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261229-r1&sortie=tide) · [练习火箭齐射 / Try RL-12](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261229-r1&sortie=rainline) · [6 对 6 据点争夺 / Conquest](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261229-r1&map=breakwater&operation=conquest&size=6)
 
-手册里有十种开局。按 **← →** 或在截图上左右滑动切换。想给朋友看[铁潮行动的操作](https://garry-tang-274.github.io/battlefield-web-fps-prototype/sortie/#tide)，选「复制手册链接」；准备上电脑玩，选「复制出击链接」，直接打开对应的部署菜单。两种链接都不会自动开局。
+**[出击手册 · 选一种开局 / Choose a start](https://garry-tang-274.github.io/battlefield-web-fps-prototype/sortie/?build=20261229-r1)**
 
-Use **← →** or swipe a screenshot to browse ten starts. **Copy guide** shares the instructions and screenshot, without loading the game. **复制出击链接** copies a desktop link with the deployment preset selected. Neither link starts a round.
+手册里有十二种开局。按 **← →** 或在截图上左右滑动切换。想给朋友看[铁潮行动的操作](https://garry-tang-274.github.io/battlefield-web-fps-prototype/sortie/#tide)，选「复制手册链接」；准备上电脑玩，选「复制出击链接」，直接打开对应的部署菜单。两种链接都不会自动开局。
+
+Use **← →** or swipe a screenshot to browse twelve starts. **Copy guide** shares the instructions and screenshot, without loading the game. **复制出击链接** copies a desktop link with the deployment preset selected. Neither link starts a round.
 
 ## 开始游戏 / Start playing
 
@@ -26,27 +28,29 @@ Use **← →** or swipe a screenshot to browse ten starts. **Copy guide** share
 
 | 推荐出击 / Featured sorties                                                                                                            | 第一件事 / First move                                                                                                               |
 | -------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| [铁潮行动 · 32 对 32 / Iron Tide](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261226-r3&sortie=tide)       | 携火控器越线，露天按住 E 架设；也可以摧毁敌方天线。 / Cross with the transmitter. Hold E in the open or take out the opposing mast. |
-| [俯瞰齐射 · 靶场演练 / Rainline](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261226-r3&sortie=rainline)    | 开局已架炮。右键俯瞰，按 A 对准靶车，左键齐射。 / Right-click, move left with A to cover the tank, then left-click.                 |
-| [余烬海岸 · 32 对 32 / Ember Coast](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261226-r3&sortie=ember)    | W 滑翔，S 减速。落地后按 Y 投烟，掩护终端。 / W to glide, S to brake. On landing, press Y to smoke the terminal.                    |
-| [铁轨突围 · 32 对 32 / Steel Crossing](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261226-r3&sortie=steel) | 岩鲸用高爆弹打开缺口，按 N 切机枪，R 换穿甲弹。 / Open a gap with Orca’s HE, press N for the coax or R for AP.                      |
-| [掠海双翼 · 16 对 16 / Crosswind](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261226-r3&sortie=wind)       | 按住空格升空，Z 换到赤鸢火控席，T 指定盘旋点。 / Hold Space to lift off, Z for Kite’s gunner seat, T to orbit a point.              |
-| [初次上岛 · 靶场演练 / First Landing](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261226-r3&sortie=first)  | 六项演练，从打靶到驾驶坦克；K 跳过当前项。 / Six drills from hitting a plate to fighting in a tank. Press K to skip a step.         |
+| [钟楼交锋 · 6 对 6 / High Noon](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261229-r1&sortie=market) | 对准黄叉轻按 T，按 8 装楔，绿灯再按 8。 / Tap T on a yellow X, press 8 to plant, then 8 on green. |
+| [破门竞速 · 靶场演练 / Breach & Clear](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261229-r1&sortie=entry) | 破门、击倒四靶、冲线，K 重试。 / Breach, shoot four plates and cross the finish. K retries. |
+| [铁潮行动 · 32 对 32 / Iron Tide](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261229-r1&sortie=tide)       | 携火控器越线，露天按住 E 架设；也可以摧毁敌方天线。 / Cross with the transmitter. Hold E in the open or take out the opposing mast. |
+| [俯瞰齐射 · 靶场演练 / Rainline](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261229-r1&sortie=rainline)    | 开局已架炮。右键俯瞰，按 A 对准靶车，左键齐射。 / Right-click, move left with A to cover the tank, then left-click.                 |
+| [余烬海岸 · 32 对 32 / Ember Coast](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261229-r1&sortie=ember)    | W 滑翔，S 减速。落地后按 Y 投烟，掩护终端。 / W to glide, S to brake. On landing, press Y to smoke the terminal.                    |
+| [铁轨突围 · 32 对 32 / Steel Crossing](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261229-r1&sortie=steel) | 岩鲸用高爆弹打开缺口，按 N 切机枪，R 换穿甲弹。 / Open a gap with Orca’s HE, press N for the coax or R for AP.                      |
+| [掠海双翼 · 16 对 16 / Crosswind](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261229-r1&sortie=wind)       | 按住空格升空，Z 换到赤鸢火控席，T 指定盘旋点。 / Hold Space to lift off, Z for Kite’s gunner seat, T to orbit a point.              |
+| [初次上岛 · 靶场演练 / First Landing](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261229-r1&sortie=first)  | 六项演练，从打靶到驾驶坦克；K 跳过当前项。 / Six drills from hitting a plate to fighting in a tank. Press K to skip a step.         |
 
 <details>
 <summary>其他开局与往期实机 / More starts and earlier gameplay</summary>
 
 | 快速出击 / Quick start                                                                                                                                                           | 第一件事 / First move                                                                                                                            |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [小队伞降 · 航标护送 / Air Drop · Escort](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261226-r3&map=floodgate&operation=escort&insertion=air)        | W 滑翔，A/D 侧移，S 减速，Shift 俯冲。留意预计落点。 / W glide, A/D bank, S brake, Shift dive. Watch the landing marker.                         |
-| [暴雨火箭炮车 · 据点争夺 / Squall · Conquest](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261226-r3&map=shipbreak&operation=conquest&assault=squall) | 右键俯瞰并制动，WASD 移落区，停稳后左键齐射。 / Right-click to brake and aim from above. WASD moves the zone. Click to fire.                     |
-| [鱼鹰接驳 · 航标护送 / Osprey · Escort](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261226-r3&map=floodgate&operation=escort&assault=osprey)         | 按住空格升至 14 米以上，I 看后舱，出现 GO 时按 Z 空投队员。 / Hold Space to reach 14 m. Press I for the ramp view and Z on GO to drop the squad. |
-| [潮门电站 · 航标护送 / Floodgate · Escort](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261226-r3&map=floodgate&operation=escort)                     | 徒步长按 T 选「任务」，松开让队友支援航标。按 B 放支援站。 / On foot, hold T, choose Objective and release. B places your field kit.             |
-| [磐蟹机甲 · 航标护送 / Bastion · Escort](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261226-r3&map=floodgate&operation=escort&assault=bastion)       | WASD 平移，按住空格锚定，G 释放环震。 / Strafe with WASD, hold Space to brace, press G for Ringquake.                                            |
-| [旗鱼双体艇 · 黑匣回收 / Marlin · Salvage](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261226-r3&map=floodgate&operation=salvage&assault=marlin)     | 在西航道按 W + Shift 起翼，登岸下车回收黑匣。 / Foil across the west channel with W + Shift. Go ashore and dismount to collect cases.            |
-| [赤鸢双座武直 · 前线推进 / Kite · Breakthrough](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261226-r3&assault=kite)                                  | 按住空格升空，Z 与 AI 换座，V 切换视角。 / Hold Space to climb, Z to swap seats with AI, V to switch views.                                      |
+| [小队伞降 · 航标护送 / Air Drop · Escort](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261229-r1&map=floodgate&operation=escort&insertion=air)        | W 滑翔，A/D 侧移，S 减速，Shift 俯冲。留意预计落点。 / W glide, A/D bank, S brake, Shift dive. Watch the landing marker.                         |
+| [暴雨火箭炮车 · 据点争夺 / Squall · Conquest](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261229-r1&map=shipbreak&operation=conquest&assault=squall) | 右键俯瞰并制动，WASD 移落区，停稳后左键齐射。 / Right-click to brake and aim from above. WASD moves the zone. Click to fire.                     |
+| [鱼鹰接驳 · 航标护送 / Osprey · Escort](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261229-r1&map=floodgate&operation=escort&assault=osprey)         | 按住空格升至 14 米以上，I 看后舱，出现 GO 时按 Z 空投队员。 / Hold Space to reach 14 m. Press I for the ramp view and Z on GO to drop the squad. |
+| [潮门电站 · 航标护送 / Floodgate · Escort](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261229-r1&map=floodgate&operation=escort)                     | 徒步长按 T 选「任务」，松开让队友支援航标。按 B 放支援站。 / On foot, hold T, choose Objective and release. B places your field kit.             |
+| [磐蟹机甲 · 航标护送 / Bastion · Escort](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261229-r1&map=floodgate&operation=escort&assault=bastion)       | WASD 平移，按住空格锚定，G 释放环震。 / Strafe with WASD, hold Space to brace, press G for Ringquake.                                            |
+| [旗鱼双体艇 · 黑匣回收 / Marlin · Salvage](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261229-r1&map=floodgate&operation=salvage&assault=marlin)     | 在西航道按 W + Shift 起翼，登岸下车回收黑匣。 / Foil across the west channel with W + Shift. Go ashore and dismount to collect cases.            |
+| [赤鸢双座武直 · 前线推进 / Kite · Breakthrough](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261229-r1&assault=kite)                                  | 按住空格升空，Z 与 AI 换座，V 切换视角。 / Hold Space to climb, Z to swap seats with AI, V to switch views.                                      |
 
-[岩鲸坦克 / Orca](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261226-r3&assault=orca) · [游隼战机 / Peregrine](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261226-r3&assault=peregrine) · [v0.5.0 一分钟宣传片 / Previous trailer](https://github.com/Garry-Tang-274/battlefield-web-fps-prototype/releases/download/v0.5.0/Archipelago-Frontline-Breaking-Tide-Trailer.mp4) · [v0.5.0 实机 / Gameplay](https://github.com/Garry-Tang-274/battlefield-web-fps-prototype/releases/download/v0.5.0/Archipelago-Frontline-v0.5.0.mp4)
+[岩鲸坦克 / Orca](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261229-r1&assault=orca) · [游隼战机 / Peregrine](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261229-r1&assault=peregrine) · [v0.5.0 一分钟宣传片 / Previous trailer](https://github.com/Garry-Tang-274/battlefield-web-fps-prototype/releases/download/v0.5.0/Archipelago-Frontline-Breaking-Tide-Trailer.mp4) · [v0.5.0 实机 / Gameplay](https://github.com/Garry-Tang-274/battlefield-web-fps-prototype/releases/download/v0.5.0/Archipelago-Frontline-v0.5.0.mp4)
 
 </details>
 
@@ -76,7 +80,7 @@ The launcher opens the local URL automatically. Do not open `index.html` through
 
 ![实时俯瞰战场，青色虚线标出十二枚火箭的预计覆盖范围 / Live overhead sight with the twelve predicted impact points](assets/screenshots/rainline.jpg)
 
-## 四张地图，三档规模 / Maps and scale
+## 五张地图，三档规模 / Maps and scale
 
 | 规模 / Teams              | 场地边界 / Extent | 争夺据点 / Conquest flags | 增援与时间 / Tickets & clock |
 | ------------------------- | ----------------- | ------------------------- | ---------------------------- |
@@ -84,9 +88,15 @@ The launcher opens the local URL automatically. Do not open `index.html` through
 | 16 v 16（默认 / default） | 640 × 640 m       | A–G                       | 400 · 12 min                 |
 | 32 v 32                   | 640 × 640 m       | A–G                       | 620 · 12 min                 |
 
-**潮线港**以中继塔和机库为中心，**岬角货场**的三条铁轨从罐车、月台和转运棚间穿过。**潮门电站**的两道侧闸可在立柱控制箱旁按 **E** 开关。门下有单位时无法闭合，落闸途中遇阻会重新开启。四张全域地图均有三座岛、两条航道、六座桥。表中尺寸包含水域。两档全域的范围相同，32 对 32 增加参战人数。
+**钟楼街。** 钟楼下两条主街留给装甲。21 间店铺中有 16 间可进，12 块黄叉封板能拆。靠窗压低身形，横穿店堂避开主街；两边的侧翼队员都有不经过广场的包抄路线。
 
-**Breakwater** centres on the relay and hangar. **Railhead** has three tracks flanked by tank cars, platforms and a transfer shed. At **Floodgate**, press **E** at either control box to move a side gate. Occupied gates refuse to close and reopen if obstructed on the way down. All four full maps span three islands, two channels and six bridges. Dimensions include water. The two full sizes share a footprint; 32v32 doubles the roster.
+**Bellmarket.** Two main roads keep armour moving around the tower. Enter 16 of 21 shops and break through 12 marked panels. Duck under a sill and cross a shop floor to bypass the main road. Both teams have a route to the far flag that bypasses Clock Square.
+
+![钟楼街主街与钟楼广场 / The main street leading into Clock Square](assets/sorties/market.webp)
+
+**潮线港**以中继塔和机库为中心，**岬角货场**的三条铁轨从罐车、月台和转运棚间穿过。**潮门电站**的两道侧闸可在立柱控制箱旁按 **E** 开关。门下有单位时无法闭合，落闸途中遇阻会重新开启。五张全域地图均有三座岛、两条航道、六座桥。表中尺寸包含水域。两档全域的范围相同，32 对 32 增加参战人数。
+
+**Breakwater** centres on the relay and hangar. **Railhead** has three tracks flanked by tank cars, platforms and a transfer shed. At **Floodgate**, press **E** at either control box to move a side gate. Occupied gates refuse to close and reopen if obstructed on the way down. All five full maps span three islands, two channels and six bridges. Dimensions include water. The two full sizes share a footprint; 32v32 doubles the roster.
 
 **据点争夺。** 多控制一个据点，每秒多消耗对方 0.6 张增援票。步兵、车组玩家和 AI 倒地都扣 1 票。原地救起才返还，普通重部署不返还。小图双方同在圈内则占领暂停；全域按圈内人数差推进。飞行器要着陆才能参与占领。
 
@@ -94,13 +104,15 @@ The launcher opens the local URL automatically. Do not open `index.html` through
 
 ## 舰队决战 / Broadside
 
+![暮色下，反舰导弹击中断舰湾的护卫舰 / A missile strikes a frigate off Shipbreak at dusk](assets/screenshots/tide.jpg)
+
 **断舰湾**有两段搁浅的舰体。你可以走船舱避开空中观察，或从外侧绕到桥头掩护持箱队员。近距争一只火控箱，全域三岛各有一只。带箱步兵越过本路标线后，露天按住 **E 1.4 秒** 架设。移动、受击或松手会打断操作。丢箱后双方都能抢。
 
-At **Shipbreak**, pass through two sections of a beached hull or flank the bridgehead to cover a runner. All four maps support Broadside. Fight over one transmitter in close quarters or one per island on the full map. Carry one past the lane line on foot and hold **E for 1.4 s** in the open. Moving, taking a hit or releasing E interrupts setup. Either team can recover a dropped case.
+At **Shipbreak**, pass through two sections of a beached hull or flank the bridgehead to cover a runner. All five maps support Broadside. Fight over one transmitter in close quarters or one per island on the full map. Carry one past the lane line on foot and hold **E for 1.4 s** in the open. Moving, taking a hit or releasing E interrupts setup. Either team can recover a dropped case.
 
-[近距舰队决战](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261226-r3&map=shipbreak&operation=broadside&size=6)中，持箱队员接近标线遭到压制或开始架设时，附近队友能向已知的来袭方向投烟掩护。烟幕挡视线，不挡子弹。
+[近距舰队决战](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261229-r1&map=shipbreak&operation=broadside&size=6)中，持箱队员接近标线遭到压制或开始架设时，附近队友能向已知的来袭方向投烟掩护。烟幕挡视线，不挡子弹。
 
-In [6v6 Broadside](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261226-r3&map=shipbreak&operation=broadside&size=6), a nearby ally can throw smoke toward a known threat when a carrier is pinned near the line or setting up the mast. Smoke blocks sight, not bullets.
+In [6v6 Broadside](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261229-r1&map=shipbreak&operation=broadside&size=6), a nearby ally can throw smoke toward a known threat when a carrier is pinned near the line or setting up the mast. Smoke blocks sight, not bullets.
 
 天线有 **280 点耐久**。守满 7 秒，己方护卫舰发射一枚反舰导弹，4.2 秒后计分。敌方架起天线时，射击天线本身即可阻止发射。6、16、32 人每队分别以 3、5、6 次命中为目标；也可以在计时结束时领先。已经离舰的导弹仍会命中，双方可能同归于尽。
 
@@ -141,7 +153,7 @@ In full Breakthrough, Blackout, Conquest, Escort and Broadside, press **M** to c
 | 信标夺运 / Signal Run   | 徒步拿取信标，在己方接收区停留 1.5 秒，先送达 3 次获胜 / Carry the beacon home on foot and stay for 1.5 s. First to three wins.                                        |
 | 团队交锋 / Skirmish     | 团队目标随人数增至 36、88、144 / Reach 36, 88 or 144 eliminations depending on team size.                                                                              |
 | 限时挑战 / Time Trial   | 60 秒移动靶，连中加分 / Hit moving targets for 60 seconds. Chain hits for a bonus.                                                                                     |
-| 自由靶场 / Free Range   | 自由探索或开启演练，近距三项、全域六项，另有雷幕专项 / Roam or try 3 close or 6 full drills, plus a dedicated RL-12 course.                                            |
+| 自由靶场 / Free Range   | 自由探索、三项近距或六项全域演练、雷幕专项、钟楼街破门竞速 / Explore, try the close or full course, practise RL-12 or race through Bellmarket.                                            |
 
 近距护送中，双方同在圈内时，人数占优的一方以正常速度的 55% 推进，平手则悬停。全域护送中，独占光圈 3 秒就会加速。每路还有一座**供能站**：独占中立站 2.5 秒，接下来 30 秒本路推进加快，对方反推减慢。没有人护送，航标仍会悬停。双方各送达一台后，最后一台先累计推进 100 米或直接送达就赢。
 
@@ -247,9 +259,17 @@ Select a lane on foot and toggle **Air Drop** for a 42 m glide. Up to two squadm
 
 Small arms cannot wear down Squall, Orca, Bison, Kite, Peregrine, Bastion or Marlin. Press **6** on foot for Rift. Aim at the visible hull within 190 m. Fire on an orange lock. A flank or rear hit on tracked armor beats a frontal one. This is a separate slot, not a starting weapon. Time Trial keeps its original five slots.
 
-**指令轮盘 / Squad wheel**　徒步轻按 **T** 集结；长按 **T** 后用鼠标、滚轮或方向键选择，松开下令。上方集结，右侧支援任务，向下随行 60 秒，向左驻守 45 秒。交锋模式的右侧为自由行动。**X** 撤令。
+**8 号位 · 破门楔 / Wedge**　徒步站稳，瞄准 2.4 米内的黄叉封板、可拆矮障或沙袋段。按 **8** 安装，0.65 秒后绿灯亮起；再按 **8** 只拆这一段。近处会受压制，不扣生命。实战冷却 18 秒，靶场 4 秒，限时挑战禁用。战术地图上，黄色实线表示封板，青色双短线表示已打开的通道。
 
-Tap **T** on foot to rally. Hold **T**, select with mouse, wheel or arrows and release: up to rally, right for the objective (release in Skirmish), down to follow for 60 s, left to hold for 45 s. **X** cancels.
+On foot, aim at a marked panel, breakable low barrier or sandbag section within 2.4 m. Press **8** to plant, wait 0.65 s for green, then press **8** to open just that section. The burst applies pressure nearby without health damage. Cooldown is 18 s in battle and 4 s on the range. Time Trial disables the tool. On the tactical map, opening a panel replaces its gold bar with two teal end marks.
+
+**门侧待命。** 在钟楼街对准 24 米内可见的黄叉轻按 **T**。近距两名、全域三名队员就位，人数显示在屏幕下方。封板破坏后，队员有 12 秒突入并分守两角。按 **X** 撤令。先撤令不会拆掉已经装上的破门楔。
+
+**Stack up.** Tap **T** on a visible yellow X within 24 m. The counter tracks two teammates in close quarters or three on the full map. Opening the panel gives them 12 seconds to enter and cover the corners. **X** cancels the order but leaves the planted Wedge in place.
+
+**指令轮盘 / Squad wheel**　徒步瞄准普通位置轻按 **T** 集结；长按 **T** 后用鼠标、滚轮或方向键选择，松开下令。上方集结，右侧支援任务，向下随行 60 秒，向左驻守 45 秒。交锋模式的右侧为自由行动。**X** 撤令。
+
+Tap **T** elsewhere on foot to rally. Hold **T**, select with mouse, wheel or arrows and release: up to rally, right for the objective (release in Skirmish), down to follow for 60 s, left to hold for 45 s. **X** cancels.
 
 ![小队指令轮盘：随行 / Squad wheel: Follow](assets/screenshots/orders.jpg)
 
@@ -292,6 +312,9 @@ Press **B** on foot for a medic station that speeds rescues, a repair and resupp
 | 换弹 / Reload                                                                    | R                                |
 | 切换武器 / Switch weapon                                                         | 1–6 / 滚轮 / Wheel               |
 | 雷幕架设、收起 / Deploy, stow RL-12                                              | 7 · X                            |
+| 小队门侧待命、撤令 / Stack on a yellow X, cancel                                 | T · X                            |
+| 安装破门楔、绿灯后遥控 / Plant Wedge, trigger on green                            | 8 · 8                            |
+| 破门竞速重试、常规演练跳项 / Retry time attack, skip ordinary drill               | K                                |
 | 雷幕与暴雨：俯瞰、移动落区、齐射 / Overhead sight, move zone, fire salvo         | 右键 / RMB · WASD · 左键 / LMB   |
 | 切换弹幕、发射后回看落区 / Change pattern, refocus after firing                  | R · F                            |
 | 徒步按住检视，载具切换跟拍 / Inspect on foot (hold), toggle tracking in vehicles | I                                |

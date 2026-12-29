@@ -5,27 +5,28 @@ import {
   HOLD_SECONDS,
   activePoint,
   isRange,
-} from "./modes.js?rev=20261226-r3";
+} from "./modes.js?rev=20261229-r1";
 import {
   BLACKOUT,
   ARM_SECONDS,
   CLEAR_SECONDS,
   CUT_SECONDS,
-} from "./blackout.js?rev=20261226-r3";
-import { SPRINT_METRES } from "./escort.js?rev=20261226-r3";
-import { BANK_TIME } from "./salvage.js?rev=20261226-r3";
+} from "./blackout.js?rev=20261229-r1";
+import { SPRINT_METRES } from "./escort.js?rev=20261229-r1";
+import { BANK_TIME } from "./salvage.js?rev=20261229-r1";
 import {
   carriedLink,
   pastLine,
   RIG_TIME,
   LINK_TIME,
-} from "./broadside.js?rev=20261226-r3";
-import { RAINLINE } from "./rainline.js?rev=20261226-r3";
-import { BATTERY } from "./barrage.js?rev=20261226-r3";
-import { meritBoard } from "./merits.js?rev=20261226-r3";
-import { formatTime } from "./match-ui.js?rev=20261226-r3";
-import { armed, BUILDS } from "./gunplay.js?rev=20261226-r3";
-import { GEAR } from "./config.js?rev=20261226-r3";
+} from "./broadside.js?rev=20261229-r1";
+import { entryCue, entryNeedsReset } from "./entry-course.js?rev=20261229-r1";
+import { RAINLINE } from "./rainline.js?rev=20261229-r1";
+import { BATTERY } from "./barrage.js?rev=20261229-r1";
+import { meritBoard } from "./merits.js?rev=20261229-r1";
+import { formatTime } from "./match-ui.js?rev=20261229-r1";
+import { armed, BUILDS } from "./gunplay.js?rev=20261229-r1";
+import { GEAR } from "./config.js?rev=20261229-r1";
 
 const $ = (id) => document.getElementById(id);
 const node = (tag, label) => {
@@ -60,6 +61,16 @@ export function nextMove(g) {
     return [
       "右键打开俯瞰瞄准。WASD 移动落区，左键齐射。",
       "RMB opens the overhead sight. WASD moves the zone. LMB fires.",
+    ];
+  if (g.course?.entry) {
+    const [, zh, en] = entryCue(g, g.course.current);
+    if (entryNeedsReset(g, g.course.current)) return [zh, en];
+    return [zh + "　K 重试。", en + " K retries."];
+  }
+  if (g.order?.kind === "stack" && !p.vehicle && !p.dead)
+    return [
+      "队友在门旁待命。靠近黄叉按 8，绿灯后再按 8。X 取消命令。",
+      "The squad is stacking up. At the yellow X press 8, then 8 on green. X cancels the order.",
     ];
   if (g.course?.rocket && g.course.current)
     return [

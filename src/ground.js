@@ -1,20 +1,20 @@
-import { highway, WATER } from "./theatre.js?rev=20261226-r3";
-import { bedrock } from "./bedrock.js?rev=20261226-r3";
-import { drawGroups } from "./draw-ranges.js?rev=20261226-r3";
-import { relayLand } from "./relay-land.js?rev=20261226-r3";
-import { maps, canvasMap, srgb, tile } from "./art.js?rev=20261226-r3";
-import { rng, clamp, terrainHeight } from "./core.js?rev=20261226-r3";
+import { highway, WATER } from "./theatre.js?rev=20261229-r1";
+import { bedrock } from "./bedrock.js?rev=20261229-r1";
+import { drawGroups } from "./draw-ranges.js?rev=20261229-r1";
+import { relayLand } from "./relay-land.js?rev=20261229-r1";
+import { maps, canvasMap, srgb, tile } from "./art.js?rev=20261229-r1";
+import { rng, clamp, terrainHeight } from "./core.js?rev=20261229-r1";
 import {
   extent,
   smooth,
   terrainFields,
   biomeSize,
-} from "./terrain-fields.js?rev=20261226-r3";
+} from "./terrain-fields.js?rev=20261229-r1";
 export {
   noise,
   grassCover,
   soilPatch,
-} from "./terrain-fields.js?rev=20261226-r3";
+} from "./terrain-fields.js?rev=20261229-r1";
 const T = window.THREE;
 const W = extent,
   D = extent;
@@ -319,6 +319,34 @@ const colour = `
   scrub*=1.-grit;
   ledge*=1.-grit*.84;
   vec3 albedo=mix(base,tar,paving);
+  #ifdef COBBLES
+    // Worn running bond and two inset stone curbs on the market streets.
+    // Filter the mortar at oblique angles; use the same AO and wetness as
+    // the asphalt, so there is no sheet floating above tracks and shadows.
+    float block=extent(p-vec2(2.,-5.),vec2(56.,57.));
+    if(block<.42){
+      float city=1.-smoothstep(-.74,.38,block+.52*chips);
+      float curb=smoothstep(-.24,-.13,apron+.06*debris);
+      vec2 grid=vec2(p.x/.82,p.y/.445);
+      grid.x+=.5*mod(floor(grid.y),2.);
+      vec2 joints=abs(fract(grid)-.5);
+      float seam=1.-smoothstep(.0,.024+.16*min(1.,length(vViewPosition)*.01),min(.5-joints.x,.5-joints.y));
+      float individual=fract(52.982*fract(dot(floor(grid),vec2(.06711,.005837))));
+      float stonework=.74+.37*individual+.35*chips+.18*fade;
+      vec3 brick=mix(soil*vec3(1.23,1.13,1.04),tar*vec3(1.11,1.07,1.04),.39)*stonework;
+      float nearView=1.-smoothstep(8.,54.,length(vViewPosition));
+      brick*=1.-.48*seam*nearView;
+      brick*=1.-.32*smoothstep(.17,.94,max(joints.x,joints.y));
+      brick*=mix(vec3(1.),vec3(1.44,1.34,1.29),1.-smoothstep(.22,.29,abs(apron-.2)));
+      albedo=mix(albedo,brick,curb*city);
+      // Two zebra crossings frame the plaza without blocking vehicles.
+      float walk=max(1.-smoothstep(1.1,1.17,abs(abs(p.y+12.)-8.9)),0.);
+      float bars=1.-smoothstep(.28,.32,abs(fract(p.x/.98)-.5));
+      float stripes=walk*bars*(1.-smoothstep(4.3,4.38,abs(p.x)))*nearView;
+      albedo=mix(albedo,vec3(.63,.56,.42),stripes*clamp(.62+chips+debris,.1,1.));
+      paving=max(paving,city);
+    }
+  #endif
   // The parking aprons are part of the wet terrain, not a flat box
   // covering the water layer. Wheel scuffs cross the expansion joints.
   vec2 parking=abs(p)-vec2(29.,248.);
@@ -504,7 +532,7 @@ export function rangePaving(rain) {
   return mat;
 }
 
-export function makeGround(scene, boxes, rain, clock, coast) {
+export function makeGround(scene, boxes, rain, clock, coast, district = false) {
   const { geometry, select } = (terrain ??= islandMesh());
   const mat = new T.MeshStandardMaterial({
     map: maps.get("runway"),
@@ -512,6 +540,7 @@ export function makeGround(scene, boxes, rain, clock, coast) {
     roughness: 1,
     envMapIntensity: 0.76,
   });
+  if (district) mat.defines.COBBLES = 1;
   const weathering = (wear ??= roadWear()),
     biome = (vegetation ??= blendField()),
     occlusion = contacts(boxes);

@@ -1,4 +1,4 @@
-import { distance } from "./core.js?rev=20261226-r3";
+import { distance } from "./core.js?rev=20261229-r1";
 
 // Actual spoken lines, with a short translation rather than another
 // objective banner. The mixer decides whether a call gets through.

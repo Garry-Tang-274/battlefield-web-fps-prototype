@@ -1,6 +1,6 @@
 // Distances are metres, time seconds, and angles radians.
-export const VERSION = "0.8.2";
-export const BUILD = "20261226-r3";
+export const VERSION = "0.9.0";
+export const BUILD = "20261229-r1";
 export const FIXED_DT = 1 / 120;
 export const RECOVER_AFTER = 6;
 export const MATCH_SECONDS = 480;

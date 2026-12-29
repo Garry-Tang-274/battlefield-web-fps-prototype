@@ -1,4 +1,4 @@
-import { BUILD } from "../src/config.js?rev=20261226-r3";
+import { BUILD } from "../src/config.js?rev=20261229-r1";
 
 export const routes = [
   {
@@ -60,6 +60,18 @@ export const routes = [
     map: "breakwater", operation: "breakthrough",
     tip: "按空格起飞，W / S 调速，A / D 转弯。第一次飞过头也没关系，按 R 可以返航。",
     hint: "Launch with Space, control speed with W / S and bank with A / D. If you overshoot, press R to return.",
+  },
+  {
+    id: "market", preset: true, photo: "bellmarket", title: "钟楼交锋", en: "High Noon",
+    map: "bellmarket", operation: "conquest",
+    tip: "对准黄叉轻点 T，让队友在门旁待命。贴近按 8 装楔，退开等绿灯，再按 8。跟小队穿过店铺，从侧面争夺 B 点。",
+    hint: "Tap T at a yellow X to stack your squad. Press 8 up close, step back and press 8 again on green. Follow the squad through the shop to flank B.",
+  },
+  {
+    id: "entry", preset: true, photo: "entry", title: "破门竞速", en: "Breach & Clear",
+    map: "bellmarket", operation: "training",
+    tip: "对准黄叉按 8，绿灯后再按 8，门开才计时。用枪击倒店内三靶和北门外一靶，冲进青色光圈。按 K 重试。",
+    hint: "Press 8, then 8 again on green. The clock starts at the breach. Shoot three plates inside and one outside the north door. Run into the teal ring. K retries.",
   },
 ];
 

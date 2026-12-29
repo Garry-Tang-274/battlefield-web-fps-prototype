@@ -648,7 +648,7 @@ h1 {
   aspect-ratio: 2;
   margin: auto;
   background: currentColor;
-  mask: url("../assets/loadout.webp?rev=20261226-r3") center var(--pose) / 100%
+  mask: url("../assets/loadout.webp?rev=20261229-r1") center var(--pose) / 100%
     500% no-repeat;
 }
 .loadout svg {
@@ -1305,8 +1305,13 @@ a:hover {
   line-height: 1;
 }
 #orderHint {
-  bottom: 7%;
+  bottom: max(7%, 44px);
   color: #c4ffb5;
+}
+@media (max-width: 1300px) {
+  #orderHint {
+    bottom: clamp(90px, 13vh, 130px);
+  }
 }
 @media (max-width: 1040px) {
   #orderHint {
@@ -3830,11 +3835,11 @@ a:hover {
   position: relative;
   height: 166px;
   border: 1px solid #afcfce66;
-  background: #12292e url("../assets/sights/hip.jpg?rev=20261226-r3") center
+  background: #12292e url("../assets/sights/hip.jpg?rev=20261229-r1") center
     no-repeat;
 }
 #calibration > div:last-child {
-  background-image: url("../assets/sights/optic.jpg?rev=20261226-r3");
+  background-image: url("../assets/sights/optic.jpg?rev=20261229-r1");
 }
 #calibration > div > span {
   position: absolute;
@@ -5902,6 +5907,19 @@ noscript {
 .match-header.range .point-badges {
   display: none;
 }
+.match-header.entry #matchTime {
+  font-size: 19px;
+  font-weight: 700;
+  color: #97ffe4;
+  letter-spacing: 0.04em;
+}
+.match-header.entry #modeLabel {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+  line-height: 1.1;
+  margin-top: 3px;
+}
 .match-header.range .match-center {
   background: #0d242b66;
   padding: 10px 20px;
@@ -6354,19 +6372,23 @@ noscript {
 }
 .map-tabs [data-map="breakwater"],
 .field-report[data-area="breakwater"] {
-  --view: url("../assets/breakwater.webp?rev=20261226-r3");
+  --view: url("../assets/breakwater.webp?rev=20261229-r1");
 }
 .map-tabs [data-map="railhead"],
 .field-report[data-area="railhead"] {
-  --view: url("../assets/railhead.webp?rev=20261226-r3");
+  --view: url("../assets/railhead.webp?rev=20261229-r1");
 }
 .map-tabs [data-map="floodgate"],
 .field-report[data-area="floodgate"] {
-  --view: url("../assets/floodgate.webp?rev=20261226-r3");
+  --view: url("../assets/floodgate.webp?rev=20261229-r1");
+}
+.map-tabs [data-map="bellmarket"],
+.field-report[data-area="bellmarket"] {
+  --view: url("../assets/bellmarket.webp?rev=20261229-r1");
 }
 .map-tabs [data-map="shipbreak"],
 .field-report[data-area="shipbreak"] {
-  --view: url("../assets/shipbreak.webp?rev=20261226-r3");
+  --view: url("../assets/shipbreak.webp?rev=20261229-r1");
 }
 .map-tabs button {
   text-align: left;

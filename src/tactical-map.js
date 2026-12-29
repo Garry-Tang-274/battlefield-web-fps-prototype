@@ -1,33 +1,33 @@
-import { chartSpan } from "./theatre.js?rev=20261226-r3";
-import { navalMap } from "./naval-map.js?rev=20261226-r3";
+import { chartSpan } from "./theatre.js?rev=20261229-r1";
+import { navalMap } from "./naval-map.js?rev=20261229-r1";
 import {
   BATTERY,
   direction,
   footprint,
   salvoPattern,
-} from "./barrage.js?rev=20261226-r3";
-import { clamp, distance } from "./core.js?rev=20261226-r3";
-import { activePoint, home, isRange, LINES } from "./modes.js?rev=20261226-r3";
-import { aidEnabled, canRevive } from "./rescue.js?rev=20261226-r3";
-import { laneOf, spawnFocus } from "./tactics.js?rev=20261226-r3";
+} from "./barrage.js?rev=20261229-r1";
+import { clamp, distance } from "./core.js?rev=20261229-r1";
+import { activePoint, home, isRange, LINES } from "./modes.js?rev=20261229-r1";
+import { aidEnabled, canRevive } from "./rescue.js?rev=20261229-r1";
+import { laneOf, spawnFocus } from "./tactics.js?rev=20261229-r1";
 import {
   canDirect,
   supportPost,
   laneObjective,
   commandPoint,
-} from "./squads.js?rev=20261226-r3";
-import { hasLanes, missionTarget } from "./match-ui.js?rev=20261226-r3";
-import { playerBase, mobilePost } from "./transport.js?rev=20261226-r3";
-import { KITS } from "./field-kit.js?rev=20261226-r3";
-import { flightX } from "./escort.js?rev=20261226-r3";
-import { GATE_WIDTH } from "./gates.js?rev=20261226-r3";
-import { screened } from "./smoke.js?rev=20261226-r3";
+} from "./squads.js?rev=20261229-r1";
+import { hasLanes, missionTarget } from "./match-ui.js?rev=20261229-r1";
+import { playerBase, mobilePost } from "./transport.js?rev=20261229-r1";
+import { KITS } from "./field-kit.js?rev=20261229-r1";
+import { flightX } from "./escort.js?rev=20261229-r1";
+import { GATE_WIDTH } from "./gates.js?rev=20261229-r1";
+import { screened } from "./smoke.js?rev=20261229-r1";
 import {
   LINK_RADIUS,
   RELAY_RADIUS,
   RADIO,
-} from "./radio-support.js?rev=20261226-r3";
-import { REACH } from "./blackout.js?rev=20261226-r3";
+} from "./radio-support.js?rev=20261229-r1";
+import { REACH } from "./blackout.js?rev=20261229-r1";
 
 const side = 224,
   center = side / 2,
@@ -808,6 +808,21 @@ function supplies(c, g, { x, z, overview, enlarged }) {
   c.fillStyle = "#e7c898a8";
   for (const item of g.world.barricades ?? []) {
     const b = item.collider;
+    if (item.kind === "seal") {
+      const half = Math.max(
+        2.6,
+        Math.abs(x(b.maxX) - x(b.minX) + z(b.maxZ) - z(b.minZ)) * 0.5,
+      );
+      c.save();
+      c.translate(x(item.x), z(item.z));
+      if (item.row.along) c.rotate(Math.PI / 2);
+      c.fillStyle = b.disabled ? "#84ffe2" : "#ffc653";
+      if (b.disabled) {
+        for (const s of [-1, 1]) c.fillRect(s * half - 0.8, -1.65, 1.6, 3.3);
+      } else c.fillRect(-half, -1.35, half * 2, 2.7);
+      c.restore();
+      continue;
+    }
     if (b.disabled) continue;
     const x0 = x(b.minX),
       x1 = x(b.maxX),
@@ -819,6 +834,15 @@ function supplies(c, g, { x, z, overview, enlarged }) {
       Math.max(1, Math.abs(x1 - x0)),
       Math.max(1, Math.abs(z1 - z0)),
     );
+  }
+  const wedge = g.wedge?.placed;
+  if (wedge) {
+    c.save();
+    c.strokeStyle = wedge.lit ? "#78ffdf" : "#ffe4a7";
+    c.lineWidth = 1.7;
+    disk(c, x(wedge.at.x), z(wedge.at.z), 5.3);
+    c.stroke();
+    c.restore();
   }
   if (!overview || enlarged) {
     c.fillStyle = "#c8a879ba";

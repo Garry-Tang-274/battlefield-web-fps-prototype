@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { FIXED_DT } from "../src/config.js";
 import { box, circleFree, createNav, distance } from "../src/core.js";
-import { routeTo, walkRoute } from "../src/steering.js";
+import { openGoal, routeTo, walkRoute } from "../src/steering.js";
 import { FLEET } from "../src/vehicles.js";
 
 // Railhead: stepping between the crate and two low barriers leaves room
@@ -45,24 +45,52 @@ function seam(mobile = []) {
   };
 }
 
-test("a stranded soldier walks out of the seam and rejoins the route without cutting through cover", () => {
-  const { g, b, goal, walls, nav } = seam();
-  assert.ok(!nav.clear(b, nav.anchor(b, 3), [], 0.429));
-  const start = { ...b };
-  routeTo(g, nav, b, goal);
-  assert.equal(distance(start, b), 0);
-  assert.ok(b.path.length > 1);
-  for (let i = 0; i < 12 / FIXED_DT; i++) {
-    let next = b.path[0];
-    if (next && distance(b, next) < 0.127) {
-      b.path.shift();
-      next = b.path[0];
+for (const size of [6, 16]) {
+  test(`a stranded ${size}v${size} soldier walks out of the seam without cutting through cover`, () => {
+    const { g, b, goal, walls, nav } = seam();
+    g.teamSize = size;
+    if (size === 6) b.column = null;
+    assert.ok(!nav.clear(b, nav.anchor(b, 3), [], 0.429));
+    const start = { ...b };
+    routeTo(g, nav, b, goal);
+    assert.equal(distance(start, b), 0);
+    assert.ok(b.path.length > 1);
+    for (let i = 0; i < 12 / FIXED_DT; i++) {
+      let next = b.path[0];
+      if (next && distance(b, next) < 0.127) {
+        b.path.shift();
+        next = b.path[0];
+      }
+      walkRoute(g, b, next, walls, FIXED_DT);
+      assert.ok(circleFree(b.x, b.z, 0.43, walls));
+      g.time += FIXED_DT;
     }
-    walkRoute(g, b, next, walls, FIXED_DT);
-    assert.ok(circleFree(b.x, b.z, 0.43, walls));
-    g.time += FIXED_DT;
+    assert.ok(distance(b, goal) <= goal.stop);
+  });
+}
+
+test("only blocked close formation posts move; a breach restores the original slot", () => {
+  const { g, b, goal, walls, nav } = seam();
+  g.teamSize = 6;
+  b.column = null;
+  b.id = 2;
+  const inside = { x: 18, z: -26, stop: 1.25 };
+  assert.equal(openGoal(g, b, goal, nav), goal);
+  assert.ok(!circleFree(inside.x, inside.z, 0.43, walls));
+  const post = openGoal(g, b, inside, nav);
+  assert.ok(distance(post, inside) <= 9);
+  assert.ok(circleFree(post.x, post.z, 0.43, walls));
+  assert.equal(post.stop, inside.stop);
+  for (const extra of [{ cache: true }, { doorPost: true }]) {
+    const fixed = { ...inside, ...extra };
+    assert.equal(openGoal(g, b, fixed, nav), fixed);
   }
-  assert.ok(distance(b, goal) <= goal.stop);
+  b.assisting = true;
+  assert.equal(openGoal(g, b, inside, nav), inside);
+  b.assisting = false;
+  walls[0].disabled = true;
+  nav.refresh(walls[0]);
+  assert.equal(openGoal(g, b, inside, nav), inside);
 });
 
 test("closed exits don't produce a speculative route or an extra long search", () => {

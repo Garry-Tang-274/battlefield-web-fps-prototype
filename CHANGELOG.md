@@ -1,5 +1,18 @@
 # 更新记录 / Changelog
 
+## v0.9.0 · 钟楼巷战 / Breach & Clear
+
+- **钟楼街。** 第五张地图，支持三档规模。21 家店铺里有 16 家可以穿行或设防。两条主街留给装甲，步兵可以翻窗、绕过果摊，从侧巷抢点。钟楼广场易手时能听见钟声。
+- **Bellmarket.** The fifth map supports all three scales. Move through 16 of 21 shops, vault sills and use stalls as cover. Two roads stay open for armour. Listen for the bell when Clock Square changes hands.
+- **破门楔。** 靠近黄叉、可拆矮障或沙袋按 **8** 安装，腕表亮绿后再按 **8**。每次只拆一段。开口改变射界、碰撞、战术地图和寻路。近处会受压制，不扣生命。实战冷却 18 秒，靶场 4 秒，限时挑战禁用。
+- **Wedge.** Press **8** up close to plant on a yellow X, breakable barrier or sandbags. Press **8** again on green. One section opens, changing sightlines, collision, the tactical map and navigation. The pulse applies pressure without damage. Cooldown is 18 s in battle and 4 s on the range. Disabled in Time Trial.
+- **小队突入。** 对准黄叉轻按 **T**，看门侧待命人数。门真的打开后，队员才分两路突入；**X** 撤令。争夺、普通推进和团队交锋中，敌我侧翼都可能自行开辟捷径。
+- **Stack and enter.** Tap **T** at a yellow X and watch the ready count. The first pair takes separate tracks when the doorway actually opens. **X** cancels. Both teams can cut shortcuts in Conquest, regular Breakthrough and Skirmish.
+- **两种新开局。** [钟楼交锋](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261229-r1&sortie=market)从 131 号店外开始，穿店侧攻 B。[破门竞速](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261229-r1&sortie=entry)从同一家店开始计时挑战，打完四靶冲线，**K** 立即重试。八个精选行动，独立出击手册扩至十二种开局。
+- **Two starts.** [High Noon](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261229-r1&sortie=market) opens outside shop 131 for a flank on B. In [Breach & Clear](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261229-r1&sortie=entry), shoot four plates and race to the exit. **K** retries with splits from your fastest run. There are eight Featured Ops and twelve starts in the separate guide.
+- **步兵 AI。** 近距推进守军分守两翼并朝向来路；修正墙内站位、卡在窄缝后无法归队的问题。队友会为低姿瞄准和冲刺让路。见[分项对照与整局记录](docs/PLAYTEST.md)。
+- **Infantry AI.** Close defenders watch the approach from both wings. Walkers recover from tight gaps, avoid blocked posts and make room for low aim or sprints. See the [controlled comparisons and match results](docs/PLAYTEST.md).
+
 ## v0.8.2 · 战场平衡 / Field Balance
 
 - **步兵。** VX-9 更适合边移动边腰射，AR-4 保留开镜点射精度。M12 近身弹群更紧，超过 11 米开始衰减。P-17 近距三发躯干可击倒满血敌人，S-82 满伤距离延至 200 米。部署页改为显示实际基础伤害、理论射速和满伤距离。

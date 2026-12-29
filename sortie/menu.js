@@ -1,7 +1,7 @@
-import { routes, deployment } from "./routes.js?rev=20261226-r3";
-import { updateNavigation } from "./browse.js?rev=20261226-r3";
-import { MAPS } from "../src/maps.js?rev=20261226-r3";
-import { BUILD } from "../src/config.js?rev=20261226-r3";
+import { routes, deployment } from "./routes.js?rev=20261229-r1";
+import { updateNavigation } from "./browse.js?rev=20261229-r1";
+import { MAPS } from "../src/maps.js?rev=20261229-r1";
+import { BUILD } from "../src/config.js?rev=20261229-r1";
 
 const $ = id => document.getElementById(id);
 const ordinal = n => String(n).padStart(2, "0");

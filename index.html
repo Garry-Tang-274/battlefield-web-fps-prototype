@@ -9,62 +9,62 @@
     <meta name="theme-color" content="#101e22" />
     <meta
       name="description"
-      content="群岛前线 · 铁潮行动 / Archipelago Frontline — 右键俯瞰断舰湾，WASD 移动落区，左键连续发射十二枚火箭。单人键鼠与 AI 小队，四张地图、十种玩法、十四款可驾驶载具。"
+      content="群岛前线 · 钟楼巷战 / Archipelago Frontline — 在钟楼街与小队破门突入，或挑战四靶竞速。单人键鼠与 AI 小队，五张地图、十种玩法、十四款可驾驶载具。"
     />
     <title>群岛前线 · ARCHIPELAGO FRONTLINE</title>
     <meta property="og:type" content="website" />
     <meta
       property="og:title"
-      content="群岛前线 · 铁潮行动 / Archipelago Frontline: Iron Tide"
+      content="群岛前线 · 钟楼巷战 / Archipelago Frontline: Breach &amp; Clear"
     />
     <meta
       property="og:description"
-      content="携火控器穿过断舰，守住天线 7 秒。用雷幕火箭炮掩护队友突破。 / Fight for the fleet on Shipbreak. Aim from above and fire a 12-rocket salvo. Up to 32v32 with AI."
+      content="沿钟楼街穿店绕后，指挥小队守住门侧，打开通路后一起突入。 / Flank through Bellmarket’s shops. Stack your squad at a yellow X, then open a path. Up to 32v32 with AI."
     />
     <meta
       property="og:image"
-      content="https://garry-tang-274.github.io/battlefield-web-fps-prototype/assets/screenshots/tide.jpg"
+      content="https://garry-tang-274.github.io/battlefield-web-fps-prototype/assets/screenshots/bellmarket.jpg"
     />
     <meta
       property="og:image:alt"
-      content="舰队决战中的护卫舰 / A frigate in Broadside"
+      content="钟楼街 131 号店门前，两名队员分守黄叉封板 / Squad stacked at shop 131 in Bellmarket"
     />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="src/style.css?rev=20261226-r3" />
-    <link rel="stylesheet" href="src/briefings.css?rev=20261226-r3" />
-    <link rel="stylesheet" href="src/instruments.css?rev=20261226-r3" />
-    <link rel="stylesheet" href="src/downlink.css?rev=20261226-r3" />
+    <link rel="stylesheet" href="src/style.css?rev=20261229-r1" />
+    <link rel="stylesheet" href="src/briefings.css?rev=20261229-r1" />
+    <link rel="stylesheet" href="src/instruments.css?rev=20261229-r1" />
+    <link rel="stylesheet" href="src/downlink.css?rev=20261229-r1" />
     <!-- Fetch the roots of the deepest scene branches with the entry script. -->
-    <link rel="modulepreload" href="src/fleet.js?rev=20261226-r3" />
-    <link rel="modulepreload" href="src/districts.js?rev=20261226-r3" />
-    <link rel="modulepreload" href="src/aviation.js?rev=20261226-r3" />
-    <link rel="modulepreload" href="src/operation-view.js?rev=20261226-r3" />
+    <link rel="modulepreload" href="src/fleet.js?rev=20261229-r1" />
+    <link rel="modulepreload" href="src/districts.js?rev=20261229-r1" />
+    <link rel="modulepreload" href="src/aviation.js?rev=20261229-r1" />
+    <link rel="modulepreload" href="src/operation-view.js?rev=20261229-r1" />
     <!-- Let large first-batch transfers fill the gaps between script imports. -->
     <link
       rel="preload"
-      href="assets/models/lead.glb?rev=20261226-r3"
+      href="assets/models/lead.glb?rev=20261229-r1"
       as="fetch"
       crossorigin
       fetchpriority="low"
     />
     <link
       rel="preload"
-      href="assets/models/kite.glb?rev=20261226-r3"
+      href="assets/models/kite.glb?rev=20261229-r1"
       as="fetch"
       crossorigin
       fetchpriority="low"
     />
     <link
       rel="preload"
-      href="assets/models/peregrine.glb?rev=20261226-r3"
+      href="assets/models/peregrine.glb?rev=20261229-r1"
       as="fetch"
       crossorigin
       fetchpriority="low"
     />
     <link
       rel="preload"
-      href="assets/models/scout.glb?rev=20261226-r3"
+      href="assets/models/scout.glb?rev=20261229-r1"
       as="fetch"
       crossorigin
       fetchpriority="low"
@@ -80,7 +80,7 @@
     <section id="menu" class="screen">
       <div id="launch">
         <img
-          src="assets/breakwater.jpg?rev=20261226-r3"
+          src="assets/breakwater.jpg?rev=20261229-r1"
           alt=""
           fetchpriority="high"
         />
@@ -109,7 +109,7 @@
           ><span class="brand-symbol">A<span>F</span></span
           ><span>群岛前线 <small>ARCHIPELAGO FRONTLINE</small></span></a
         ><span class="build-label"
-          >SINGLE PLAYER <i></i> v0.8.2 / 20261226-r3</span
+          >SINGLE PLAYER <i></i> v0.9.0 / 20261229-r1</span
         >
       </header>
       <main class="menu-content">
@@ -174,6 +174,14 @@
               disabled
             >
               <b>断舰湾</b> SHIPBREAK
+            </button>
+            <button
+              type="button"
+              data-map="bellmarket"
+              aria-pressed="false"
+              disabled
+            >
+              <b>钟楼街</b> BELLMARKET
             </button>
           </div>
           <div class="size-options" inert>
@@ -645,6 +653,9 @@
         <small></small>
         <span><i>↑</i><b></b></span>
         <footer><kbd>K</kbd> 跳过本项 / SKIP</footer>
+        <div id="entrySplits" aria-label="倒靶用时（秒） / Plate times in seconds" hidden>
+          <b></b><b></b><b></b><b></b>
+        </div>
       </aside>
       <div id="practiceTarget" hidden aria-hidden="true"></div>
       <div id="spotMarker" hidden><b></b><i></i></div>
@@ -1326,6 +1337,9 @@
                 ><span>雷幕 · 无人机火箭齐射 / RL-12 · Drone salvo</span>
               </div>
               <div>
+                <kbd>8</kbd><span>安装 · 破拆 / Plant · Trigger Wedge</span>
+              </div>
+              <div>
                 <kbd>− / +</kbd
                 ><span>S-82 归零或无人机变焦 / Zero or zoom</span>
               </div>
@@ -1410,6 +1424,17 @@
                 release RMB to aim. X packs up. Taking damage interrupts the
                 feed but not the volley. Reload: 42 s, or 10 s in Free Range.
                 Disabled in Time Trial.</span
+              >
+            </p>
+            <h3 class="manual-title">小队破门 / BREACH &amp; CLEAR</h3>
+            <p class="manual-note">
+              钟楼街的黄叉是可拆封板。徒步对准 24 米内的黄叉轻点 T，小队会在门旁待命。靠近至 2.4 米内按 8 装楔，等绿灯亮再按 8。你可以先后退。门一开，队友就会突入；X 取消命令。<br /><span>
+                On foot, aim at a yellow X within 24 m and tap T to stack your squad. Get within 2.4 m and press 8 to plant. Step back and press 8 again on green. The squad moves through when the door opens. X cancels the order.</span
+              >
+            </p>
+            <p class="manual-note">
+              一枚只拆一块，近处有冲击，不扣血。所有战区都能用它拆矮路障和沙袋。实战恢复 18 秒，靶场 4 秒，限时挑战禁用。M 地图上，黄色短线是封板，青色缺口可通行。<br /><span>
+                One Wedge cuts one panel. Nearby troops feel pressure, not damage. It also opens low barriers and sandbags in every region. Cooldown: 18 s in action, 4 s in Free Range. Disabled in Time Trial. On M, a gold bar marks a seal and a split teal bar marks an opening.</span
               >
             </p>
             <h3 class="manual-title">先看射程，再选枪 / PICK YOUR RANGE</h3>
@@ -1686,6 +1711,11 @@
                 Featured Ops → First Landing guides you from your first target
                 to the tank’s coaxial gun. K skips one step. Toggle Drills in
                 Free Range to practise again.</span
+              >
+            </p>
+            <p class="manual-note">
+              「精选行动 → 破门竞速」从钟楼街 131 号店门前开始。按 8 安装，亮绿灯再按 8 破门计时。用枪击倒店内三靶和北门外一靶，冲进青色光圈。K 重试，保留本次练习的最快用时。<br /><span>
+                Featured Ops → Breach &amp; Clear starts at shop 131. Press 8 to plant, then 8 on green to start the timer. Shoot three plates inside and one beyond the north door. Run into the teal ring. K restarts and keeps your best time until you leave.</span
               >
             </p>
             <h3 class="manual-title">暮海与动态天气 / DUSK &amp; WEATHER</h3>
@@ -2486,9 +2516,9 @@
         true,
       );
     </script>
-    <script src="vendor/three.min.js?rev=20261226-r3"></script>
+    <script src="vendor/three.min.js?rev=20261229-r1"></script>
     <script src="vendor/meshopt_decoder.js"></script>
     <script src="vendor/GLTFLoader.js"></script>
-    <script type="module" src="src/game.js?rev=20261226-r3"></script>
+    <script type="module" src="src/game.js?rev=20261229-r1"></script>
   </body>
 </html>

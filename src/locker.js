@@ -1,9 +1,9 @@
-import { COLLECTION, STANDARD_COUNT } from "./finishes.js?rev=20261226-r3";
-import { MERITS, meritHint } from "./merits.js?rev=20261226-r3";
-import { fieldGear, loadout } from "./art.js?rev=20261226-r3";
-import { FLEET } from "./vehicles.js?rev=20261226-r3";
-import { GEAR, RIFT } from "./config.js?rev=20261226-r3";
-import { BUILDS, profile } from "./gunplay.js?rev=20261226-r3";
+import { COLLECTION, STANDARD_COUNT } from "./finishes.js?rev=20261229-r1";
+import { MERITS, meritHint } from "./merits.js?rev=20261229-r1";
+import { fieldGear, loadout } from "./art.js?rev=20261229-r1";
+import { FLEET } from "./vehicles.js?rev=20261229-r1";
+import { GEAR, RIFT } from "./config.js?rev=20261229-r1";
+import { BUILDS, profile } from "./gunplay.js?rev=20261229-r1";
 
 const $ = (id) => document.getElementById(id);
 const bayNames = {

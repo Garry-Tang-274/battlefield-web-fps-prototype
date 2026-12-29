@@ -279,6 +279,7 @@ export function checkArt(root) {
     "railhead.webp",
     "floodgate.webp",
     "shipbreak.webp",
+    "bellmarket.webp",
     ...Object.keys(SORTIES).map((id) => "sorties/" + id + ".webp"),
     "radio/dispatch.ogg",
     ...[

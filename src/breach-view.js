@@ -1,4 +1,4 @@
-import { clamp, rng } from "./core.js?rev=20261226-r3";
+import { clamp, rng } from "./core.js?rev=20261229-r1";
 import {
   canvasMap,
   scan,
@@ -6,15 +6,15 @@ import {
   srgb,
   maps,
   rainfall,
-} from "./art.js?rev=20261226-r3";
-import { smokeTexture } from "./atmosphere.js?rev=20261226-r3";
-import { tumble } from "./breach.js?rev=20261226-r3";
+} from "./art.js?rev=20261229-r1";
+import { smokeTexture } from "./atmosphere.js?rev=20261229-r1";
+import { tumble } from "./breach.js?rev=20261229-r1";
 import {
   barrierBase,
   barrierHeight,
   roadPaint,
   roadShell,
-} from "./road-kit.js?rev=20261226-r3";
+} from "./road-kit.js?rev=20261229-r1";
 const T = window.THREE;
 
 // Project the mark onto the actual scanned surface rather than leaving a
@@ -66,7 +66,12 @@ function canvasBag(source) {
   return mat;
 }
 export function scar(m, first, detail) {
-  if (!first.barricade || m.material.transparent) return;
+  if (
+    !first.barricade ||
+    first.barricade.kind === "seal" ||
+    m.material.transparent
+  )
+    return;
   const sack = first.surface === "sand";
   const distant = detail === "silhouette";
   if (distant) {
@@ -289,6 +294,7 @@ export function breachView(parent, walls, rain, capacity) {
   function scatter(item, origin, power) {
     const { hit, row, collider: b } = item;
     const sand = item.kind === "revetment",
+      tall = item.kind === "seal",
       down = b.disabled;
     if (down) {
       pose.position.set(item.x, item.y + 0.019, item.z);
@@ -310,7 +316,7 @@ export function breachView(parent, walls, rain, capacity) {
       q.x = (down ? item.x : hit.x) + (row.along ? normal : shift);
       q.z = (down ? item.z : hit.z) + (row.along ? shift : normal);
       q.y = down
-        ? item.y + 0.18 + r() * 0.68
+        ? item.y + 0.18 + r() * (tall ? 2.55 : 0.68)
         : clamp(hit.y, item.y + 0.19, b.maxY);
       const speed = kick / (0.66 + Math.hypot(q.x - origin.x, q.z - origin.z));
       q.vx = (q.x - origin.x) * speed * 2.7;
@@ -321,13 +327,16 @@ export function breachView(parent, walls, rain, capacity) {
       const soft = down && sand && i < 7;
       const q = (soft ? bags : stone).take();
       place(q);
-      const hefty = down && i < 8;
+      const hefty = down && i < (tall ? 6 : 8);
       q.size = soft
         ? 0.49 + r() * 0.28
         : hefty
-          ? 0.29 + r() * 0.39
+          ? tall
+            ? 0.22 + r() * 0.29
+            : 0.29 + r() * 0.39
           : 0.044 + r() * 0.119;
-      q.height = q.size * (soft ? 0.22 : 0.24 + r() * 0.28);
+      q.height =
+        q.size * (soft ? 0.22 : tall ? 0.12 + r() * 0.17 : 0.24 + r() * 0.28);
       q.depth = q.size * (soft ? 0.81 : 0.37 + r() * 0.54);
       q.soft = soft;
       q.rest = false;
@@ -341,7 +350,17 @@ export function breachView(parent, walls, rain, capacity) {
       q.spin = (r() - 0.5) * 26;
       q.yaw = r() * Math.PI * 2;
       q.tint
-        .setHex(soft ? 0xefece4 : sand ? 0xf4d194 : 0xe7eaf0)
+        .setHex(
+          soft
+            ? 0xefece4
+            : sand
+              ? 0xf4d194
+              : tall
+                ? i % 4
+                  ? 0x79968c
+                  : 0xf6b943
+                : 0xe7eaf0,
+        )
         .convertSRGBToLinear()
         .multiplyScalar((0.42 + r() * 0.94) * (1 - rain.value * 0.22));
     }

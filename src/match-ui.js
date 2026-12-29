@@ -10,45 +10,45 @@ import {
   FRONT_BONUS,
   HOLD_SECONDS,
   LINES,
-} from "./modes.js?rev=20261226-r3";
-import { clamp, distance } from "./core.js?rev=20261226-r3";
+} from "./modes.js?rev=20261229-r1";
+import { clamp, distance } from "./core.js?rev=20261229-r1";
 import {
   carriedLink,
   linkSite,
   LINK_TIME,
   LINK_HP,
   pastLine,
-} from "./broadside.js?rev=20261226-r3";
-import { linkDestination } from "./broadside-tactics.js?rev=20261226-r3";
+} from "./broadside.js?rev=20261229-r1";
+import { linkDestination } from "./broadside-tactics.js?rev=20261229-r1";
 import {
   BLACKOUT,
   ARM_SECONDS,
   CLEAR_SECONDS,
   CUT_SECONDS,
-} from "./blackout.js?rev=20261226-r3";
-import { fieldLimit } from "./theatre.js?rev=20261226-r3";
+} from "./blackout.js?rev=20261229-r1";
+import { fieldLimit } from "./theatre.js?rev=20261229-r1";
 import {
   salvageTarget,
   BANK_TIME,
   PACK_LIMIT,
-} from "./salvage.js?rev=20261226-r3";
+} from "./salvage.js?rev=20261229-r1";
 import {
   SPRINT_METRES,
   SURGE_SPEED,
   RELAY_SECONDS,
-} from "./escort.js?rev=20261226-r3";
-import { orderName } from "./orders.js?rev=20261226-r3";
-import { radioPost } from "./reinforcement.js?rev=20261226-r3";
+} from "./escort.js?rev=20261229-r1";
+import { orderName } from "./orders.js?rev=20261229-r1";
+import { radioPost } from "./reinforcement.js?rev=20261229-r1";
 import {
   playerBase,
   mobilePost,
   combatBay,
-} from "./transport.js?rev=20261226-r3";
+} from "./transport.js?rev=20261229-r1";
 import {
   linePoint,
   laneObjective,
   commandPoint,
-} from "./squads.js?rev=20261226-r3";
+} from "./squads.js?rev=20261229-r1";
 
 const $ = (id) => document.getElementById(id);
 const visible = (id, v) => $(id).classList.toggle("hidden", !v);
@@ -259,14 +259,21 @@ export function modePicker(ui) {
     $("drillToggle").setAttribute("aria-pressed", String(!!ui.drill));
     write(
       "drillToggle",
-      ui.rocketDrill
-        ? "✓ 雷幕 / RL-12"
-        : ui.drill
-          ? "✓  演练 / DRILLS"
-          : "+  演练 / DRILLS",
+      ui.entryDrill
+        ? "✓ 破门 / ENTRY"
+        : ui.rocketDrill
+          ? "✓ 雷幕 / RL-12"
+          : ui.drill
+            ? "✓  演练 / DRILLS"
+            : ui.region === "bellmarket" && !large
+              ? "+ 破门 / ENTRY"
+              : "+  演练 / DRILLS",
     );
     let [zh, en] = ui.attack === -1 && m.defend ? m.defend : m.copy;
-    if (id === "training" && ui.rocketDrill) {
+    if (ui.entryDrill) {
+      zh = "按 8 装楔，绿灯再按 8。击倒四靶，冲出北门。";
+      en = "Press 8, then 8 on green. Clear four plates and run.";
+    } else if (id === "training" && ui.rocketDrill) {
       zh = "右键俯瞰，WASD 移动落区，左键连续覆盖。";
       en = "RMB overhead · WASD move zone · LMB fire.";
     } else if (id === "training" && ui.drill) {
@@ -276,6 +283,9 @@ export function modePicker(ui) {
       en = large
         ? "Follow the range course. Free play afterwards."
         : "Learn aiming and smoke. Full range adds armor.";
+    } else if (ui.marketApproach) {
+      zh = "从 131 号店破门，穿过南市，侧攻钟楼广场 B。";
+      en = "Breach shop 131. Flank B through South Market.";
     } else if (id === "conquest") {
       zh = large
         ? "争夺 7 个据点，控制多数。救起队友可返还增援。"
@@ -612,37 +622,47 @@ export function missionHeader(g, state = {}) {
         : g.grace
       : g.remaining;
   const header = document.querySelector(".match-header");
+  const race = g.course?.entry;
   header.classList.toggle("range", mode === "training");
+  header.classList.toggle("entry", !!race);
   header.classList.toggle("extra-time", g.overtime);
   header.classList.toggle("lines", !!g.front);
   header.classList.toggle("emergency", !!g.blackout?.armed);
   write(
     "matchTime",
-    mode === "training"
-      ? "∞"
-      : g.broadside?.closing
-        ? "OT"
-        : (g.overtime ? "OT " : "") + formatTime(seconds),
+    race
+      ? (
+          race.elapsed ?? (race.start === null ? 0 : g.time - race.start)
+        ).toFixed(2) + " s"
+      : mode === "training"
+        ? "∞"
+        : g.broadside?.closing
+          ? "OT"
+          : (g.overtime ? "OT " : "") + formatTime(seconds),
   );
   write(
     "modeLabel",
-    g.broadside
-      ? "舰队决战 / FIRST TO " + g.goal
-      : g.blackout
-        ? gridLabel(g)
-        : g.front
-          ? holdLabel(g, state)
-          : front
-            ? g.attack === 1
-              ? "进攻 / ATTACK"
-              : "防守 / DEFEND"
-            : g.escort?.sprint
-              ? "决胜 / SPRINT · " + SPRINT_METRES + " m"
-              : g.escort
-                ? "护送 / DELIVER · " + g.goal
-                : g.salvage
-                  ? "回收 / FIRST TO " + g.goal
-                  : m.title,
+    race
+      ? race.best === null
+        ? "破门竞速 / ENTRY"
+        : "最佳 / BEST · " + race.best.toFixed(2) + " s"
+      : g.broadside
+        ? "舰队决战 / FIRST TO " + g.goal
+        : g.blackout
+          ? gridLabel(g)
+          : g.front
+            ? holdLabel(g, state)
+            : front
+              ? g.attack === 1
+                ? "进攻 / ATTACK"
+                : "防守 / DEFEND"
+              : g.escort?.sprint
+                ? "决胜 / SPRINT · " + SPRINT_METRES + " m"
+                : g.escort
+                  ? "护送 / DELIVER · " + g.goal
+                  : g.salvage
+                    ? "回收 / FIRST TO " + g.goal
+                    : m.title,
   );
   visible("pointBadges", points);
   visible("goalText", !points && !g.escort && mode !== "training");
@@ -900,6 +920,9 @@ export function missionHeader(g, state = {}) {
       "orderHint",
       "T　" +
         orderName(g.order) +
+        (g.order.kind === "stack"
+          ? " " + g.order.ready + "/" + g.order.count
+          : "") +
         "　" +
         Math.ceil(g.order.until - g.time) +
         " s　 X 取消 / CANCEL",

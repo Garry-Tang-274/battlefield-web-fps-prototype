@@ -1,5 +1,37 @@
 # 验证记录 / Playtest record
 
+## v0.9.0 · 钟楼巷战 / Breach & Clear
+
+`20261229-r1` · Windows · Chrome（无头 / headless）· ANGLE / Direct3D 11 · 812 项自动测试、92 项资源检查及入口检查通过。 / 812 tests, 92 asset checks and entry-point checks passed.
+
+### 钟楼街怎么打 / Playing Bellmarket
+
+[实机演示，含按键提示 / Gameplay with input display](https://github.com/Garry-Tang-274/battlefield-web-fps-prototype/releases/download/v0.9.0/Archipelago-Frontline-Bellmarket.mp4) · [小队破门 / High Noon](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261229-r1&sortie=market) · [四靶竞速 / Time attack](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261229-r1&sortie=entry)
+
+- **小队突入。** 在 131 号店外按 T，屏幕显示 2/2 就位后，走近按 8 安装、退开、亮绿灯再按 8。封板未开时两人停在门外。破门约 1.3 秒后，两人都越过了门槛。整局测试继续到增援耗尽，经过救援、重部署、结算和回看，再开局时 12 块封板全部复原。 / **Squad entry.** At shop 131, T brought both soldiers to the door. After 2/2 reported ready, the player planted with 8, stepped back and pressed 8 on green. Both waited outside until the panel gave way and crossed within about 1.3 s. The match ran through revives, redeployment and ticket exhaustion. After review and restart all twelve seals were intact.
+- **破门竞速。** 连跑两次，用时 9.24 和 9.59 秒。第二次首靶快 0.26 秒，冲线慢 0.35 秒。按 K 重试保留了最快整局的分段。暂停时计时不走；退出后普通靶场恢复原靶位，限时挑战不能用破门楔。 / **Time attack.** Two runs took 9.24 and 9.59 s. Run two was 0.26 s ahead at the first plate and 0.35 s behind at the finish. K retained the fastest complete splits. Pause froze the clock. Leaving restored the standard range positions and Time Trial disabled the Wedge.
+- **其他回归。** 检查 8 种窗口大小、手册 12 个入口、键盘和滑动切换、两种分享链接，以及瞄准、射击、换弹、切枪和设置重载。雷幕最短扫射的 12 枚全部落地，暴雨的 4 枚与落点预览一致。安装声、就绪声、破门声和钟声均有输出，静音后无输出。使用窗口键鼠，未启用系统级锁鼠。 / **Regression.** Checks covered eight viewport sizes, twelve guide routes, keyboard and swipe controls, both link types, aim, fire, reload, weapon switching and settings persistence. All twelve rockets landed on the shortest Rainline sweep. Squall's four destinations matched its preview. Plant, ready, breach and bell sounds registered at the output and respected mute. These were windowed keyboard and mouse runs, without native pointer capture.
+
+### 进攻路线与友军让路 / Routes and friendly obstruction
+
+整局模拟运行浏览器内的对局逻辑，标准难度，模拟每秒 120 步，寻路预算按每秒 60 帧分配。近距用 AI 替换玩家，双方各六名 AI。对照组使用同一地图、编制、攻守和起始随机种子。局面分岔后后续随机序列可能不同。结果用于检查路线和节奏，不代表玩家胜率。
+
+Browser simulations used the game’s round logic on Regular, 120 simulation ticks and 60 routing budgets per second. Close matches replaced the player with an AI for six active soldiers per side. Pairs shared map, rosters, sides and starting seed. Later random draws can diverge. These runs test routes and pacing, not human win rates.
+
+| 场景 / Setup | 观察项 / Measure | 调整前 / Before | 调整后 / After |
+| --- | --- | ---: | ---: |
+| 钟楼街争夺 · 56 对 / Bellmarket Conquest, 56 pairs | 蓝方侧翼在 B 点 8 米内的存活采样占比 / Blue flanker alive within 8 m of B | 5.10% | 0.89% |
+| 同上 / Same | 蓝方侧翼在室内的占比 / Blue flanker indoors | 5.17% | 16.35% |
+| 同上 / Same | 蓝方胜局 / Blue wins | 38 | 32 |
+| 四张旧图近距推进 · 112 对 / Four older maps, 112 Breakthrough pairs | 攻方连破三线 / Attack wins | 78 | 56 |
+| 同上 / Same | 不足 100 秒结束 / Finished under 100 s | 9 | 2 |
+| 同上 / Same | 时长中位数 / Median duration | 185.92 s | 225.00 s |
+| 友军让路 · 684 组走位 / Ally movement, 684 paired paths | 13 米内友军挡住中心射线 / Friendly first contact within 13 m | 4.78% | 2.05% |
+
+- **钟楼街。** 对比调整店门和路障前后的街区，每 0.25 秒记录两队固定侧翼队员的位置。前 24 局蓝方胜 18 → 13 局，另 32 局为 20 → 19 局。红方侧翼进店占比从 10.46% 增至 12.80%。新版共跑完 272 局近距对战，其中普通推进攻方胜 52/112；断电奇袭攻方仅胜 19/64，仍偏向守方。另以玩家不参战、保留原编制的方式，跑完 8 局 16 对 16 或 32 对 32 的全域任务。 / **Bellmarket.** Compared street plans before and after moving doorways and cover, sampling each designated flanker every 0.25 s while alive. Blue wins went from 18 to 13 in the first 24 pairs and 20 to 19 in another 32. Red’s time indoors rose from 10.46% to 12.80%. The new map completed 272 close rounds. Attackers won 52/112 regular pushes but only 19/64 Blackout rounds: defenders still had the edge there. Eight additional full-map rounds used the standard 16v16 or 32v32 rosters with the player out of play.
+- **旧图。** 对照 `cd1818a`，每图各 28 对，对调攻守。合并版攻方在潮线港、潮门电站、岬角货场、断舰湾分别获胜 13、14、9、20 局。单独换用新守位和警戒朝向时，112 局的胜方与合并版一致。 / **Older maps.** Compared with `cd1818a` over 28 pairs per map, swapping sides. Integrated attacker wins were 13 on Breakwater, 14 on Floodgate, 9 on Railhead and 20 on Shipbreak. Changing post selection and patrol bearing alone gave the same winners in all 112 rounds.
+- **让路。** 单独测试 12 处门洞、巷道等位置，固定走位，无敌人交战。536,760 次瞄准采样中，友军遮挡从 25,658 次降至 11,013 次。159 条路线改善、459 条持平、66 条变差。 / **Passing.** Controlled movement at twelve locations without enemy fire. Of 536,760 aim samples, friendlies blocked 25,658 before and 11,013 after. Obstruction fell on 159 paths, stayed level on 459 and rose on 66.
+
 ## v0.8.2 · 战场平衡 / Field Balance
 
 `20261226-r3` · Windows · Chrome（无头 / headless）· ANGLE / Direct3D 11 · 模拟步长 / Simulation step 1/120 s

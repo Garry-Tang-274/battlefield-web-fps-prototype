@@ -4,10 +4,12 @@ import {
   circleFree,
   moveCircle,
   surfaceHeight,
-} from "./core.js?rev=20261226-r3";
-import { carries } from "./modes.js?rev=20261226-r3";
-import { following } from "./tactics.js?rev=20261226-r3";
-import { relayEscort } from "./squads.js?rev=20261226-r3";
+} from "./core.js?rev=20261229-r1";
+import { carries } from "./modes.js?rev=20261229-r1";
+import { following } from "./tactics.js?rev=20261229-r1";
+import { passingStep } from "./lane-clearance.js?rev=20261229-r1";
+import { throughDoor } from "./door-order.js?rev=20261229-r1";
+import { relayEscort } from "./squads.js?rev=20261229-r1";
 
 // Movement draws peripheral vision. Even a full sprint directly behind
 // the guard has to make a sound and turn them before it becomes a target.
@@ -47,10 +49,10 @@ export function shareContact(g, b, enemy, eye = enemy, kind = "sight") {
 
 // A waypoint can fall inside a depot or on another squad member's slot.
 // Nudge it to a walkable, unreserved patch before asking for a route.
-export function openGoal(g, b, goal) {
+export function openGoal(g, b, goal, nav) {
   if (
-    (!b.column && !following(g, b)) ||
     goal.cache ||
+    goal.doorPost ||
     b.assisting ||
     g.player.medic === b ||
     carries(g, b) ||
@@ -58,6 +60,28 @@ export function openGoal(g, b, goal) {
   )
     return goal;
   const walls = g.world.navigable;
+  // Close escorts and guards have tight, moving formations rather than
+  // column spacing. Keep a valid post unchanged. For a slot in a wall,
+  // give the soldier a real destination, not just a path to a nearby cell.
+  const compact = !b.column && !following(g, b);
+  if (compact) {
+    if (
+      !nav ||
+      !walls ||
+      b.evade ||
+      b.rampGoal ||
+      b.coverTime > 0 ||
+      circleFree(goal.x, goal.z, 0.43, walls, surfaceHeight(goal.x, goal.z))
+    )
+      return goal;
+    const at = nav.anchor(goal, 9);
+    if (
+      at &&
+      (!b.panelJob || distance(at, b.panelJob.q.panel) >= 4.6) &&
+      nav.clear(at, at, g.world.mobile, 0.43)
+    )
+      return { ...goal, ...at };
+  }
   const edge = g.teamSize > 6 ? 295 : 78;
   function good(at) {
     if (
@@ -87,7 +111,12 @@ export function openGoal(g, b, goal) {
         z: goal.z + Math.cos(a) * r,
         stop: goal.stop,
       };
-      if (good(alt)) return alt;
+      if (!good(alt)) continue;
+      if (compact) {
+        const cell = nav.anchor(alt, 2.4);
+        if (!cell || !nav.clear(cell, alt, g.world.mobile, 0.43)) continue;
+      }
+      return alt;
     }
   }
   return goal;
@@ -121,7 +150,7 @@ function rejoinGrid(nav, b, mobile) {
 
 export function routeTo(g, nav, b, goal) {
   const old = b.dest;
-  b.dest = openGoal(g, b, goal);
+  b.dest = openGoal(g, b, goal, nav);
   // Long paths are not recomputed every second merely because another
   // member saw something. A changed destination or obstruction invalidates
   // the route. The close-in part is checked against mobile objects afresh.
@@ -135,12 +164,8 @@ export function routeTo(g, nav, b, goal) {
     g.time < b.routeUntil
   )
     return;
-  b.path = nav.route(b, b.dest, g.world.mobile);
-  if (
-    !b.path.length &&
-    b.column &&
-    distance(b, b.dest) > Math.max(1.5, b.dest.stop)
-  )
+  b.path = throughDoor(g, b, nav) ?? nav.route(b, b.dest, g.world.mobile);
+  if (!b.path.length && distance(b, b.dest) > Math.max(1.5, b.dest.stop))
     b.path = rejoinGrid(nav, b, g.world.mobile);
   b.routeUntil = g.time + 4.5;
 }
@@ -192,7 +217,14 @@ export function walkRoute(g, b, next, walls, dt) {
       g.player.medic !== b) ||
     b.assistTime > 0 ||
     (g.player.medic === b && g.player.aid > 0);
-  if (!next || length < b.dest.stop || waiting) {
+  const posted = b.dest && length < b.dest.stop;
+  const step =
+    b.team === 1 &&
+    !waiting &&
+    !action &&
+    (posted || next) &&
+    passingStep(g, b, posted ? null : next, walls);
+  if (!step && (!next || posted || waiting)) {
     b.stalled = 0;
     b.strideX = b.strideZ = 0;
     if (
@@ -205,12 +237,16 @@ export function walkRoute(g, b, next, walls, dt) {
       clearHullCorner(g, b, dt);
     return;
   }
-  const dx = next.x - b.x,
-    dz = next.z - b.z;
+  const toward = step || next;
+  const dx = toward.x - b.x,
+    dz = toward.z - b.z;
   const d = Math.hypot(dx, dz) || 1,
     ux = dx / d,
     uz = dz / d;
-  const join = g.order?.kind === "follow" && length > 6 && following(g, b);
+  const join =
+    (g.order?.kind === "follow" || g.order?.panel != null) &&
+    length > 6 &&
+    following(g, b);
   // A powered drone can outrun a walking escort. Catch up from behind,
   // without dragging the flank, ordered squads or rescuers along with it.
   const catchUp =
@@ -266,12 +302,15 @@ export function walkRoute(g, b, next, walls, dt) {
               : g.mode === "conquest"
                 ? 3.65
                 : 4.15;
-  const speed = pace * (b.column ? 0.956 + 0.034 * b.slot : 1);
+  const speed = posted ? 2.7 : pace * (b.column ? 0.956 + 0.034 * b.slot : 1);
   let lateral = 0,
     brake = 0;
   // Lower-numbered members have priority at a narrow door. Steer far
   // enough ahead to prevent everybody taking the very same line.
   for (const other of g.bots) {
+    // A guard already chose a free spot within the post. A second
+    // correction here can carry them over its edge.
+    if (posted) break;
     if (other === b || !other.alive) continue;
     const x = other.x - b.x,
       z = other.z - b.z;

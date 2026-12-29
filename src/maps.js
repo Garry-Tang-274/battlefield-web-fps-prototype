@@ -1,4 +1,4 @@
-import { POINTS } from "./config.js?rev=20261226-r3";
+import { POINTS } from "./config.js?rev=20261229-r1";
 
 export const MAPS = {
   breakwater: {
@@ -69,6 +69,25 @@ export const MAPS = {
     tagline: "FIGHT THROUGH THE HULL.",
     camera: [17, 3.1, 41],
     look: [-19, 8.8, -8],
+  },
+  bellmarket: {
+    id: "bellmarket",
+    name: "钟楼街",
+    en: "BELLMARKET",
+    number: "05",
+    points: [
+      { id: "A", name: "南市", en: "SOUTH MARKET", x: -28, z: 22 },
+      { id: "B", name: "钟楼广场", en: "CLOCK SQUARE", x: 0, z: -3 },
+      { id: "C", name: "北庭", en: "NORTH COURT", x: 28, z: -27 },
+    ],
+    brief: [
+      "对准黄叉按 T 集合。近身按 8 装楔，绿灯后再按 8。",
+      "Tap T at a yellow X. Press 8 to plant, then 8 on green.",
+    ],
+    title: "钟鸣之时，<br/>穿街破阵",
+    tagline: "BREACH THE QUARTER.",
+    camera: [-4, 2.3, 20],
+    look: [11.7, 10, -3],
   },
 };
 // Shared shoreline, aircraft routes and apron. Each layout has a different

@@ -569,8 +569,8 @@
 }
 #sortieGrid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-auto-rows: minmax(230px, min(34vh, 350px));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-auto-rows: minmax(245px, min(35vh, 350px));
   gap: clamp(10px, 1.36vw, 25px);
   margin: clamp(15px, 3vh, 32px) 0 clamp(10px, 2vh, 24px);
 }
@@ -651,7 +651,31 @@
   line-height: 1.7;
 }
 #sortieGrid strong small {
+  display: block;
+  margin: 0;
+  line-height: 1.25;
   font-size: 12px;
+}
+#sortieGrid .sortie-name small {
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+@media (max-height: 800px), (max-width: 1310px) {
+  #sortieGrid .sortie-name {
+    font-size: 23px;
+  }
+  #sortieGrid .sortie-name small {
+    display: block;
+    margin: 0;
+  }
+  #sortieGrid strong small {
+    display: none;
+  }
+  #sortieGrid .sortie-tip {
+    margin-top: 6px;
+    font-size: 14px;
+    line-height: 1.38;
+  }
 }
 .sortie-tip {
   font-size: clamp(14px, 1.09vw, 17px);
@@ -701,7 +725,7 @@
     font-size: 12px;
   }
 }
-@media (min-width: 721px) and (max-width: 980px) {
+@media (min-width: 721px) and (max-width: 1099px) {
   #sortieGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -774,6 +798,45 @@
   line-height: 1.52;
   color: #f4f8f5;
   box-shadow: 0 9px 25px #07121e18;
+}
+#rangeCourse:has(#entrySplits:not([hidden])) {
+  display: flex;
+  flex-direction: column;
+}
+#entrySplits:not([hidden]) {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+  margin-top: 10px;
+  counter-reset: target;
+  font-size: 13px;
+  color: #b0c5cc;
+  font-variant-numeric: tabular-nums;
+}
+#entrySplits b {
+  border-top: 2px solid #7896946b;
+  padding-top: 3px;
+  text-align: center;
+}
+#entrySplits b::before {
+  counter-increment: target;
+  content: counter(target, decimal-leading-zero);
+  display: block;
+  color: #bdccce;
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.11em;
+}
+#entrySplits .hit {
+  color: var(--blue);
+  border-color: currentColor;
+}
+#entrySplits .next {
+  color: var(--sand);
+  border-color: currentColor;
+}
+#rangeCourse footer {
+  order: 1;
 }
 #rangeCourse::after {
   content: "";
@@ -1128,15 +1191,46 @@
   }
 }
 
-/* Leave enough room for BREAKWATER without shrinking every map. */
-@media (min-width: 981px) {
+/* Keep the five regions in two rows, with a taller view over the clock
+   square. At any scale the whole card is the touch/keyboard target. */
+#menu .map-tabs {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+}
+#menu .menu-intro .map-tabs button {
+  padding: 5px 7px;
+  letter-spacing: 0;
+  line-height: 1.24;
+  background:
+    linear-gradient(90deg, #04141de8, #10243169),
+    var(--view, #314448) center / cover;
+}
+#menu .menu-intro .map-tabs [data-map="bellmarket"] {
+  grid-area: 1 / 3 / span 2 / span 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  background:
+    linear-gradient(0deg, #03151aff 2%, #0a202fc7 32%, #142b320f 82%),
+    var(--view, #314448) 44% 50% / cover;
+}
+@media (max-height: 805px) or (max-width: 1100px) {
+  #menu .menu-intro .map-tabs button {
+    padding: 3px 4px;
+  }
+}
+@media (max-width: 980px) {
   #menu .map-tabs {
-    grid-template-columns: 1.12fr 0.97fr 1.02fr 0.99fr;
+    grid-template-columns: 1.06fr 0.94fr 1fr;
+    gap: 3px;
   }
   #menu .menu-intro .map-tabs button {
-    letter-spacing: 0.006em;
-    padding-inline: 5px;
+    padding-inline: 2px;
+    font-family: "Arial Narrow", Arial, sans-serif;
+    font-size: 9px;
   }
+}
+@media (min-width: 981px) {
   #menu .menu-intro .map-tabs b {
     letter-spacing: 0;
     white-space: nowrap;

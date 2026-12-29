@@ -279,19 +279,23 @@ body.piloting #game canvas {
     display: none;
   }
 }
+#wedgeSlot,
 #rainSlot {
   color: #ffe1a6;
   border-color: #e9b671;
 }
+#wedgeSlot.active,
 #rainSlot.active {
   color: #092227;
   background: #8bffde;
   border-color: #8bffde;
 }
+#wedgeSlot.reloading:not(.active),
 #rainSlot.reloading:not(.active) {
   color: #b0c5c9;
   border-color: #7b8c89;
 }
+#hud.trial #wedgeSlot,
 #hud.trial #rainSlot {
   display: none;
 }

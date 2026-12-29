@@ -4,25 +4,25 @@ import {
   rng,
   terrainHeight,
   circleFree,
-} from "./core.js?rev=20261226-r3";
+} from "./core.js?rev=20261229-r1";
 import {
   palm,
   frond,
   palmMaterials,
   palmDetail,
-} from "./palms.js?rev=20261226-r3";
-import { model, srgb, tile } from "./art.js?rev=20261226-r3";
+} from "./palms.js?rev=20261229-r1";
+import { model, srgb, tile } from "./art.js?rev=20261229-r1";
 import {
   grassCover,
   paved,
   noise,
   groundMeshHeight,
   trackCover,
-} from "./ground.js?rev=20261226-r3";
-import { saltgrass } from "./saltgrass.js?rev=20261226-r3";
-import { twilight } from "./daylight.js?rev=20261226-r3";
-import { place, batchScenery } from "./scenery.js?rev=20261226-r3";
-import { drawRanges } from "./draw-ranges.js?rev=20261226-r3";
+} from "./ground.js?rev=20261229-r1";
+import { saltgrass } from "./saltgrass.js?rev=20261229-r1";
+import { twilight } from "./daylight.js?rev=20261229-r1";
+import { place, batchScenery } from "./scenery.js?rev=20261229-r1";
+import { drawRanges } from "./draw-ranges.js?rev=20261229-r1";
 
 const T = window.THREE,
   turn = Math.PI * 2;
@@ -46,7 +46,7 @@ function makeMesh(root, { p, uv, idx, rgb }, mat, shadow = false) {
 }
 // The squall strands leaf litter in the gutters and breaks a few of the
 // large fronds. Slight folds catch the raking light without an alpha card.
-function windfall(root, map, trees) {
+function windfall(root, map, trees, rooms) {
   const r = rng(7101),
     scraps = buffer(),
     fans = buffer();
@@ -56,6 +56,7 @@ function windfall(root, map, trees) {
   function strip(target, x, z, yaw, length, breadth, arch, fan = false) {
     const c = cos(yaw),
       s = sin(yaw);
+    if (!circleFree(x, z, length * 0.55, rooms)) return;
     const tint = colours[Math.floor(r() * colours.length)];
     const row = Math.floor(r() * 4),
       n = fan ? 8 : 3;
@@ -447,7 +448,7 @@ export function vegetation(scene, colliders, rooms, aprons = []) {
   const bark = tile("bark", 0xb1a697, 0.98, 0, 0.76);
   bark.vertexColors = true;
   const map = frond();
-  windfall(root, map, at);
+  windfall(root, map, at, rooms);
   const { surface, depth } = palmMaterials(map, clock);
   const groves = [];
   function addGrove(stem, blades) {
