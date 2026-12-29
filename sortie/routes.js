@@ -1,6 +1,12 @@
-import { BUILD } from "../src/config.js?rev=20261229-r2";
+import { BUILD } from "../src/config.js?rev=20261229-r3";
 
 export const routes = [
+  {
+    id:"lastlight", preset:true, photo:"lastlight", title:"最后 18 秒", en:"Last Light",
+    map:"shipbreak", operation:"breakthrough",
+    tip:"按住 Shift + W 冲向 C，起跑约 1 秒按 Y 投烟。贴近终端按住 E 抢修 3 秒，或掩护队友。结算后按 K 重试，或换边打断抢修。",
+    hint:"Sprint to C with Shift + W. Press Y for smoke about a second in. Hold E for 3 s or cover a teammate. Press K to retry or switch sides to interrupt the repair.",
+  },
   {
     id:"tide",preset:true,photo:"tide",title:"铁潮行动",en:"Iron Tide",
     map:"shipbreak",operation:"broadside",

@@ -5,29 +5,29 @@ import {
   HOLD_SECONDS,
   activePoint,
   isRange,
-} from "./modes.js?rev=20261229-r2";
+} from "./modes.js?rev=20261229-r3";
 import {
-  BLACKOUT,
+  blackoutTitle,
   ARM_SECONDS,
   CLEAR_SECONDS,
   CUT_SECONDS,
   repairTooLate,
-} from "./blackout.js?rev=20261229-r2";
-import { SPRINT_METRES } from "./escort.js?rev=20261229-r2";
-import { BANK_TIME } from "./salvage.js?rev=20261229-r2";
+} from "./blackout.js?rev=20261229-r3";
+import { SPRINT_METRES } from "./escort.js?rev=20261229-r3";
+import { BANK_TIME } from "./salvage.js?rev=20261229-r3";
 import {
   carriedLink,
   pastLine,
   RIG_TIME,
   LINK_TIME,
-} from "./broadside.js?rev=20261229-r2";
-import { entryCue, entryNeedsReset } from "./entry-course.js?rev=20261229-r2";
-import { RAINLINE } from "./rainline.js?rev=20261229-r2";
-import { BATTERY } from "./barrage.js?rev=20261229-r2";
-import { meritBoard } from "./merits.js?rev=20261229-r2";
-import { formatTime } from "./match-ui.js?rev=20261229-r2";
-import { armed, BUILDS } from "./gunplay.js?rev=20261229-r2";
-import { GEAR } from "./config.js?rev=20261229-r2";
+} from "./broadside.js?rev=20261229-r3";
+import { entryCue, entryNeedsReset } from "./entry-course.js?rev=20261229-r3";
+import { RAINLINE } from "./rainline.js?rev=20261229-r3";
+import { BATTERY } from "./barrage.js?rev=20261229-r3";
+import { meritBoard } from "./merits.js?rev=20261229-r3";
+import { formatTime } from "./match-ui.js?rev=20261229-r3";
+import { armed, BUILDS } from "./gunplay.js?rev=20261229-r3";
+import { GEAR } from "./config.js?rev=20261229-r3";
 
 const $ = (id) => document.getElementById(id);
 const node = (tag, label) => {
@@ -391,8 +391,11 @@ export function pauseReport(g, finishes) {
   $("pauseClock").textContent =
     g.mode === "training"
       ? formatTime(Math.floor(g.time))
-      : (g.overtime ? "OT " : "") + formatTime(g.remaining);
-  $("pauseOperation").textContent = g.blackout ? BLACKOUT : MODES[g.mode].title;
+      : (g.overtime ? "OT " : "") +
+        formatTime(g.blackout && g.overtime ? g.grace : g.remaining);
+  $("pauseOperation").textContent = g.blackout
+    ? blackoutTitle(g.blackout)
+    : MODES[g.mode].title;
   const [zh, en] = nextMove(g);
   $("pausePlan").replaceChildren(zh, node("span", en));
   $("pauseTotals").replaceChildren(

@@ -1,4 +1,4 @@
-import { routes } from "./routes.js?rev=20261229-r2";
+import { routes } from "./routes.js?rev=20261229-r3";
 
 const byId = id => document.getElementById(id);
 const shot = byId("shot");

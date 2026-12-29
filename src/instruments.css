@@ -194,6 +194,40 @@
   font-weight: 600;
   letter-spacing: 0.05em;
 }
+#hud .last-light .ticket {
+  width: clamp(98px, 18vw, 148px);
+  font-variant-numeric: tabular-nums;
+}
+#hud .last-light .ticket > div {
+  height: 5px;
+}
+#hud .last-light .ticket i {
+  transition: none;
+}
+#hud .last-light .ticket b {
+  font-size: clamp(15px, 1.6vw, 22px);
+}
+#hud .last-light #matchTime {
+  font-size: clamp(18px, 1.7vw, 25px);
+  line-height: 1.1;
+  font-weight: 650;
+  padding-inline: 12px;
+  background: #351d19e6;
+}
+#hud .last-light .point-badges {
+  margin-top: 10px;
+}
+#hud .last-light .point-badge {
+  width: 22px;
+  height: 22px;
+}
+#hud .last-light #modeLabel {
+  font-size: clamp(10px, 0.9vw, 13px);
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  padding-block: 2px;
+  margin-top: 6px;
+}
 #hud .match-header .red > div i {
   float: right;
 }

@@ -4,7 +4,7 @@ import {
   distance,
   lineOfSight,
   surfaceHeight,
-} from "./core.js?rev=20261229-r2";
+} from "./core.js?rev=20261229-r3";
 import {
   billet,
   columnGoal,
@@ -14,19 +14,19 @@ import {
   mainPost,
   supportPost,
   laneOf,
-} from "./squads.js?rev=20261229-r2";
+} from "./squads.js?rev=20261229-r3";
 export { laneOf };
 import {
   activePoint,
   carries,
   home,
   teamKey,
-} from "./modes.js?rev=20261229-r2";
-import { escortGoal, escortPost } from "./escort.js?rev=20261229-r2";
-import { salvageGoal } from "./salvage.js?rev=20261229-r2";
-import { squadSlot } from "./orders.js?rev=20261229-r2";
-import { panelGoal } from "./terminal-tactics.js?rev=20261229-r2";
-import { REACH } from "./blackout.js?rev=20261229-r2";
+} from "./modes.js?rev=20261229-r3";
+import { escortGoal, escortPost } from "./escort.js?rev=20261229-r3";
+import { salvageGoal } from "./salvage.js?rev=20261229-r3";
+import { squadSlot } from "./orders.js?rev=20261229-r3";
+import { panelGoal } from "./terminal-tactics.js?rev=20261229-r3";
+import { REACH } from "./blackout.js?rev=20261229-r3";
 
 export function frontAnchor(g, team, lane = 0) {
   if (g.front) return frontPost(g, team, lane);
@@ -36,8 +36,12 @@ export function frontAnchor(g, team, lane = 0) {
   const attacking = team === g.attack;
   // Split the wave around the train and the winches. Keep the right
   // file on the original road; only new deployments use these posts.
-  if (lane <= 0 && q.approach?.attack === attacking)
+  if (lane <= 0 && q.approach?.attack === attacking) {
+    // At the western gantry, a Blackout reinforcement file can screen
+    // the far side of the wagons without redirecting the player's post.
+    if (lane < 0 && g.blackout && q.approach.relief) return q.approach.relief;
     return { x: q.approach.x, z: q.approach.z };
+  }
   const dir = attacking ? -1 : 1;
   const next =
     points[stage + dir] ||
@@ -77,6 +81,11 @@ export function approachRoute(nav, from, q, mobile) {
 
 // The map, player and squad planner use the same physical staging posts.
 export function spawnFocus(g, team, lane = 0) {
+  if (g.blackout?.lastLight && g.time === 0) {
+    const { attack, defend } = g.world.map.lastLight;
+    const side = team === g.attack ? attack : defend;
+    return lane > 0 ? side.wing : side.main;
+  }
   if (g.mode === "breakthrough") return frontAnchor(g, team, lane);
   if (g.teamSize > 6) return openingPost(g, team, lane);
   if (g.escort)
@@ -215,6 +224,23 @@ export function chooseSpawn(
       }
       best = at;
       bestScore = score;
+    }
+  }
+  // A timed retry starts in the same lane. Check the exact block like
+  // any other spawn and face the first clear leg, not a wall hiding C.
+  if (initial && ordinary && g.blackout?.lastLight) {
+    const { attack, defend } = g.world.map.lastLight;
+    const start = (team === g.attack ? attack : defend).lead;
+    trySpot(start.x, start.z, 0);
+    if (best) {
+      const post = g.world.points[g.stage];
+      const [turn] = approachRoute(nav, best, post, g.world.mobile);
+      if (turn) {
+        best.yaw = Math.atan2(best.x - turn.x, best.z - turn.z);
+        return best;
+      }
+      best = null;
+      bestScore = -Infinity;
     }
   }
   for (let tier = 0; tier < 3; tier++) {

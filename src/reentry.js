@@ -1,13 +1,18 @@
-import { linePoint } from "./squads.js?rev=20261229-r2";
+import { linePoint } from "./squads.js?rev=20261229-r3";
 import {
   approachRoute,
   chooseSpawn,
   flankPost,
   frontAnchor,
-} from "./tactics.js?rev=20261229-r2";
-import { clamp, distance, rng } from "./core.js?rev=20261229-r2";
-import { chartSpan } from "./theatre.js?rev=20261229-r2";
-import { CLEAR_SECONDS } from "./blackout.js?rev=20261229-r2";
+} from "./tactics.js?rev=20261229-r3";
+import { clamp, distance, raySphere, rng } from "./core.js?rev=20261229-r3";
+import { chartSpan } from "./theatre.js?rev=20261229-r3";
+import {
+  CLEAR_SECONDS,
+  REACH,
+  repairTooLate,
+} from "./blackout.js?rev=20261229-r3";
+import { sprintSeconds } from "./movement.js?rev=20261229-r3";
 
 const compass = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 const sectors = ["北", "东北", "东", "东南", "南", "西南", "西", "西北"];
@@ -52,7 +57,7 @@ export function approachSpawn(g, nav, point) {
   return chooseSpawn(g, nav, 1, 0, false, point?.flank ? point : null, roll);
 }
 
-export function previewRoute(g, nav, point) {
+export function previewRoute(g, nav, point, mobility = 1) {
   const { mode, teamSize, stage, attack, stats, world } = g;
   const terrain = {
     mode,
@@ -70,10 +75,62 @@ export function previewRoute(g, nav, point) {
   const path = approachRoute(nav, start, q);
   if (!path.length) return null;
   const points = [start, ...path];
-  let metres = distance(path.at(-1), q.panel ?? q);
-  for (let i = 1; i < points.length; i++)
-    metres += distance(points[i - 1], points[i]);
-  return { points, metres: Math.round(metres) };
+  const target = q.panel ?? q;
+  const reach = q.panel ? REACH : (q.radius ?? 8);
+  const center = { x: target.x, y: 0, z: target.z };
+  // A route can enter the circle, leave it and come back around a wall.
+  // Keep the original metres to the objective; time only the first entry.
+  let metres = 0,
+    entry;
+  for (const [i, to] of path.entries()) {
+    const from = points[i],
+      leg = distance(from, to);
+    if (entry == null && leg > 0) {
+      const hit = raySphere(
+        { x: from.x, y: 0, z: from.z },
+        { x: (to.x - from.x) / leg, y: 0, z: (to.z - from.z) / leg },
+        center,
+        reach,
+        leg,
+      );
+      if (hit != null) entry = metres + hit;
+    }
+    metres += leg;
+  }
+  const seconds = sprintSeconds(entry ?? metres, mobility);
+  return {
+    points,
+    metres: Math.round(metres + distance(path.at(-1), target)),
+    seconds,
+  };
+}
+
+// A route hint, never a veto. The player may prefer to provide cover,
+// take a shortcut or get up on site instead of spending a reinforcement.
+export function arrivalReading(g, seconds) {
+  const eta = Math.max(0, g.player.respawn) + seconds;
+  const t = g.world.points[g.stage]?.panel;
+  const prefix = "增援到点 / ETA ≈ " + eta.toFixed(1) + " s";
+  if (t?.state !== "armed") return { label: prefix, tone: "route" };
+  const time = t.left - eta;
+  if (time <= 0)
+    return { label: prefix + " · 预计赶不上 / LATE", tone: "late" };
+  if (g.attack === 1)
+    return { label: prefix + " · 掩护 / GUARD", tone: "route" };
+  if (t.worker != null && !repairTooLate(t))
+    return { label: prefix + " · 队友抢修 / ALLY REPAIRING", tone: "cover" };
+  const margin = time - CLEAR_SECONDS;
+  if (Math.abs(margin) < 0.05)
+    return { label: prefix + " · 抢修压线 / TIGHT", tone: "route" };
+  return margin >= 0
+    ? {
+        label: prefix + " · 抢修余量 / SPARE " + margin.toFixed(1) + " s",
+        tone: "cover",
+      }
+    : {
+        label: prefix + " · 抢修差 / SHORT " + (-margin).toFixed(1) + " s",
+        tone: "late",
+      };
 }
 
 // Keep north up and the same framing while comparing routes. Include the
@@ -107,7 +164,7 @@ export function recordLoss(g, damage, source, weapon, origin, head) {
     dz = origin?.z - p.z;
   const metres = Math.hypot(dx, dz);
   const arc = Number.isFinite(metres) && metres >= 1 ? octant(dx, dz) : null;
-  past.push({
+  const hit = {
     name,
     weapon,
     head,
@@ -116,7 +173,13 @@ export function recordLoss(g, damage, source, weapon, origin, head) {
     arc,
     distance: arc === null ? null : Math.round(metres),
     bearing: arc === null ? null : compass[arc],
-  });
+  };
+  // The HUD rounds remaining HP up. Count the actual change on that
+  // display, not each projectile rounded independently (101 HP from 100).
+  // Keep fractional damage for the crossfire threshold and combat stats.
+  if (p.health != null)
+    hit.hpLoss = Math.ceil(p.health + damage) - Math.ceil(p.health);
+  past.push(hit);
 }
 
 export function lastExchange(p) {
@@ -125,12 +188,36 @@ export function lastExchange(p) {
     lost = 0,
     other = 0;
   for (const h of p.incoming) {
+    const hp = h.hpLoss ?? h.damage;
     if (h.name === loss.name && h.weapon === loss.weapon) {
       hits++;
-      lost += h.damage;
-    } else other += h.damage;
+      lost += hp;
+    } else other += hp;
   }
   return { ...loss, hits, lost: Math.round(lost), other: Math.round(other) };
+}
+
+// One other significant direction is enough to distinguish a crossfire
+// from a single burst. Compare on the circle so NW and N stay neighbours.
+export function otherSector(p) {
+  const last = p.incoming.at(-1);
+  if (last?.arc == null) return null;
+  const sectors = new Map();
+  for (const hit of p.incoming) {
+    if (hit.arc == null || hit.name === last.name) continue;
+    const gap = Math.abs(hit.arc - last.arc);
+    if (gap < 2 || gap > 6) continue;
+    const previous = sectors.get(hit.arc);
+    sectors.set(hit.arc, {
+      ...hit,
+      damage: hit.damage + (previous?.damage ?? 0),
+      hpLoss: (hit.hpLoss ?? hit.damage) + (previous?.hpLoss ?? 0),
+    });
+  }
+  let best = null;
+  for (const hit of sectors.values())
+    if (hit.damage >= 8 && hit.damage >= (best?.damage ?? 0)) best = hit;
+  return best;
 }
 
 // A shortcut to a visible objective, not another spawn type. The post

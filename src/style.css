@@ -529,12 +529,12 @@ h1 {
   display: inline-block;
   margin-right: 6px;
 }
-#frontRole {
+:is(#frontRole, #blackoutStart) {
   display: flex;
   gap: 4px;
 }
 #drillToggle,
-#frontRole button {
+:is(#frontRole, #blackoutStart) button {
   background: #13262a;
   border: 1px solid #adceca3b;
   color: #b6c7c3;
@@ -543,11 +543,11 @@ h1 {
   white-space: nowrap;
 }
 #drillToggle:hover,
-#frontRole button:hover {
+:is(#frontRole, #blackoutStart) button:hover {
   border-color: var(--sand);
 }
 #drillToggle[aria-pressed="true"],
-#frontRole [aria-pressed="true"] {
+:is(#frontRole, #blackoutStart) [aria-pressed="true"] {
   color: var(--sand);
   border-color: currentColor;
 }
@@ -648,7 +648,7 @@ h1 {
   aspect-ratio: 2;
   margin: auto;
   background: currentColor;
-  mask: url("../assets/loadout.webp?rev=20261229-r2") center var(--pose) / 100%
+  mask: url("../assets/loadout.webp?rev=20261229-r3") center var(--pose) / 100%
     500% no-repeat;
 }
 .loadout svg {
@@ -3835,11 +3835,11 @@ a:hover {
   position: relative;
   height: 166px;
   border: 1px solid #afcfce66;
-  background: #12292e url("../assets/sights/hip.jpg?rev=20261229-r2") center
+  background: #12292e url("../assets/sights/hip.jpg?rev=20261229-r3") center
     no-repeat;
 }
 #calibration > div:last-child {
-  background-image: url("../assets/sights/optic.jpg?rev=20261229-r2");
+  background-image: url("../assets/sights/optic.jpg?rev=20261229-r3");
 }
 #calibration > div > span {
   position: absolute;
@@ -4351,6 +4351,23 @@ a:hover {
 }
 #approachPosts {
   grid-template-columns: 1fr 1fr;
+}
+#approachPosts small {
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+#routeArrival {
+  color: var(--sand);
+  font-variant-numeric: tabular-nums;
+}
+#routeArrival[data-tone="late"] {
+  color: #ffac8a;
+}
+#routeArrival[data-tone="cover"] {
+  color: var(--blue);
+}
+#footSpawn label:has(#routeArrival:not([hidden])) span:first-child {
+  display: none;
 }
 #approachPosts kbd {
   font: inherit;
@@ -4911,8 +4928,17 @@ a:hover {
   gap: 14px;
   margin-top: clamp(16px, 3.2vh, 42px);
 }
-.result-actions:has([hidden]) {
+.result-actions:has(#reviewButton[hidden]) {
   grid-template-columns: 1fr 1.2fr;
+}
+.result-actions:has(#switchSide:not([hidden])) {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+@media (max-width: 916px) {
+  .result-actions:has(#switchSide:not([hidden])) {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
 }
 .result-actions button {
   font-size: clamp(12px, 1vw, 16px);
@@ -5079,6 +5105,9 @@ a:hover {
   .result-actions .primary {
     order: -1;
   }
+  .result-actions:has(#switchSide:not([hidden])) {
+    display: grid;
+  }
 }
 #reviewScreen {
   --plot: clamp(270px, min(100vh - 246px, 59vw), 715px);
@@ -5123,15 +5152,27 @@ a:hover {
   width: 100%;
   height: 100%;
 }
-#traceFollow {
+#traceFollow,
+#traceExchange {
   position: absolute;
-  left: 10px;
   bottom: 10px;
   background: #0c2128e0;
   padding: 10px 14px;
   color: var(--sand);
   border: 1px solid #d8c6a87d;
   font-size: 11px;
+}
+#traceFollow {
+  left: 10px;
+}
+#traceExchange {
+  right: 10px;
+  color: #ffb899;
+  border-color: #ff967799;
+}
+.hit-review #traceExchange {
+  color: #0f2328;
+  background: #ffb899;
 }
 .replay-log {
   display: flex;
@@ -5187,6 +5228,8 @@ a:hover {
   color: #cadad2;
 }
 #traceMoments time {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
   color: var(--team);
   letter-spacing: 0.05em;
 }
@@ -5207,10 +5250,55 @@ a:hover {
 #traceMoments button:focus-visible {
   outline-offset: -2px;
 }
+#reviewScreen.hit-review #traceTotals {
+  font-size: 21px;
+  color: #ffb899;
+}
+.hit-review #traceMoments button {
+  --team: #ffae8e;
+  gap: 12px;
+  padding-block: 10px;
+}
+.hit-review #traceMoments time {
+  width: 58px;
+  flex: none;
+}
+.hit-review #traceMoments button[aria-current] {
+  background: linear-gradient(90deg, #bc634b47, #bc634b0f);
+}
+.hit-review #traceMoments b {
+  font-size: 15px;
+  text-align: right;
+}
+.hit-review #traceMoments small {
+  display: block;
+  color: #cbdad7;
+  font-size: 11px;
+  margin-top: 3px;
+}
+.hit-review #traceMoments small:empty {
+  display: none;
+}
+.hit-review #traceMarks {
+  height: 18px;
+  background: #ffb8990e;
+}
 .replay-scrub {
   margin: 15px 0 9px;
 }
+#reviewScreen.last-light #traceTotals {
+  font-size: 22px;
+  letter-spacing: 0.025em;
+}
+#reviewScreen.last-light #traceMarks {
+  height: 27px;
+}
+#reviewScreen.last-light .replay-scrub {
+  margin-top: 7px;
+}
 #traceMarks {
+  cursor: pointer;
+  display: block;
   width: calc(100% - 16px);
   height: 7px;
   margin: 0 8px;
@@ -5246,6 +5334,11 @@ a:hover {
 #traceBack {
   margin-left: auto;
 }
+#traceClock,
+#tracePersonal,
+#traceTotals {
+  font-variant-numeric: tabular-nums;
+}
 #traceClock {
   color: #d3e5dd;
   font-size: 14px;
@@ -5255,8 +5348,10 @@ a:hover {
   background: #f3d8b3;
 }
 #traceSpeed:hover,
+#traceExchange:hover,
 #traceFollow:hover {
   background: #365153;
+  color: #fff;
 }
 @media (max-width: 950px) {
   #reviewScreen {
@@ -5274,6 +5369,11 @@ a:hover {
   }
   .replay-key {
     gap: 10px;
+  }
+  #traceFollow,
+  #traceExchange {
+    padding: 8px 6px;
+    bottom: 6px;
   }
 }
 @media (max-width: 685px) {
@@ -6405,23 +6505,23 @@ noscript {
 }
 .map-tabs [data-map="breakwater"],
 .field-report[data-area="breakwater"] {
-  --view: url("../assets/breakwater.webp?rev=20261229-r2");
+  --view: url("../assets/breakwater.webp?rev=20261229-r3");
 }
 .map-tabs [data-map="railhead"],
 .field-report[data-area="railhead"] {
-  --view: url("../assets/railhead.webp?rev=20261229-r2");
+  --view: url("../assets/railhead.webp?rev=20261229-r3");
 }
 .map-tabs [data-map="floodgate"],
 .field-report[data-area="floodgate"] {
-  --view: url("../assets/floodgate.webp?rev=20261229-r2");
+  --view: url("../assets/floodgate.webp?rev=20261229-r3");
 }
 .map-tabs [data-map="bellmarket"],
 .field-report[data-area="bellmarket"] {
-  --view: url("../assets/bellmarket.webp?rev=20261229-r2");
+  --view: url("../assets/bellmarket.webp?rev=20261229-r3");
 }
 .map-tabs [data-map="shipbreak"],
 .field-report[data-area="shipbreak"] {
-  --view: url("../assets/shipbreak.webp?rev=20261229-r2");
+  --view: url("../assets/shipbreak.webp?rev=20261229-r3");
 }
 .map-tabs button {
   text-align: left;

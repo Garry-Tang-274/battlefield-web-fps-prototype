@@ -1,17 +1,17 @@
-import { damp, lerp } from "./core.js?rev=20261229-r2";
+import { damp, lerp } from "./core.js?rev=20261229-r3";
 import {
   model,
   fieldGear,
   srgb,
   glowMap,
   canvasMap,
-} from "./art.js?rev=20261229-r2";
-import { sunlight, smokeTexture } from "./atmosphere.js?rev=20261229-r2";
-import { handMotion, triggerGrip } from "./hand-motion.js?rev=20261229-r2";
-import { canopyHands } from "./canopy-view.js?rev=20261229-r2";
-import { skipHidden } from "./staging.js?rev=20261229-r2";
-import { lens, watchFace } from "./optic.js?rev=20261229-r2";
-import { nearSurfaces } from "./near-surface.js?rev=20261229-r2";
+} from "./art.js?rev=20261229-r3";
+import { sunlight, smokeTexture } from "./atmosphere.js?rev=20261229-r3";
+import { handMotion, triggerGrip } from "./hand-motion.js?rev=20261229-r3";
+import { canopyHands } from "./canopy-view.js?rev=20261229-r3";
+import { skipHidden } from "./staging.js?rev=20261229-r3";
+import { lens, watchFace } from "./optic.js?rev=20261229-r3";
+import { nearSurfaces } from "./near-surface.js?rev=20261229-r3";
 import {
   fittings,
   flashAtlas,
@@ -20,16 +20,16 @@ import {
   muzzle,
   feedTray,
   scopeWindow,
-} from "./armory-view.js?rev=20261229-r2";
-import { profile } from "./gunplay.js?rev=20261229-r2";
-import { travelPhase, weaponMotion } from "./weapon-motion.js?rev=20261229-r2";
-import { instrument } from "./weapon-inlays.js?rev=20261229-r2";
+} from "./armory-view.js?rev=20261229-r3";
+import { profile } from "./gunplay.js?rev=20261229-r3";
+import { travelPhase, weaponMotion } from "./weapon-motion.js?rev=20261229-r3";
+import { instrument } from "./weapon-inlays.js?rev=20261229-r3";
 import {
   handlingView,
   offAxis,
   receiverDip,
   EXCHANGE,
-} from "./handling-view.js?rev=20261229-r2";
+} from "./handling-view.js?rev=20261229-r3";
 
 const T = window.THREE;
 // All offsets are local to the authored model, independent of the world FOV.
@@ -319,7 +319,7 @@ export class WeaponView {
     dt,
     {
       motion,
-      uplink = false,
+      deviceChannel = "grid",
       radio = null,
       wedge = null,
       view,
@@ -557,7 +557,7 @@ export class WeaponView {
         pistol ? 0.79 : i === 3 || i === 5 ? 1.15 : 1,
         view,
         handling.open,
-        uplink,
+        deviceChannel,
         radio,
         wedge,
       );

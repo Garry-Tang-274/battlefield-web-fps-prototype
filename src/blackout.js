@@ -5,13 +5,15 @@ import {
   circleFree,
   distance,
   surfaceHeight,
-} from "./core.js?rev=20261229-r2";
+} from "./core.js?rev=20261229-r3";
 
 export const ARM_SECONDS = 2,
   CLEAR_SECONDS = 3,
   CUT_SECONDS = 18;
 export const REACH = 2.9;
 export const BLACKOUT = "断电奇袭 / BLACKOUT";
+export const LAST_LIGHT = "最后 18 秒 / LAST LIGHT";
+export const blackoutTitle = (b) => (b.lastLight ? LAST_LIGHT : BLACKOUT);
 
 // Reserve these before indexing the static map. Enabling a box then only
 // requires refreshing the few nav cells it overlaps, as with a gate.
@@ -68,7 +70,7 @@ export function setPanelWalls(points, enabled, refresh) {
   }
 }
 
-export function startBlackout(g) {
+export function startBlackout(g, lastLight = false) {
   g.blackout = { events: [], armed: 0, critical: null, extra: 0 };
   for (const q of g.world.points) {
     const { x, z, y = 0 } = q.socket ?? q;
@@ -82,8 +84,30 @@ export function startBlackout(g) {
       work: 0,
       left: 0,
       byPlayer: false,
+      stopCredited: false,
     };
   }
+  // Start at the same instant as a final hack in overtime. No synthetic
+  // captures, personal points, or second countdown. The existing circuit
+  // resolves a repair, a same-tick tie and a cut in exactly the usual way.
+  if (!lastLight || g.teamSize !== 6 || g.front) return;
+  const points = g.world.points;
+  g.stage = points.length - 1;
+  g.remaining = 0;
+  g.overtime = true;
+  g.grace = CUT_SECONDS;
+  Object.assign(g.blackout, {
+    lastLight: true,
+    armed: 1,
+    critical: CUT_SECONDS,
+    extra: CUT_SECONDS,
+  });
+  for (const q of points.slice(0, g.stage)) {
+    q.owner = q.progress = g.attack;
+    q.pressure = 1;
+    q.panel.state = "off";
+  }
+  Object.assign(points[g.stage].panel, { state: "armed", left: CUT_SECONDS });
 }
 
 export const onLine = (g, q) =>
@@ -127,6 +151,31 @@ export function reachablePanel(g, reachable) {
 }
 
 const injured = (g, b) => g.time - b.lastDamage < 0.4;
+// Check before stamping lastDamage. A burst can land several times before
+// stepPanel clears the worker, but interrupts at most one actual hold.
+export function interruptPanel(g, unit, source) {
+  if (
+    !g.blackout ||
+    source !== g.player ||
+    unit.team !== -1 ||
+    !unit.operating ||
+    injured(g, unit)
+  )
+    return null;
+  for (const q of g.world.points) {
+    const t = q.panel;
+    if (!onLine(g, q) || t.worker !== unit.id || !t.work) continue;
+    // Pay for breaking the first hold, not for farming the same cabinet.
+    // The normal injury and handover rules still decide who works next.
+    const points = t.stopCredited ? 0 : 50;
+    t.stopCredited = true;
+    g.stats.interrupts++;
+    g.stats.score += points;
+    return { panel: t, points };
+  }
+  return null;
+}
+
 function canWork(g, p) {
   return (
     !p.dead &&
@@ -175,7 +224,8 @@ function operator(g, q, reachable) {
     const dx = b.x - t.x,
       dz = b.z - t.z,
       d2 = dx * dx + dz * dz;
-    if (d2 > REACH * REACH) continue;
+    if (d2 > REACH * REACH || repairTooLate(t, b.id === t.worker ? t.work : 0))
+      continue;
     const rank =
       b.id === t.worker
         ? -100

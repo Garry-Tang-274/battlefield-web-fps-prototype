@@ -1,6 +1,6 @@
-import { clamp, rng } from "./core.js?rev=20261229-r2";
-import { noise } from "./ground.js?rev=20261229-r2";
-import { twilight } from "./daylight.js?rev=20261229-r2";
+import { clamp, rng } from "./core.js?rev=20261229-r3";
+import { noise } from "./ground.js?rev=20261229-r3";
+import { twilight } from "./daylight.js?rev=20261229-r3";
 
 const T = window.THREE;
 const MASONRY = 0,

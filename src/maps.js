@@ -1,4 +1,11 @@
-import { POINTS } from "./config.js?rev=20261229-r2";
+import { POINTS } from "./config.js?rev=20261229-r3";
+
+// Last Light keeps the player's starting block repeatable. The rest of
+// the squad searches around two separate posts. No changes to respawns.
+function formation(lead, main, wing) {
+  const point = ([x, z]) => ({ x, z });
+  return { lead: point(lead), main: point(main), wing: point(wing) };
+}
 
 // Close redeployment turns in degrees from the original approach road,
 // clockwise on the chart, [attack, defence]. Zero rejoins the right file.
@@ -7,8 +14,12 @@ export const MAPS = {
     id: "breakwater",
     name: "潮线港",
     en: "BREAKWATER",
+    lastLight: {
+      attack: formation([18, -26], [21, -24], [19, -12]),
+      defend: formation([34, -62], [43, -60], [19, -51]),
+    },
     number: "01",
-    flanks: { A: [50, -60], B: [70, -60], C: [-60, 50] },
+    flanks: { A: [50, -60], B: [70, -60], C: [-60, -60] },
     points: POINTS,
     brief: ["穿过潮汐站，夺回中继塔与机库。", "Retake the relay and hangar."],
     title: "潮线之上，<br/>寸土不让",
@@ -20,6 +31,10 @@ export const MAPS = {
     id: "railhead",
     name: "岬角货场",
     en: "RAILHEAD",
+    lastLight: {
+      attack: formation([-24, -6], [-28, -9], [-14, -16]),
+      defend: formation([-20, -48], [-21, -51], [-44, -46]),
+    },
     number: "02",
     flanks: { A: [-50, 50], B: [-50, 50], C: [0, -60] },
     points: [
@@ -31,7 +46,7 @@ export const MAPS = {
         en: "WEST GANTRY",
         x: -28,
         z: -27,
-        approach: { attack: true, x: -27, z: 3 },
+        approach: { attack: true, x: -27, z: 3, relief: { x: -48, z: -4 } },
       },
     ],
     brief: [
@@ -47,6 +62,10 @@ export const MAPS = {
     id: "floodgate",
     name: "潮门电站",
     en: "FLOODGATE",
+    lastLight: {
+      attack: formation([10, -14], [10, -11], [29, -5]),
+      defend: formation([34, -50], [36, -49], [16, -44]),
+    },
     number: "03",
     flanks: { A: [50, -70], B: [60, -60], C: [-50, 70] },
     points: [
@@ -74,8 +93,12 @@ export const MAPS = {
     id: "shipbreak",
     name: "断舰湾",
     en: "SHIPBREAK",
+    lastLight: {
+      attack: formation([16, -32], [28, -32], [36, -22]),
+      defend: formation([36, -62], [40, -60], [16, -55]),
+    },
     number: "04",
-    flanks: { A: [50, 0], B: [60, -60], C: [-50, -50] },
+    flanks: { A: [50, 0], B: [60, -60], C: [-50, -70] },
     points: [
       {
         id: "A",
@@ -86,7 +109,14 @@ export const MAPS = {
         approach: { attack: false, x: -31, z: 0 },
       },
       { id: "B", name: "龙骨口", en: "KEEL CUT", x: 0, z: -8 },
-      { id: "C", name: "分段台", en: "CUTTING BED", x: 32, z: -35 },
+      {
+        id: "C",
+        name: "分段台",
+        en: "CUTTING BED",
+        x: 32,
+        z: -35,
+        panelOffset: [-0.5, -0.25],
+      },
     ],
     brief: [
       "沿公路直取龙骨口，或穿过底舱包抄。",
@@ -101,6 +131,10 @@ export const MAPS = {
     id: "bellmarket",
     name: "钟楼街",
     en: "BELLMARKET",
+    lastLight: {
+      attack: formation([14, -10], [15, -15], [27, -9]),
+      defend: formation([28, -50], [31, -48], [49, -36]),
+    },
     number: "05",
     flanks: { A: [50, -60], B: [60, -60], C: [-60, 60] },
     points: [

@@ -1,4 +1,4 @@
-import { SHORTCUTS, WHEEL } from "./shortcuts.js?rev=20261229-r2";
+import { SHORTCUTS, WHEEL } from "./shortcuts.js?rev=20261229-r3";
 
 const fold = (text) =>
   text

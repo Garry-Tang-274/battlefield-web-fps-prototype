@@ -22,6 +22,19 @@ test("the loading photo, instructions and deployment describe the same operation
   }
 });
 
+test("a shared Last Light attack has an attacking briefing without changing the defence preset", () => {
+  const get = (key) =>
+    launchBrief(new URLSearchParams("sortie=" + key + "&role=attack"));
+  const atk = get("lastlight");
+  assert.equal(atk.intercept, true);
+  assert.match(atk.hint[0], /INTERCEPT/);
+  assert.match(atk.hint[1], /击中抢修员/);
+  assert.equal(get("market").intercept, false);
+  const def = launchBrief(new URLSearchParams("sortie=lastlight"));
+  assert.equal(def.intercept, false);
+  assert.match(def.hint[1], /投烟/);
+});
+
 test("links, preferences and default theatre resolve only to known local photos", () => {
   for (const [id, map] of Object.entries(MAPS)) {
     const b = launchBrief(new URLSearchParams({ map: id }), "railhead");

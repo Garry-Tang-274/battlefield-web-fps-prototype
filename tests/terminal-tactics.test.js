@@ -311,3 +311,21 @@ test("a lone marksman stays close enough to cover a lightly staffed district", (
   assert.equal(mark.panelJob.role, "guard");
   assert.ok(distance(q, assignGoal(g, mark)) < q.radius);
 });
+
+test("a fresh repair must beat the cut, but a technician already working may finish on the last tick", () => {
+  for (const attack of [1, -1]) {
+    const g = front(6, attack);
+    const q = g.world.points[0];
+    Object.assign(q.panel, { state: "armed", left: 3, work: 0 });
+    planColumns(g, true);
+    const [tech] = jobs(g, q, -attack, "operator");
+    assert.ok(tech);
+    q.panel.left = 2.4;
+    planColumns(g, true);
+    assert.equal(jobs(g, q, -attack, "operator").length, 0);
+    Object.assign(q.panel, { worker: tech.id, work: 0.2 });
+    tech.operating = true;
+    planColumns(g, true);
+    assert.equal(jobs(g, q, -attack, "operator")[0], tech);
+  }
+});

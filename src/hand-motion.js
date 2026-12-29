@@ -1,11 +1,11 @@
 // The foreground rig is a child of the camera carrier. An unoccupied hand can
 // move in camera space while the carried item settles independently. No pose
 // writes to the action timers, simulation, view direction or collision tests.
-import { canvasMap, srgb } from "./art.js?rev=20261229-r2";
-import { clamp, damp } from "./core.js?rev=20261229-r2";
-import { DIVE_SECONDS } from "./movement.js?rev=20261229-r2";
-import { AID_SECONDS } from "./rescue.js?rev=20261229-r2";
-import { handset } from "./uplink-handset.js?rev=20261229-r2";
+import { canvasMap, srgb } from "./art.js?rev=20261229-r3";
+import { clamp, damp } from "./core.js?rev=20261229-r3";
+import { DIVE_SECONDS } from "./movement.js?rev=20261229-r3";
+import { AID_SECONDS } from "./rescue.js?rev=20261229-r3";
+import { handset } from "./uplink-handset.js?rev=20261229-r3";
 
 const T = window.THREE;
 const smooth = T.MathUtils.smoothstep;
@@ -437,7 +437,7 @@ export function handMotion(root, left, pivot, normal, terminal) {
     weight,
     view,
     releaseGrip = 0,
-    uplink = false,
+    deviceChannel = "grid",
     radio = null,
     wedge = null,
   ) {
@@ -489,14 +489,7 @@ export function handMotion(root, left, pivot, normal, terminal) {
     rescue = damp(rescue, working ? 1 : 0, working ? 13 : 24, dt);
     if (working) {
       assisted = radio ?? (p.operating ? p.work : p.aid / AID_SECONDS);
-      channel =
-        radio != null
-          ? "drone"
-          : p.operating
-            ? uplink
-              ? p.using
-              : "grid"
-            : null;
+      channel = radio != null ? "drone" : p.operating ? deviceChannel : null;
     }
     if (rescue < 0.009) channel = null;
 

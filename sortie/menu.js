@@ -1,7 +1,7 @@
-import { routes, deployment } from "./routes.js?rev=20261229-r2";
-import { updateNavigation } from "./browse.js?rev=20261229-r2";
-import { MAPS } from "../src/maps.js?rev=20261229-r2";
-import { BUILD } from "../src/config.js?rev=20261229-r2";
+import { routes, deployment } from "./routes.js?rev=20261229-r3";
+import { updateNavigation } from "./browse.js?rev=20261229-r3";
+import { MAPS } from "../src/maps.js?rev=20261229-r3";
+import { BUILD } from "../src/config.js?rev=20261229-r3";
 
 const $ = id => document.getElementById(id);
 const ordinal = n => String(n).padStart(2, "0");
@@ -20,7 +20,7 @@ function show() {
   $("shot").src = "../assets/screenshots/" + route.photo + ".jpg?rev=" + BUILD;
   $("shot").alt = route.title + " · " + route.en;
   $("heading").textContent = route.title + " · " + route.en;
-  $("mission").textContent = MAPS[route.map].name + " · " + names[route.operation];
+  $("mission").textContent = MAPS[route.map].name + " · " + (route.id === "lastlight" ? "断电奇袭" : names[route.operation]);
   $("tip").textContent = route.tip;
   $("hint").textContent = route.hint;
   $("launch").href = deployment(route, location.href);

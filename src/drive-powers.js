@@ -1,8 +1,8 @@
 // Vehicle actions use game-only pulse, echo and charge rules. One capacitor
 // belongs to one hull, so changing seats cannot bypass a recharge.
-import { newAux, coolAux, rechargeRate } from "./coaxial.js?rev=20261229-r2";
-import { tickFault } from "./hull-fault.js?rev=20261229-r2";
-import { BATTERY, salvoPattern } from "./barrage.js?rev=20261229-r2";
+import { newAux, coolAux, rechargeRate } from "./coaxial.js?rev=20261229-r3";
+import { tickFault } from "./hull-fault.js?rev=20261229-r3";
+import { BATTERY, salvoPattern } from "./barrage.js?rev=20261229-r3";
 export const POWERS = {
   squall: {
     primary: "链炮 / CHAIN GUN",

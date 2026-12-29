@@ -1,5 +1,51 @@
 # 验证记录 / Playtest record
 
+## v0.10.0 · 最后 18 秒 / Last Light
+
+`20261229-r3` · Windows · Chrome（无头 / headless）· ANGLE / Direct3D 11 · 854 项自动测试、110 项资源检查、入口与启动器检查通过。 / 854 tests, 110 asset checks, entry checks and the Python launcher syntax check passed.
+
+[守方抢修 / Restore C](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261229-r3&sortie=lastlight) · [攻方拦截 / Intercept](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261229-r3&sortie=lastlight&role=attack) · [受击回看 / Hit review](../assets/screenshots/hit-review.jpg)
+
+### 实战与回看 / Play and replay
+
+- **断舰湾，窗口操作。** 用键鼠输入冲刺、按 Y 投烟、在 C 按住 E，6.68 秒完成抢修，结算显示还剩 11.32 秒。暂停时终端倒计时冻结。K 可重试，换边后战绩分开，切回全程从 A 开始，切到 32 对 32 后为 63 名 AI 与 A/B/C 三点。另一局用一枪在第 4.24 秒打断 5% 的抢修，未击杀操作员；守方在第 14.29 秒重新修好。 / **Shipbreak, windowed controls.** Keyboard and mouse inputs sprinted, threw smoke with Y and held E at C. The repair finished in 6.68 s with 11.32 s left. Pause froze the clock. Checked K to retry, separate records after switching sides, Full at A and 32v32 with 63 bots and A/B/C open. In another run a single hit at 4.24 s stopped a 5% repair without killing the technician. Defenders recovered at 14.29 s.
+- **受击回看。** 实战中一局连续八次受击，扣血合计 100。另一局最后 6 秒内先遭枪击，西南 6 米处爆炸使生命从 39 降到 6，最后一枪来自东北 9 米处。另在 32 对 32 钟楼街用受控伤害检查：西侧两击 17 + 12，东北两击 20 + 51。穿透、头部命中、再部署后坠落无方向、半速回放和 Esc 返回均符合预期。检查 835 × 481 至 1440 × 900 四种窗口。未启用系统锁鼠。 / **Hit review.** One live exchange showed eight hits totalling 100 HP. In another, a blast 6 m southwest took health from 39 to 6 before a final shot from 9 m northeast. Separate scripted damage on 32v32 Bellmarket tested two hits from the west (17 + 12) and two from the northeast (20 + 51), penetration, a headshot and a directionless fall after redeployment. Checked half-speed playback, Esc to return and four viewports from 835 × 481 to 1440 × 900. Native pointer capture stayed off.
+- **增援估时。** 终局首发检查五图、两方各 16 个种子，160 次均有固定起点和可达路线。另在五图 × 推进及断电 × 攻守 × 三段防线 × 两路 × 三种机动系数（0.88、1、1.12）下，按实际移动逻辑跑完 360 条路线。与估时的绝对差中位数 0.008 秒，95% 在 0.033 秒以内，最大 0.050 秒。这是满体力、没有其他单位、自动沿路转向的基线。实战中，钟楼街进攻第 12 秒在南市倒地，切选主路、侧路并确认，第 17.9 秒从西南侧返回。 / **Return timing.** Sixteen seeds per map and side gave 160 repeatable Last Light starts with valid routes. The movement system ran 360 routes: five maps, two close pushes, both sides, three lines, two posts and three mobility factors. Absolute error was 0.008 s at the median, within 0.033 s for 95%, and at most 0.050 s. This baseline uses full stamina, automatic steering and no other units. In a live Bellmarket attack the player went down in South Market at 12 s, switched between both posts and returned from the southwest at 17.9 s.
+- **载入与切换。** 检查九张精选简报、五图、攻方链接和预览缺失时的降级。独立手册的十三个开局支持键盘切换与触屏滑动。钟楼街实测小队破门并进入店内，随后切换八种团队玩法。 / **Launch and switching.** Checked nine Featured Ops, five map briefs, the attack link and missing previews. Tested keyboard and touch navigation across the guide’s thirteen starts. Breached and entered a Bellmarket shop with the squad and switched through all eight team modes.
+
+### 终局的攻守机会 / Last Light balance
+
+浏览器运行实际对局逻辑，标准难度，每秒 120 个模拟步、60 次寻路预算更新。测试中用第六名 AI 代替玩家。每图取 50 个新种子，每个种子各由蓝、红进攻一次。500 局攻方胜 247 局，守方胜 253 局。共记录 992 次抢修尝试，5 次部署不足 3 秒倒地。下表为 AI 对局结果，不是玩家胜率。
+
+Browser runs used the game simulation on Regular, 120 ticks and 60 pathfinding budget updates per second. A sixth bot replaced the player in the test. For each of 50 fresh seeds per map, blue and red each attacked once. Attackers won 247 rounds and defenders 253. The sample includes 992 repair attempts and five downs within 3 s of deployment. These are AI outcomes, not human win rates.
+
+| 每图 100 局 / 100 per map | 蓝攻胜 / Blue attack wins | 红攻胜 / Red attack wins | 攻胜合计 / Attack wins | 均时 / Mean (s) |
+| --- | ---: | ---: | ---: | ---: |
+| 潮线港 / Breakwater | 26 | 17 | 43 | 15.48 |
+| 钟楼街 / Bellmarket | 29 | 18 | 47 | 14.17 |
+| 断舰湾 / Shipbreak | 24 | 26 | 50 | 16.01 |
+| 岬角货场 / Railhead | 25 | 26 | 51 | 15.18 |
+| 潮门电站 / Floodgate | 27 | 29 | 56 | 14.78 |
+
+**潮门电站单项对照。** 另取 120 个种子交换攻守，只改变终局防守队员的两个集结点，玩家位置不变。在各 240 局中，攻方胜局从 157 降到 119。只看进入终端 9 米内的守方部署，抵达用时中位数从 7.12 秒缩短到 6.37 秒。上表独立样本中潮门电站仍是进攻胜局最多的一图，钟楼街两种队色的差距最大。
+
+**Floodgate in isolation.** A separate 120 seeds with both attacking colours changed only the two defensive squad posts. The player start stayed fixed. Attacker wins fell from 157 to 119 in 240 rounds per layout. Among defenders who reached the 9 m ring, median arrival fell from 7.12 to 6.37 s. In the separate table above, Floodgate still had the most attacking wins and Bellmarket had the largest gap between colours.
+
+### 从 A 打到 C / Full Blackout
+
+以解压后的 v0.9.1 为基线，每图另取 36 个种子，各交换攻守一次。下表为 6 对 6 整局中依次突破 A、B、C 的局数。两版使用同一组开局，局面分岔后随机数消耗可能不同。
+
+The baseline used the extracted v0.9.1 package. Each map had 36 new seeds, with each colour attacking once per seed. Columns count 6v6 rounds that cleared each sector. Paired starts were identical, but random draws can diverge during play.
+
+| 每版每图 72 局 / 72 per build and map | v0.9.1 · A / B / C | v0.10.0 · A / B / C | 全局均时 / Mean (s) |
+| --- | ---: | ---: | ---: |
+| 岬角货场 / Railhead | 57 / 50 / 21 | 57 / 47 / 35 | 245.26 → 213.55 |
+| 断舰湾 / Shipbreak | 55 / 46 / 43 | 55 / 46 / 41 | 210.64 → 213.02 |
+
+**岬角货场**让一路增援从车厢另一侧接近西侧龙门架。进入 C 线的对局中，攻方平均阵亡从 38.7 降至 23.3 次。**断舰湾**调整 C 柜周围的操作位置后，守方完成的修复从 55 次增到 87 次，但进入 C 线的 46 局仍有 41 局以断电结束。攻胜变化仅两局，不能据此判定整局偏攻的问题已经解决。
+
+**Railhead** now sends one file around the far side of the wagons. In rounds reaching C, attacking deaths on that line averaged 23.3, down from 38.7. **Shipbreak** defenders completed 87 repairs at the adjusted C panel, up from 55. Attackers still won 41 of 46 rounds reaching C. A difference of two wins is not enough to conclude that the full round has lost its attacking bias.
+
 ## v0.9.1 · 断电突围 / Blackout Relief
 
 `20261229-r2` · Windows · Chrome（无头 / headless）· ANGLE / Direct3D 11 · 832 项自动测试、96 项资源检查及入口检查通过。 / 832 tests, 96 asset checks and entry-point checks passed.

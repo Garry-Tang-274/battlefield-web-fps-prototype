@@ -9,14 +9,45 @@ import {
   castWorld,
   local,
   surfaceHeight,
-} from "./core.js?rev=20261229-r2";
+} from "./core.js?rev=20261229-r3";
 
-import { glide, canopyState } from "./canopy.js?rev=20261229-r2";
-import { ledge, climbStep } from "./mantle.js?rev=20261229-r2";
+import { glide, canopyState } from "./canopy.js?rev=20261229-r3";
+import { ledge, climbStep } from "./mantle.js?rev=20261229-r3";
 
 // The first part of a dive is ballistic, the rest lets the forearms take
 // the landing. The arc is not a teleport or an alternative collision path.
 export const DIVE_SECONDS = 0.54;
+
+export const FULL_STAMINA = 100;
+const WALK = 4.9,
+  BURST = 3.8,
+  RUN_COST = 19,
+  RECOVERY = 14,
+  REST_DELAY = 0.8,
+  RUN_AGAIN = 21;
+
+// Full stamina, uninterrupted forward sprint. Budget for acceleration,
+// then alternate recovery and short sprints if the route exhausts a runner.
+export function sprintSeconds(metres, mobility = 1) {
+  if (metres <= 0) return 0;
+  const speed = WALK + BURST;
+  const first = FULL_STAMINA / RUN_COST;
+  const rest = REST_DELAY + RUN_AGAIN / RECOVERY;
+  const sprint = RUN_AGAIN / RUN_COST;
+  const distance = metres / mobility;
+  const start = 0.11;
+  if (distance <= speed * first) return start + distance / speed;
+  const left = distance - speed * first;
+  const lap = WALK * rest + speed * sprint;
+  const tail = left % lap;
+  return (
+    start +
+    first +
+    Math.floor(left / lap) * (rest + sprint) +
+    Math.min(rest, tail / WALK) +
+    Math.max(0, tail - WALK * rest) / speed
+  );
+}
 
 // Latches belong to infantry intent, never to the key set. Vehicles, the
 // canopy and steady aim still consume the physical keys even in toggle mode.
@@ -442,7 +473,7 @@ export function moveFoot(
     !p.stanceTime;
   p.ads = damp(p.ads, aim ? 1 : 0, aim ? (p.aimSpeed ?? 14) : 19, dt);
   if (p.stamina < 0.1) p.exhausted = true;
-  if (p.stamina >= 21) p.exhausted = false;
+  if (p.stamina >= RUN_AGAIN) p.exhausted = false;
   if (p.crouched || p.slide || lean || p.dive) input.runLatch = false;
   const canPush = !p.exhausted && !p.rescuing && !p.operating;
   const sprint =
@@ -471,12 +502,15 @@ export function moveFoot(
     dt,
   );
   if (sprint || steady) {
-    p.stamina = Math.max(0, p.stamina - dt * (sprint ? 19 : 14));
-    p.staminaDelay = 0.8;
+    p.stamina = Math.max(0, p.stamina - dt * (sprint ? RUN_COST : 14));
+    p.staminaDelay = REST_DELAY;
   } else {
     p.staminaDelay = Math.max(0, p.staminaDelay - dt);
     if (!p.staminaDelay)
-      p.stamina = Math.min(100, p.stamina + dt * (p.prone ? 21 : 14));
+      p.stamina = Math.min(
+        FULL_STAMINA,
+        p.stamina + dt * (p.prone ? 21 : RECOVERY),
+      );
   }
   const speed =
     (p.swimming
@@ -491,7 +525,7 @@ export function moveFoot(
               ? 2.45
               : aim
                 ? 3.25
-                : 4.9 + p.sprint * 3.8) * mobility;
+                : WALK + p.sprint * BURST) * mobility;
   const norm = Math.hypot(forward, strafe) || 1,
     s = Math.sin(p.yaw),
     c = Math.cos(p.yaw);

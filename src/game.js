@@ -6,7 +6,7 @@ import {
   convoyStep,
   canRespawn,
   supportStep,
-} from "./transport.js?rev=20261229-r2";
+} from "./transport.js?rev=20261229-r3";
 import {
   formSquads,
   planColumns,
@@ -16,16 +16,16 @@ import {
   directRelief,
   canDirect,
   crewFocus,
-} from "./squads.js?rev=20261229-r2";
-import { freshPower, actionsOf } from "./drive-powers.js?rev=20261229-r2";
-import { deployBattery, cancelBattery } from "./barrage.js?rev=20261229-r2";
-import { barrageView } from "./barrage-view.js?rev=20261229-r2";
+} from "./squads.js?rev=20261229-r3";
+import { freshPower, actionsOf } from "./drive-powers.js?rev=20261229-r3";
+import { deployBattery, cancelBattery } from "./barrage.js?rev=20261229-r3";
+import { barrageView } from "./barrage-view.js?rev=20261229-r3";
 import {
   newRainline,
   deployRainline,
   recallRainline,
   stepRainline,
-} from "./rainline.js?rev=20261229-r2";
+} from "./rainline.js?rev=20261229-r3";
 import {
   enterSight,
   lowerSight,
@@ -37,8 +37,8 @@ import {
   flightCamera,
   zoomDrone,
   focusOrder,
-} from "./salvo-sight.js?rev=20261229-r2";
-import { downlinkDisplay } from "./downlink.js?rev=20261229-r2";
+} from "./salvo-sight.js?rev=20261229-r3";
+import { downlinkDisplay } from "./downlink.js?rev=20261229-r3";
 import {
   newWedge,
   spendWedge,
@@ -48,20 +48,20 @@ import {
   wedgeProgress,
   wedgePrompt,
   wedgeReadout,
-} from "./wedge.js?rev=20261229-r2";
+} from "./wedge.js?rev=20261229-r3";
 import {
   canStack,
   doorBearing,
   STACK_REACH,
-} from "./door-order.js?rev=20261229-r2";
-import { wedgeView } from "./wedge-view.js?rev=20261229-r2";
+} from "./door-order.js?rev=20261229-r3";
+import { wedgeView } from "./wedge-view.js?rev=20261229-r3";
 import {
   approachDoor,
   breachTeams,
   stepBreachTeam,
-} from "./breach-team.js?rev=20261229-r2";
-import { rainlineView } from "./rainline-view.js?rev=20261229-r2";
-import { strikeSystem } from "./hull-fault.js?rev=20261229-r2";
+} from "./breach-team.js?rev=20261229-r3";
+import { rainlineView } from "./rainline-view.js?rev=20261229-r3";
+import { strikeSystem } from "./hull-fault.js?rev=20261229-r3";
 import {
   AUX,
   HMG,
@@ -70,39 +70,39 @@ import {
   spreadAux,
   fireAux,
   mountHeight,
-} from "./coaxial.js?rev=20261229-r2";
+} from "./coaxial.js?rev=20261229-r3";
 import {
   mountRound,
   gunSight,
   setPower,
-} from "./fire-control.js?rev=20261229-r2";
-import { pulseField } from "./pulse-field.js?rev=20261229-r2";
-import { blastProps, exposure } from "./blast.js?rev=20261229-r2";
-import { ranging, yawDelta } from "./gunnery.js?rev=20261229-r2";
+} from "./fire-control.js?rev=20261229-r3";
+import { pulseField } from "./pulse-field.js?rev=20261229-r3";
+import { blastProps, exposure } from "./blast.js?rev=20261229-r3";
+import { ranging, yawDelta } from "./gunnery.js?rev=20261229-r3";
 import {
   approachSpawn,
   previewRoute,
   recordLoss,
-} from "./reentry.js?rev=20261229-r2";
-import { bindSorties, selectSortie } from "./sorties.js?rev=20261229-r2";
+} from "./reentry.js?rev=20261229-r3";
+import { bindSorties, selectSortie } from "./sorties.js?rev=20261229-r3";
 import {
   createShortcuts,
   lastSlot,
   scrollSlot,
-} from "./shortcuts.js?rev=20261229-r2";
+} from "./shortcuts.js?rev=20261229-r3";
 import {
   entrySeal,
   MARKET_START,
   ENTRY_START,
   PLATES,
   entryReadout,
-} from "./entry-course.js?rev=20261229-r2";
+} from "./entry-course.js?rev=20261229-r3";
 import {
   createCourse,
   courseEvent,
   startEntry,
   stepEntry,
-} from "./range-course.js?rev=20261229-r2";
+} from "./range-course.js?rev=20261229-r3";
 import {
   infantryKit,
   lowMagazine,
@@ -112,7 +112,7 @@ import {
   predictedPoint,
   infantryRound,
   creditRound,
-} from "./fireteams.js?rev=20261229-r2";
+} from "./fireteams.js?rev=20261229-r3";
 import {
   GUNS,
   BORE_RANGE,
@@ -120,17 +120,17 @@ import {
   layGun,
   shock,
   travel,
-} from "./ordnance.js?rev=20261229-r2";
-import { routeTo, walkRoute } from "./steering.js?rev=20261229-r2";
-import { stepStance } from "./gait.js?rev=20261229-r2";
-import { footView } from "./foot-view.js?rev=20261229-r2";
-import { sightProbe } from "./hit-volume.js?rev=20261229-r2";
+} from "./ordnance.js?rev=20261229-r3";
+import { routeTo, walkRoute } from "./steering.js?rev=20261229-r3";
+import { stepStance } from "./gait.js?rev=20261229-r3";
+import { footView } from "./foot-view.js?rev=20261229-r3";
+import { sightProbe } from "./hit-volume.js?rev=20261229-r3";
 import {
   newOrbit,
   orbitLook,
   orbitZoom,
   orbitFrame,
-} from "./vehicle-camera.js?rev=20261229-r2";
+} from "./vehicle-camera.js?rev=20261229-r3";
 import {
   acquire,
   visible,
@@ -142,14 +142,14 @@ import {
   watchPoint,
   volley,
   hazardEscape,
-} from "./awareness.js?rev=20261229-r2";
-import { screenOrders } from "./squad-screen.js?rev=20261229-r2";
+} from "./awareness.js?rev=20261229-r3";
+import { screenOrders } from "./squad-screen.js?rev=20261229-r3";
 import {
   requestCoverFire,
   trimCoverFire,
   coverDuty,
   coverVolley,
-} from "./cover-fire.js?rev=20261229-r2";
+} from "./cover-fire.js?rev=20261229-r3";
 import {
   armorFace,
   deflection,
@@ -159,66 +159,67 @@ import {
   riftSight,
   hullCenter,
   pendingArc,
-} from "./armor.js?rev=20261229-r2";
-import { createFinishes } from "./finishes.js?rev=20261229-r2";
-import { pauseReport } from "./pause-report.js?rev=20261229-r2";
-import { fieldManual } from "./field-manual.js?rev=20261229-r2";
-import { locker } from "./locker.js?rev=20261229-r2";
-import { MAPS } from "./maps.js?rev=20261229-r2";
+} from "./armor.js?rev=20261229-r3";
+import { createFinishes } from "./finishes.js?rev=20261229-r3";
+import { pauseReport } from "./pause-report.js?rev=20261229-r3";
+import { fieldManual } from "./field-manual.js?rev=20261229-r3";
+import { locker } from "./locker.js?rev=20261229-r3";
+import { MAPS } from "./maps.js?rev=20261229-r3";
 import {
   startBlackout,
+  interruptPanel,
   setPanelWalls,
   reachablePanel,
   panelPrompt,
   CUT_SECONDS,
-} from "./blackout.js?rev=20261229-r2";
+} from "./blackout.js?rev=20261229-r3";
 import {
   weatherName,
   rainLevel,
   thunderCrossing,
-} from "./weather.js?rev=20261229-r2";
-import { orderAt, orderName, trackOrder } from "./orders.js?rev=20261229-r2";
-import { createOrderWheel } from "./order-wheel.js?rev=20261229-r2";
+} from "./weather.js?rev=20261229-r3";
+import { orderAt, orderName, trackOrder } from "./orders.js?rev=20261229-r3";
+import { createOrderWheel } from "./order-wheel.js?rev=20261229-r3";
 import {
   createPlotter,
   newGuide,
   pinAt,
   setPin,
   updateGuide,
-} from "./route-guide.js?rev=20261229-r2";
+} from "./route-guide.js?rev=20261229-r3";
 import {
   missionTarget,
   redeployByAir,
   hasLanes,
-} from "./match-ui.js?rev=20261229-r2";
-import { gateInReach, gateStep, toggleGate } from "./gates.js?rev=20261229-r2";
-import { dropCargo } from "./salvage.js?rev=20261229-r2";
+} from "./match-ui.js?rev=20261229-r3";
+import { gateInReach, gateStep, toggleGate } from "./gates.js?rev=20261229-r3";
+import { dropCargo } from "./salvage.js?rev=20261229-r3";
 import {
   blastLinks,
   carriedLink,
   damageLink,
   linkPrompt,
   linkSite,
-} from "./broadside.js?rev=20261229-r2";
+} from "./broadside.js?rev=20261229-r3";
 import {
   prepareLinks,
   planRunners,
   broadsideGoal,
   linkThreat,
-} from "./broadside-tactics.js?rev=20261229-r2";
-import { berthShips, salvoPoint } from "./flotilla.js?rev=20261229-r2";
-import { navalView } from "./naval-view.js?rev=20261229-r2";
-import { SPRINT_METRES } from "./escort.js?rev=20261229-r2";
-import { claimCrate, crateOffer } from "./resupply.js?rev=20261229-r2";
-import { placeStation, fieldStep, KITS } from "./field-kit.js?rev=20261229-r2";
-import { dispatch, radioStep, RADIO } from "./radio-support.js?rev=20261229-r2";
+} from "./broadside-tactics.js?rev=20261229-r3";
+import { berthShips, salvoPoint } from "./flotilla.js?rev=20261229-r3";
+import { navalView } from "./naval-view.js?rev=20261229-r3";
+import { SPRINT_METRES } from "./escort.js?rev=20261229-r3";
+import { claimCrate, crateOffer } from "./resupply.js?rev=20261229-r3";
+import { placeStation, fieldStep, KITS } from "./field-kit.js?rev=20261229-r3";
+import { dispatch, radioStep, RADIO } from "./radio-support.js?rev=20261229-r3";
 import {
   elimination,
   strikeRange,
   endLife,
   alliedCredit,
   CHAIN_SECONDS,
-} from "./commendations.js?rev=20261229-r2";
+} from "./commendations.js?rev=20261229-r3";
 import {
   stepRoad,
   stepAir,
@@ -226,7 +227,7 @@ import {
   stationHeight,
   availableRide,
   safeExit,
-} from "./vehicles.js?rev=20261229-r2";
+} from "./vehicles.js?rev=20261229-r3";
 import {
   aidState,
   AID_SECONDS,
@@ -244,20 +245,21 @@ import {
   releaseRescue,
   findRescues,
   tendSquad,
-} from "./rescue.js?rev=20261229-r2";
+} from "./rescue.js?rev=20261229-r3";
 import {
   motionState,
+  FULL_STAMINA,
   stance,
   moveFoot,
   postureKey,
-} from "./movement.js?rev=20261229-r2";
+} from "./movement.js?rev=20261229-r3";
 import {
   openCanopy,
   DROP_HEIGHT,
   setReef,
   approachRun,
-} from "./canopy.js?rev=20261229-r2";
-import { deploySection, descendMate } from "./air-section.js?rev=20261229-r2";
+} from "./canopy.js?rev=20261229-r3";
+import { deploySection, descendMate } from "./air-section.js?rev=20261229-r3";
 import {
   LIFT_HEIGHT,
   PICKUP_RANGE,
@@ -266,7 +268,7 @@ import {
   stepAirlift,
   landed,
   rampPose,
-} from "./airlift.js?rev=20261229-r2";
+} from "./airlift.js?rev=20261229-r3";
 import {
   MODES,
   isRange,
@@ -280,7 +282,7 @@ import {
   carries,
   HOLD_SECONDS,
   FRONT_BONUS,
-} from "./modes.js?rev=20261229-r2";
+} from "./modes.js?rev=20261229-r3";
 import {
   assignGoal,
   chooseSpawn,
@@ -290,19 +292,19 @@ import {
   patrolBearing,
   rallyTarget,
   following,
-} from "./tactics.js?rev=20261229-r2";
-import { missionProps } from "./mission-props.js?rev=20261229-r2";
-import { squadPost, radioPost } from "./reinforcement.js?rev=20261229-r2";
-import { exposedPost, usePost } from "./forward-post.js?rev=20261229-r2";
-import { createFlight } from "./flight.js?rev=20261229-r2";
+} from "./tactics.js?rev=20261229-r3";
+import { missionProps } from "./mission-props.js?rev=20261229-r3";
+import { squadPost, radioPost } from "./reinforcement.js?rev=20261229-r3";
+import { exposedPost, usePost } from "./forward-post.js?rev=20261229-r3";
+import { createFlight } from "./flight.js?rev=20261229-r3";
 import {
   warmUp,
   warmScenes,
   paint,
   survey,
   primeGeometry,
-} from "./staging.js?rev=20261229-r2";
-import { createCinema } from "./cinema.js?rev=20261229-r2";
+} from "./staging.js?rev=20261229-r3";
+import { createCinema } from "./cinema.js?rev=20261229-r3";
 import {
   createSoldier,
   createPatrolBatch,
@@ -310,9 +312,9 @@ import {
   createTarget,
   createPortrait,
   stepLength,
-} from "./actors.js?rev=20261229-r2";
-import { loadArt } from "./art.js?rev=20261229-r2";
-import { sunlight } from "./atmosphere.js?rev=20261229-r2";
+} from "./actors.js?rev=20261229-r3";
+import { loadArt } from "./art.js?rev=20261229-r3";
+import { sunlight } from "./atmosphere.js?rev=20261229-r3";
 import {
   FIXED_DT,
   RECOVER_AFTER,
@@ -322,7 +324,7 @@ import {
   DIFFICULTIES,
   VERSION,
   BUILD,
-} from "./config.js?rev=20261229-r2";
+} from "./config.js?rev=20261229-r3";
 import {
   clamp,
   damp,
@@ -334,39 +336,39 @@ import {
   lineOfSight,
   damageAtRange,
   createNav,
-} from "./core.js?rev=20261229-r2";
-import { buildWorld, stageWorld } from "./world.js?rev=20261229-r2";
-import { BattlefieldAudio } from "./audio.js?rev=20261229-r2";
-import { reportFor } from "./reports.js?rev=20261229-r2";
-import { createWreckage } from "./wreckage.js?rev=20261229-r2";
-import { Effects } from "./effects.js?rev=20261229-r2";
-import { WeaponView } from "./weapon-view.js?rev=20261229-r2";
-import { Interface, readSettings, $, show } from "./ui.js?rev=20261229-r2";
-import { LookInput, applyLook } from "./look-input.js?rev=20261229-r2";
-import { beginTrace } from "./battle-trace.js?rev=20261229-r2";
-import { releaseSmoke, smokeStep, screened } from "./smoke.js?rev=20261229-r2";
+} from "./core.js?rev=20261229-r3";
+import { buildWorld, stageWorld } from "./world.js?rev=20261229-r3";
+import { BattlefieldAudio } from "./audio.js?rev=20261229-r3";
+import { reportFor } from "./reports.js?rev=20261229-r3";
+import { createWreckage } from "./wreckage.js?rev=20261229-r3";
+import { Effects } from "./effects.js?rev=20261229-r3";
+import { WeaponView } from "./weapon-view.js?rev=20261229-r3";
+import { Interface, readSettings, $, show } from "./ui.js?rev=20261229-r3";
+import { LookInput, applyLook } from "./look-input.js?rev=20261229-r3";
+import { beginTrace } from "./battle-trace.js?rev=20261229-r3";
+import { releaseSmoke, smokeStep, screened } from "./smoke.js?rev=20261229-r3";
 import {
   chargeSource,
   eject,
   rallyScreen,
   rack,
   rackTime,
-} from "./shroud.js?rev=20261229-r2";
+} from "./shroud.js?rev=20261229-r3";
 import {
   FLARE_HEIGHT,
   interference,
   releaseFlares,
   flareCharge,
   reactToCharge,
-} from "./decoys.js?rev=20261229-r2";
-import { flareView } from "./flare-view.js?rev=20261229-r2";
-import { smokeView } from "./smoke-view.js?rev=20261229-r2";
-import { makeThrow, stepThrow, throwGuide } from "./throw.js?rev=20261229-r2";
+} from "./decoys.js?rev=20261229-r3";
+import { flareView } from "./flare-view.js?rev=20261229-r3";
+import { smokeView } from "./smoke-view.js?rev=20261229-r3";
+import { makeThrow, stepThrow, throwGuide } from "./throw.js?rev=20261229-r3";
 import {
   designate,
   nearPass,
   applyPressure,
-} from "./contact.js?rev=20261229-r2";
+} from "./contact.js?rev=20261229-r3";
 import {
   lensFov,
   rangeReading,
@@ -375,18 +377,18 @@ import {
   launchRound,
   advanceRound,
   tallyRound,
-} from "./ballistics.js?rev=20261229-r2";
+} from "./ballistics.js?rev=20261229-r3";
 import {
   shoulders,
   STRIKE,
   CONTACT_AT,
   strikeTarget,
-} from "./close-quarters.js?rev=20261229-r2";
+} from "./close-quarters.js?rev=20261229-r3";
 import {
   canSwing,
   returnFrag,
   shoutWarning,
-} from "./danger.js?rev=20261229-r2";
+} from "./danger.js?rev=20261229-r3";
 import {
   gunState,
   armed,
@@ -404,8 +406,8 @@ import {
   loadStep,
   loadPhase,
   aimScale,
-} from "./gunplay.js?rev=20261229-r2";
-import { createDebrief } from "./debrief.js?rev=20261229-r2";
+} from "./gunplay.js?rev=20261229-r3";
+import { createDebrief } from "./debrief.js?rev=20261229-r3";
 
 const T = window.THREE;
 const settings = readSettings();
@@ -469,7 +471,7 @@ const p = {
   grounded: true,
   coyote: 0,
   health: 100,
-  stamina: 100,
+  stamina: FULL_STAMINA,
   sprint: 0,
   crouched: false,
   ads: 0,
@@ -755,7 +757,7 @@ async function init() {
     weatherChanged: applyWeather,
     mapChanged: changeMap,
     chartLens: () => plotter.lens,
-    approach: (point) => previewRoute(game, nav, point),
+    approach: (point) => previewRoute(game, nav, point, armed(p).mobility),
     transmission: () => audio.dispatchState?.id,
     uiSound: () => audio.ui(),
   });
@@ -965,6 +967,7 @@ async function init() {
         phase: game.phase,
         paused: game.paused,
         mode: game.mode,
+        lastLight: !!ui.lastLight,
         selection: {
           mode: ui.mode,
           blackout: ui.mode === "breakthrough" && ui.blackout,
@@ -1007,6 +1010,7 @@ async function init() {
         remaining: Math.ceil(game.remaining),
         overtime: game.overtime,
         blackout: game.blackout && {
+          lastLight: !!game.blackout.lastLight,
           armed: game.blackout.armed,
           critical: game.blackout.critical,
           grace: game.grace,
@@ -1738,6 +1742,8 @@ function startMatch() {
 }
 function deployMatch(retryEntry) {
   const previous = retryEntry ? game.course.entry : null;
+  const keepInput =
+    retryEntry || (game.windowed && game.blackout?.lastLight && ui.lastLight);
   frozenFrame = false;
   pendingConfirm = null;
   audio.unlock().then((ok) => {
@@ -1759,10 +1765,10 @@ function deployMatch(retryEntry) {
   wrecks.reset();
   ui.reset();
   motionTrace.length = 0;
-  if (!retryEntry) game.windowed = false;
+  if (!keepInput) game.windowed = false;
   show("windowedButton", false);
   show("scoreboard", false);
-  if (!retryEntry)
+  if (!keepInput)
     $("bottomHint").textContent = isRange(ui.mode)
       ? "WASD 移动 / MOVE　⇧ 冲刺 / SPRINT　R 换弹 / RELOAD　ESC 暂停 / PAUSE"
       : "WASD 移动 / MOVE　⇧ 冲刺 / SPRINT　长按 T 小队指令 / HOLD T　ESC 暂停 / PAUSE";
@@ -1810,7 +1816,7 @@ function deployMatch(retryEntry) {
   if (game.broadside) prepareLinks(game, nav);
   if (game.mode === "breakthrough" && ui.blackout) {
     setPanelWalls(world.points, true, nav.refresh);
-    startBlackout(game);
+    startBlackout(game, ui.lastLight);
   }
   game.sappers = breachTeams(game);
   ui.bindPoints(world.points, game);
@@ -1877,9 +1883,13 @@ function deployMatch(retryEntry) {
   if (p.para) trace?.mark(game.time, "空降 / AIR DROP", p);
   audio.ui("capture");
   lastTime = performance.now() / 1000;
-  if (!retryEntry) lockPointer();
+  if (!keepInput) lockPointer();
 }
 function frontBriefing() {
+  if (game.blackout?.lastLight)
+    return game.attack === 1
+      ? "命中抢修员就能打断 / HIT THE TECHNICIAN TO INTERRUPT"
+      : "Y 投烟 · 靠近 C 按住 E 3 秒 / Y SMOKE · HOLD E AT C FOR 3 s";
   if (game.blackout) {
     const site = game.front
       ? linePoint(game, game.axis)
@@ -1943,12 +1953,13 @@ function playerSpawn(requested = null, lane = game.axis) {
   if (!spot && game.teamSize > 6)
     spot = chooseSpawn(game, nav, 1, 0, false, playerBase(game));
   if (!spot) return game.teamSize > 6 ? null : start;
-  return { ...spot, yaw: deployHeading(game, spot, 1, lane) };
+  return { ...spot, yaw: spot.yaw ?? deployHeading(game, spot, 1, lane) };
 }
 function resetPlayer(weapon, spawn, airborne = false) {
   stepView.reset();
   audio.casualty("deploy");
   p.incoming = [];
+  p.lifeStart = game.time;
   game.guide = newGuide();
   ui.resetLife();
   p.fieldKit = game.field.kit = ui.fieldKit;
@@ -1973,7 +1984,7 @@ function resetPlayer(weapon, spawn, airborne = false) {
     pitch: 0,
     eye: 1.7,
     health: 100,
-    stamina: 100,
+    stamina: FULL_STAMINA,
     sprint: 0,
     crouched: false,
     ads: 0,
@@ -2325,6 +2336,12 @@ function bindMenus() {
   $("pauseButton").onclick = pause;
   $("returnButton").onclick = $("endReturn").onclick = returnToMenu;
   $("restartButton").onclick = $("playAgain").onclick = startMatch;
+  $("switchSide").onclick = () => {
+    if (game.phase !== "ended" || !game.blackout?.lastLight) return;
+    ui.attack = -game.attack;
+    ui.refreshMode();
+    startMatch();
+  };
   $("redeployButton").onclick = redeploy;
   $("aidReturn").onclick = returnToFight;
 }
@@ -2406,6 +2423,19 @@ function installControls() {
   );
   document.addEventListener("keydown", (e) => {
     if (debrief.active) return debrief.key(e);
+    if (
+      game.phase === "ended" &&
+      game.blackout?.lastLight &&
+      e.code === "KeyK" &&
+      !e.repeat &&
+      !e.ctrlKey &&
+      !e.metaKey &&
+      !e.altKey
+    ) {
+      e.preventDefault();
+      startMatch();
+      return;
+    }
     if (e.code === "Escape" || e.code === "KeyP") {
       if (!$("featuredMenu").classList.contains("hidden")) {
         closeModal("featuredMenu");
@@ -3727,6 +3757,7 @@ function hitUnit(
     if (source && source !== p) applyPressure(game, p, 0.32);
     const origin = shotFrom ?? source;
     recordLoss(game, old - p.health, source, weapon, origin, head);
+    trace?.impact(game, origin, through);
     const dir = origin ? Math.atan2(origin.x - p.x, p.z - origin.z) : -p.yaw;
     if (source && source !== p) ui.damage(dir);
     if (old - p.health > 3) audio.hurt(dir + p.yaw, p.health);
@@ -3740,6 +3771,28 @@ function hitUnit(
     (source !== p || !WEAPONS.some((w) => w.name === weapon))
   )
     return;
+  const stop = unit.operating && interruptPanel(game, unit, source);
+  if (stop) {
+    const { panel, points } = stop;
+    const action =
+      panel.state === "armed"
+        ? "打断修复 / REPAIR STOPPED"
+        : "打断入侵 / HACK STOPPED";
+    const bonus = points ? "　+" + points : "";
+    ui.message(panel.id + "　·　" + action + bonus, 1.5);
+    if (settings.hitSound) audio.radio("cutout");
+    if (!game.blackout.lastLight)
+      trace?.mark(
+        game.time,
+        action,
+        panel,
+        1,
+        panel.id + bonus,
+        null,
+        "objective",
+        points,
+      );
+  }
   const lost = Math.min(unit.health, amount);
   unit.health -= lost;
   if (!unit.training && lost >= 10 && game.time - unit.strideHit > 1)
@@ -3861,15 +3914,7 @@ function die(source) {
   spendWedge(game);
   if (game.rainline.sight || game.rainline.equipped) exitDrone();
   audio.casualty("down");
-  trace?.mark(
-    game.time,
-    "阵亡 / DOWN",
-    p,
-    -1,
-    p.incoming?.at(-1)?.bearing ?? "",
-    null,
-    "down",
-  );
+  trace?.down(game);
   const grounded = p.grounded && !p.vehicle;
   endLife(game, source);
   if (game.salvage) dropCargo(game, p, source?.team === -1);
@@ -3905,6 +3950,7 @@ function returnToFight() {
   saveTicket(game, 1);
   audio.casualty("revived");
   p.incoming = [];
+  p.lifeStart = game.time;
   Object.assign(p, motionState(), {
     revived: true,
     health: 64,
@@ -4892,11 +4938,18 @@ function clampView() {
       ? clamp(p.pitch, -0.44, 0.71)
       : clamp(p.pitch, p.ride.chassis.air ? -1.42 : -1.08, 0.61);
 }
-function damageVehicle(j, amount, source, kind = "collision", cast = null) {
+function damageVehicle(
+  j,
+  amount,
+  source,
+  kind = "collision",
+  cast = null,
+  blastAt = null,
+) {
   const loss = hullLoss(game, j, amount, source, kind, cast);
   if (!loss) return false;
   const lost = Math.min(j.health, loss);
-  const origin = cast?.origin ?? source;
+  const origin = blastAt ?? cast?.origin ?? source;
   j.health -= lost;
   if (j === p.ride) {
     if (origin) ui.damage(Math.atan2(origin.x - p.x, p.z - origin.z));
@@ -6155,7 +6208,18 @@ function updateGrenades(dt) {
       if (g.smoke) {
         if (releaseSmoke(game, g.at, g.source !== p)) {
           audio.smoke(g.at);
-          if (g.source === p) courseEvent(game, "smoke");
+          if (g.source === p) {
+            courseEvent(game, "smoke");
+            trace?.mark(
+              game.time,
+              "烟幕展开 / SMOKE",
+              g.at,
+              1,
+              "",
+              null,
+              "support",
+            );
+          }
         }
       } else
         explode(
@@ -6244,6 +6308,7 @@ function operateWedge() {
 }
 function refreshBreach(wall) {
   nav.refresh(wall);
+  trace?.openCover(game, wall);
   const at = { x: (wall.minX + wall.maxX) / 2, z: (wall.minZ + wall.maxZ) / 2 };
   for (const bot of game.bots)
     if (distance(bot, at) < 36) {
@@ -6371,7 +6436,8 @@ function explode(pos, source, radius, damage, weapon = "爆炸 / BLAST") {
   breach(pos, damage, radius);
   for (const { collider, amount } of props)
     damageProp(collider, amount, pos, source);
-  for (const { j, amount } of hulls) damageVehicle(j, amount, source, "blast");
+  for (const { j, amount } of hulls)
+    damageVehicle(j, amount, source, "blast", null, pos);
 }
 function updateWorldState(dt) {
   for (const gate of world.gates) {
@@ -6762,7 +6828,11 @@ function frame(nowMs) {
     playerBody.pose(p, elapsed, renderer.shadowMap.enabled);
     weaponView.update(elapsed, {
       motion: p,
-      uplink: !!game.broadside,
+      deviceChannel: game.broadside
+        ? p.using
+        : game.attack === -1
+          ? "repair"
+          : "grid",
       radio: game.rainline.equipped ? game.rainline.rack.opened : null,
       wedge: wedgeProgress(game),
       view: camera,

@@ -5,8 +5,8 @@ import {
   canvasMap,
   glowMap,
   srgb,
-} from "./art.js?rev=20261229-r2";
-import { group, sides } from "./scenery.js?rev=20261229-r2";
+} from "./art.js?rev=20261229-r3";
+import { group, sides } from "./scenery.js?rev=20261229-r3";
 
 const T = globalThis.THREE;
 const seal = 0x172229,

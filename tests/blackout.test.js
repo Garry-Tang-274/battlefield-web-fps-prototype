@@ -6,6 +6,7 @@ import {
   CUT_SECONDS,
   REACH,
   startBlackout,
+  interruptPanel,
   repairTooLate,
   panelPrompt,
   reachablePanel,
@@ -23,12 +24,18 @@ import {
   indexWalls,
   lineOfSight,
 } from "../src/core.js";
-import { beginTrace } from "../src/battle-trace.js";
-import { alarmAction, gridLabel, terminalReading } from "../src/match-ui.js";
+import { beginTrace, readTrace } from "../src/battle-trace.js";
+import {
+  alarmAction,
+  gridLabel,
+  lastLightReading,
+  recordKey,
+  scoreDetail,
+  terminalReading,
+} from "../src/match-ui.js";
 import { nextMove } from "../src/pause-report.js";
 
-function raid(size = 6, attack = 1) {
-  const map = MAPS.breakwater;
+function raid(size = 6, attack = 1, map = MAPS.breakwater, lastLight = false) {
   const points =
     size === 6 ? map.points.map((q) => ({ ...q })) : assaultPoints(map);
   const g = {
@@ -39,7 +46,7 @@ function raid(size = 6, attack = 1) {
     player: { x: 0, z: 80, y: 0, grounded: true, lastDamage: -10 },
   };
   setupPoints(g, points);
-  startBlackout(g);
+  startBlackout(g, lastLight);
   return g;
 }
 function advance(g, seconds, reachable) {
@@ -471,4 +478,220 @@ test("overtime requires enough live attempts to finish; clear, cancellation or a
   for (const t of [a, b]) Object.assign(t.panel, { state: "armed", left: 5 });
   playerAt(h, a);
   assert.equal(advance(h, 4).winner, 1);
+});
+
+test("Last Light opens only the final circuit on either side of every compact map, with no inherited credit", () => {
+  for (const map of Object.values(MAPS))
+    for (const side of [1, -1]) {
+      const g = raid(6, side, map, true);
+      assert.equal(g.stage, 2);
+      assert.equal(g.overtime, true);
+      assert.equal(g.remaining, 0);
+      assert.equal(g.grace, CUT_SECONDS);
+      assert.equal(g.blackout.critical, CUT_SECONDS);
+      assert.equal(g.blackout.armed, 1);
+      assert.deepEqual(g.blackout.events, []);
+      assert.deepEqual(g.stats, newRound("breakthrough").stats);
+      assert.deepEqual(
+        g.world.points.map((q) => [q.owner, q.panel.state]),
+        [
+          [side, "off"],
+          [side, "off"],
+          [-side, "armed"],
+        ],
+      );
+      const t = g.world.points[2].panel;
+      assert.equal(lastLightReading(g).time, "18.0 s");
+      assert.match(nextMove(g)[1], side > 0 ? /Guard C/ : /Reach C/);
+      assert.equal(advance(g, CUT_SECONDS - 1 / 120), undefined);
+      assert.equal(lastLightReading(g).time, "0.1 s");
+      assert.equal(advance(g, 1 / 120).winner, side);
+      assert.equal(t.state, "off");
+      assert.equal(g.stage, 3);
+      assert.equal(g.stats.cuts + g.stats.hacks + g.stats.score, 0);
+      assert.match(lastLightReading(g).label, /OFFLINE/);
+    }
+  for (const n of [16, 32]) {
+    const g = raid(n, 1, MAPS.shipbreak, true);
+    assert.ok(!g.blackout.lastLight && !g.overtime);
+    assert.equal(g.stage, 0);
+    assert.equal(g.remaining, 180);
+    assert.ok(g.world.points.every((q) => q.panel.state === "online"));
+  }
+});
+
+test("a clear on the final tick wins; losing the last viable hold does not transfer its time to a new worker", () => {
+  for (const hit of [false, true]) {
+    const g = raid(6, -1, MAPS.shipbreak, true);
+    const q = g.world.points[2],
+      t = q.panel;
+    advance(g, CUT_SECONDS - CLEAR_SECONDS);
+    playerAt(g, q);
+    advance(g, CLEAR_SECONDS - 1 / 120);
+    assert.equal(t.worker, "player");
+    assert.ok(t.work > 0.99);
+    assert.match(lastLightReading(g).label, /KEEP HOLDING/);
+    if (hit) g.player.lastDamage = g.time;
+    const reserve = botAt(g, q, 1);
+    const result = advance(g, 1 / 120);
+    assert.equal(result.winner, hit ? -1 : 1);
+    assert.equal(g.stats.clears, hit ? 0 : 1);
+    assert.equal(g.stats.score, hit ? 0 : 200);
+    assert.equal(t.state, hit ? "off" : "online");
+    assert.equal(t.worker, null);
+    assert.ok(!reserve.operating);
+    assert.equal(lastLightReading(g).blue, hit ? 0 : 1);
+  }
+});
+
+test("a real timed hold can be interrupted once by the player's hit, never by a teammate or stale assignment", () => {
+  const g = raid(6, 1, MAPS.shipbreak, true);
+  const q = g.world.points.at(-1),
+    t = q.panel;
+  const b = botAt(g, q, -1);
+  const tape = beginTrace(g);
+  assert.ok(tape.lastLight);
+  assert.equal(interruptPanel(g, b, g.player), null);
+  advance(g, 0.1);
+  tape.sample(g);
+  advance(g, 0.1);
+  tape.sample(g);
+  assert.equal(tape.frames.length, 3);
+  advance(g, 1.3);
+  tape.sample(g);
+  assert.ok(Math.abs(tape.frames.at(-1).flags[0].work - 0.5) < 1e-6);
+  const reading = lastLightReading(g);
+  assert.ok(
+    Math.abs(reading.red - 0.5) < 1e-6 &&
+      Math.abs(reading.blue - 1 / 12) < 1e-6,
+  );
+  assert.match(reading.label, /STOP REPAIR/);
+  assert.equal(interruptPanel(g, b, {}), null);
+  assert.equal(interruptPanel(g, { ...b, id: 22 }, g.player), null);
+  assert.equal(interruptPanel(g, { ...b, team: 1 }, g.player), null);
+  assert.deepEqual(interruptPanel(g, b, g.player), { panel: t, points: 50 });
+  b.lastDamage = g.time;
+  assert.equal(interruptPanel(g, b, g.player), null);
+  assert.equal(g.stats.interrupts, 1);
+  assert.equal(g.stats.score, 50);
+  advance(g, 1 / 120);
+  tape.sample(g);
+  tape.sample(g);
+  assert.equal(tape.events.length, 2);
+  assert.match(tape.events[1].label, /REPAIR STOPPED/);
+  assert.equal(tape.events[1].detail, "50%");
+  assert.equal(readTrace(tape, g.time).frame.score, 50);
+  assert.equal(tape.repairs.length, 1);
+  assert.ok(Math.abs(tape.repairs[0].work - 0.5) < 1e-7);
+  const before = readTrace(tape, 1.5 + 1 / 240).frame.flags[0];
+  assert.ok(before.work > 0.5);
+  assert.ok(Math.abs(before.left - (18 - 1.5 - 1 / 240)) < 1e-8);
+  assert.equal(readTrace(tape, g.time).frame.flags[0].work, 0);
+  assert.equal(tape.events[1].z, t.z);
+  assert.equal(tape.frames.at(-1).flags[0].work, 0);
+  assert.equal(scoreDetail(g)[0], 1);
+  b.alive = false;
+  const relief = botAt(g, q, -1);
+  advance(g, 0.3);
+  tape.sample(g);
+  relief.lastDamage = g.time;
+  advance(g, 1 / 120);
+  tape.sample(g);
+  assert.match(tape.events.at(-1).label, /RESET/);
+  assert.equal(tape.events.at(-1).detail, "10%");
+  relief.alive = false;
+  g.outcome = advance(g, 18);
+  tape.mark(g.time, "电源切断 / OFFLINE", t, g.attack, t.id);
+  tape.finish(g);
+  assert.equal(tape.events.filter((e) => e.time === g.time).length, 1);
+  assert.equal(tape.frames.at(-1).flags[0].state, "off");
+  assert.equal(tape.duration, g.time);
+});
+
+test("Blackout denies repeated points on one terminal but still counts every new stop on both sides", () => {
+  for (const side of [-1, 1]) {
+    const g = raid(32, side);
+    const [a, b] = g.world.points;
+    if (side === 1)
+      for (const q of [a, b])
+        Object.assign(q.panel, { state: "armed", left: CUT_SECONDS });
+    for (const [q, value] of [
+      [a, 50],
+      [a, 0],
+      [b, 50],
+    ]) {
+      const bot = botAt(g, q, -1);
+      advance(g, 0.32);
+      assert.equal(interruptPanel(g, bot, g.player).points, value);
+      bot.lastDamage = g.time;
+      bot.alive = false;
+      advance(g, 1 / 120);
+      assert.equal(q.panel.work, 0);
+    }
+    assert.equal(g.stats.interrupts, 3);
+    assert.equal(g.stats.score, 100);
+    assert.equal(g.stats.kills, 0);
+    startBlackout(g);
+    assert.equal(a.panel.stopCredited, false);
+  }
+});
+
+test("an immediate change of technician records only the lost work and starts a fresh blue bar", () => {
+  const g = raid(6, -1, MAPS.shipbreak, true);
+  const tape = beginTrace(g),
+    q = g.world.points[2];
+  playerAt(g, q);
+  advance(g, 1.5);
+  tape.sample(g);
+  g.player.using = null;
+  const b = botAt(g, q, 1);
+  advance(g, 1 / 120);
+  tape.sample(g);
+  assert.match(tape.events.at(-1).label, /HOLD LOST/);
+  assert.equal(tape.events.at(-1).detail, "50%");
+  assert.equal(q.panel.worker, b.id);
+  assert.ok(lastLightReading(g).blue < 0.01);
+  assert.match(lastLightReading(g).label, /COVER/);
+  assert.equal(g.stats.interrupts, 0);
+});
+
+test("personal Last Light records split by map and role without migrating any earlier scores", () => {
+  const keys = new Set();
+  for (const map of Object.values(MAPS))
+    for (const side of [1, -1]) {
+      const key = recordKey(raid(6, side, map, true));
+      assert.equal(key, "frontline.record.v2.lastlight." + side + "." + map.id);
+      keys.add(key);
+    }
+  assert.equal(keys.size, Object.keys(MAPS).length * 2);
+  assert.equal(recordKey(raid()), "frontline.record.v2.blackout.1");
+  assert.equal(recordKey(raid(32, -1)), "frontline.record.v2.blackout.-1.v32");
+  assert.equal(recordKey(newRound("conquest")), "frontline.record.v2");
+  assert.equal(
+    recordKey(newRound("breakthrough", 1, 16)),
+    "frontline.record.v2.breakthrough.1.v16",
+  );
+});
+
+test("seeking a second before restoration reads two seconds of work even between samples", () => {
+  const g = raid(6, -1, MAPS.shipbreak, true);
+  const tape = beginTrace(g);
+  playerAt(g, g.world.points[2]);
+  for (let i = 0; i < 360; i++) {
+    g.time += 1 / 120;
+    const result = tickRound(g, 1 / 120);
+    if (result) {
+      g.outcome = result;
+      tape.finish(g);
+    } else {
+      if (i === 5) tape.mark(g.time, "smoke", g.player);
+      tape.sample(g);
+    }
+  }
+  assert.equal(tape.repairs.length, 1);
+  assert.equal(tape.repairs[0].work, 1);
+  const panel = readTrace(tape, tape.duration - 1).frame.flags[0];
+  assert.ok(Math.abs(panel.work - 2 / 3) < 1e-8);
+  assert.ok(Math.abs(panel.left - 16) < 1e-8);
+  assert.equal(tape.frames.at(-1).flags[0].state, "online");
 });

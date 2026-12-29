@@ -729,3 +729,19 @@ test("the final stem loads separately; failure or late delivery never delays or 
   );
   assert.ok(score.tracks.has("crest"));
 });
+
+test("Last Light has a quiet approach, one late cue and a clean result on either side", () => {
+  for (const side of [1, -1]) {
+    const g = match("breakthrough", side, 6);
+    const score = new CueDirector();
+    startBlackout(g, true);
+    assert.equal(score.next(g), "silence");
+    assert.equal(tick(g, score, 6), null);
+    assert.equal(scoreCue(g), "silence");
+    assert.equal(tick(g, score, 2.8), null);
+    assert.equal(tick(g, score, 0.1), side === 1 ? "rise" : "danger");
+    assert.equal(tick(g, score, 1), null);
+    assert.equal(tick(g, score, 8.1), side === 1 ? "arrival" : "adrift");
+    assert.equal(score.next(g), null);
+  }
+});

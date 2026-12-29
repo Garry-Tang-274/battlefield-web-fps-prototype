@@ -1,7 +1,9 @@
 // Tactical debrief, not a video. Own only numbers and display strings: no
 // references back to actors, WebGL objects, saved settings or the live match.
-import { activePoint, home, isRange, LINES } from "./modes.js?rev=20261229-r2";
-import { clamp } from "./core.js?rev=20261229-r2";
+import { activePoint, home, isRange, LINES } from "./modes.js?rev=20261229-r3";
+import { CLEAR_SECONDS } from "./blackout.js?rev=20261229-r3";
+import { LOOKBACK } from "./reentry.js?rev=20261229-r3";
+import { clamp } from "./core.js?rev=20261229-r3";
 
 const PERIOD = 0.5;
 const STRIDE = 3;
@@ -23,6 +25,41 @@ export function beforeTime(list, time) {
     else high = mid;
   }
   return low - 1;
+}
+
+// One stable view for the whole exchange. Include movement before the
+// opening hit so the map does not pan away from the player during a sprint.
+export function exchangeView(tape, exchange, span) {
+  const { start, end, hits } = exchange;
+  let x0 = Infinity,
+    z0 = Infinity,
+    x1 = -Infinity,
+    z1 = -Infinity;
+  const include = (x, z) => {
+    x0 = Math.min(x0, x);
+    x1 = Math.max(x1, x);
+    z0 = Math.min(z0, z);
+    z1 = Math.max(z1, z);
+  };
+  for (const hit of hits) {
+    include(hit.x, hit.z);
+    if (hit.from) include(hit.from.x, hit.from.z);
+  }
+  for (
+    let i = Math.max(0, beforeTime(tape.frames, start));
+    i < tape.frames.length;
+    i++
+  ) {
+    const { time, positions } = tape.frames[i];
+    if (time > end) break;
+    if (positions[2]) include(positions[0] / 10, positions[1] / 10);
+  }
+  const reach = clamp(0.62 * Math.max(x1 - x0, z1 - z0) + 5, 20, span);
+  return {
+    x: clamp((x0 + x1) / 2, reach - span, span - reach),
+    z: clamp((z0 + z1) / 2, reach - span, span - reach),
+    reach,
+  };
 }
 
 // Pick different chapters rather than three notices from the same burst.
@@ -76,6 +113,28 @@ class BattleTrace {
     this.attack = g.attack;
     this.lines = g.front ? LINES : g.world.points.length;
     this.blackout = !!g.blackout;
+    this.lastLight = !!g.blackout?.lastLight;
+    this.repairs = [];
+    this.impacts = [];
+    // The aerial photo is low-resolution when zoomed to street level.
+    // Freeze the collision footprints once. A breach changes a timestamp
+    // rather than copying the whole map into every frame.
+    const footprint = ({ minX, minZ, maxX, maxZ }) => ({
+      x: minX,
+      z: minZ,
+      w: maxX - minX,
+      d: maxZ - minZ,
+    });
+    this.walls = (g.world.staticMap ?? [])
+      .filter((b) => !b.shutter && b.minY <= 0 && b.maxY >= 0.55 && !b.disabled)
+      .map((b) => ({ ...footprint(b), tall: b.maxY > 2.25 }));
+    this.cover = [...(g.world.barricades ?? []), ...(g.world.crates ?? [])].map(
+      ({ collider, kind }) => ({
+        ...footprint(collider),
+        seal: kind === "seal",
+        until: collider.disabled ? 0 : Infinity,
+      }),
+    );
     this.map = g.world.map.name + " / " + g.world.map.en;
     this.frames = [];
     this.events = [];
@@ -85,6 +144,14 @@ class BattleTrace {
       : g.signal
         ? [1, -1].map((team) => ({ ...home(team), team }))
         : [];
+  }
+
+  openCover(g, wall) {
+    const { barricades, crates } = g.world;
+    const index = wall.crate
+      ? barricades.length + crates.indexOf(wall.crate)
+      : barricades.indexOf(wall.barricade);
+    this.cover[index].until = g.time;
   }
 
   mark(
@@ -110,6 +177,44 @@ class BattleTrace {
       z: at?.z,
     });
     this.next = time;
+  }
+
+  // The live death report keeps coarse bearings. Only the post-match
+  // tape keeps exact endpoints, and never a reference to the firer.
+  impact(g, origin, through) {
+    const p = g.player;
+    const loss = p.incoming.at(-1);
+    const hits = this.impacts;
+    while (hits.length && g.time - hits[0].time > LOOKBACK) hits.shift();
+    hits.push({
+      ...loss,
+      health: p.health,
+      through,
+      x: p.x,
+      z: p.z,
+      from: loss.arc == null ? null : { x: origin.x, z: origin.z },
+    });
+    this.next = g.time;
+  }
+
+  down(g) {
+    const p = g.player;
+    this.mark(
+      g.time,
+      "阵亡 / DOWN",
+      p,
+      -1,
+      p.incoming.at(-1).bearing ?? "",
+      null,
+      "down",
+    );
+    const event = this.events.at(-1);
+    event.exchange = {
+      start: Math.max(p.lifeStart, g.time - LOOKBACK),
+      end: g.time,
+      hits: this.impacts,
+    };
+    this.impacts = [];
   }
 
   objective(g, event) {
@@ -139,7 +244,46 @@ class BattleTrace {
       this.next = g.time;
   }
 
+  // The dial is public to both sides. Catch hand-offs even within one
+  // sampling interval; never copy the technician's position into an event.
+  followRepair(g) {
+    const t = g.world.points.at(-1).panel;
+    if (this.worker !== t.worker) {
+      if (this.work > 0) {
+        this.repairs.push(
+          t.state === "online"
+            ? { end: g.time, work: 1 }
+            : { end: this.heldAt, work: this.work },
+        );
+      }
+      if (this.work > 0 && t.state === "armed") {
+        const hit = g.stats.interrupts > this.stops;
+        const mine = this.worker === "player";
+        this.mark(
+          g.time,
+          hit
+            ? "打断修复 / REPAIR STOPPED"
+            : mine
+              ? "你的抢修中断 / HOLD LOST"
+              : "抢修中断 / RESET",
+          t,
+          g.attack,
+          this.work < 0.01 ? "<1%" : Math.floor(this.work * 100 + 1e-7) + "%",
+          null,
+          hit ? "objective" : mine ? "down" : "turn",
+          this.work,
+        );
+      }
+      this.next = g.time;
+    }
+    this.heldAt = g.time;
+    this.worker = t.worker;
+    this.work = t.work;
+    this.stops = g.stats.interrupts;
+  }
+
   sample(g) {
+    if (this.lastLight) this.followRepair(g);
     if (g.time < this.next - 1e-6) return;
     const prev = this.frames.at(-1);
     const { player: p, world: w, stats: s, time, mode, tickets } = g;
@@ -191,6 +335,7 @@ class BattleTrace {
         z: panel?.z ?? z,
         state: panel?.state,
         left: panel?.left,
+        work: panel?.work,
         id,
         owner,
         locked,
@@ -216,6 +361,14 @@ class BattleTrace {
       captures: s.captures,
       score: s.score,
       stage: g.stage,
+      smoke: g.smoke?.length
+        ? g.smoke.map(({ x, z, radius, density }) => ({
+            x,
+            z,
+            radius,
+            density,
+          }))
+        : null,
       sprint: g.escort?.sprint && { ...g.escort.sprint },
       broadside: g.broadside && {
         line: g.broadside.line,
@@ -324,12 +477,16 @@ class BattleTrace {
     }
     if (prev?.time === time) this.frames.pop();
     this.frames.push(frame);
-    this.next = time + PERIOD;
+    this.next = time + (this.lastLight ? 0.1 : PERIOD);
   }
 
   finish(g) {
     this.next = g.time;
     this.sample(g);
+    this.duration = g.time;
+    // The terminal report is the finish in Last Light. Keep its coordinates,
+    // not an adjacent duplicate with the same time and no location.
+    if (this.lastLight && this.events.at(-1)?.time === g.time) return;
     const net = g.outcome.net;
     this.mark(
       g.time,
@@ -338,7 +495,6 @@ class BattleTrace {
       g.outcome.winner,
       net != null ? net.toFixed(1) + " m" : "",
     );
-    this.duration = g.time;
   }
 }
 
@@ -354,8 +510,7 @@ export function continuous(a, b, i, delta) {
   );
 }
 
-// Interpolate motion only. Never tween across respawns, vehicle changes,
-// transfers or discontinuities in position.
+// Never tween across respawns, vehicle changes, transfers or teleports.
 export function readTrace(tape, time) {
   const frames = tape.frames;
   const index = Math.max(0, beforeTime(frames, time));
@@ -377,6 +532,18 @@ export function readTrace(tape, time) {
       z: (a[i + 1] + dz * weight) / 10,
       type,
     });
+  }
+  // Every hand-off, interruption and finish forces a frame. Between those
+  // edges both clocks advance at known rates. Do not lerp a lost hold to 0.
+  if (tape.lastLight && mix && frame.flags[0]?.state === "armed") {
+    const t = frame.flags[0];
+    const step = mix * delta;
+    const dial = {
+      ...t,
+      left: Math.max(0, t.left - step),
+      work: t.work ? Math.min(1, t.work + step / CLEAR_SECONDS) : 0,
+    };
+    return { frame: { ...frame, flags: [dial] }, positions, index };
   }
   return { frame, positions, index };
 }

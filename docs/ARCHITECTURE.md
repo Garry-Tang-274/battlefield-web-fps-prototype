@@ -1,6 +1,6 @@
 # 架构说明 / Architecture
 
-群岛前线 · v0.9.1 断电突围 / Archipelago Frontline · Blackout Relief
+群岛前线 · v0.10.0 最后 18 秒 / Archipelago Frontline · Last Light
 
 [index.html](../index.html) 负责部署、战场界面、暂停、重部署和结算。[主循环 `game.js`](../src/game.js) 持有唯一的对局状态。五张地图共用边长 166 米的近距战区和边长 640 米的全域战区。6 对 6、16 对 16 和 32 对 32 是本机编制，最大规模为一名玩家和 63 名 AI 士兵，自动驾驶与炮手另算。没有联机服务器。
 
@@ -70,9 +70,9 @@ The time attack derives its spawn, targets and exit from shop 131. Plates use ra
 
 ## 任务、指挥与 AI / Objectives, orders and AI
 
-[`modes.js`](../src/modes.js) 的 `newRound` 建立每局状态，`tickRound` 更新任务并返回事件，`game.js` 据此处理奖励、提示和声音。菜单十个入口对应九个基础模式：断电奇袭沿用推进的攻守、地图和防线，改用 [`blackout.js`](../src/blackout.js) 的终端规则。`sorties.js` 的 `sortie` 参数可选 `market`、`entry`、`tide`、`rainline`、`ember`、`steel`、`wind` 或 `first`，只预填部署选项，不自动开局或覆盖偏好。
+[`modes.js`](../src/modes.js) 的 `newRound` 建立每局状态，`tickRound` 更新任务并返回事件，`game.js` 据此处理奖励、提示和声音。菜单十个入口对应九个基础模式：断电奇袭沿用推进的攻守、地图和防线，改用 [`blackout.js`](../src/blackout.js) 的终端规则。[`sorties.js`](../src/sorties.js) 的 `sortie` 参数可选 `lastlight`、`market`、`entry`、`tide`、`rainline`、`ember`、`steel`、`wind` 或 `first`，只预填部署选项，不自动开局或覆盖偏好。
 
-`newRound` creates match state. `tickRound` returns objective events for scoring, UI and audio. Ten menu entries expose nine base modes: Blackout reuses Breakthrough’s teams, layout and lines but replaces capture with terminal work. Eight sortie presets populate ordinary deployment controls without auto-starting or overwriting preferences.
+`newRound` creates match state. `tickRound` returns objective events for scoring, UI and audio. Ten menu entries expose nine base modes: Blackout reuses Breakthrough’s teams, layout and lines but replaces capture with terminal work. Nine sortie presets populate ordinary deployment controls without auto-starting or overwriting preferences.
 
 | 任务 / Operation | 决胜条件与状态 / Rules and state |
 | --- | --- |
@@ -95,6 +95,14 @@ Both Breakthrough variants add 90 s per non-final advance and retask survivors i
 终端布局先检验交互圈是否完全在据点内，再检查柜体四周 1.82 米的地表净空。潮门电站近距 B 优先使用南侧入口，全域 D 按原顺序选址。玩家按住 E 不会挤掉正在工作的队友。接替者从零开始；修复和断电同一模拟步完成时，修复优先。剩余时间不足以重开一次修复时，仍保留可按时完成的操作。
 
 A terminal needs its entire interaction ring inside the sector and 1.82 m of ground clearance. Close Headgate B favours the southern approach; full D keeps its own layout. Holding E leaves a working ally in place. A replacement starts at zero. A clear wins a same-tick tie. An operator can still finish after the window for starting a fresh repair closes.
+
+**最后 18 秒**复用近距断电的加时规则。`startBlackout` 只在 6 对 6 终局把 A、B 设为断电，C 设为遭入侵、剩 18 秒，不结算虚构的前两段得分。首发用 `maps.js` 中的固定起点和两组 AI 集结点，之后沿用正常增援。精选行动默认守方，`sortie=lastlight&role=attack` 同时切换载入简报与部署阵营。
+
+**Last Light** starts in ordinary close Blackout overtime. Only this 6v6 opening sets A and B offline and C armed for 18 s, awarding no points for earlier sectors. The initial foot position and two squad posts come from `maps.js`. Subsequent spawns use regular reinforcements. The preset defaults to defence. Adding `role=attack` changes both the loading brief and the deployment side.
+
+入侵和修复共用 `interruptPanel`。先判定命中者、操作员和有效进度，再写入受击时间，避免同一轮连射多次计分。每个终端首次亲手打断奖励 50 分。终局预备队根据公开进度条转向终端，不读取烟幕后操作员的位置。AI 不开始来不及完成的抢修。
+
+For both hacks and repairs, `interruptPanel` checks the source, worker and active progress before the damage timestamp is written. A burst counts once per hold. Only the player’s first interruption per terminal pays 50 points. Reserves in Last Light look toward a busy panel using the public meter, not a hidden operator’s coordinates. Bots skip repairs that can no longer finish.
 
 ### 舰队决战 / Broadside
 
@@ -142,6 +150,10 @@ Medic, Tech, Recon and Post share a cooldown across lives. A field post links in
 `reentry.js`、`deploy-map.js` 与 `tactics.js` 共用主路和侧路坐标。侧路按地图、攻守和目标旋转原集结点，保持攻方 30 米、守方 25 米的集结半径。图上标的是区域，确认时再选落脚点：至少 4 米直行空间，有通往目标的路线，14 米内无敌兵，25 米内无直视的敌兵。选项绑定当前据点；受阻或已过线时不回退到基地。每次倒地，选路图和确认共用按阵亡次数、战线生成的选点序列。预览只按地形预估步程，选路时及每隔约 0.8 秒重算。不探测敌军、不读取移动车辆，也不消耗对局随机数。确认时以实际占位和威胁为准。
 
 The re-entry map and spawn search share the same posts. Flanks rotate the approach by map, side and sector, preserving a 30 m attacking or 25 m defending radius. Pins denote areas. Confirmation checks for 4 m of forward clearance, a route to the objective, no hostile infantry within 14 m and no visible hostile infantry within 25 m. A blocked or expired flank cannot silently return the player to HQ. The preview and confirmation sample the same candidate cells for a given death count and sector. The map updates on selection and about every 0.8 s. It uses terrain only, without probing enemies, moving vehicles or the match random stream. Confirmation applies live occupancy and threats.
+
+按钮上的距离是集结点到目标的直线距离。虚线步程沿导航路线算到目标，冲刺只算到首次进入交互圈。`sprintSeconds` 与实际移动共用步速、冲刺速度、体力消耗和恢复参数，假设满体力起跑、持当前武器、沿路无人阻挡。到点估时再加等待时间；抢修余量为断电倒计时减去到点估时和 3 秒操作。估时不锁定选项。
+
+Post buttons show straight-line distances. The dashed route measures the walk to the objective, but the sprint estimate stops at first entry into its ring. `sprintSeconds` shares speed, drain and recovery constants with movement. It assumes full initial stamina, the current weapon and an unobstructed run. ETA adds the respawn wait. Repair margin subtracts ETA and a 3 s hold from the cut clock. These hints never block a choice.
 
 `rescue.js` 在舰队决战、争夺、推进（含断电）、护送和夺运中开放救援。拖带逐步移动原伤员，不能穿墙；同一伤员只允许一人救治。队友到达并完成救援后，玩家可选择带着原有装备和弹药原地重返。`reentry.js` 展示过去 6 秒的实际损伤及受击时方向，不实时跟踪击倒者。
 
@@ -195,9 +207,9 @@ Squadmates reserve individual landings and can divert from their current positio
 
 ## 从资源到画面 / From assets to pixels
 
-[`art.js`](../src/art.js) 的 `artFiles()` 列出 66 项战场资源：44 个 GLB（28 个工作间模型、16 个扫描模型）、两张天空全景和十组双贴图。[`check-art.mjs`](../scripts/check-art.mjs) 还检查界面预览、音乐和电台，合计 96 项；该数字不是首屏请求数。
+[`art.js`](../src/art.js) 的 `artFiles()` 列出 66 项战场资源：44 个 GLB（28 个工作间模型、16 个扫描模型）、两张天空全景和十组双贴图。[`check-art.mjs`](../scripts/check-art.mjs) 还检查界面预览、手册截图、音乐和电台，合计 110 项；该数字不是首屏请求数。
 
-The battlefield manifest contains 66 assets: 44 GLBs (28 workshop models and 16 scans), two sky panoramas and ten texture pairs. The art checker also covers previews, music and radio. Its 96 entries are not a launch request count.
+The battlefield manifest contains 66 assets: 44 GLBs (28 workshop models and 16 scans), two sky panoramas and ten texture pairs. The art checker also covers previews, guide images, music and radio. Its 110 entries are not a launch request count.
 
 [模型工作间 / Model workshop](../tools/art/) 将遮蔽烘入顶点色，按关节与材质合并网格。`lead.glb`、`operator.glb`、`patrol.glb` 分别含 137,454、29,766、3,171 个三角形。这里按文件内每个网格图元计一次，不含外挂装备，也不是每帧绘制量。
 
@@ -257,9 +269,19 @@ Web Audio starts on a user gesture and suspends on pause. Combat, foley and moto
 
 Broadside loads `undertow` on demand. The decisive cue considers scored hits, missiles in flight and links due within 3.84 seconds. Individual projectiles drive launch, approach and impact audio. Exiting a feed closes the handset and rotor channels, not the world’s rockets.
 
-`pause-report.js` 只读当前任务和个人统计。`battle-trace.js` 每 0.5 秒及关键事件采样，用整数数组按分米存储位置。`debrief.js` 按时间查找相邻快照，不在死亡、换乘和重部署之间连线。战报只在内存中保存至重开或返回菜单，不重跑 AI，也不录屏。
+终局不会因开局已是加时就播放配乐。剩余 9.15 秒才触发收官乐句，结算优先。打断终端操作的 `cutout` 提示音受命中音效开关控制。
 
-Pause reads existing objectives and player counters. The tactical trace samples every 0.5 s and at key events, storing positions in decimetres in typed arrays. The debrief seeks neighbouring snapshots without interpolating through deaths, transfers or redeployments. It lasts in memory until restart or return to menu; playback neither records video nor reruns AI.
+Last Light bypasses the opening overtime cue. Its final phrase waits until 9.15 s remain. Results take priority. The `cutout` confirmation respects the hit sound setting.
+
+### 战局与受击回看 / Match and hit replay
+
+`pause-report.js` 只读当前任务和个人统计。[`battle-trace.js`](../src/battle-trace.js) 通常每 0.5 秒、终局每 0.1 秒及关键事件采样，用整数数组按分米存储位置。每次抢修按实际操作时长画斜坡，交接后从零开始。[`trace-chart.js`](../src/trace-chart.js) 按当时的烟幕、墙体和封板、路障、箱垛的移除时刻绘图。倒地、换乘和重部署之间不连线。战报只在内存中保存至重开或返回菜单，不重跑 AI，也不录屏。
+
+The pause report reads existing objectives and counters. The trace samples every 0.5 s, every 0.1 s in Last Light, and at key events. Typed arrays store positions in decimetres. Each repair ramp covers the actual hold and resets on handover. The chart uses recorded smoke, wall footprints and opening times of seals, barriers and crates. It never interpolates through deaths, transfers or redeployments. Replay stays in memory until restart or return to menu, without capturing video or rerunning AI.
+
+重部署只显示受击时的粗略方位。另一个来源相隔至少两个八分区、该方向合计伤害至少 8 点才画第二条弧线。精确射击点或爆心仅用于赛后受击回看。[`debrief.js`](../src/debrief.js) 仅回看本次生命最后 6 秒，按血条前后的整数差显示损失，保留实际伤害用于判断交叉火力。
+
+Redeployment uses bearings at impact. A second arc needs another source at least two compass sectors away and at least 8 damage from that sector. Exact firing points or blasts appear only after the match. Hit review covers up to 6 s of the current life. Losses match the change on the integer health display. Crossfire checks use unrounded damage.
 
 ## 重置、保存与发布 / Reset, persistence and delivery
 
@@ -270,6 +292,8 @@ Pause reads existing objectives and player counters. The tactical trace samples 
 `localStorage` 使用 `frontline.` 前缀。`settings.v2` 保存设置；`record.v2` 保留原 6 对 6 争夺纪录，其余按规则、攻守和规模追加适用后缀，例如 `record.v2.blackout.-1.v32`。`region.v1`、`size.v1`、`garage.v1`、`skins.v1`、`field.v1`、`merits.v1` 分别保存地图、规模、装备与配置、涂装、支援类型和单局功勋最佳值。存储不可用时，设置或结算界面会提示。
 
 Browser keys share the `frontline.` prefix. `settings.v2` stores preferences. The unsuffixed `record.v2` preserves 6v6 Conquest; other records add rule, side and size where applicable. The v1 keys above store region, scale, loadout and builds, finishes, field kit and single-round merit bests. Settings and results report unavailable storage.
+
+终局分地图和攻守保存，如 `frontline.record.v2.lastlight.-1.shipbreak`。守方亲手修复才更新 `bestClear`，单位为秒。 / Last Light records are separate for each map and side. Only a personal repair updates the defender’s `bestClear` time in seconds.
 
 [实测记录](PLAYTEST.md)分开记录同一开局的模拟对照、受控地图检查和真实键鼠走位。模拟用第六名 AI 替换玩家，不写入正式对局逻辑或生涯记录。
 

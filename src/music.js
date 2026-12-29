@@ -1,7 +1,7 @@
-import { BUILD } from "./config.js?rev=20261229-r2";
-import { SPRINT_METRES } from "./escort.js?rev=20261229-r2";
-import { clamp, distance } from "./core.js?rev=20261229-r2";
-import { home, teamKey, HOLD_SECONDS, LINES } from "./modes.js?rev=20261229-r2";
+import { BUILD } from "./config.js?rev=20261229-r3";
+import { SPRINT_METRES } from "./escort.js?rev=20261229-r3";
+import { clamp, distance } from "./core.js?rev=20261229-r3";
+import { home, teamKey, HOLD_SECONDS, LINES } from "./modes.js?rev=20261229-r3";
 
 // Northbound is a set of one-shot phrases. Outside a cue there is no
 // running music source, not even a silent loop.
@@ -119,6 +119,8 @@ function phrase(g, side) {
 }
 
 function closing(g) {
+  // Last Light opens in overtime. Save the cue for the final phrase.
+  if (g.blackout?.lastLight) return false;
   if (g.overtime || g.remaining <= 9) return true;
   const { blue, red } = g.tickets;
   if (g.mode === "conquest")

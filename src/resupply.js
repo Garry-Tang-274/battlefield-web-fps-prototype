@@ -1,4 +1,4 @@
-import { GEAR, RIFT } from "./config.js?rev=20261229-r2";
+import { GEAR, RIFT } from "./config.js?rev=20261229-r3";
 
 export const SUPPLY_INTERVAL = 12;
 const SAFE_SECONDS = 2;

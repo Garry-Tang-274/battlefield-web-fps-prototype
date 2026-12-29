@@ -1916,6 +1916,23 @@ test("air contact loses intake hiss with distance, cover and cabin without chang
   assert.ok(sources[1].playbackRate.value < sources[0].playbackRate.value);
 });
 
+test("a broken terminal hold sounds once over the hit, distinct from the countdown, and never survives a retry", () => {
+  const { audio, sources, ctx } = fieldBench("cutout arm clear");
+  audio.radio("cutout");
+  audio.radio("cutout");
+  assert.deepEqual(
+    sources.map((s) => s.buffer),
+    ["cutout"],
+  );
+  audio.radio("clear");
+  assert.equal(sources.at(-1).buffer, "clear");
+  assert.ok(sources[0].stopAt <= ctx.currentTime + 0.05);
+  audio.clearFront();
+  assert.equal(audio.transmissions.size, 0);
+  audio.radio("cutout");
+  assert.equal(sources.length, 3);
+});
+
 test("terminal pips are local, independent and once per second, with a double cue at two", () => {
   const { audio, ctx, sources } = fieldBench("timer urgent blackout");
   const a = { id: "A", x: -11, y: 1.1, z: -6 },

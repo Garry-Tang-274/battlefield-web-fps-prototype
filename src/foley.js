@@ -1,16 +1,16 @@
 // Original foley etched into mono buffers at load time. Each contact is
 // one source at runtime, including its grip, grit, after-rattle and release.
 // Relative resonances and micro-delays are more distinctive than pitch alone.
-import { rng } from "./core.js?rev=20261229-r2";
+import { rng } from "./core.js?rev=20261229-r3";
 import {
   combatBank,
   quietBank,
   returnBank,
-} from "./combat-audio.js?rev=20261229-r2";
-import { coastalBank } from "./coast-audio.js?rev=20261229-r2";
-import { navalBank } from "./audio-naval.js?rev=20261229-r2";
-import { barrageBank } from "./audio-barrage.js?rev=20261229-r2";
-import { rainlineBank } from "./audio-rainline.js?rev=20261229-r2";
+} from "./combat-audio.js?rev=20261229-r3";
+import { coastalBank } from "./coast-audio.js?rev=20261229-r3";
+import { navalBank } from "./audio-naval.js?rev=20261229-r3";
+import { barrageBank } from "./audio-barrage.js?rev=20261229-r3";
+import { rainlineBank } from "./audio-rainline.js?rev=20261229-r3";
 
 const hz = 32000;
 const tau = (2 * Math.PI) / hz;
@@ -895,6 +895,17 @@ export function foleyBank() {
   returnBank(add);
   barrageBank(add, random);
   rainlineBank(add, random);
+  // The hit sound leads. A breaker snaps open, the carrier collapses and
+  // a smaller spring returns. Keep it separate from the countdown pips.
+  add("cutout", 0.286, (ring, rub, grit) => {
+    rub(0.062, 0.049, 620, 5880, 0.82);
+    ring(0.063, 0.107, 1530, 1230, 0.43);
+    ring(0.067, 0.164, 704, 139, 0.8, 0.002);
+    grit(0.074, 0.086, 13, 4860, 0.32);
+    rub(0.163, 0.079, 310, 3180, 0.61);
+    ring(0.164, 0.11, 351, 273, 0.63);
+    ring(0.165, 0.096, 2173, 2037, 0.169);
+  });
   return bank;
 }
 

@@ -9,64 +9,64 @@
     <meta name="theme-color" content="#101e22" />
     <meta
       name="description"
-      content="群岛前线 · 钟楼巷战 / Archipelago Frontline — 在钟楼街与小队破门突入，或挑战四靶竞速。单人键鼠与 AI 小队，五张地图、十种玩法、十四款可驾驶载具。"
+      content="群岛前线 · 最后 18 秒 / Archipelago Frontline — 断舰湾仅剩一处终端。冲进烟幕抢修，或换边拦截。单人键鼠与 AI 小队，五张地图、十种玩法、十四款可驾驶载具。"
     />
     <title>群岛前线 · ARCHIPELAGO FRONTLINE</title>
     <meta property="og:type" content="website" />
     <meta
       property="og:title"
-      content="群岛前线 · 钟楼巷战 / Archipelago Frontline: Breach &amp; Clear"
+      content="群岛前线 · 最后 18 秒 / Archipelago Frontline: Last Light"
     />
     <meta
       property="og:description"
-      content="沿钟楼街穿店绕后，指挥小队守住门侧，打开通路后一起突入。 / Flank through Bellmarket’s shops. Stack your squad at a yellow X, then open a path. Up to 32v32 with AI."
+      content="冲进烟幕抢修最后一处终端，或换边拦截对手。 / Restore the last circuit under smoke or switch sides and stop the repair. Up to 32v32 with AI."
     />
     <meta
       property="og:image"
-      content="https://garry-tang-274.github.io/battlefield-web-fps-prototype/assets/screenshots/bellmarket.jpg"
+      content="https://garry-tang-274.github.io/battlefield-web-fps-prototype/assets/screenshots/lastlight.jpg"
     />
     <meta
       property="og:image:alt"
-      content="钟楼街 131 号店门前，两名队员分守黄叉封板 / Squad stacked at shop 131 in Bellmarket"
+      content="断舰湾，守方的抢修在烟幕边缘被打断 / A repair interrupted at the edge of the smoke in Shipbreak"
     />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="src/style.css?rev=20261229-r2" />
-    <link rel="stylesheet" href="src/briefings.css?rev=20261229-r2" />
-    <link rel="stylesheet" href="src/instruments.css?rev=20261229-r2" />
-    <link rel="stylesheet" href="src/downlink.css?rev=20261229-r2" />
+    <link rel="stylesheet" href="src/style.css?rev=20261229-r3" />
+    <link rel="stylesheet" href="src/briefings.css?rev=20261229-r3" />
+    <link rel="stylesheet" href="src/instruments.css?rev=20261229-r3" />
+    <link rel="stylesheet" href="src/downlink.css?rev=20261229-r3" />
     <!-- Paint the selected operation while the larger scene modules load. -->
-    <script id="launchPreview" type="module" src="src/launch.js?rev=20261229-r2"></script>
+    <script id="launchPreview" type="module" src="src/launch.js?rev=20261229-r3"></script>
     <!-- Fetch the roots of the deepest scene branches with the entry script. -->
-    <link rel="modulepreload" href="src/fleet.js?rev=20261229-r2" />
-    <link rel="modulepreload" href="src/districts.js?rev=20261229-r2" />
-    <link rel="modulepreload" href="src/aviation.js?rev=20261229-r2" />
-    <link rel="modulepreload" href="src/operation-view.js?rev=20261229-r2" />
+    <link rel="modulepreload" href="src/fleet.js?rev=20261229-r3" />
+    <link rel="modulepreload" href="src/districts.js?rev=20261229-r3" />
+    <link rel="modulepreload" href="src/aviation.js?rev=20261229-r3" />
+    <link rel="modulepreload" href="src/operation-view.js?rev=20261229-r3" />
     <!-- Let large first-batch transfers fill the gaps between script imports. -->
     <link
       rel="preload"
-      href="assets/models/lead.glb?rev=20261229-r2"
+      href="assets/models/lead.glb?rev=20261229-r3"
       as="fetch"
       crossorigin
       fetchpriority="low"
     />
     <link
       rel="preload"
-      href="assets/models/kite.glb?rev=20261229-r2"
+      href="assets/models/kite.glb?rev=20261229-r3"
       as="fetch"
       crossorigin
       fetchpriority="low"
     />
     <link
       rel="preload"
-      href="assets/models/peregrine.glb?rev=20261229-r2"
+      href="assets/models/peregrine.glb?rev=20261229-r3"
       as="fetch"
       crossorigin
       fetchpriority="low"
     />
     <link
       rel="preload"
-      href="assets/models/scout.glb?rev=20261229-r2"
+      href="assets/models/scout.glb?rev=20261229-r3"
       as="fetch"
       crossorigin
       fetchpriority="low"
@@ -110,7 +110,7 @@
           ><span class="brand-symbol">A<span>F</span></span
           ><span>群岛前线 <small>ARCHIPELAGO FRONTLINE</small></span></a
         ><span class="build-label"
-          >SINGLE PLAYER <i></i> v0.9.1 / 20261229-r2</span
+          >SINGLE PLAYER <i></i> v0.10.0 / 20261229-r3</span
         >
       </header>
       <main class="menu-content">
@@ -334,6 +334,20 @@
               演练 / DRILLS
             </button>
             <div
+              id="blackoutStart"
+              class="hidden"
+              role="group"
+              aria-label="选择开局 / Blackout start"
+              inert
+            >
+              <button type="button" aria-pressed="true" data-opening="full">
+                全程 / FULL
+              </button>
+              <button type="button" aria-pressed="false" data-opening="lastlight">
+                终局 / 18 s
+              </button>
+            </div>
+            <div
               id="frontRole"
               class="hidden"
               role="group"
@@ -512,7 +526,7 @@
       <div class="sortie-sheet">
         <header>
           <div>
-            <p class="overline">ARCHIPELAGO　/　08</p>
+            <p class="overline">ARCHIPELAGO　/　09</p>
             <h2 id="opsTitle">精选行动 <span>FEATURED OPS</span></h2>
           </div>
           <button data-close="featuredMenu" type="button">
@@ -1580,12 +1594,26 @@
               >
             </p>
             <p class="manual-note">
+              手持机和终端的琥珀色 HACK 表示入侵，青色 RESTORE 表示修复。命中正在操作的敌人就能打断。每座终端首次打断加 50 分，后续仍计次数。<br /><span>
+                Amber HACK and teal RESTORE identify the current action on the
+                handset and panel. Hit the operator to stop it. Your first stop
+                at each panel earns 50 points. Further stops still count.</span
+              >
+            </p>
+            <p class="manual-note">
               断电后不能恢复。全域每道防线切断任意两处，近距依次切断
               A、B、C。突破后增时 90
               秒，继续往前打。到时只有足以突破本线的入侵还在进行，才有最后一次加时机会。<br /><span>
                 Cuts are permanent. Cut any two per line on full maps or A, B, C
                 in order on close maps. Each advance adds 90 s. Overtime only
                 covers active attempts that can finish the line.</span
+              >
+            </p>
+            <p class="manual-note">
+              选择「6 对 6 → 断电奇袭 → 终局」直接打最后 18 秒。守方按 Y 投烟，冲到 C 按住 E 抢修 3 秒，或掩护正在抢修的队友。攻方击中抢修员即可打断。修复与断电同时完成，守方赢。结算后按 K 重试，或换边再战。<br /><span>
+                Select 6v6 → Blackout → 18 s. Press Y for smoke. Hold E at C
+                for 3 s or cover the repair. A hit interrupts the technician.
+                Defenders win a tie. Press K to retry or switch sides after the round.</span
               >
             </p>
             <h3 class="manual-title">航标护送 / ESCORT</h3>
@@ -1730,12 +1758,16 @@
             </p>
             <h3 class="manual-title">战局回放 / TACTICAL REPLAY</h3>
             <p class="manual-note">
-              团队对局结算后可在地图回看双方轨迹。点选时间线上的事件、拖动进度条，或按左右键跳转
-              5 秒。返回主菜单或再开一局会清除回放。<br /><span
-                >After a team match, follow the map, select an event, scrub the
-                timeline or press ← / → to skip 5 s. Returning to the menu or
-                starting a new round clears the replay.</span
-              >
+              团队对局结束后，点事件定位，拖动时间线或按左右键跳 5 秒。「最后 18 秒」每次跳 1 秒，斜坡表示抢修进度。回主菜单或重开会清除回放。<br /><span>
+                After a team match, select an event, scrub or press ← / → to skip 5 s.
+                Last Light skips 1 s and plots repair progress above the timeline.
+                Returning to the menu or starting a new match clears the replay.</span>
+            </p>
+            <p class="manual-note">
+              点「阵亡」回看倒地前最多 6 秒。点某次受击查看来向和剩余生命，左右键每次跳 0.25 秒。橙线从射击点或爆心指向受击位置。按 Esc 返回整局。<br /><span>
+                Select DOWN to inspect up to 6 seconds before the fall.
+                Click a hit to check direction and HP, or step 0.25 s with ← / →.
+                Orange lines start at the firing point or blast. Esc returns to the match replay.</span>
             </p>
           </section>
           <section id="manualTeam" hidden>
@@ -1838,10 +1870,19 @@
             </p>
             <h3 class="manual-title">复活与重部署 / RESPAWN &amp; REJOIN</h3>
             <p class="manual-note">
-              6 对 6 推进和断电奇袭：阵亡后点击地图或按 1 选主路、2 选侧路，空格确认。方位和直线距离从当前目标算起，金色虚线预估步行路线。主路随前线推进；侧路受阻或目标已变，需重新选择。<br /><span
+              地图上，橙色扇区标出最后一击的来向。若另一个方向也有明显火力，会多一条米色虚线弧。这些是受击时的方位，不会跟踪敌人。<br /><span>
+                The orange arc marks the final hit. A dashed cream arc warns
+                of crossfire from another direction. Both show bearings at
+                impact and do not track moving enemies.</span
+              >
+            </p>
+            <p class="manual-note">
+              6 对 6 推进和断电奇袭：阵亡后点击地图或按 1 选主路、2 选侧路，空格确认。方位和直线距离从目标算起。金色虚线是路线，秒数是冲刺进圈估时。增援到点含等待时间，抢修余量另扣 3 秒操作时间。主路随前线推进；侧路受阻或目标已变，需重新选择。<br /><span
                 >In 6v6 Breakthrough and Blackout, click a post or press 1 for
                 Main or 2 for Flank. Press Space to return. Bearings and distances
-                are from the objective. Gold dashes preview the walk. Main follows
+                are from the objective. Gold dashes preview the route. Times
+                estimate a sprint into range. ETA includes the respawn delay.
+                Spare time allows 3 s to repair. Main follows
                 the front. Reselect if a flank is blocked or the sector changes.</span
               >
             </p>
@@ -2341,7 +2382,10 @@
         <p id="bayStatus" class="hidden"></p>
         <div id="footSpawn">
           <div>
-            <label for="spawnSelect">部署位置 / DEPLOYMENT</label>
+            <label for="spawnSelect">
+              <span>部署位置 / DEPLOYMENT</span>
+              <span id="routeArrival" hidden></span>
+            </label>
             <button
               type="button"
               id="airReturn"
@@ -2414,6 +2458,9 @@
           <button id="reviewButton" class="secondary" hidden>
             战局回放 / REPLAY　↗
           </button>
+          <button id="switchSide" class="secondary" hidden>
+            换边再战 / SWITCH SIDES
+          </button>
           <button id="playAgain" class="primary">
             <span>再次出击 / PLAY AGAIN</span><span>↗</span>
           </button>
@@ -2449,6 +2496,9 @@
             ></canvas>
             <button id="traceFollow" aria-pressed="false">
               ◎　跟随我 / FOLLOW
+            </button>
+            <button type="button" id="traceExchange" hidden>
+              ▶　受击回看 / HITS
             </button>
           </div>
           <div class="replay-log">
@@ -2550,9 +2600,9 @@
         true,
       );
     </script>
-    <script src="vendor/three.min.js?rev=20261229-r2"></script>
+    <script src="vendor/three.min.js?rev=20261229-r3"></script>
     <script src="vendor/meshopt_decoder.js"></script>
     <script src="vendor/GLTFLoader.js"></script>
-    <script type="module" src="src/game.js?rev=20261229-r2"></script>
+    <script type="module" src="src/game.js?rev=20261229-r3"></script>
   </body>
 </html>

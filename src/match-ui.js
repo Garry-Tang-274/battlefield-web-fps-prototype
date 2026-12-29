@@ -10,46 +10,47 @@ import {
   FRONT_BONUS,
   HOLD_SECONDS,
   LINES,
-} from "./modes.js?rev=20261229-r2";
-import { clamp, distance } from "./core.js?rev=20261229-r2";
+} from "./modes.js?rev=20261229-r3";
+import { clamp, distance } from "./core.js?rev=20261229-r3";
 import {
   carriedLink,
   linkSite,
   LINK_TIME,
   LINK_HP,
   pastLine,
-} from "./broadside.js?rev=20261229-r2";
-import { linkDestination } from "./broadside-tactics.js?rev=20261229-r2";
+} from "./broadside.js?rev=20261229-r3";
+import { linkDestination } from "./broadside-tactics.js?rev=20261229-r3";
 import {
   BLACKOUT,
+  blackoutTitle,
   ARM_SECONDS,
   CLEAR_SECONDS,
   CUT_SECONDS,
   repairTooLate,
-} from "./blackout.js?rev=20261229-r2";
-import { fieldLimit } from "./theatre.js?rev=20261229-r2";
+} from "./blackout.js?rev=20261229-r3";
+import { fieldLimit } from "./theatre.js?rev=20261229-r3";
 import {
   salvageTarget,
   BANK_TIME,
   PACK_LIMIT,
-} from "./salvage.js?rev=20261229-r2";
+} from "./salvage.js?rev=20261229-r3";
 import {
   SPRINT_METRES,
   SURGE_SPEED,
   RELAY_SECONDS,
-} from "./escort.js?rev=20261229-r2";
-import { orderName } from "./orders.js?rev=20261229-r2";
-import { radioPost } from "./reinforcement.js?rev=20261229-r2";
+} from "./escort.js?rev=20261229-r3";
+import { orderName } from "./orders.js?rev=20261229-r3";
+import { radioPost } from "./reinforcement.js?rev=20261229-r3";
 import {
   playerBase,
   mobilePost,
   combatBay,
-} from "./transport.js?rev=20261229-r2";
+} from "./transport.js?rev=20261229-r3";
 import {
   linePoint,
   laneObjective,
   commandPoint,
-} from "./squads.js?rev=20261229-r2";
+} from "./squads.js?rev=20261229-r3";
 
 const $ = (id) => document.getElementById(id);
 const visible = (id, v) => $(id).classList.toggle("hidden", !v);
@@ -132,7 +133,11 @@ export function modePicker(ui) {
     if (!$("startButton").disabled)
       $("startButton").firstElementChild.textContent = ui.airborne
         ? "伞降出击 / AIR DROP"
-        : "部署出击 / DEPLOY";
+        : ui.lastLight
+          ? ui.attack === 1
+            ? "阻止抢修 / INTERCEPT"
+            : "紧急抢修 / RESTORE"
+          : "部署出击 / DEPLOY";
     visible("deploymentAxis", enabled);
     if (!enabled) return;
     const front = ui.mode === "breakthrough";
@@ -201,7 +206,20 @@ export function modePicker(ui) {
       large = ui.fieldSize > 6;
     const length = 2 * fieldLimit(ui.fieldSize);
     const round = newRound(id, ui.attack, ui.fieldSize);
-    root.inert = $("frontRole").inert = sizes.inert = $("startButton").disabled;
+    const short = id === "breakthrough" && ui.blackout && ui.fieldSize === 6;
+    if (!short) ui.lastLight = false;
+    visible("sortieTitle", !short);
+    visible("blackoutStart", short);
+    for (const b of $("blackoutStart").children)
+      b.setAttribute(
+        "aria-pressed",
+        String((b.dataset.opening === "lastlight") === !!ui.lastLight),
+      );
+    root.inert =
+      $("frontRole").inert =
+      $("blackoutStart").inert =
+      sizes.inert =
+        $("startButton").disabled;
     $("fieldSelect").inert = root.inert || ui.mode === "challenge";
     visible("fieldSelect", ui.mode !== "challenge");
     sizes.classList.toggle("solo", solo);
@@ -322,6 +340,14 @@ export function modePicker(ui) {
         round.goal +
         " · " +
         formatTime(round.remaining);
+    } else if (ui.lastLight) {
+      const attack = ui.attack === 1;
+      zh = attack
+        ? "最后 18 秒。守住 C，击中抢修员就能打断。"
+        : "按 Y 投烟。冲到 C，按住 E 抢修 3 秒。";
+      en = attack
+        ? "Guard C. Hit the technician to stop the repair."
+        : "Y for smoke. Hold E at C for 3 s or cover a teammate.";
     } else if (id === "breakthrough" && ui.blackout) {
       const attack = ui.attack === 1;
       zh = attack
@@ -357,15 +383,20 @@ export function modePicker(ui) {
     const span = document.createElement("span");
     span.textContent = en;
     $("modeDescription").replaceChildren(zh, span);
-    return [id === "breakthrough" && ui.blackout ? BLACKOUT : m.title, zh, en];
+    return [
+      id === "breakthrough" && ui.blackout ? blackoutTitle(ui) : m.title,
+      zh,
+      en,
+    ];
   }
   for (const b of document.querySelectorAll(
-    "[data-mode],[data-role],[data-size],[data-axis],[data-rule]",
+    "[data-mode],[data-role],[data-size],[data-axis],[data-rule],[data-opening]",
   ))
     b.onclick = () => {
       if ($("startButton").disabled) return;
       const previous = ui.fieldSize;
-      if (b.dataset.rule) {
+      if (b.dataset.opening) ui.lastLight = b.dataset.opening === "lastlight";
+      else if (b.dataset.rule) {
         ui.mode = "breakthrough";
         ui.blackout = b.dataset.rule === "blackout";
       } else if (b.dataset.mode) ui.mode = b.dataset.mode;
@@ -582,6 +613,44 @@ export function alarmAction(attack, panel) {
     : "修复 / CLEAR";
 }
 
+// Both sides can see the circuit, not who is behind the console. Unlike
+// sectors held (always 2:1), these two races can change on the same tick.
+export function lastLightReading(g) {
+  const t = g.world.points.at(-1).panel;
+  const attack = g.attack === 1;
+  const cut = t.state === "off";
+  const fixed = t.state === "online";
+  const progress = cut
+    ? 1
+    : fixed
+      ? g.time / CUT_SECONDS
+      : 1 - t.left / CUT_SECONDS;
+  const repair = fixed ? 1 : t.work;
+  const label = cut
+    ? "已断电 / OFFLINE"
+    : repairTooLate(t)
+      ? "即将断电 / CUT IN"
+      : fixed
+        ? "供电恢复 / RESTORED"
+        : attack
+          ? repair
+            ? "打断抢修 / STOP REPAIR"
+            : "守住 C / GUARD C"
+          : t.worker === "player"
+            ? "按住 E / KEEP HOLDING"
+            : repair
+              ? "掩护队友 / COVER"
+              : "C · 按住 E / HOLD 3 s";
+  const left = fixed ? CUT_SECONDS - g.time : t.left;
+  const tenths = Math.max(0, Math.ceil(left * 10 - 1e-7));
+  return {
+    time: (tenths / 10).toFixed(1) + " s",
+    label,
+    blue: attack ? progress : repair,
+    red: attack ? repair : progress,
+  };
+}
+
 export function gridLabel(g) {
   const atk = g.attack === 1,
     armed = [];
@@ -641,6 +710,8 @@ export function missionHeader(g, state = {}) {
       : g.remaining;
   const header = document.querySelector(".match-header");
   const race = g.course?.entry;
+  const final = g.blackout?.lastLight && lastLightReading(g);
+  header.classList.toggle("last-light", !!final);
   header.classList.toggle("range", mode === "training");
   header.classList.toggle("entry", !!race);
   header.classList.toggle("extra-time", g.overtime);
@@ -648,39 +719,43 @@ export function missionHeader(g, state = {}) {
   header.classList.toggle("emergency", !!g.blackout?.armed);
   write(
     "matchTime",
-    race
-      ? (
-          race.elapsed ?? (race.start === null ? 0 : g.time - race.start)
-        ).toFixed(2) + " s"
-      : mode === "training"
-        ? "∞"
-        : g.broadside?.closing
-          ? "OT"
-          : (g.overtime ? "OT " : "") + formatTime(seconds),
+    final
+      ? final.time
+      : race
+        ? (
+            race.elapsed ?? (race.start === null ? 0 : g.time - race.start)
+          ).toFixed(2) + " s"
+        : mode === "training"
+          ? "∞"
+          : g.broadside?.closing
+            ? "OT"
+            : (g.overtime ? "OT " : "") + formatTime(seconds),
   );
   write(
     "modeLabel",
-    race
-      ? race.best === null
-        ? "破门竞速 / ENTRY"
-        : "最佳 / BEST · " + race.best.toFixed(2) + " s"
-      : g.broadside
-        ? "舰队决战 / FIRST TO " + g.goal
-        : g.blackout
-          ? gridLabel(g)
-          : g.front
-            ? holdLabel(g, state)
-            : front
-              ? g.attack === 1
-                ? "进攻 / ATTACK"
-                : "防守 / DEFEND"
-              : g.escort?.sprint
-                ? "决胜 / SPRINT · " + SPRINT_METRES + " m"
-                : g.escort
-                  ? "护送 / DELIVER · " + g.goal
-                  : g.salvage
-                    ? "回收 / FIRST TO " + g.goal
-                    : m.title,
+    final
+      ? final.label
+      : race
+        ? race.best === null
+          ? "破门竞速 / ENTRY"
+          : "最佳 / BEST · " + race.best.toFixed(2) + " s"
+        : g.broadside
+          ? "舰队决战 / FIRST TO " + g.goal
+          : g.blackout
+            ? gridLabel(g)
+            : g.front
+              ? holdLabel(g, state)
+              : front
+                ? g.attack === 1
+                  ? "进攻 / ATTACK"
+                  : "防守 / DEFEND"
+                : g.escort?.sprint
+                  ? "决胜 / SPRINT · " + SPRINT_METRES + " m"
+                  : g.escort
+                    ? "护送 / DELIVER · " + g.goal
+                    : g.salvage
+                      ? "回收 / FIRST TO " + g.goal
+                      : m.title,
   );
   visible("pointBadges", points);
   visible("goalText", !points && !g.escort && mode !== "training");
@@ -745,7 +820,13 @@ export function missionHeader(g, state = {}) {
     red = limit - blue;
     left = attack ? "突破 / TAKEN" : "守住 / LEFT";
     right = attack ? "防线 / LEFT" : "突破 / TAKEN";
-    if (g.blackout && !g.front) {
+    if (final) {
+      limit = 1;
+      blue = final.blue;
+      red = final.red;
+      left = attack ? "断电 / CUT" : "抢修 / FIX";
+      right = attack ? "抢修 / FIX" : "断电 / CUT";
+    } else if (g.blackout && !g.front) {
       left = attack ? "断电 / OFF" : "供电 / ON";
       right = attack ? "供电 / ON" : "断电 / OFF";
     }
@@ -775,8 +856,8 @@ export function missionHeader(g, state = {}) {
   }
   write("blueLabel", left);
   write("redLabel", right);
-  write("blueTickets", Math.ceil(blue));
-  write("redTickets", Math.ceil(red));
+  write("blueTickets", final ? Math.floor(blue * 100) + "%" : Math.ceil(blue));
+  write("redTickets", final ? Math.floor(red * 100) + "%" : Math.ceil(red));
   $("blueTicketBar").style.width =
     (trial ? seconds / 60 : clamp(blue / limit, 0, 1)) * 100 + "%";
   $("redTicketBar").style.width =
@@ -1087,6 +1168,8 @@ export function redeployByAir() {
 
 export function scoreDetail(g) {
   const s = g.stats;
+  if (g.blackout?.lastLight && g.attack === 1)
+    return [s.interrupts, "打断抢修 / STOPS"];
   if (g.blackout)
     return g.attack === 1
       ? [s.hacks, "入侵 / HACKS"]
@@ -1122,6 +1205,7 @@ export function highlights(g) {
     [s.bestChain > 1 ? "×" + s.bestChain : 0, "连杀 / CHAIN"],
     [s.relays, "接通中继 / RELAYS"],
     [s.cuts, "终端断电 / CUTS"],
+    [g.blackout?.lastLight ? 0 : s.interrupts, "打断操作 / INTERRUPTS"],
     [s.revives, "救援 / REVIVES"],
     [s.requests, "呼叫支援 / CALLS"],
     [s.spotAssists, "侦察助攻 / SPOT ASSISTS"],
@@ -1161,6 +1245,24 @@ function trialChart(g) {
   );
 }
 
+// Preserve historical keys. An 18-second rescue compares only against
+// other runs on the same side of the same map, never against full rounds.
+export function recordKey(g) {
+  const root = "frontline.record.v2";
+  if (g.blackout?.lastLight)
+    return root + ".lastlight." + g.attack + "." + g.world.map.id;
+  const mode = g.mode;
+  return (
+    root +
+    (mode === "conquest"
+      ? ""
+      : "." +
+        (g.blackout ? "blackout" : mode) +
+        (mode === "breakthrough" ? "." + g.attack : "")) +
+    (!isRange(mode) && g.teamSize > 6 ? ".v" + g.teamSize : "")
+  );
+}
+
 export function results(g) {
   const {
       stats,
@@ -1168,7 +1270,12 @@ export function results(g) {
       outcome: { winner, reason },
     } = g,
     trial = mode === "challenge";
-  const title = g.blackout ? BLACKOUT : MODES[mode].title;
+  const last = g.blackout?.lastLight;
+  const title = g.blackout ? blackoutTitle(g.blackout) : MODES[mode].title;
+  $("switchSide").hidden = !last;
+  $("playAgain").firstElementChild.textContent = last
+    ? "K　重试 / RETRY"
+    : "再次出击 / PLAY AGAIN";
   $("endScreen").dataset.outcome = trial
     ? "trial"
     : winner > 0
@@ -1196,8 +1303,9 @@ export function results(g) {
       : winner === 1
         ? "行动成功<span>VICTORY</span>"
         : "行动失利<span>DEFEAT</span>";
-  const score =
-    mode === "breakthrough"
+  const score = last
+    ? g.time.toFixed(2) + " s"
+    : mode === "breakthrough"
       ? g.stage + " / " + lineCount(g)
       : g.outcome.net != null
         ? (winner > 0 ? "+" : "") +
@@ -1214,12 +1322,21 @@ export function results(g) {
   write("resultTally", score);
   write(
     "resultReason",
-    reason +
-      (mode === "breakthrough"
-        ? g.attack === 1
-          ? " · 我方突破 / OUR ADVANCE"
-          : " · 敌方突破 / THEIR ADVANCE"
-        : ""),
+    last
+      ? winner === g.attack
+        ? "C 断电 / GRID OFFLINE"
+        : (stats.clears
+            ? "你抢修成功 / YOU RESTORED C"
+            : "C 恢复供电 / C RESTORED") +
+          " · 余 " +
+          Math.max(0, CUT_SECONDS - g.time).toFixed(2) +
+          " s"
+      : reason +
+          (mode === "breakthrough"
+            ? g.attack === 1
+              ? " · 我方突破 / OUR ADVANCE"
+              : " · 敌方突破 / THEIR ADVANCE"
+            : ""),
   );
   const accuracy = stats.shots
     ? Math.round((stats.hits / stats.shots) * 100)
@@ -1244,15 +1361,7 @@ export function results(g) {
   $("combatStats").innerHTML = combat
     .map(([value, label]) => `<span>${label} <b>${value}</b></span>`)
     .join("");
-  // Keep all pre-0.4 conquest scores on their original key.
-  const key =
-    "frontline.record.v2" +
-    (mode === "conquest"
-      ? ""
-      : "." +
-        (g.blackout ? "blackout" : mode) +
-        (mode === "breakthrough" ? "." + g.attack : "")) +
-    (!isRange(mode) && g.teamSize > 6 ? ".v" + g.teamSize : "");
+  const key = recordKey(g);
   let prev = {};
   try {
     prev = JSON.parse(localStorage.getItem(key)) || {};
@@ -1263,8 +1372,23 @@ export function results(g) {
     wins: field("wins") + Number(winner === 1),
     bestScore: Math.max(field("bestScore"), stats.score),
   };
+  if (last && g.attack === -1) {
+    if (field("bestClear")) record.bestClear = prev.bestClear;
+    if (stats.clears)
+      record.bestClear = Math.min(record.bestClear || CUT_SECONDS, g.time);
+  }
   try {
     localStorage.setItem(key, JSON.stringify(record));
+    if (record.bestClear) {
+      write(
+        "bestRecord",
+        "个人最快抢修 / BEST REPAIR　" +
+          record.bestClear.toFixed(2) +
+          " s　 ·　胜场 / WINS " +
+          record.wins,
+      );
+      return;
+    }
     write(
       "bestRecord",
       (stats.score > field("bestScore") && field("matches") > 0

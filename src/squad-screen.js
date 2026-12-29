@@ -3,20 +3,20 @@ import {
   distance,
   lineOfSight,
   surfaceHeight,
-} from "./core.js?rev=20261229-r2";
-import { carriedLink } from "./broadside.js?rev=20261229-r2";
-import { sightPoint } from "./awareness.js?rev=20261229-r2";
-import { carries, isRange } from "./modes.js?rev=20261229-r2";
-import { flooded } from "./theatre.js?rev=20261229-r2";
-import { AID_SECONDS, aidEnabled } from "./rescue.js?rev=20261229-r2";
-import { MAX_CLOUDS, screened } from "./smoke.js?rev=20261229-r2";
-import { makeThrow, predictThrow } from "./throw.js?rev=20261229-r2";
+} from "./core.js?rev=20261229-r3";
+import { carriedLink } from "./broadside.js?rev=20261229-r3";
+import { sightPoint } from "./awareness.js?rev=20261229-r3";
+import { carries, isRange } from "./modes.js?rev=20261229-r3";
+import { flooded } from "./theatre.js?rev=20261229-r3";
+import { AID_SECONDS, aidEnabled } from "./rescue.js?rev=20261229-r3";
+import { MAX_CLOUDS, screened } from "./smoke.js?rev=20261229-r3";
+import { makeThrow, predictThrow } from "./throw.js?rev=20261229-r3";
 import {
   fragStock,
   fragThrow,
   planFrag,
   spendFrag,
-} from "./frag-tactics.js?rev=20261229-r2";
+} from "./frag-tactics.js?rev=20261229-r3";
 
 // One short, interruptible action, never a spawned curtain. An ally is
 // still needed to do the work and every shooter still needs a clear sight.

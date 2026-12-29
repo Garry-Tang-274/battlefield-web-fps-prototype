@@ -1,9 +1,24 @@
 // A briefing fills the existing deployment controls. No mode bypass,
 // auto-start, persistent settings writes or separate round simulation.
-import { BUILD } from "./config.js?rev=20261229-r2";
-import { MAPS } from "./maps.js?rev=20261229-r2";
+import { BUILD } from "./config.js?rev=20261229-r3";
+import { MAPS } from "./maps.js?rev=20261229-r3";
 
 export const SORTIES = {
+  lastlight: {
+    title: "最后 18 秒",
+    en: "LAST LIGHT",
+    map: "shipbreak",
+    size: 6,
+    mode: "breakthrough",
+    blackout: true,
+    defend: true,
+    axis: 0,
+    label: "断舰湾 · 断电残局",
+    type: "SHIPBREAK · OVERTIME",
+    tip: "Y 投烟，靠近 C 按住 E 抢修 3 秒。换边后瞄准抢修员。",
+    description:
+      "Y for smoke. Hold E at C for 3 s. On attack, hit the technician to stop the repair.",
+  },
   entry: {
     title: "破门竞速",
     en: "BREACH & CLEAR",
@@ -124,13 +139,21 @@ export function launchBrief(query, saved) {
   const key = query.get("sortie");
   if (Object.hasOwn(SORTIES, key)) {
     const s = SORTIES[key];
+    const intercept = key === "lastlight" && query.get("role") === "attack";
     return {
       sortie: key,
+      intercept,
       map: s.map,
       title: s.title,
       en: s.en,
       image: sortieImage(key),
-      hint: [s.label + " / " + s.type, s.tip, s.description],
+      hint: intercept
+        ? [
+            "断舰湾 · 阻止抢修 / SHIPBREAK · INTERCEPT",
+            "守住 C。红色抢修条开始上涨时，击中抢修员就能打断。",
+            "Guard C. When the red repair bar rises, hit the technician to reset it.",
+          ]
+        : [s.label + " / " + s.type, s.tip, s.description],
     };
   }
   const id = query.get("map");
@@ -169,7 +192,8 @@ export function selectSortie(ui, id) {
   ui.mode = plan.mode;
   ui.teamSize = plan.size;
   ui.blackout = !!plan.blackout;
-  ui.attack = 1;
+  ui.lastLight = id === "lastlight";
+  ui.attack = plan.defend ? -1 : 1;
   ui.axis = plan.axis;
   ui.requestDrop = !!plan.drop;
   ui.assaultRide = plan.ride ?? "foot";

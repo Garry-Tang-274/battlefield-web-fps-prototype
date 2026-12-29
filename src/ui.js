@@ -1,76 +1,76 @@
-import { MAPS } from "./maps.js?rev=20261229-r2";
-import { SHORTCUTS, WHEEL } from "./shortcuts.js?rev=20261229-r2";
-import { nearbyFrag } from "./danger.js?rev=20261229-r2";
-import { warning, BATTERY, plotBarrage } from "./barrage.js?rev=20261229-r2";
-import { RAINLINE } from "./rainline.js?rev=20261229-r2";
-import { captions } from "./reports.js?rev=20261229-r2";
-import { isSquadCall } from "./dispatch.js?rev=20261229-r2";
-import { ledge } from "./mantle.js?rev=20261229-r2";
-import { flareWarning, landingTime } from "./canopy.js?rev=20261229-r2";
-import { initialBriefing, selectSortie } from "./sorties.js?rev=20261229-r2";
-import { displayCourse } from "./range-course.js?rev=20261229-r2";
-import { Feedback } from "./feedback.js?rev=20261229-r2";
-import { createFieldDisplay } from "./field-display.js?rev=20261229-r2";
-import { SPEED, holdAngle } from "./ballistics.js?rev=20261229-r2";
+import { MAPS } from "./maps.js?rev=20261229-r3";
+import { SHORTCUTS, WHEEL } from "./shortcuts.js?rev=20261229-r3";
+import { nearbyFrag } from "./danger.js?rev=20261229-r3";
+import { warning, BATTERY, plotBarrage } from "./barrage.js?rev=20261229-r3";
+import { RAINLINE } from "./rainline.js?rev=20261229-r3";
+import { captions } from "./reports.js?rev=20261229-r3";
+import { isSquadCall } from "./dispatch.js?rev=20261229-r3";
+import { ledge } from "./mantle.js?rev=20261229-r3";
+import { flareWarning, landingTime } from "./canopy.js?rev=20261229-r3";
+import { initialBriefing, selectSortie } from "./sorties.js?rev=20261229-r3";
+import { displayCourse } from "./range-course.js?rev=20261229-r3";
+import { Feedback } from "./feedback.js?rev=20261229-r3";
+import { createFieldDisplay } from "./field-display.js?rev=20261229-r3";
+import { SPEED, holdAngle } from "./ballistics.js?rev=20261229-r3";
 import {
   armed,
   fireLabels,
   triggerMode,
   spreadOf,
   loadPhase,
-} from "./gunplay.js?rev=20261229-r2";
-import { vehicleBrief } from "./locker.js?rev=20261229-r2";
-import { LIFT_HEIGHT } from "./airlift.js?rev=20261229-r2";
-import { KITS } from "./field-kit.js?rev=20261229-r2";
-import { salvageTarget } from "./salvage.js?rev=20261229-r2";
-import { linkDestination } from "./broadside-tactics.js?rev=20261229-r2";
-import { stance } from "./movement.js?rev=20261229-r2";
-import { SIZES } from "./theatre.js?rev=20261229-r2";
-import { mobilePost } from "./transport.js?rev=20261229-r2";
-import { actionsOf } from "./drive-powers.js?rev=20261229-r2";
+} from "./gunplay.js?rev=20261229-r3";
+import { vehicleBrief } from "./locker.js?rev=20261229-r3";
+import { LIFT_HEIGHT } from "./airlift.js?rev=20261229-r3";
+import { KITS } from "./field-kit.js?rev=20261229-r3";
+import { salvageTarget } from "./salvage.js?rev=20261229-r3";
+import { linkDestination } from "./broadside-tactics.js?rev=20261229-r3";
+import { stance } from "./movement.js?rev=20261229-r3";
+import { SIZES } from "./theatre.js?rev=20261229-r3";
+import { mobilePost } from "./transport.js?rev=20261229-r3";
+import { actionsOf } from "./drive-powers.js?rev=20261229-r3";
 import {
   AUX,
   withAux,
   gunReadyIn,
   spreadAux,
-} from "./coaxial.js?rev=20261229-r2";
-import { GUNS } from "./ordnance.js?rev=20261229-r2";
-import { heavyHull } from "./armor.js?rev=20261229-r2";
+} from "./coaxial.js?rev=20261229-r3";
+import { GUNS } from "./ordnance.js?rev=20261229-r3";
+import { heavyHull } from "./armor.js?rev=20261229-r3";
 import {
   chargeSource,
   alarmHeading,
   SHROUD_DELAY,
   rack,
   rackTime,
-} from "./shroud.js?rev=20261229-r2";
+} from "./shroud.js?rev=20261229-r3";
 import {
   FLARE_HEIGHT,
   FLARE_DELAY,
   interference,
   flareCharge,
-} from "./decoys.js?rev=20261229-r2";
-import { ranging } from "./gunnery.js?rev=20261229-r2";
+} from "./decoys.js?rev=20261229-r3";
+import { ranging } from "./gunnery.js?rev=20261229-r3";
 import {
   canDirect,
   commandPoint,
   crewFocus,
-} from "./squads.js?rev=20261229-r2";
-import { drawChart } from "./tactical-map.js?rev=20261229-r2";
-import { createDeployMap } from "./deploy-map.js?rev=20261229-r2";
+} from "./squads.js?rev=20261229-r3";
+import { drawChart } from "./tactical-map.js?rev=20261229-r3";
+import { createDeployMap } from "./deploy-map.js?rev=20261229-r3";
 import {
   AID_SECONDS,
   aidEnabled,
   canRevive,
   aided,
-} from "./rescue.js?rev=20261229-r2";
+} from "./rescue.js?rev=20261229-r3";
 import {
   isRange,
   MODES,
   activePoint,
   home,
   carries,
-} from "./modes.js?rev=20261229-r2";
-import { BLACKOUT } from "./blackout.js?rev=20261229-r2";
+} from "./modes.js?rev=20261229-r3";
+import { blackoutTitle } from "./blackout.js?rev=20261229-r3";
 import {
   alarmAction,
   modePicker,
@@ -81,23 +81,23 @@ import {
   results,
   scoreDetail,
   vehicleReport,
-} from "./match-ui.js?rev=20261229-r2";
+} from "./match-ui.js?rev=20261229-r3";
 import {
   WEAPONS,
   GEAR,
   RECOVER_AFTER,
   RIFT,
   DEFAULT_SETTINGS,
-} from "./config.js?rev=20261229-r2";
+} from "./config.js?rev=20261229-r3";
 import {
   clamp,
   distance,
   surfaceHeight,
   lineOfSight,
-} from "./core.js?rev=20261229-r2";
-import { screened } from "./smoke.js?rev=20261229-r2";
-import { weatherName } from "./weather.js?rev=20261229-r2";
-import { orderName, orderedMarker } from "./orders.js?rev=20261229-r2";
+} from "./core.js?rev=20261229-r3";
+import { screened } from "./smoke.js?rev=20261229-r3";
+import { weatherName } from "./weather.js?rev=20261229-r3";
+import { orderName, orderedMarker } from "./orders.js?rev=20261229-r3";
 
 export const $ = (id) => document.getElementById(id);
 export const show = (id, on = true) => $(id).classList.toggle("hidden", !on);
@@ -591,7 +591,10 @@ export class Interface {
       this.requestDrop = false;
     }
     const brief = initialBriefing();
-    if (brief.sortie) selectSortie(this, brief.sortie);
+    if (brief.sortie) {
+      selectSortie(this, brief.sortie);
+      if (brief.intercept) this.attack = 1;
+    } else this.lastLight = this.blackout && query.get("lastlight") === "1";
     this.bindMap(brief.map);
     for (const b of document.querySelectorAll("[data-map]"))
       b.onclick = () => {
@@ -787,6 +790,7 @@ export class Interface {
     const w = WEAPONS[i];
     $("loadoutName").textContent = w.name;
     $("loadoutType").textContent = `${w.zh} / ${w.en}`;
+    $("weaponIndex").dataset.name = w.name;
     $("weaponIndex").textContent = `0${i + 1} / 05`;
     const [zh, en] = w.description.split(" / ");
     const translation = document.createElement("span");
@@ -909,7 +913,9 @@ export class Interface {
     }));
   }
   start(g) {
-    const [zh, en] = (g.blackout ? BLACKOUT : MODES[g.mode].title).split(" / ");
+    const [zh, en] = (
+      g.blackout ? blackoutTitle(g.blackout) : MODES[g.mode].title
+    ).split(" / ");
     $("reportTitle").innerHTML = zh + " <span>" + en + "</span>";
     const solo = isRange(g.mode),
       map = MAPS[this.region];

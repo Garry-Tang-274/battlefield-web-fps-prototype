@@ -1,15 +1,15 @@
 // Ground orders affect only the player's own squad. An order carries
 // coordinates, never a live actor reference; ordinary nav, aid and evasion
 // remain in charge of actually getting each teammate there.
-import { clamp, distance } from "./core.js?rev=20261229-r2";
-import { activePoint, carries, home } from "./modes.js?rev=20261229-r2";
-import { salvageTarget } from "./salvage.js?rev=20261229-r2";
+import { clamp, distance } from "./core.js?rev=20261229-r3";
+import { activePoint, carries, home } from "./modes.js?rev=20261229-r3";
+import { salvageTarget } from "./salvage.js?rev=20261229-r3";
 import {
   doorOrder,
   doorSlot,
   trackDoor,
-} from "./door-order.js?rev=20261229-r2";
-import { flooded } from "./theatre.js?rev=20261229-r2";
+} from "./door-order.js?rev=20261229-r3";
+import { flooded } from "./theatre.js?rev=20261229-r3";
 
 export const orderNames = {
   rally: "集结 / RALLY",

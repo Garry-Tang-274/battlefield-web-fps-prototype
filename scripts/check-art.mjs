@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import assert from "node:assert/strict";
 import { artFiles, loadout } from "../src/art.js";
+import { routes } from "../sortie/routes.js";
 import { SORTIES } from "../src/sorties.js";
 import { MAPS } from "../src/maps.js";
 
@@ -281,6 +282,7 @@ export function checkArt(root) {
       .filter((id) => id !== "breakwater")
       .map((id) => "briefings/" + id + ".webp"),
     ...Object.keys(SORTIES).map((id) => "sorties/" + id + ".webp"),
+    ...routes.map(({ photo }) => "screenshots/" + photo + ".jpg"),
     "radio/dispatch.ogg",
     ...[
       "soundings",
@@ -316,6 +318,6 @@ export function checkArt(root) {
   }
   console.log(
     files.length +
-      " battlefield assets: model joints, UVs, vertex colours, cutouts, textures, map and sortie previews, music and radio headers OK",
+      " battlefield assets: model joints, UVs, vertex colours, cutouts, textures, map and sortie previews, manual stills, music and radio headers OK",
   );
 }

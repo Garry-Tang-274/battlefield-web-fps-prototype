@@ -8,11 +8,11 @@ import {
   batchScenery,
   finish,
   sides,
-} from "./scenery.js?rev=20261229-r2";
-import { glowMap, canvasMap, srgb } from "./art.js?rev=20261229-r2";
-import { onLine, CUT_SECONDS } from "./blackout.js?rev=20261229-r2";
-import { distance } from "./core.js?rev=20261229-r2";
-import { glowInMist } from "./daylight.js?rev=20261229-r2";
+} from "./scenery.js?rev=20261229-r3";
+import { glowMap, canvasMap, srgb } from "./art.js?rev=20261229-r3";
+import { onLine, CUT_SECONDS } from "./blackout.js?rev=20261229-r3";
+import { distance } from "./core.js?rev=20261229-r3";
+import { glowInMist } from "./daylight.js?rev=20261229-r3";
 const T = window.THREE;
 
 function consoleRack(parent, id) {
@@ -171,6 +171,10 @@ function consoleRack(parent, id) {
       rim.emissiveIntensity = 0.93 * power;
       distant.visible = !near;
       const alarm = t.state === "armed";
+      // Amber marks a cut, cyan a restoration, regardless of team.
+      // Mirror the handset on both faces, including when the HUD is off.
+      const working = live && t.work > 0;
+      const cutting = working ? !alarm : alarm;
       const state = off
         ? "OFFLINE"
         : !live
@@ -178,9 +182,9 @@ function consoleRack(parent, id) {
           : alarm
             ? "TRIP"
             : "ONLINE";
-      const value = alarm ? Math.ceil(t.left) : 0;
+      const value = alarm ? Math.ceil(t.left - 1e-8) : 0;
       const blink = 0.5 + 0.5 * Math.cos(t.left * Math.PI * 1.28);
-      const colour = off || !live ? dark : alarm ? amber : mint;
+      const colour = off || !live ? dark : cutting ? amber : mint;
       light.material.color
         .copy(colour)
         .multiplyScalar(alarm ? 0.68 + 0.32 * blink : 1);
@@ -193,19 +197,24 @@ function consoleRack(parent, id) {
       const pct = Math.round(
         (t.work || (alarm ? t.left / CUT_SECONDS : 1)) * 24,
       );
-      const next = state + value + "." + pct;
+      const next = state + value + (working ? ":" : ".") + pct;
       if (next === previous) return;
       previous = next;
       const c = map.image.getContext("2d");
-      const ink = live ? (alarm ? "#ffc374" : "#53eacc") : "#99a996";
+      const ink = live ? (cutting ? "#ffc374" : "#53eacc") : "#99a996";
       c.fillStyle = "#071513";
       c.fillRect(0, 0, 256, 128);
       c.fillStyle = ink;
       c.font = "bold 18px monospace";
-      c.fillText("AF / PWR  :  " + q.id, 15, 26);
+      const action = working ? (alarm ? "RESTORE" : "HACK") : "PWR";
+      c.fillText("AF / " + action + "  :  " + q.id, 15, 26);
       c.fillRect(15, 34, 226, 2);
       c.font = "900 43px monospace";
-      c.fillText(alarm ? "CUT " + value + "s" : state, 14, 83);
+      c.fillText(
+        alarm ? "CUT " + value + "s" : working ? "LINKING" : state,
+        14,
+        83,
+      );
       for (let i = 0; i < 24; i++) {
         c.fillStyle = i < pct && live ? ink : "#253836";
         c.fillRect(16 + i * 9.45, 96, 7, 17);

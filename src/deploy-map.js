@@ -1,23 +1,25 @@
-import { chartSpan } from "./theatre.js?rev=20261229-r2";
-import { squadPost } from "./reinforcement.js?rev=20261229-r2";
-import { spawnFocus } from "./tactics.js?rev=20261229-r2";
-import { isRange } from "./modes.js?rev=20261229-r2";
+import { chartSpan } from "./theatre.js?rev=20261229-r3";
+import { squadPost } from "./reinforcement.js?rev=20261229-r3";
+import { spawnFocus } from "./tactics.js?rev=20261229-r3";
+import { isRange } from "./modes.js?rev=20261229-r3";
 import {
   mobilePost,
   playerBase,
   combatBay,
-} from "./transport.js?rev=20261229-r2";
-import { deployment, formatTime } from "./match-ui.js?rev=20261229-r2";
-import { drawChart, laneCounts } from "./tactical-map.js?rev=20261229-r2";
+} from "./transport.js?rev=20261229-r3";
+import { deployment, formatTime } from "./match-ui.js?rev=20261229-r3";
+import { drawChart, laneCounts } from "./tactical-map.js?rev=20261229-r3";
 import {
   lastExchange,
+  otherSector,
+  arrivalReading,
   approachLens,
   closePosts,
   reliefLane,
   spreadPosts,
-} from "./reentry.js?rev=20261229-r2";
+} from "./reentry.js?rev=20261229-r3";
 
-function recap($, p) {
+function recap($, p, second) {
   const loss = lastExchange(p);
   $("deathCause").textContent = loss.name + "　·　" + loss.weapon;
   $("inboundArrow").setAttribute(
@@ -38,12 +40,18 @@ function recap($, p) {
     "--final",
     (100 * loss.lost) / Math.max(1, loss.lost + loss.other) + "%",
   );
-  if (loss.other) $("lossDetail").textContent += "　其他 −" + loss.other;
+  if (loss.other) {
+    const sector =
+      second && Math.round(second.hpLoss) === loss.other
+        ? second.bearing
+        : "其他";
+    $("lossDetail").textContent += "　" + sector + " −" + loss.other;
+  }
 }
 
 // Mark the incapacitation point and a coarse incoming sector. The arc
 // stays in world space even when the attacker moves or is recycled.
-function overlay(c, field, g, pins, posts, lens, trail) {
+function overlay(c, field, g, pins, posts, lens, trail, second) {
   const size = field.clientWidth;
   if (size < 200) return; // Map is hidden on short screens.
   const unit = 224 / size;
@@ -128,12 +136,17 @@ function overlay(c, field, g, pins, posts, lens, trail) {
     c.fill();
   }
   c.translate(dead.x, dead.y);
-  if (loss.arc !== null) {
-    const angle = (loss.arc * Math.PI) / 4 - Math.PI / 2;
-    const range = Math.max(29, Math.min(72, loss.distance * metres));
+  for (const hit of [second, loss]) {
+    if (hit?.arc == null) continue;
+    const primary = hit === loss;
+    const angle = (hit.arc * Math.PI) / 4 - Math.PI / 2;
+    const range = Math.max(
+      29,
+      Math.min(primary ? 72 : 57, hit.distance * metres),
+    );
     const ink = c.createRadialGradient(0, 0, 4, 0, 0, range);
-    ink.addColorStop(0, "#ff9452cf");
-    ink.addColorStop(1, "#f7673444");
+    ink.addColorStop(0, primary ? "#ff9452cf" : "#ffdec0a6");
+    ink.addColorStop(1, primary ? "#f7673444" : "#ffdec018");
     c.beginPath();
     c.moveTo(0, 0);
     c.arc(0, 0, range, angle - Math.PI / 8, angle + Math.PI / 8);
@@ -142,7 +155,8 @@ function overlay(c, field, g, pins, posts, lens, trail) {
     c.fill();
     c.beginPath();
     c.arc(0, 0, range, angle - Math.PI / 8, angle + Math.PI / 8);
-    c.strokeStyle = "#ff926f";
+    c.setLineDash(primary ? [] : [4, 3]);
+    c.strokeStyle = primary ? "#ff926f" : "#ffdec0";
     c.lineWidth = 2;
     c.stroke();
   }
@@ -201,6 +215,7 @@ export function createDeployMap(sound, approach) {
   const field = $("deploymentChart"),
     c = field.getContext("2d");
   const response = $("reliefLane"),
+    arrival = $("routeArrival"),
     estimate = $("routeEstimate");
   c.scale(3, 3);
   function pick(value) {
@@ -241,6 +256,7 @@ export function createDeployMap(sound, approach) {
     posts = [],
     approaches = [],
     sector,
+    second,
     selected,
     trail,
     reroute;
@@ -251,7 +267,7 @@ export function createDeployMap(sound, approach) {
       approaches = closePosts(g);
       selected = trail = null;
       reroute = 0;
-      estimate.hidden = true;
+      estimate.hidden = arrival.hidden = true;
       paths.hidden = !approaches.length;
       group.hidden = !full;
       screen.hidden = !full && !approaches.length;
@@ -270,7 +286,8 @@ export function createDeployMap(sound, approach) {
       );
     }
     if (opening) {
-      recap($, g.player);
+      second = otherSector(g.player);
+      recap($, g.player, second);
       response.hidden = ring.hidden = true;
       posts = [];
       signature = "";
@@ -318,6 +335,7 @@ export function createDeployMap(sound, approach) {
       response.setAttribute("aria-pressed", String(response.value === active));
     if (signature !== select.dataset.points) {
       signature = select.dataset.points;
+      reroute = 0;
       const areas = [...select.options].filter(
         (o) => o.value && !o.value.startsWith("squad:"),
       );
@@ -339,16 +357,43 @@ export function createDeployMap(sound, approach) {
       }
       b.setAttribute("aria-pressed", String(active === value));
     }
-    if (refresh && field.clientWidth) {
-      if (!full && (active !== selected || g.time >= reroute)) {
-        // Re-read changed barricades without running a search on every HUD tick.
-        const post = approaches.find((p) => p.value === active);
-        trail = post ? approach(post.point) : null;
+    if (refresh && !full) {
+      // Compact windows omit the chart. The dropdown must still compare
+      // both sprints and the selected post must keep its live ETA.
+      if (g.time >= reroute) {
+        for (const [i, post] of approaches.entries()) {
+          post.trail = approach(post.point);
+          const button = paths.children[i];
+          const detail =
+            post.detail +
+            (post.trail ? " · ≈" + post.trail.seconds.toFixed(1) + " s" : "");
+          const name = post.title + "　" + detail;
+          if (button.lastElementChild.textContent !== detail) {
+            button.lastElementChild.textContent = detail;
+            button.title = name;
+            button.setAttribute("aria-label", name);
+          }
+          const option = [...select.options].find(
+            (o) => o.value === post.value,
+          );
+          const title = post.key + "　" + name;
+          if (option && option.text !== title) option.text = title;
+        }
         reroute = g.time + 0.8;
-        estimate.hidden = !trail;
-        const label = trail ? "步程 / ROUTE ≈ " + trail.metres + " m" : "";
-        if (estimate.textContent !== label) estimate.textContent = label;
       }
+      trail = approaches.find((p) => p.value === active)?.trail;
+      estimate.hidden = arrival.hidden = !trail;
+      const label = trail ? "步程 / ROUTE ≈ " + trail.metres + " m" : "";
+      if (estimate.textContent !== label) estimate.textContent = label;
+      if (trail) {
+        const reading = arrivalReading(g, trail.seconds);
+        if (arrival.textContent !== reading.label)
+          arrival.textContent = reading.label;
+        if (arrival.dataset.tone !== reading.tone)
+          arrival.dataset.tone = reading.tone;
+      }
+    }
+    if (refresh && field.clientWidth) {
       const anchors = [...pins.children].map(
         (b) => pin(g, b.dataset.post, approaches).point,
       );
@@ -357,7 +402,7 @@ export function createDeployMap(sound, approach) {
         ? null
         : approachLens([g.player, q.panel ?? q, ...anchors]);
       drawChart(c, chart, g, true, lens);
-      overlay(c, field, g, pins, anchors, lens, trail);
+      overlay(c, field, g, pins, anchors, lens, trail, second);
     }
     selected = active;
     if (!full) {

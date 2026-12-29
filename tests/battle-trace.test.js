@@ -6,7 +6,9 @@ import {
   readTrace,
   featuredMoments,
   continuous,
+  exchangeView,
 } from "../src/battle-trace.js";
+import { recordLoss } from "../src/reentry.js";
 import { newRound, scorePlate } from "../src/modes.js";
 
 function round(mode) {
@@ -197,4 +199,111 @@ test("trial splits account for end ticks and carry the combo across 10-second bo
   );
   assert.equal(newRound("challenge").splits[0].score, 0);
   assert.equal(newRound("training").splits, null);
+});
+
+test("replay captures smoke footprints, not live clouds or references to the thrower", () => {
+  const g = round("skirmish");
+  g.smoke = [
+    { x: 9, y: 4, z: -6, radius: 4.2, density: 0.8, source: g.player },
+  ];
+  const tape = beginTrace(g);
+  g.smoke[0].radius = 5.5;
+  g.time = 0.5;
+  tape.sample(g);
+  g.smoke.length = 0;
+  g.time = 1;
+  tape.sample(g);
+  assert.deepEqual(tape.frames[0].smoke, [
+    { x: 9, z: -6, radius: 4.2, density: 0.8 },
+  ]);
+  assert.equal(tape.frames[1].smoke[0].radius, 5.5);
+  assert.equal(tape.frames[2].smoke, null);
+});
+
+test("a down keeps six seconds of actual damage, impacts, and the end of this life only", () => {
+  const g = round("skirmish");
+  const tape = beginTrace(g),
+    player = g.player;
+  const enemy = { name: "RAVEN-01", x: -65, z: 17 };
+  const blast = { x: 28, z: 12 };
+  Object.assign(player, { lifeStart: 0, health: 100 });
+  function hurt(time, damage, origin, weapon, through = false) {
+    g.time = time;
+    player.health -= damage;
+    recordLoss(g, damage, enemy, weapon, origin, false);
+    tape.impact(g, origin, through);
+    if (player.health === 0) {
+      tape.down(g);
+      player.dead = true;
+    }
+    tape.sample(g);
+  }
+  hurt(0.8, 10, enemy, "AR-4");
+  hurt(1.1, 25, enemy, "AR-4", true);
+  player.x = 4;
+  hurt(7.1, 65, blast, "blast");
+  const a = tape.events.at(-1).exchange;
+  blast.x = enemy.x = 100;
+  assert.equal(a.start, 7.1 - 6);
+  assert.equal(a.end, 7.1);
+  assert.deepEqual(
+    a.hits.map((h) => [h.x, h.from.x, h.health, h.through]),
+    [
+      [0, -65, 65, true],
+      [4, 28, 0, false],
+    ],
+  );
+  assert.equal(readTrace(tape, 1.1).frame.time, 1.1);
+  const view = exchangeView(tape, a, 320);
+  assert.ok(view.x - view.reach <= -65 && view.x + view.reach >= 28);
+  assert.equal(a.hits[1].bearing, "E");
+  assert.equal(a.hits[1].distance, 24);
+  Object.assign(player, {
+    dead: false,
+    lifeStart: 9,
+    incoming: [],
+    health: 64,
+    x: 315,
+  });
+  g.time = 9;
+  tape.mark(g.time, "revive", player);
+  tape.sample(g);
+  hurt(10.6, 64, null, "fall");
+  const b = tape.events.at(-1).exchange;
+  assert.equal(b.start, 9);
+  assert.equal(b.hits.length, 1);
+  assert.equal(b.hits[0].from, null);
+  assert.equal(a.hits.length, 2);
+  const edge = exchangeView(tape, b, 320);
+  assert.equal(edge.x + edge.reach, 320);
+  assert.equal(edge.reach, 20);
+});
+
+test("a street replay keeps the original walls and the exact time each temporary obstacle opened", () => {
+  const g = round("conquest");
+  const box = { minX: -10, minZ: 13, maxX: -8, maxZ: 14, minY: 0, maxY: 4 };
+  const seal = { kind: "seal", collider: { ...box } };
+  const crate = { collider: { ...box } };
+  seal.collider.barricade = seal;
+  crate.collider.crate = crate;
+  Object.assign(g.world, {
+    staticMap: [box, { ...box, minY: 3 }],
+    barricades: [seal],
+    crates: [crate],
+  });
+  const tape = beginTrace(g);
+  g.time = 2.35;
+  tape.openCover(g, seal.collider);
+  assert.equal(tape.cover[1].until, Infinity);
+  g.time = 7.31;
+  tape.openCover(g, crate.collider);
+  box.minX = seal.collider.minX = 8;
+  assert.deepEqual(tape.walls, [{ x: -10, z: 13, w: 2, d: 1, tall: true }]);
+  assert.deepEqual(
+    tape.cover.map((b) => [b.x, b.seal, b.until]),
+    [
+      [-10, true, 2.35],
+      [-10, false, 7.31],
+    ],
+  );
 });

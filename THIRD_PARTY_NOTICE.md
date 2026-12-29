@@ -89,7 +89,7 @@ The [model workshop](tools/art/) contains sources for 28 original models: charac
 | --- | --- |
 | `assets/loadout.webp` | [从五件首发装备模型绘制的剪影 / Silhouettes rendered from the five starting weapons](tools/art/silhouettes.mjs) |
 | `assets/briefings/` | 岬角货场、潮门电站、断舰湾与钟楼街四张载入图，取自游戏实景 / Four in-engine loading views of Railhead, Floodgate, Shipbreak and Bellmarket |
-| `assets/sorties/` | 「精选行动」的八张简报图，取自游戏实景 / Eight Featured Ops briefing stills captured in-engine |
+| `assets/sorties/` | 「精选行动」的九张简报图，取自游戏实景 / Nine Featured Ops briefing stills captured in-engine |
 | `assets/bellmarket.webp` | 钟楼街地图预览，取自游戏实景 / Bellmarket map preview captured in-engine |
 | `assets/sights/` | 靶场腰射和开镜画面，用于准星预览 / Hip-fire and aimed views captured at the range for the reticle preview |
 | `assets/breakwater.jpg`、`assets/screenshots/` | 载入图和文档截图，取自游戏实景 / Loading image and documentation screenshots captured in-engine |

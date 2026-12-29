@@ -518,3 +518,36 @@ test("tracked and air crews both confirm a nearby parachute continuously but can
     assert.equal(results.at(-1)[0], craft);
   }
 });
+
+test("Last Light's reserve checks the console, not the hidden technician; sight and reaction still gate a shot", () => {
+  const wall = box(0, -6, 3, 4, 1);
+  const { g, player, add } = field([wall]);
+  const b = add(0, 0);
+  const t = { x: 1, z: -12, work: 0.1 };
+  const next = { x: 8, z: -4 };
+  b.panelJob = { q: { panel: t }, role: "reserve" };
+  g.mode = "breakthrough";
+  g.attack = b.team;
+  Object.assign(player, { operating: true, z: -12 });
+  g.blackout = {};
+  assert.equal(watchPoint(g, b, next), next);
+  g.blackout.lastLight = true;
+  assert.equal(watchPoint(g, b, next), t);
+  assert.equal(acquire(g, b), null);
+  wall.disabled = true;
+  releaseSmoke(g, { x: 0, y: 0, z: -6 });
+  g.time += 1;
+  smokeStep(g);
+  assert.equal(acquire(g, b), null);
+  g.time += SMOKE_LIFE;
+  smokeStep(g);
+  const closer = add(5, -8, 1);
+  assert.ok(distance(b, closer) < distance(b, player));
+  assert.equal(acquire(g, b), player);
+  assert.ok(b.reaction > 0);
+  b.recalled = b.target = null;
+  t.work = 0;
+  player.operating = false;
+  assert.equal(watchPoint(g, b, next), next);
+  assert.equal(acquire(g, b), closer);
+});

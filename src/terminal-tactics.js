@@ -1,6 +1,7 @@
 // A blackout assignment is an intention only. The mode decides who is
 // actually in reach, who has line of sight and whether work completes.
-import { clamp, distance } from "./core.js?rev=20261229-r2";
+import { clamp, distance } from "./core.js?rev=20261229-r3";
+import { repairTooLate } from "./blackout.js?rev=20261229-r3";
 
 export function redirectOffline(g, groups) {
   const open = g.world.points.filter(
@@ -142,7 +143,9 @@ function guardSlot(g, b, q, dir, count, occupied) {
 
 function postTeam(g, q, team, group) {
   if (!group.length) return;
-  const act = (q.panel.state === "online") === (team === g.attack);
+  const act =
+    (q.panel.state === "online") === (team === g.attack) &&
+    !repairTooLate(q.panel);
   const playerWorking =
     team === 1 && g.player.operating && distance(g.player, q.panel) < 3;
   const scores = new Map(group.map((b) => [b, rank(g, b, q)]));

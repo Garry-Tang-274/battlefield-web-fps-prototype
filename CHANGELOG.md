@@ -1,5 +1,18 @@
 # 更新记录 / Changelog
 
+## v0.10.0 · 最后 18 秒 / Last Light
+
+- **直接打终局。** 在五张图选 6 对 6 断电奇袭的「终局」，C 已遭入侵。守方抢修 3 秒，攻方命中抢修员即可打断。重试从固定位置起跑，队友分两路进场。结算后按 K 重试或换边，亲自抢修可刷新该图个人纪录。
+- **Start at the last circuit.** Select **18 s** in 6v6 Blackout on any map. Hold E for 3 seconds to restore C. A single hit interrupts the technician. Start from the same block on each retry while the squad splits up. Press K after the round or switch sides. Your own repairs set a time per map.
+- **打断也有回报。** 断电奇袭的手持机和柜体用琥珀色表示入侵，青色表示修复。亲手打断操作有独立提示音和计数，每座终端仅首次加 50 分。终局中的 AI 优先拦截视野内的抢修员。
+- **Interruptions count.** The handset and cabinet use amber for hacks and teal for repairs. Stopping a hold triggers a distinct sound and increments your counter. Only your first stop per terminal pays 50 points. Last Light bots prioritise visible technicians.
+- **看清胜负。** 上方同时显示抢修与断电进度。开场保留环境声，危机配乐留到最后约 9 秒。战术回放显示烟幕；终局默认原速，能定位到每次抢修中断的时刻和丢掉的进度。
+- **Read the finish.** Two gauges track the repair and the cut. The opening stays quiet until the final musical cue at about 9 seconds left. Tactical Replay shows smoke. Last Light plays at 1× with a clickable repair graph and the progress lost at each interruption.
+- **受击回看。** 八种团队玩法结算后，点「阵亡 ↗」回看倒地前最多 6 秒。逐次查看方向、距离、穿透、头部命中与剩余生命。地图按当时的掩体状态画线。左右键每次跳 0.25 秒，Esc 返回整局。重部署时，米色虚线弧提示另一方向的交叉火力。
+- **Inspect a down.** In all eight team modes, select **Down ↗** to review the last 6 s or less, with bearings, ranges, penetrations, headshots and remaining HP. The map shows cover as it stood at the time. Step 0.25 s with the arrows and return with Esc. A dashed arc on the redeployment map indicates crossfire.
+- **增援估时。** 近距推进和断电可比较主路、侧路的冲刺时间。到点时间包含重生等待，守方还能看到抢修余量。调整断舰湾 C 终端、岬角货场 C 攻方增援路线和潮门电站终局守方集结点。AI 不再发起赶不上的抢修。
+- **Time the return.** Compare Main and Flank sprint times in close Breakthrough and Blackout. ETA includes the respawn wait. Defenders can see their repair margin. Adjusted the Shipbreak C terminal, the attackers’ return at Railhead C and the defensive formation at Floodgate in Last Light. Bots will not start an impossible repair.
+
 ## v0.9.1 · 断电突围 / Blackout Relief
 
 - **阵亡后自己选路。** 五张地图的 6 对 6 推进和断电奇袭都能按 **1** 走主路、**2** 绕侧路，**空格**确认。橙色扇区标出最后受击方向，金色虚线预览步行路线。侧路被封锁或目标已变时，留在增援页重新选择。

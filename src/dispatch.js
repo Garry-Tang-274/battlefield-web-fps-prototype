@@ -1,4 +1,4 @@
-import { BUILD } from "./config.js?rev=20261229-r2";
+import { BUILD } from "./config.js?rev=20261229-r3";
 
 // Start and length (ms) in the single radio reel. Higher priorities can
 // break in; the final number is the repeat interval for that report (s).

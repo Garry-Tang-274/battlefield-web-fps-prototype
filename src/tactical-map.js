@@ -1,33 +1,33 @@
-import { chartSpan } from "./theatre.js?rev=20261229-r2";
-import { navalMap } from "./naval-map.js?rev=20261229-r2";
+import { chartSpan } from "./theatre.js?rev=20261229-r3";
+import { navalMap } from "./naval-map.js?rev=20261229-r3";
 import {
   BATTERY,
   direction,
   footprint,
   salvoPattern,
-} from "./barrage.js?rev=20261229-r2";
-import { clamp, distance } from "./core.js?rev=20261229-r2";
-import { activePoint, home, isRange, LINES } from "./modes.js?rev=20261229-r2";
-import { aidEnabled, canRevive } from "./rescue.js?rev=20261229-r2";
-import { laneOf, spawnFocus } from "./tactics.js?rev=20261229-r2";
+} from "./barrage.js?rev=20261229-r3";
+import { clamp, distance } from "./core.js?rev=20261229-r3";
+import { activePoint, home, isRange, LINES } from "./modes.js?rev=20261229-r3";
+import { aidEnabled, canRevive } from "./rescue.js?rev=20261229-r3";
+import { laneOf, spawnFocus } from "./tactics.js?rev=20261229-r3";
 import {
   canDirect,
   supportPost,
   laneObjective,
   commandPoint,
-} from "./squads.js?rev=20261229-r2";
-import { hasLanes, missionTarget } from "./match-ui.js?rev=20261229-r2";
-import { playerBase, mobilePost } from "./transport.js?rev=20261229-r2";
-import { KITS } from "./field-kit.js?rev=20261229-r2";
-import { flightX } from "./escort.js?rev=20261229-r2";
-import { GATE_WIDTH } from "./gates.js?rev=20261229-r2";
-import { screened } from "./smoke.js?rev=20261229-r2";
+} from "./squads.js?rev=20261229-r3";
+import { hasLanes, missionTarget } from "./match-ui.js?rev=20261229-r3";
+import { playerBase, mobilePost } from "./transport.js?rev=20261229-r3";
+import { KITS } from "./field-kit.js?rev=20261229-r3";
+import { flightX } from "./escort.js?rev=20261229-r3";
+import { GATE_WIDTH } from "./gates.js?rev=20261229-r3";
+import { screened } from "./smoke.js?rev=20261229-r3";
 import {
   LINK_RADIUS,
   RELAY_RADIUS,
   RADIO,
-} from "./radio-support.js?rev=20261229-r2";
-import { REACH } from "./blackout.js?rev=20261229-r2";
+} from "./radio-support.js?rev=20261229-r3";
+import { REACH } from "./blackout.js?rev=20261229-r3";
 
 const side = 224,
   center = side / 2,

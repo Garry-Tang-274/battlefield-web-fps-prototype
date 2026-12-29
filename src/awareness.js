@@ -1,16 +1,16 @@
-import { clamp, distance, lineOfSight } from "./core.js?rev=20261229-r2";
-import { canEngage, heavyHull, hullCenter } from "./armor.js?rev=20261229-r2";
-import { DIFFICULTIES } from "./config.js?rev=20261229-r2";
-import { carries } from "./modes.js?rev=20261229-r2";
-import { signalWing } from "./squads.js?rev=20261229-r2";
-import { notices, shareContact } from "./steering.js?rev=20261229-r2";
-import { listen, scanBearing } from "./hearing.js?rev=20261229-r2";
-import { screened } from "./smoke.js?rev=20261229-r2";
-import { freePatch, shelterFrom } from "./maneuver.js?rev=20261229-r2";
-import { engagement, infantryReach } from "./fireteams.js?rev=20261229-r2";
-import { warning } from "./barrage.js?rev=20261229-r2";
-export { volley } from "./fireteams.js?rev=20261229-r2";
-export { planManeuver, sidestep } from "./maneuver.js?rev=20261229-r2";
+import { clamp, distance, lineOfSight } from "./core.js?rev=20261229-r3";
+import { canEngage, heavyHull, hullCenter } from "./armor.js?rev=20261229-r3";
+import { DIFFICULTIES } from "./config.js?rev=20261229-r3";
+import { carries } from "./modes.js?rev=20261229-r3";
+import { signalWing } from "./squads.js?rev=20261229-r3";
+import { notices, shareContact } from "./steering.js?rev=20261229-r3";
+import { listen, scanBearing } from "./hearing.js?rev=20261229-r3";
+import { screened } from "./smoke.js?rev=20261229-r3";
+import { freePatch, shelterFrom } from "./maneuver.js?rev=20261229-r3";
+import { engagement, infantryReach } from "./fireteams.js?rev=20261229-r3";
+import { warning } from "./barrage.js?rev=20261229-r3";
+export { volley } from "./fireteams.js?rev=20261229-r3";
+export { planManeuver, sidestep } from "./maneuver.js?rev=20261229-r3";
 
 export function sightPoint(g, u) {
   if (u.chassis) return hullCenter(u);
@@ -100,6 +100,16 @@ export function watchPoint(g, b, next) {
     return memory.kind === "sound" ? scanBearing(b, memory, g.time) : memory;
   const mark = designation(g, b);
   if (mark && (!next || mark.until > g.time + 2.8)) return mark;
+  // In Last Light the repair gauge is a team-wide alarm. The reserve
+  // checks the console, not the unseen technician's coordinates.
+  if (
+    g.blackout?.lastLight &&
+    b.team === g.attack &&
+    b.panelJob?.role === "reserve" &&
+    b.panelJob.q.panel.work > 0 &&
+    distance(b, b.panelJob.q.panel) < 16
+  )
+    return b.panelJob.q.panel;
   // At a cutoff, look back up the advertised route. The beacon only
   // directs the head; sight, smoke and reaction still gate the shot.
   if (
@@ -155,6 +165,7 @@ export function acquire(g, b) {
       (b.target === u ? 0.79 : 1) *
       (g.time - fired < 0.9 ? 0.89 : 1) *
       (mark && !!u.chassis === mark.hull && distance(mark, u) < 5 ? 0.77 : 1) *
+      (g.blackout?.lastLight && u.operating ? 0.64 : 1) *
       (u.chassis
         ? enabled
           ? u.chassis.combat

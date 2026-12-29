@@ -10,14 +10,14 @@ import {
   sides,
   tube,
   watchGlass,
-} from "./scenery.js?rev=20261229-r2";
+} from "./scenery.js?rev=20261229-r3";
 import {
   dialMaterial,
   shutter,
   planterLeaves,
-} from "./bellmarket-glaze.js?rev=20261229-r2";
-import { pierOffset } from "./bellmarket-tower.js?rev=20261229-r2";
-export { towerParts } from "./bellmarket-tower.js?rev=20261229-r2";
+} from "./bellmarket-glaze.js?rev=20261229-r3";
+import { pierOffset } from "./bellmarket-tower.js?rev=20261229-r3";
+export { towerParts } from "./bellmarket-tower.js?rev=20261229-r3";
 
 const T = window.THREE;
 const chalk = 0xe6d4aa,

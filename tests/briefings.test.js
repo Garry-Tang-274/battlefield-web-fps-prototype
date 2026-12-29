@@ -105,3 +105,21 @@ test("skipping a drill cannot award completion; close range never demands an una
   assert.equal(g.course.skipped, 1);
   assert.equal(g.course.done.size - g.course.skipped, 2);
 });
+
+test("Last Light is a 6v6 Blackout defence, not a persistent setting", () => {
+  const ui = { settings: { dusk: true }, weapon: 2, fieldKit: "tech" };
+  for (const next of ["ember", "entry", "market", "tide"]) {
+    assert.equal(selectSortie(ui, "lastlight"), "shipbreak");
+    assert.equal(ui.teamSize, 6);
+    assert.ok(ui.lastLight && ui.blackout && !ui.drill && !ui.requestDrop);
+    assert.equal(ui.mode, "breakthrough");
+    assert.equal(ui.attack, -1);
+    assert.equal(ui.assaultRide, "foot");
+    assert.equal(ui.weapon, 2);
+    assert.equal(ui.fieldKit, "tech");
+    assert.ok(!ui.settings.dusk);
+    selectSortie(ui, next);
+    assert.equal(ui.lastLight, false);
+    assert.equal(ui.attack, 1);
+  }
+});

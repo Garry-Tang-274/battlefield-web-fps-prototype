@@ -1,9 +1,9 @@
-import { COLLECTION, STANDARD_COUNT } from "./finishes.js?rev=20261229-r2";
-import { MERITS, meritHint } from "./merits.js?rev=20261229-r2";
-import { fieldGear, loadout } from "./art.js?rev=20261229-r2";
-import { FLEET } from "./vehicles.js?rev=20261229-r2";
-import { GEAR, RIFT } from "./config.js?rev=20261229-r2";
-import { BUILDS, profile } from "./gunplay.js?rev=20261229-r2";
+import { COLLECTION, STANDARD_COUNT } from "./finishes.js?rev=20261229-r3";
+import { MERITS, meritHint } from "./merits.js?rev=20261229-r3";
+import { fieldGear, loadout } from "./art.js?rev=20261229-r3";
+import { FLEET } from "./vehicles.js?rev=20261229-r3";
+import { GEAR, RIFT } from "./config.js?rev=20261229-r3";
+import { BUILDS, profile } from "./gunplay.js?rev=20261229-r3";
 
 const $ = (id) => document.getElementById(id);
 const bayNames = {
@@ -242,9 +242,10 @@ export function locker(ui, portrait, view, finishes, getWorld) {
     $("tuneButton").disabled = tabBuild.disabled = trial;
     configure();
     const compact = ui.fieldSize === 6;
+    const footOnly = trial || ui.lastLight;
     const ride = ui.assaultRide ?? preferred;
     ui.startVehicle =
-      trial || (compact && FLEET[ride]?.largeOnly) ? "foot" : ride;
+      footOnly || (compact && FLEET[ride]?.largeOnly) ? "foot" : ride;
     for (const choice of $("kitVehicles").querySelectorAll("[data-ride]")) {
       const id = choice.dataset.ride;
       if (!FLEET[id]?.largeOnly) continue;
@@ -254,21 +255,21 @@ export function locker(ui, portrait, view, finishes, getWorld) {
         ? "仅大图 / FULL"
         : caption[id][1];
     }
-    $("rideName").textContent = trial
+    $("rideName").textContent = footOnly
       ? "仅徒步 / ON FOOT"
       : ui.startVehicle === "foot"
         ? "载具 / VEHICLES"
         : caption[ui.startVehicle].join(" / ");
-    $("rideButton").disabled = trial || $("startButton").disabled;
+    $("rideButton").disabled = footOnly || $("startButton").disabled;
     $("rideButton").setAttribute(
       "aria-label",
       "选择出发载具 / Choose vehicle · " +
-        caption[trial ? "foot" : ui.startVehicle].join(" / "),
+        caption[footOnly ? "foot" : ui.startVehicle].join(" / "),
     );
-    $("rideButton").title = trial
-      ? "限时挑战仅限徒步 / Trial is on foot"
+    $("rideButton").title = footOnly
+      ? "本次行动仅限徒步 / On foot only"
       : "选择载具 / DEPLOYMENT VEHICLE";
-    document.querySelector('[data-category="vehicle"]').disabled = trial;
+    document.querySelector('[data-category="vehicle"]').disabled = footOnly;
   };
   $("kitVehicles").innerHTML = buttons(
     slots,
