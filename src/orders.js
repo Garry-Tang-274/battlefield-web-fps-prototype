@@ -1,15 +1,16 @@
 // Ground orders affect only the player's own squad. An order carries
 // coordinates, never a live actor reference; ordinary nav, aid and evasion
 // remain in charge of actually getting each teammate there.
-import { clamp, distance } from "./core.js?rev=20261229-r3";
-import { activePoint, carries, home } from "./modes.js?rev=20261229-r3";
-import { salvageTarget } from "./salvage.js?rev=20261229-r3";
+import { clamp, distance } from "./core.js?rev=20261229-r4";
+import { activePoint, carries, home } from "./modes.js?rev=20261229-r4";
+import { cutoff } from "./signal-run.js?rev=20261229-r4";
+import { salvageTarget } from "./salvage.js?rev=20261229-r4";
 import {
   doorOrder,
   doorSlot,
   trackDoor,
-} from "./door-order.js?rev=20261229-r3";
-import { flooded } from "./theatre.js?rev=20261229-r3";
+} from "./door-order.js?rev=20261229-r4";
+import { flooded } from "./theatre.js?rev=20261229-r4";
 
 export const orderNames = {
   rally: "集结 / RALLY",
@@ -20,12 +21,15 @@ export const orderNames = {
   guard: "驻守 / HOLD",
   release: "自由行动 / RELEASE",
 };
-export const orderName = (order) => orderNames[order?.kind] ?? orderNames.rally;
+export const orderName = (order) =>
+  order?.cutoff
+    ? "截击 / CUTOFF"
+    : (orderNames[order?.kind] ?? orderNames.rally);
 
 // An objective with an attached order gets one combined world marker. A
 // separate rally on the ground, or an orbit, still needs its own marker.
 export function orderedMarker(g, order) {
-  if (!order) return null;
+  if (!order || order.cutoff) return null;
   if (order.relayId) return "Relay" + order.relayId;
   if (order.label)
     return g.broadside
@@ -63,6 +67,7 @@ function task(g) {
       p,
     );
   if (g.salvage) return salvageTarget(g);
+  if (g.signal?.side === -1) return cutoff(g.signal, 16);
   if (g.signal) return carries(g, p) ? home(1) : g.signal;
   const flags = g.world.points.filter((q) => activePoint(g, q));
   if (g.blackout) {
@@ -105,6 +110,7 @@ export function orderAt(g, kind, marker) {
     x: dest.x,
     z: dest.z,
     heading: p.yaw,
+    ...(kind === "task" && g.signal && { cutoff: g.signal.side === -1 }),
     relayId: kind === "rally" ? dest.relayId : undefined,
     label:
       kind === "rally"
@@ -145,12 +151,14 @@ export function trackOrder(g, dt) {
   } else if (
     o.kind === "task" &&
     (g.signal || g.salvage || g.broadside) &&
-    g.time >= o.nextUpdate
+    (g.time >= o.nextUpdate ||
+      (g.signal && !!o.cutoff !== (g.signal.side === -1)))
   ) {
     if (p.dead) return false;
     const dest = g.broadside?.lanes.find((q) => q.id === o.label) || task(g);
     o.x = dest.x;
     o.z = dest.z;
+    if (g.signal) o.cutoff = g.signal.side === -1;
     o.nextUpdate = g.time + 0.5;
   }
   return true;

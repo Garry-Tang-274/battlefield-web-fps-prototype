@@ -1,74 +1,74 @@
-import { positionFleet } from "./transport.js?rev=20261229-r3";
-import { districts } from "./districts.js?rev=20261229-r3";
-import { reserveShips } from "./flotilla.js?rev=20261229-r3";
-import { reservePanel, setPanelWalls } from "./blackout.js?rev=20261229-r3";
-import { breachCover, sections } from "./breach.js?rev=20261229-r3";
+import { positionFleet } from "./transport.js?rev=20261229-r4";
+import { districts } from "./districts.js?rev=20261229-r4";
+import { reserveShips } from "./flotilla.js?rev=20261229-r4";
+import { reservePanel, setPanelWalls } from "./blackout.js?rev=20261229-r4";
+import { breachCover, sections } from "./breach.js?rev=20261229-r4";
 import {
   ROW,
   stackAt,
   restoreStack,
   hitStack,
   settleStack,
-} from "./cargo.js?rev=20261229-r3";
-import { breachView, scar } from "./breach-view.js?rev=20261229-r3";
+} from "./cargo.js?rev=20261229-r4";
+import { breachView, scar } from "./breach-view.js?rev=20261229-r4";
 import {
   barrierBase,
   barrierHeight,
   markRun,
-} from "./road-kit.js?rev=20261229-r3";
-import { objective } from "./objectives.js?rev=20261229-r3";
+} from "./road-kit.js?rev=20261229-r4";
+import { objective } from "./objectives.js?rev=20261229-r4";
 import {
   largePoints,
   assaultPoints,
   channelBlocks,
   flooded,
   fieldLimit,
-} from "./theatre.js?rev=20261229-r3";
-import { paint, skipHidden } from "./staging.js?rev=20261229-r3";
-import { prepareFields } from "./terrain-fields.js?rev=20261229-r3";
-import { createFleet } from "./fleet.js?rev=20261229-r3";
-import { riderDeck } from "./console-rig.js?rev=20261229-r3";
-import { drivetrain, FLEET } from "./vehicles.js?rev=20261229-r3";
-import { createTracks } from "./tracks.js?rev=20261229-r3";
-import { createAirdrop } from "./airdrop.js?rev=20261229-r3";
-import { createSquall } from "./squall.js?rev=20261229-r3";
-import { fitOut } from "./interiors.js?rev=20261229-r3";
+} from "./theatre.js?rev=20261229-r4";
+import { paint, skipHidden } from "./staging.js?rev=20261229-r4";
+import { prepareFields } from "./terrain-fields.js?rev=20261229-r4";
+import { createFleet } from "./fleet.js?rev=20261229-r4";
+import { riderDeck } from "./console-rig.js?rev=20261229-r4";
+import { drivetrain, FLEET } from "./vehicles.js?rev=20261229-r4";
+import { createTracks } from "./tracks.js?rev=20261229-r4";
+import { createAirdrop } from "./airdrop.js?rev=20261229-r4";
+import { createSquall } from "./squall.js?rev=20261229-r4";
+import { fitOut } from "./interiors.js?rev=20261229-r4";
 import {
   box,
   surfaceHeight,
   indexWalls,
   local,
-} from "./core.js?rev=20261229-r3";
-import { MAPS, TRACKS, railSurface } from "./maps.js?rev=20261229-r3";
-import { breakwater } from "./breakwater.js?rev=20261229-r3";
-import { railhead } from "./railhead.js?rev=20261229-r3";
-import { floodgate } from "./floodgate.js?rev=20261229-r3";
-import { shipbreak } from "./shipbreak.js?rev=20261229-r3";
-import { bellmarket } from "./bellmarket.js?rev=20261229-r3";
-import { resetGate } from "./gates.js?rev=20261229-r3";
-import { relaySite } from "./escort.js?rev=20261229-r3";
-import { model, glowMap, srgb, rainfall } from "./art.js?rev=20261229-r3";
+} from "./core.js?rev=20261229-r4";
+import { MAPS, TRACKS, railSurface } from "./maps.js?rev=20261229-r4";
+import { breakwater } from "./breakwater.js?rev=20261229-r4";
+import { railhead } from "./railhead.js?rev=20261229-r4";
+import { floodgate } from "./floodgate.js?rev=20261229-r4";
+import { shipbreak } from "./shipbreak.js?rev=20261229-r4";
+import { bellmarket } from "./bellmarket.js?rev=20261229-r4";
+import { resetGate } from "./gates.js?rev=20261229-r4";
+import { relaySite } from "./escort.js?rev=20261229-r4";
+import { model, glowMap, srgb, rainfall } from "./art.js?rev=20261229-r4";
 import {
   atmosphere,
   prepareSky,
   sunlight,
-} from "./atmosphere.js?rev=20261229-r3";
-import { portLights } from "./harbour-light.js?rev=20261229-r3";
-import { firingRange } from "./range-view.js?rev=20261229-r3";
+} from "./atmosphere.js?rev=20261229-r4";
+import { portLights } from "./harbour-light.js?rev=20261229-r4";
+import { firingRange } from "./range-view.js?rev=20261229-r4";
 import {
   makeGround,
   contact,
   grassCover,
   paved,
-} from "./ground.js?rev=20261229-r3";
-import { vegetation } from "./nature.js?rev=20261229-r3";
+} from "./ground.js?rev=20261229-r4";
+import { vegetation } from "./nature.js?rev=20261229-r4";
 import {
   station,
   freight,
   harbour,
   pad,
   checkpoint,
-} from "./outpost.js?rev=20261229-r3";
+} from "./outpost.js?rev=20261229-r4";
 import {
   group as subgroup,
   cube,
@@ -81,7 +81,7 @@ import {
   half,
   batchScenery,
   drawRegion,
-} from "./scenery.js?rev=20261229-r3";
+} from "./scenery.js?rev=20261229-r4";
 const T = window.THREE;
 
 // Opening deployment has its own loading screen and can paint between

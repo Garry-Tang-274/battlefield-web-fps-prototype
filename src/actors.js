@@ -5,16 +5,16 @@ import {
   canvasMap,
   srgb,
   maps,
-} from "./art.js?rev=20261229-r3";
-import { skipHidden } from "./staging.js?rev=20261229-r3";
-import { contact } from "./ground.js?rev=20261229-r3";
+} from "./art.js?rev=20261229-r4";
+import { skipHidden } from "./staging.js?rev=20261229-r4";
+import { contact } from "./ground.js?rev=20261229-r4";
 import {
   fieldBatches,
   patrolRig,
   portraitKit,
-} from "./field-rig.js?rev=20261229-r3";
-import { fieldRole } from "./field-loadout.js?rev=20261229-r3";
-import { fittings, showBuild } from "./armory-view.js?rev=20261229-r3";
+} from "./field-rig.js?rev=20261229-r4";
+import { fieldRole } from "./field-loadout.js?rev=20261229-r4";
+import { fittings, showBuild } from "./armory-view.js?rev=20261229-r4";
 import {
   group,
   cube,
@@ -22,8 +22,8 @@ import {
   material,
   sign,
   sides,
-} from "./scenery.js?rev=20261229-r3";
-import { clamp, damp, lerp } from "./core.js?rev=20261229-r3";
+} from "./scenery.js?rev=20261229-r4";
+import { clamp, damp, lerp } from "./core.js?rev=20261229-r4";
 import {
   castingArm,
   castPose,
@@ -36,7 +36,7 @@ import {
   turnRate,
   insertionPose,
   suspendedArms,
-} from "./body-motion.js?rev=20261229-r3";
+} from "./body-motion.js?rev=20261229-r4";
 
 const T = window.THREE;
 
@@ -115,7 +115,7 @@ import {
   hipDrop,
   footTarget,
   kneeAngles,
-} from "./gait.js?rev=20261229-r3";
+} from "./gait.js?rev=20261229-r4";
 export { stepLength };
 // The collision capsule and hit volumes stay simulation-owned.
 function animateLegs(
@@ -690,7 +690,14 @@ export function createSoldier(scene, team, stamp, patrol) {
         0.204 * busy -
         0.225 * across,
     );
-    arm.apply(load, help, working, time, link?.work);
+    arm.apply(
+      load,
+      help,
+      working,
+      time,
+      link?.work,
+      h.offering * (1 - load.ready) * (1 - busy),
+    );
     if (toss) throwing.apply(toss);
     else if (!active.right.visible) throwing.reset();
     if (flight) suspension.apply(flight);

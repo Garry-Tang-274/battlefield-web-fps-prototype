@@ -1,5 +1,25 @@
 # 验证记录 / Playtest record
 
+## v0.11.0 · 信标接力 / Cut & Run
+
+`20261229-r4` · Windows · Chrome（窗口操作 / windowed controls）· 878 项测试、112 项资源检查、入口与启动器检查通过。 / 878 tests, 112 asset checks, entry and launcher checks passed.
+
+- **交棒。** [钟楼街 16 对 16](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261229-r4&sortie=relay) 实机中，冲刺抢标、转身，约 17 点生命时按 E 交给 ALPHA-02。玩家倒下后队友送达，比分 1:0，玩家获得 120 分。另用受控站位检查接棒、截击、打断、两翼投送、增援和回放。未启用系统锁鼠。
+- **Running pass.** In [Bellmarket](../assets/screenshots/running-pass.jpg), a sprint, turn and tap of E handed the case to ALPHA-02 at about 17 HP. The player went down before the teammate delivered: 1:0 and 120 points. Separate scripted positions checked taking the case, cutoff, interruption, both wing drops, deployment and replay. Native pointer capture stayed off.
+- **岬角货场。** 北侧货柜原先距接收圈中心仅 0.5 米。移开两处货柜后，三种规模下两个半径 5 米的接收圈均无遮挡，中路和两翼都有路通向双方接收区。
+- **Railhead.** A freight container came within 0.5 m of the north receiver centre. After moving two containers, both 5 m rings are clear in all three sizes, with paths from midfield and each wing to both receivers.
+
+### 岬角货场同开局对照 / Paired starts on Railhead
+
+标准难度，以 AI 代替玩家。每种规模两套布局各跑相同的 24 个种子，每秒模拟 120 步，更新 60 次寻路预算。表中是蓝方胜局及双方累计送达数。6 对 6 的差距明显收窄，16 对 16 在这批开局里仍偏红方。样本用于选布局，不代表玩家胜率。
+
+Bots replaced the player on Regular. Both layouts used the same 24 seeds per size, with 120 simulation ticks and 60 path budget updates per second. The gap narrowed in 6v6; red still led in the 16v16 sample. These trials informed the layout choice, not a human win-rate estimate.
+
+| 规模 / Size | 原布局蓝胜 / Blue wins before | 新布局蓝胜 / After | 送达 蓝:红 / Deliveries before | 送达 蓝:红 / After |
+| --- | ---: | ---: | ---: | ---: |
+| 6v6 | 3/24 | 11/24 | 32:69 | 49:52 |
+| 16v16 | 7/24 | 8/24 | 39:62 | 44:59 |
+
 ## v0.10.0 · 最后 18 秒 / Last Light
 
 `20261229-r3` · Windows · Chrome（无头 / headless）· ANGLE / Direct3D 11 · 854 项自动测试、110 项资源检查、入口与启动器检查通过。 / 854 tests, 110 asset checks, entry checks and the Python launcher syntax check passed.

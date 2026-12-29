@@ -1,33 +1,38 @@
-import { chartSpan } from "./theatre.js?rev=20261229-r3";
-import { navalMap } from "./naval-map.js?rev=20261229-r3";
+import { chartSpan } from "./theatre.js?rev=20261229-r4";
+import { navalMap } from "./naval-map.js?rev=20261229-r4";
 import {
   BATTERY,
   direction,
   footprint,
   salvoPattern,
-} from "./barrage.js?rev=20261229-r3";
-import { clamp, distance } from "./core.js?rev=20261229-r3";
-import { activePoint, home, isRange, LINES } from "./modes.js?rev=20261229-r3";
-import { aidEnabled, canRevive } from "./rescue.js?rev=20261229-r3";
-import { laneOf, spawnFocus } from "./tactics.js?rev=20261229-r3";
+} from "./barrage.js?rev=20261229-r4";
+import { clamp, distance } from "./core.js?rev=20261229-r4";
+import { activePoint, home, isRange, LINES } from "./modes.js?rev=20261229-r4";
+import {
+  DROP_SECONDS,
+  inbound,
+  UPLINK_TIME,
+} from "./signal-run.js?rev=20261229-r4";
+import { aidEnabled, canRevive } from "./rescue.js?rev=20261229-r4";
+import { laneOf, spawnFocus } from "./tactics.js?rev=20261229-r4";
 import {
   canDirect,
   supportPost,
   laneObjective,
   commandPoint,
-} from "./squads.js?rev=20261229-r3";
-import { hasLanes, missionTarget } from "./match-ui.js?rev=20261229-r3";
-import { playerBase, mobilePost } from "./transport.js?rev=20261229-r3";
-import { KITS } from "./field-kit.js?rev=20261229-r3";
-import { flightX } from "./escort.js?rev=20261229-r3";
-import { GATE_WIDTH } from "./gates.js?rev=20261229-r3";
-import { screened } from "./smoke.js?rev=20261229-r3";
+} from "./squads.js?rev=20261229-r4";
+import { hasLanes, missionTarget } from "./match-ui.js?rev=20261229-r4";
+import { playerBase, mobilePost } from "./transport.js?rev=20261229-r4";
+import { KITS } from "./field-kit.js?rev=20261229-r4";
+import { flightX } from "./escort.js?rev=20261229-r4";
+import { GATE_WIDTH } from "./gates.js?rev=20261229-r4";
+import { screened } from "./smoke.js?rev=20261229-r4";
 import {
   LINK_RADIUS,
   RELAY_RADIUS,
   RADIO,
-} from "./radio-support.js?rev=20261229-r3";
-import { REACH } from "./blackout.js?rev=20261229-r3";
+} from "./radio-support.js?rev=20261229-r4";
+import { REACH } from "./blackout.js?rev=20261229-r4";
 
 const side = 224,
   center = side / 2,
@@ -713,13 +718,35 @@ function landmark(c, g, { x, z, overview }) {
 }
 function signals(c, g, { x, z, local }) {
   const s = g.signal;
-  if (s && (!s.delay || s.resetIn)) {
+  if (s) {
     c.save();
+    const color = tint(s.side);
+    if (s.side) {
+      const rx = home(s.side);
+      c.beginPath();
+      c.setLineDash([2, 2]);
+      c.moveTo(x(s.x), z(s.z));
+      c.lineTo(x(rx.x), z(rx.z));
+      c.lineWidth = 1.25;
+      c.strokeStyle = color + "b3";
+      c.stroke();
+      c.setLineDash([]);
+    }
     c.translate(x(s.x), z(s.z));
+    if (inbound(s) || s.uplink) {
+      const progress = s.uplink
+        ? s.uplink / UPLINK_TIME
+        : 1 - s.delay / DROP_SECONDS;
+      c.beginPath();
+      c.arc(0, 0, 8, -Math.PI / 2, turn * progress - Math.PI / 2);
+      c.lineWidth = 1.7;
+      c.strokeStyle = color;
+      c.stroke();
+    }
     c.rotate(Math.PI / 4);
     c.lineWidth = 1.4;
     c.strokeStyle = ink;
-    c.fillStyle = "#ffc45d";
+    c.fillStyle = s.reconnect ? "#ffc45d" : color;
     c.fillRect(-3.5, -3.5, 7, 7);
     c.strokeRect(-3.5, -3.5, 7, 7);
     c.restore();

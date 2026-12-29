@@ -1,20 +1,20 @@
-import { highway, WATER } from "./theatre.js?rev=20261229-r3";
-import { bedrock } from "./bedrock.js?rev=20261229-r3";
-import { drawGroups } from "./draw-ranges.js?rev=20261229-r3";
-import { relayLand } from "./relay-land.js?rev=20261229-r3";
-import { maps, canvasMap, srgb, tile } from "./art.js?rev=20261229-r3";
-import { rng, clamp, terrainHeight } from "./core.js?rev=20261229-r3";
+import { highway, WATER } from "./theatre.js?rev=20261229-r4";
+import { bedrock } from "./bedrock.js?rev=20261229-r4";
+import { drawGroups } from "./draw-ranges.js?rev=20261229-r4";
+import { relayLand } from "./relay-land.js?rev=20261229-r4";
+import { maps, canvasMap, srgb, tile } from "./art.js?rev=20261229-r4";
+import { rng, clamp, terrainHeight } from "./core.js?rev=20261229-r4";
 import {
   extent,
   smooth,
   terrainFields,
   biomeSize,
-} from "./terrain-fields.js?rev=20261229-r3";
+} from "./terrain-fields.js?rev=20261229-r4";
 export {
   noise,
   grassCover,
   soilPatch,
-} from "./terrain-fields.js?rev=20261229-r3";
+} from "./terrain-fields.js?rev=20261229-r4";
 const T = window.THREE;
 const W = extent,
   D = extent;

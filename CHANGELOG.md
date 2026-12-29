@@ -1,5 +1,17 @@
 # 更新记录 / Changelog
 
+## v0.11.0 · 信标接力 / Cut & Run
+
+- **跑动中交棒。** 钟楼街新增 16 对 16 的精选开局。五张地图、三种规模都可以面向队友按 E 交接信标。队友跑来举手时会暂时放下枪。你也能接过他的信标，回蓝圈连续传输 1.5 秒。
+- **Running passes.** Start 16v16 in Bellmarket or choose any map and size in Signal Run. A volunteer lowers their weapon and raises a hand. Face an ally and tap E to give or take the beacon, then hold blue for 1.5 seconds.
+- **抢在前面。** 敌人持标时长按 T 向右派小队截击。命中即可打断上传。腕表、地面光环和接收杆显示进度，重连时变橙。交棒后倒下也能在增援界面追踪队友和送达的 120 分。
+- **Cut them off.** Hold T and choose right to send the squad ahead of an enemy carrier. A hit resets an active upload. Watch the dial, ring and station lights turn amber on interruption. If downed after a pass, follow the runner and the 120-point award on the deployment screen.
+- **换路不换人。** 全域的第 2、4 枚信标分别落在两翼。室外开伞，室内吊运。掉落的信标在原地争夺 18 秒。回放标记交接、截击、传输中断和送达。
+- **New routes.** In 16v16 and 32v32, the second and fourth cases land on opposite sides. A hoist replaces the parachute under cover. Dropped beacons wait 18 seconds before a reset. Jump to passes, cutoffs, interruptions and deliveries in replay.
+- **护送与反扑。** 双方交替规划路线，16 对 16 的预备队从各自侧翼内侧出发，32 对 32 的外围小队分守街口。持标者被追击时，附近队友可以投烟掩护，接棒者不兼任投手。
+- **Escorts and counterplay.** Teams alternate route planning. The 16v16 reserve starts inside its wing, and outer squads in 32v32 cover separate streets. A nearby escort can screen a runner under fire without taking the volunteer off handoff duty.
+- **岬角货场。** 调整两处货柜，留出 5 米宽的中路，北侧接收圈不再被挡。 / **Railhead.** Two freight containers now flank a 5 m centre lane, clearing the north receiver.
+
 ## v0.10.0 · 最后 18 秒 / Last Light
 
 - **直接打终局。** 在五张图选 6 对 6 断电奇袭的「终局」，C 已遭入侵。守方抢修 3 秒，攻方命中抢修员即可打断。重试从固定位置起跑，队友分两路进场。结算后按 K 重试或换边，亲自抢修可刷新该图个人纪录。

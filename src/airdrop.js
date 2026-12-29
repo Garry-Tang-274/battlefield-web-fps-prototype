@@ -1,6 +1,6 @@
-import { box, clamp, distance } from "./core.js?rev=20261229-r3";
-import { clothNormals } from "./fabric.js?rev=20261229-r3";
-import { course, overhead, period } from "./flight.js?rev=20261229-r3";
+import { box, clamp, distance } from "./core.js?rev=20261229-r4";
+import { clothNormals } from "./fabric.js?rev=20261229-r4";
+import { course, overhead, period } from "./flight.js?rev=20261229-r4";
 import {
   group,
   cube,
@@ -10,10 +10,10 @@ import {
   half,
   finish,
   batchScenery,
-} from "./scenery.js?rev=20261229-r3";
-import { srgb, glowMap, tile } from "./art.js?rev=20261229-r3";
-import { contact } from "./ground.js?rev=20261229-r3";
-import { smokeTexture } from "./atmosphere.js?rev=20261229-r3";
+} from "./scenery.js?rev=20261229-r4";
+import { srgb, glowMap, tile } from "./art.js?rev=20261229-r4";
+import { contact } from "./ground.js?rev=20261229-r4";
+import { smokeTexture } from "./atmosphere.js?rev=20261229-r4";
 
 const T = window.THREE;
 const { sin, cos, PI } = Math;
@@ -23,7 +23,7 @@ const release = 0.36,
 
 // Each gore's edges meet a suspension line. A shared dynamic mesh goes from
 // slack fabric to a pressurised dome and folds onto the ground in the wind.
-function parachute(scene) {
+export function parachute(scene) {
   const rig = group(scene);
   const gores = 24,
     across = 6,
@@ -153,7 +153,7 @@ function parachute(scene) {
     dome.castShadow = linen.opacity > 0.55;
   }
   rig.visible = false;
-  return { rig, animate };
+  return { rig, animate, duration };
 }
 
 function parcel(scene, x, y, z, dir) {

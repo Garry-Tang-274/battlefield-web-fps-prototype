@@ -1,9 +1,9 @@
 // Tactical replay is a map of recorded positions, not a second simulation.
-import { continuous } from "./battle-trace.js?rev=20261229-r3";
-import { chartSpan } from "./theatre.js?rev=20261229-r3";
-import { navalMap } from "./naval-map.js?rev=20261229-r3";
-import { clamp } from "./core.js?rev=20261229-r3";
-import { REACH } from "./blackout.js?rev=20261229-r3";
+import { continuous } from "./battle-trace.js?rev=20261229-r4";
+import { chartSpan } from "./theatre.js?rev=20261229-r4";
+import { navalMap } from "./naval-map.js?rev=20261229-r4";
+import { clamp } from "./core.js?rev=20261229-r4";
+import { REACH } from "./blackout.js?rev=20261229-r4";
 
 const gold = "#ffdb96",
   ink = "#10232a";
@@ -329,7 +329,17 @@ export function drawTrace(
     }
     if (q.contested) disk(x(q), z(q), 18, null, gold, 1.5);
   }
-  if (f.signal) marker(f.signal, "◆", f.signal.team);
+  if (f.signal) {
+    const s = f.signal;
+    marker(s, s.drop ? "↓" : s.jam ? "×" : "◆", s.team);
+    if (s.work) {
+      c.beginPath();
+      c.arc(x(s), z(s), 19, -Math.PI / 2, (s.work * 2 - 0.5) * Math.PI);
+      c.strokeStyle = color(s.team);
+      c.lineWidth = 4;
+      c.stroke();
+    }
+  }
   if (f.broadside)
     navalMap(
       c,

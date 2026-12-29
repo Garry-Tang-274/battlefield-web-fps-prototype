@@ -1,7 +1,7 @@
 // A physical handset sits between the curled fingers; its display has
 // six baked channels and a separate progress bar. No per-frame upload.
-import { canvasMap, srgb } from "./art.js?rev=20261229-r3";
-import { clamp } from "./core.js?rev=20261229-r3";
+import { canvasMap, srgb } from "./art.js?rev=20261229-r4";
+import { clamp } from "./core.js?rev=20261229-r4";
 
 const T = window.THREE;
 const channels = ["W", "M", "E", "grid", "drone", "repair"];

@@ -1,5 +1,5 @@
-import { WATER } from "./theatre.js?rev=20261229-r3";
-import { noise } from "./terrain-fields.js?rev=20261229-r3";
+import { WATER } from "./theatre.js?rev=20261229-r4";
+import { noise } from "./terrain-fields.js?rev=20261229-r4";
 
 // One chart for all the unplayable islands, shared by all maps. Each texel
 // represents four metres. Read the actual emergent rock vertices, not a

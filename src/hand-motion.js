@@ -1,11 +1,16 @@
 // The foreground rig is a child of the camera carrier. An unoccupied hand can
 // move in camera space while the carried item settles independently. No pose
 // writes to the action timers, simulation, view direction or collision tests.
-import { canvasMap, srgb } from "./art.js?rev=20261229-r3";
-import { clamp, damp } from "./core.js?rev=20261229-r3";
-import { DIVE_SECONDS } from "./movement.js?rev=20261229-r3";
-import { AID_SECONDS } from "./rescue.js?rev=20261229-r3";
-import { handset } from "./uplink-handset.js?rev=20261229-r3";
+import { canvasMap, srgb } from "./art.js?rev=20261229-r4";
+import { clamp, damp } from "./core.js?rev=20261229-r4";
+import { DIVE_SECONDS } from "./movement.js?rev=20261229-r4";
+import { AID_SECONDS } from "./rescue.js?rev=20261229-r4";
+import {
+  passAge,
+  PASS_TRAVEL,
+  dialProgress,
+} from "./signal-run.js?rev=20261229-r4";
+import { handset } from "./uplink-handset.js?rev=20261229-r4";
 
 const T = window.THREE;
 const smooth = T.MathUtils.smoothstep;
@@ -223,6 +228,8 @@ function indicator(wrist, pivot, normal) {
     ["post", 0xcebeff],
     ["pair", 0xffb347],
     ["ready", 0x63ffcb],
+    ["case", 0x6bffe1],
+    ["reset", 0xffb347],
   ]) {
     const map = canvasMap(256, 256, (ctx) => {
       ctx.translate(128, 128);
@@ -243,6 +250,23 @@ function indicator(wrist, pivot, normal) {
       if (id === "medic") {
         ctx.fillRect(-19, -55, 38, 110);
         ctx.fillRect(-55, -19, 110, 38);
+      } else if (id === "case" || id === "reset") {
+        ctx.lineJoin = "round";
+        ctx.strokeRect(-52, -25, 104, 72);
+        ctx.strokeRect(-21, -48, 42, 23);
+        ctx.fillRect(-31, -20, 11, 62);
+        ctx.fillRect(20, -20, 11, 62);
+        if (id === "reset") {
+          ctx.beginPath();
+          ctx.moveTo(-60, 58);
+          ctx.lineTo(60, -62);
+          ctx.lineWidth = 27;
+          ctx.strokeStyle = "#101c1c";
+          ctx.stroke();
+          ctx.lineWidth = 12;
+          ctx.strokeStyle = ctx.fillStyle;
+          ctx.stroke();
+        }
       } else if (id === "pair" || id === "ready") {
         for (const side of [-1, 1]) {
           ctx.beginPath();
@@ -440,6 +464,8 @@ export function handMotion(root, left, pivot, normal, terminal) {
     deviceChannel = "grid",
     radio = null,
     wedge = null,
+    signal = null,
+    clock = 0,
   ) {
     const gait = p.gait,
       hip = 1 - p.ads,
@@ -514,6 +540,16 @@ export function handMotion(root, left, pivot, normal, terminal) {
       : damp(preparing, 0, p.grenadeTime ? 19 : 25, dt);
     const action = Math.max(vault, rescue, dive, field, toss, preparing);
     const handFree = hip * (1 - p.inspect) * (1 - action);
+    const holding = signal?.carrier === p;
+    const transfer = passAge(signal, clock) / PASS_TRAVEL;
+    // A short push on release, a later catch on receipt. Give up the
+    // pose immediately to a reload, an optic or a traversal action.
+    const handoff =
+      free && transfer < 1.28
+        ? handFree *
+          (smooth(transfer, 0, holding ? 0.54 : 0.32) -
+            smooth(transfer, holding ? 0.7 : 0.48, 1.28))
+        : 0;
     const swim = water * handFree;
     const pull = crawl * handFree;
     root.position.x += 0.135 * action + 0.084 * swim + 0.04 * pull;
@@ -526,14 +562,18 @@ export function handMotion(root, left, pivot, normal, terminal) {
         (channel ? 0 : action) * (1 - preparing * 0.9) * (1 - towing),
         swim,
         pull,
+        handoff,
         releaseGrip,
       ),
     );
     // The watch mirrors the remote even if we are looking away from the
     // door. Revives, field kits and the controller own the wrist while in use.
     const pairing = wedge != null && wedge < 1;
-    if (wedge == null || working || channel) face(null);
-    else face(pairing ? "pair" : "ready", wedge);
+    if (working || channel) face(null);
+    else if (wedge != null) face(pairing ? "pair" : "ready", wedge);
+    else if (holding)
+      face(signal.reconnect ? "reset" : "case", dialProgress(signal));
+    else face(null);
     link(null);
     if (swim > 0.01) {
       reach(
@@ -649,6 +689,17 @@ export function handMotion(root, left, pivot, normal, terminal) {
         -0.14,
         -0.08,
         0.91 - 3.42 * release,
+      );
+    } else if (handoff > 0.001) {
+      const reachOut = holding ? 1 - transfer : transfer;
+      reach(
+        handoff,
+        -0.238,
+        -0.204 + reachOut * 0.127,
+        -0.47 - reachOut * 0.237,
+        0.34,
+        0.19,
+        -0.84,
       );
     }
     if (towing > 0.002) {

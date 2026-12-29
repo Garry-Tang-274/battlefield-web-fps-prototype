@@ -3,11 +3,11 @@ import {
   distance,
   lineOfSight,
   surfaceHeight,
-} from "./core.js?rev=20261229-r3";
-import { sightPoint } from "./awareness.js?rev=20261229-r3";
-import { screened } from "./smoke.js?rev=20261229-r3";
-import { flooded } from "./theatre.js?rev=20261229-r3";
-import { makeThrow, predictThrow } from "./throw.js?rev=20261229-r3";
+} from "./core.js?rev=20261229-r4";
+import { sightPoint } from "./awareness.js?rev=20261229-r4";
+import { screened } from "./smoke.js?rev=20261229-r4";
+import { flooded } from "./theatre.js?rev=20261229-r4";
+import { makeThrow, predictThrow } from "./throw.js?rev=20261229-r4";
 
 export function fragStock() {
   return {

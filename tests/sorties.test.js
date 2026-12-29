@@ -22,6 +22,20 @@ test("the loading photo, instructions and deployment describe the same operation
   }
 });
 
+test("the guide and Featured Ops lead with the same Cut & Run deployment", () => {
+  const opening = routes[0];
+  assert.equal(opening.id, "relay");
+  assert.equal(Object.keys(SORTIES)[0], opening.id);
+  const link = new URL(deployment(opening, "https://example.org/game/sortie/"));
+  const brief = launchBrief(link.searchParams, "breakwater");
+  assert.equal(brief.sortie, opening.id);
+  assert.equal(brief.title, opening.title);
+  assert.equal(brief.en, opening.en.toUpperCase());
+  assert.equal(brief.map, "bellmarket");
+  assert.equal(link.searchParams.get("operation"), "signal");
+  assert.equal(brief.intercept, false);
+});
+
 test("a shared Last Light attack has an attacking briefing without changing the defence preset", () => {
   const get = (key) =>
     launchBrief(new URLSearchParams("sortie=" + key + "&role=attack"));

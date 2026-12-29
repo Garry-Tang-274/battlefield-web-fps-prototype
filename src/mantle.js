@@ -1,4 +1,4 @@
-import { castWorld, circleFree, clamp, lerp } from "./core.js?rev=20261229-r3";
+import { castWorld, circleFree, clamp, lerp } from "./core.js?rev=20261229-r4";
 
 // Mantling finishes ON a broad surface. Low, narrow cover retains its
 // original up-and-over arc. Only solid freight and stacked crates can

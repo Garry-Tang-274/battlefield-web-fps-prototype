@@ -1,16 +1,16 @@
-import { clamp, distance, lineOfSight } from "./core.js?rev=20261229-r3";
-import { canEngage, heavyHull, hullCenter } from "./armor.js?rev=20261229-r3";
-import { DIFFICULTIES } from "./config.js?rev=20261229-r3";
-import { carries } from "./modes.js?rev=20261229-r3";
-import { signalWing } from "./squads.js?rev=20261229-r3";
-import { notices, shareContact } from "./steering.js?rev=20261229-r3";
-import { listen, scanBearing } from "./hearing.js?rev=20261229-r3";
-import { screened } from "./smoke.js?rev=20261229-r3";
-import { freePatch, shelterFrom } from "./maneuver.js?rev=20261229-r3";
-import { engagement, infantryReach } from "./fireteams.js?rev=20261229-r3";
-import { warning } from "./barrage.js?rev=20261229-r3";
-export { volley } from "./fireteams.js?rev=20261229-r3";
-export { planManeuver, sidestep } from "./maneuver.js?rev=20261229-r3";
+import { clamp, distance, lineOfSight } from "./core.js?rev=20261229-r4";
+import { canEngage, heavyHull, hullCenter } from "./armor.js?rev=20261229-r4";
+import { DIFFICULTIES } from "./config.js?rev=20261229-r4";
+import { carries } from "./modes.js?rev=20261229-r4";
+import { signalWing } from "./squads.js?rev=20261229-r4";
+import { notices, shareContact } from "./steering.js?rev=20261229-r4";
+import { listen, scanBearing } from "./hearing.js?rev=20261229-r4";
+import { screened } from "./smoke.js?rev=20261229-r4";
+import { freePatch, shelterFrom } from "./maneuver.js?rev=20261229-r4";
+import { engagement, infantryReach } from "./fireteams.js?rev=20261229-r4";
+import { warning } from "./barrage.js?rev=20261229-r4";
+export { volley } from "./fireteams.js?rev=20261229-r4";
+export { planManeuver, sidestep } from "./maneuver.js?rev=20261229-r4";
 
 export function sightPoint(g, u) {
   if (u.chassis) return hullCenter(u);
@@ -114,8 +114,8 @@ export function watchPoint(g, b, next) {
   // directs the head; sight, smoke and reaction still gate the shot.
   if (
     g.signal?.side === -b.team &&
-    signalWing(b) &&
-    !(g.order && b.team === 1 && b.squad === 0) &&
+    (signalWing(b) ||
+      (g.order?.cutoff && b.team === 1 && b.id < (g.columns ? 3 : 2))) &&
     distance(b, g.signal) < 42
   )
     return g.signal;
@@ -166,6 +166,7 @@ export function acquire(g, b) {
       (g.time - fired < 0.9 ? 0.89 : 1) *
       (mark && !!u.chassis === mark.hull && distance(mark, u) < 5 ? 0.77 : 1) *
       (g.blackout?.lastLight && u.operating ? 0.64 : 1) *
+      (g.signal?.uplink && g.signal.carrier === u ? 0.65 : 1) *
       (u.chassis
         ? enabled
           ? u.chassis.combat

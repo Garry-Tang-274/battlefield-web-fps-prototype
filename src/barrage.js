@@ -6,10 +6,10 @@ import {
   distance,
   lineOfSight,
   surfaceHeight,
-} from "./core.js?rev=20261229-r3";
-import { WATER } from "./theatre.js?rev=20261229-r3";
-import { screened } from "./smoke.js?rev=20261229-r3";
-import { sightProbe } from "./hit-volume.js?rev=20261229-r3";
+} from "./core.js?rev=20261229-r4";
+import { WATER } from "./theatre.js?rev=20261229-r4";
+import { screened } from "./smoke.js?rev=20261229-r4";
+import { sightProbe } from "./hit-volume.js?rev=20261229-r4";
 
 export const BATTERY = {
   tubes: 4,

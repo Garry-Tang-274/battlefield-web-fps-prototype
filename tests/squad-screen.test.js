@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { box, distance, lineOfSight } from "../src/core.js";
 import { FIXED_DT } from "../src/config.js";
 import { newBroadside } from "../src/broadside.js";
+import { home, newSignal } from "../src/signal-run.js";
 import { screenOrders } from "../src/squad-screen.js";
 import { releaseSmoke, smokeStep, screened } from "../src/smoke.js";
 import { stepThrow } from "../src/throw.js";
@@ -203,6 +204,68 @@ test("one canister per life, separate team clocks, and a shared local exclusion 
   b.lives++;
   g.time += 0.34;
   assert.ok(throwFor(g, b));
+});
+
+function retreat(team, player = false) {
+  const f = fixture(team);
+  const { g, b, p, medic, threat } = f;
+  medic.assisting = null;
+  const runner = player ? p : medic;
+  Object.assign(runner, { x: 0, z: 7 * team, underFire: 1 });
+  b.z = runner.z + 5 * team;
+  threat.z = runner.z - 25 * team;
+  g.mode = "signal";
+  g.signal = { ...newSignal(), carrier: runner, side: team };
+  return { ...f, runner };
+}
+
+test("a real smoke throw screens pursuit without blinding either courier's route home", () => {
+  for (const team of [1, -1]) {
+    const { g, b, runner, threat } = retreat(team);
+    const prop = throwFor(g, b);
+    while (prop.fuse > 0) stepThrow(prop, g.world.obstacles, FIXED_DT);
+    releaseSmoke(g, prop.at, true);
+    g.time += 2;
+    smokeStep(g);
+    const chest = { ...runner, y: 1.08 };
+    assert.ok(screened(g, chest, threat));
+    assert.ok(!screened(g, chest, { ...home(team), y: 1.08 }));
+  }
+  const { g, b } = retreat(1, true);
+  windup(g, b);
+  assert.equal(b.screenCast.kind, "relay");
+  assert.ok(screenOrders(g).smoke);
+});
+
+test("no smoke on the return lane, at the ring, from the volunteer or after losing possession", () => {
+  for (const change of [
+    ({ b }) => (b.recalled = null),
+    ({ runner }) => (runner.underFire = 0),
+    ({ b, runner, threat }) => {
+      b.z += 31;
+      runner.z += 31;
+      threat.z += 31;
+    },
+    ({ b, runner, threat }) => {
+      b.z = runner.z - 5;
+      threat.z = runner.z + 25;
+    },
+    ({ g, b }) => (g.signal.receiver = b.id),
+  ]) {
+    const f = retreat(1, true);
+    change(f);
+    screenOrders(f.g);
+    assert.ok(!f.b.screenCast);
+  }
+  for (const carrier of [null, "mate"]) {
+    const { g, b, medic } = retreat(1, true);
+    windup(g, b);
+    g.signal.carrier = carrier ? medic : null;
+    assert.equal(screenOrders(g), null);
+    assert.equal(b.screenCast, null);
+    assert.equal(g.screenPlan.ready[1], 0);
+    assert.ok(!b.screenLife);
+  }
 });
 
 function uplink(team = 1) {

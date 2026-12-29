@@ -1,6 +1,6 @@
-import { TRACKS } from "./maps.js?rev=20261229-r3";
-import { span } from "./line-span.js?rev=20261229-r3";
-import { model } from "./art.js?rev=20261229-r3";
+import { TRACKS } from "./maps.js?rev=20261229-r4";
+import { span } from "./line-span.js?rev=20261229-r4";
+import { model } from "./art.js?rev=20261229-r4";
 import {
   group,
   cube,
@@ -13,8 +13,8 @@ import {
   half,
   sides,
   batchScenery,
-} from "./scenery.js?rev=20261229-r3";
-import { utilities, wires } from "./outpost.js?rev=20261229-r3";
+} from "./scenery.js?rev=20261229-r4";
+import { utilities, wires } from "./outpost.js?rev=20261229-r4";
 const charcoal = 0x313c3b,
   steel = 0x646962,
   ochre = 0xd69644,
@@ -481,8 +481,9 @@ export function railhead(kit) {
     [36, 64, 14, 0x99744a],
     [-31, 68, 12, 0x9a5231],
     [61, -39, 10, 0xb17b42],
-    [3, -47, 8, 0x71989d],
-    [-3, 27, 8, 0x90452d],
+    // Leave the five-metre centre aisle and both receiver rings clear.
+    [5, -25, 8, 0x71989d],
+    [-5, 27, 8, 0x90452d],
     [36, -69, 12, 0xa35a43],
     [-37, -71, 10, 0x49818e],
   ])

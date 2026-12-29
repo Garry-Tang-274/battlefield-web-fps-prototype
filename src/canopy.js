@@ -1,7 +1,7 @@
 // A single flight model drives insertion, aircraft exits and the landing
 // preview. A preview is a short forecast with the current controls held;
 // it never moves the player, samples enemies or triggers a landing.
-import { STRIP } from "./theatre.js?rev=20261229-r3";
+import { STRIP } from "./theatre.js?rev=20261229-r4";
 import {
   circleFree,
   clamp,
@@ -10,7 +10,7 @@ import {
   local,
   moveCircle,
   surfaceHeight,
-} from "./core.js?rev=20261229-r3";
+} from "./core.js?rev=20261229-r4";
 
 export const DROP_HEIGHT = 42;
 

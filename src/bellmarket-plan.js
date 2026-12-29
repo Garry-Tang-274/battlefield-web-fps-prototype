@@ -1,6 +1,6 @@
 // The streets, the physical openings and their trim share a single plan.
 // North is -Z. Both through roads stay clear even before the first breach.
-import { box } from "./core.js?rev=20261229-r3";
+import { box } from "./core.js?rev=20261229-r4";
 
 export const CLOCK = { x: 12, z: -1.5 };
 export const rangeSide = [

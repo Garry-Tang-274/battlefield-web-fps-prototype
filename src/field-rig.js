@@ -1,16 +1,16 @@
 // Articulated infantry. Keep the authored joint sockets, but combine the
 // primitives *within* each moving joint. Both teams can then share a single
 // instance buffer per joint without losing the visor, cloth and metal finishes.
-import { applyFinish, model, maps, rainfall } from "./art.js?rev=20261229-r3";
-import { fieldAccessories } from "./field-loadout.js?rev=20261229-r3";
+import { applyFinish, model, maps, rainfall } from "./art.js?rev=20261229-r4";
+import { fieldAccessories } from "./field-loadout.js?rev=20261229-r4";
 import {
   supportElbow,
   throwingShoulder,
   throwingElbow,
-} from "./body-motion.js?rev=20261229-r3";
-import { cube, tube } from "./scenery.js?rev=20261229-r3";
-import { Yard } from "./shipyard.js?rev=20261229-r3";
-import { fieldCanister } from "./throw.js?rev=20261229-r3";
+} from "./body-motion.js?rev=20261229-r4";
+import { cube, tube } from "./scenery.js?rev=20261229-r4";
+import { Yard } from "./shipyard.js?rev=20261229-r4";
+import { fieldCanister } from "./throw.js?rev=20261229-r4";
 const T = globalThis.THREE;
 const finish = {
   canvas: 0,

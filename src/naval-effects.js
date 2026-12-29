@@ -1,9 +1,9 @@
-import { glowMap, rainfall } from "./art.js?rev=20261229-r3";
-import { smokeTexture } from "./atmosphere.js?rev=20261229-r3";
-import { salvoPoint, BERTHS } from "./flotilla.js?rev=20261229-r3";
-import { FLIGHT_TIME } from "./broadside.js?rev=20261229-r3";
-import { clamp } from "./core.js?rev=20261229-r3";
-import { Yard } from "./shipyard.js?rev=20261229-r3";
+import { glowMap, rainfall } from "./art.js?rev=20261229-r4";
+import { smokeTexture } from "./atmosphere.js?rev=20261229-r4";
+import { salvoPoint, BERTHS } from "./flotilla.js?rev=20261229-r4";
+import { FLIGHT_TIME } from "./broadside.js?rev=20261229-r4";
+import { clamp } from "./core.js?rev=20261229-r4";
+import { Yard } from "./shipyard.js?rev=20261229-r4";
 const T = window.THREE;
 
 // Sky-facing quads share three draws, even on simultaneous salvos. Rotate

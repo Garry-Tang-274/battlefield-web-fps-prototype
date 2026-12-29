@@ -1,7 +1,7 @@
-import { clamp, lineOfSight } from "./core.js?rev=20261229-r3";
-import { sightProbe } from "./hit-volume.js?rev=20261229-r3";
-import { canStack, STACK_REACH } from "./door-order.js?rev=20261229-r3";
-import { applyPressure } from "./contact.js?rev=20261229-r3";
+import { clamp, lineOfSight } from "./core.js?rev=20261229-r4";
+import { sightProbe } from "./hit-volume.js?rev=20261229-r4";
+import { canStack, STACK_REACH } from "./door-order.js?rev=20261229-r4";
+import { applyPressure } from "./contact.js?rev=20261229-r4";
 
 // A single remote tool for an opening, not a second fragmentation grenade.
 // All times belong to the match, including the cooldown after a lost device.

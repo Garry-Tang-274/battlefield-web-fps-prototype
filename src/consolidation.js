@@ -1,4 +1,4 @@
-import { distance } from "./core.js?rev=20261229-r3";
+import { distance } from "./core.js?rev=20261229-r4";
 
 const raided = (q) =>
   q.owner === 1 ? q.red > 0 : q.owner === -1 && q.blue > 0;

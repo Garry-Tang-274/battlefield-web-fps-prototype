@@ -1,8 +1,8 @@
-import { model, canvasMap } from "./art.js?rev=20261229-r3";
-import { contact } from "./ground.js?rev=20261229-r3";
-import { box, clamp, surfaceHeight } from "./core.js?rev=20261229-r3";
-import { FLEET, drivetrain } from "./vehicles.js?rev=20261229-r3";
-import { WATER } from "./theatre.js?rev=20261229-r3";
+import { model, canvasMap } from "./art.js?rev=20261229-r4";
+import { contact } from "./ground.js?rev=20261229-r4";
+import { box, clamp, surfaceHeight } from "./core.js?rev=20261229-r4";
+import { FLEET, drivetrain } from "./vehicles.js?rev=20261229-r4";
+import { WATER } from "./theatre.js?rev=20261229-r4";
 import {
   group,
   lamp,
@@ -10,34 +10,34 @@ import {
   sides,
   half,
   material,
-} from "./scenery.js?rev=20261229-r3";
+} from "./scenery.js?rev=20261229-r4";
 import {
   trailBike,
   sixWheeler,
   crawler,
-} from "./running-gear.js?rev=20261229-r3";
-import { windscreen } from "./windscreen.js?rev=20261229-r3";
-import { commandView } from "./command-view.js?rev=20261229-r3";
-import { squallView } from "./squall-view.js?rev=20261229-r3";
+} from "./running-gear.js?rev=20261229-r4";
+import { windscreen } from "./windscreen.js?rev=20261229-r4";
+import { commandView } from "./command-view.js?rev=20261229-r4";
+import { squallView } from "./squall-view.js?rev=20261229-r4";
 import {
   referenceSpan,
   sightSpan,
   projectedSpan,
   proxyHull,
   contactGain,
-} from "./fleet-detail.js?rev=20261229-r3";
-import { littoralView } from "./littoral-view.js?rev=20261229-r3";
-import { peregrineView } from "./peregrine-view.js?rev=20261229-r3";
-import { canopyView } from "./canopy-wing.js?rev=20261229-r3";
-import { airliftView } from "./airlift-view.js?rev=20261229-r3";
-import { AUX } from "./coaxial.js?rev=20261229-r3";
-import { mountView, bisonTurret } from "./coax-view.js?rev=20261229-r3";
+} from "./fleet-detail.js?rev=20261229-r4";
+import { littoralView } from "./littoral-view.js?rev=20261229-r4";
+import { peregrineView } from "./peregrine-view.js?rev=20261229-r4";
+import { canopyView } from "./canopy-wing.js?rev=20261229-r4";
+import { airliftView } from "./airlift-view.js?rev=20261229-r4";
+import { AUX } from "./coaxial.js?rev=20261229-r4";
+import { mountView, bisonTurret } from "./coax-view.js?rev=20261229-r4";
 import {
   attitudeHood,
   repeater,
   riderDeck,
   sightCradle,
-} from "./console-rig.js?rev=20261229-r3";
+} from "./console-rig.js?rev=20261229-r4";
 
 const T = window.THREE;
 const full = Math.PI * 2;

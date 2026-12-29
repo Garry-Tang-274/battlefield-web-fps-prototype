@@ -6,8 +6,8 @@ import {
   distance,
   lineOfSight,
   surfaceHeight,
-} from "./core.js?rev=20261229-r3";
-import { STRIP, flooded } from "./theatre.js?rev=20261229-r3";
+} from "./core.js?rev=20261229-r4";
+import { STRIP, flooded } from "./theatre.js?rev=20261229-r4";
 
 export const RIG_TIME = 1.4;
 export const LINK_TIME = 7;

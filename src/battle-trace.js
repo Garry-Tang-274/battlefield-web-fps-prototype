@@ -1,9 +1,15 @@
 // Tactical debrief, not a video. Own only numbers and display strings: no
 // references back to actors, WebGL objects, saved settings or the live match.
-import { activePoint, home, isRange, LINES } from "./modes.js?rev=20261229-r3";
-import { CLEAR_SECONDS } from "./blackout.js?rev=20261229-r3";
-import { LOOKBACK } from "./reentry.js?rev=20261229-r3";
-import { clamp } from "./core.js?rev=20261229-r3";
+import { activePoint, home, isRange, LINES } from "./modes.js?rev=20261229-r4";
+import { CLEAR_SECONDS } from "./blackout.js?rev=20261229-r4";
+import {
+  DELIVERY_BONUS,
+  RELAY_BONUS,
+  inbound,
+  UPLINK_TIME,
+} from "./signal-run.js?rev=20261229-r4";
+import { LOOKBACK } from "./reentry.js?rev=20261229-r4";
+import { clamp } from "./core.js?rev=20261229-r4";
 
 const PERIOD = 0.5;
 const STRIDE = 3;
@@ -240,6 +246,10 @@ class BattleTrace {
         null,
         g.signal.carrier === g.player ? "support" : "",
       );
+    if (event.type === "drop")
+      this.mark(g.time, "信标掉落 / DROPPED", g.signal, 0);
+    if (event.type === "return")
+      this.mark(g.time, "信标归中 / RESET", g.signal, 0);
     if (["capture", "dock", "delivery", "deposit"].includes(event.type))
       this.next = g.time;
   }
@@ -358,6 +368,7 @@ class BattleTrace {
       kills: s.kills,
       deaths: s.deaths,
       deliveries: s.deliveries,
+      relayAssists: s.relayAssists,
       captures: s.captures,
       score: s.score,
       stage: g.stage,
@@ -385,8 +396,15 @@ class BattleTrace {
         ),
       },
       signal:
-        g.signal && !g.signal.delay
-          ? { x: g.signal.x, z: g.signal.z, team: g.signal.side }
+        g.signal && !(g.outcome && inbound(g.signal))
+          ? {
+              x: g.signal.x,
+              z: g.signal.z,
+              team: g.signal.side,
+              drop: inbound(g.signal) ? g.signal.delay : 0,
+              jam: g.signal.reconnect > 0,
+              work: g.signal.uplink / UPLINK_TIME,
+            }
           : null,
       cases: g.salvage?.items.map(({ x, z }) => ({ x, z })),
       kit: g.field.station && { x: g.field.station.x, z: g.field.station.z },
@@ -448,16 +466,20 @@ class BattleTrace {
         this.mark(time, "决胜航标 / SPRINT", null, 0, "", null, "turn");
       for (const side of ["blue", "red"]) {
         const team = side === "blue" ? 1 : -1;
-        if (mode === "signal" && frame[side] > prev[side])
+        if (mode === "signal" && frame[side] > prev[side]) {
+          const relay = team === 1 && s.relayAssists > prev.relayAssists;
+          const personal = team === 1 && (delivered || relay);
           this.mark(
             time,
-            "信标送达 / UPLINK",
+            relay ? "接力送达 / RELAY" : "信标送达 / UPLINK",
             home(team),
             team,
-            "",
+            personal ? "+" + (relay ? RELAY_BONUS : DELIVERY_BONUS) : "",
             null,
-            team === 1 && delivered ? "objective" : "turn",
+            personal ? "objective" : "turn",
+            personal ? 1 : 0,
           );
+        }
         if (mode === "skirmish" || mode === "salvage") {
           const step = Math.floor((4 * frame[side]) / g.goal);
           if (step > Math.floor((4 * prev[side]) / g.goal) && step < 4)
@@ -477,7 +499,11 @@ class BattleTrace {
     }
     if (prev?.time === time) this.frames.pop();
     this.frames.push(frame);
-    this.next = time + (this.lastLight ? 0.1 : PERIOD);
+    this.next =
+      time +
+      (this.lastLight || frame.signal?.work || frame.signal?.jam
+        ? 0.1
+        : PERIOD);
   }
 
   finish(g) {

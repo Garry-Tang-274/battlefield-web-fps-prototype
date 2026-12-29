@@ -1,11 +1,11 @@
-import { clamp, rng } from "./core.js?rev=20261229-r3";
-import { canvasMap, glowMap } from "./art.js?rev=20261229-r3";
-import { smokeTexture } from "./atmosphere.js?rev=20261229-r3";
-import { billboardPass, spriteState } from "./blast-view.js?rev=20261229-r3";
-import { FLEET } from "./vehicles.js?rev=20261229-r3";
-import { STEP, launch, fall } from "./wreck-motion.js?rev=20261229-r3";
-import { wreckKit } from "./wreck-kit.js?rev=20261229-r3";
-import { wreckMetal } from "./wreck-metal.js?rev=20261229-r3";
+import { clamp, rng } from "./core.js?rev=20261229-r4";
+import { canvasMap, glowMap } from "./art.js?rev=20261229-r4";
+import { smokeTexture } from "./atmosphere.js?rev=20261229-r4";
+import { billboardPass, spriteState } from "./blast-view.js?rev=20261229-r4";
+import { FLEET } from "./vehicles.js?rev=20261229-r4";
+import { STEP, launch, fall } from "./wreck-motion.js?rev=20261229-r4";
+import { wreckKit } from "./wreck-kit.js?rev=20261229-r4";
+import { wreckMetal } from "./wreck-metal.js?rev=20261229-r4";
 const T = window.THREE;
 const unit = (x) => clamp(x, 0, 1);
 

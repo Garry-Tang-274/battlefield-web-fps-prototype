@@ -1,4 +1,4 @@
-import { POINTS } from "./config.js?rev=20261229-r3";
+import { POINTS } from "./config.js?rev=20261229-r4";
 
 // Last Light keeps the player's starting block repeatable. The rest of
 // the squad searches around two separate posts. No changes to respawns.
@@ -7,11 +7,21 @@ function formation(lead, main, wing) {
   return { lead: point(lead), main: point(main), wing: point(wing) };
 }
 
+// Beacon landing zones [east, west] have overhead clearance for a canopy
+// and routes back to both receivers. The centre always opens the match.
+function drops([ex, ez], [wx, wz]) {
+  return [
+    { x: ex, z: ez },
+    { x: wx, z: wz },
+  ];
+}
+
 // Close redeployment turns in degrees from the original approach road,
 // clockwise on the chart, [attack, defence]. Zero rejoins the right file.
 export const MAPS = {
   breakwater: {
     id: "breakwater",
+    signalDrops: drops([68, 4], [-60, 2]),
     name: "潮线港",
     en: "BREAKWATER",
     lastLight: {
@@ -29,6 +39,8 @@ export const MAPS = {
   },
   railhead: {
     id: "railhead",
+    signalDrops: drops([52, -2], [-52, -4]),
+    signalHoist: 5.64, // Transfer shed
     name: "岬角货场",
     en: "RAILHEAD",
     lastLight: {
@@ -60,6 +72,8 @@ export const MAPS = {
   },
   floodgate: {
     id: "floodgate",
+    signalDrops: drops([56, 2], [-56, -2]),
+    signalHoist: 7.2, // Intake bridge
     name: "潮门电站",
     en: "FLOODGATE",
     lastLight: {
@@ -91,6 +105,7 @@ export const MAPS = {
   },
   shipbreak: {
     id: "shipbreak",
+    signalDrops: drops([54, 4], [-56, -4]),
     name: "断舰湾",
     en: "SHIPBREAK",
     lastLight: {
@@ -129,6 +144,7 @@ export const MAPS = {
   },
   bellmarket: {
     id: "bellmarket",
+    signalDrops: drops([64, 4], [-60, -2]),
     name: "钟楼街",
     en: "BELLMARKET",
     lastLight: {

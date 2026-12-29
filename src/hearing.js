@@ -1,4 +1,4 @@
-import { lineOfSight } from "./core.js?rev=20261229-r3";
+import { lineOfSight } from "./core.js?rev=20261229-r4";
 
 // Audible reach in open air. A boot on the rail deck carries further than
 // one on the dunes; the surface and muzzle build are frozen at emission.

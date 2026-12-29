@@ -7,11 +7,12 @@ import {
   lineOfSight,
   local,
   surfaceHeight,
-} from "./core.js?rev=20261229-r3";
-import { carries } from "./modes.js?rev=20261229-r3";
-import { screened } from "./smoke.js?rev=20261229-r3";
-import { following } from "./tactics.js?rev=20261229-r3";
-import { lowMagazine, OPTIC_MIN } from "./fireteams.js?rev=20261229-r3";
+} from "./core.js?rev=20261229-r4";
+import { carries } from "./modes.js?rev=20261229-r4";
+import { receiving } from "./signal-run.js?rev=20261229-r4";
+import { screened } from "./smoke.js?rev=20261229-r4";
+import { following } from "./tactics.js?rev=20261229-r4";
+import { lowMagazine, OPTIC_MIN } from "./fireteams.js?rev=20261229-r4";
 
 export function freePatch(g, b, c) {
   if (Math.max(Math.abs(c.x), Math.abs(c.z)) > g.world.limit - 5) return false;
@@ -162,6 +163,7 @@ function committed(g, b) {
     g.player.medic === b ||
     b.rampGoal ||
     b.runner ||
+    receiving(g, b) ||
     carries(g, b)
   );
 }

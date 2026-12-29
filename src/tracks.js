@@ -1,8 +1,8 @@
-import { stencilMap } from "./art.js?rev=20261229-r3";
-import { WATER } from "./theatre.js?rev=20261229-r3";
-import { swellShader } from "./swell.js?rev=20261229-r3";
-import { rng, surfaceHeight } from "./core.js?rev=20261229-r3";
-import { footprint } from "./walker.js?rev=20261229-r3";
+import { stencilMap } from "./art.js?rev=20261229-r4";
+import { WATER } from "./theatre.js?rev=20261229-r4";
+import { swellShader } from "./swell.js?rev=20261229-r4";
+import { rng, surfaceHeight } from "./core.js?rev=20261229-r4";
+import { footprint } from "./walker.js?rev=20261229-r4";
 
 const T = window.THREE;
 

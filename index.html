@@ -9,64 +9,64 @@
     <meta name="theme-color" content="#101e22" />
     <meta
       name="description"
-      content="群岛前线 · 最后 18 秒 / Archipelago Frontline — 断舰湾仅剩一处终端。冲进烟幕抢修，或换边拦截。单人键鼠与 AI 小队，五张地图、十种玩法、十四款可驾驶载具。"
+      content="群岛前线 · 信标接力 / Archipelago Frontline — 冲进钟楼街，交棒给接应的队友，或带队绕到对手前面截击。单人键鼠与 AI 小队，五张地图、十种玩法、十四款可驾驶载具。"
     />
     <title>群岛前线 · ARCHIPELAGO FRONTLINE</title>
     <meta property="og:type" content="website" />
     <meta
       property="og:title"
-      content="群岛前线 · 最后 18 秒 / Archipelago Frontline: Last Light"
+      content="群岛前线 · 信标接力 / Archipelago Frontline: Cut &amp; Run"
     />
     <meta
       property="og:description"
-      content="冲进烟幕抢修最后一处终端，或换边拦截对手。 / Restore the last circuit under smoke or switch sides and stop the repair. Up to 32v32 with AI."
+      content="在钟楼街交接信标、抢占路口，命中持标者打断传输。 / Pass the beacon on the run or cut off the carrier in Bellmarket. Up to 32v32 with AI."
     />
     <meta
       property="og:image"
-      content="https://garry-tang-274.github.io/battlefield-web-fps-prototype/assets/screenshots/lastlight.jpg"
+      content="https://garry-tang-274.github.io/battlefield-web-fps-prototype/assets/screenshots/cutrun.jpg"
     />
     <meta
       property="og:image:alt"
-      content="断舰湾，守方的抢修在烟幕边缘被打断 / A repair interrupted at the edge of the smoke in Shipbreak"
+      content="钟楼街，接近携带信标的队友准备接棒 / Moving up behind the beacon carrier for a handoff in Bellmarket"
     />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="src/style.css?rev=20261229-r3" />
-    <link rel="stylesheet" href="src/briefings.css?rev=20261229-r3" />
-    <link rel="stylesheet" href="src/instruments.css?rev=20261229-r3" />
-    <link rel="stylesheet" href="src/downlink.css?rev=20261229-r3" />
+    <link rel="stylesheet" href="src/style.css?rev=20261229-r4" />
+    <link rel="stylesheet" href="src/briefings.css?rev=20261229-r4" />
+    <link rel="stylesheet" href="src/instruments.css?rev=20261229-r4" />
+    <link rel="stylesheet" href="src/downlink.css?rev=20261229-r4" />
     <!-- Paint the selected operation while the larger scene modules load. -->
-    <script id="launchPreview" type="module" src="src/launch.js?rev=20261229-r3"></script>
+    <script id="launchPreview" type="module" src="src/launch.js?rev=20261229-r4"></script>
     <!-- Fetch the roots of the deepest scene branches with the entry script. -->
-    <link rel="modulepreload" href="src/fleet.js?rev=20261229-r3" />
-    <link rel="modulepreload" href="src/districts.js?rev=20261229-r3" />
-    <link rel="modulepreload" href="src/aviation.js?rev=20261229-r3" />
-    <link rel="modulepreload" href="src/operation-view.js?rev=20261229-r3" />
+    <link rel="modulepreload" href="src/fleet.js?rev=20261229-r4" />
+    <link rel="modulepreload" href="src/districts.js?rev=20261229-r4" />
+    <link rel="modulepreload" href="src/aviation.js?rev=20261229-r4" />
+    <link rel="modulepreload" href="src/operation-view.js?rev=20261229-r4" />
     <!-- Let large first-batch transfers fill the gaps between script imports. -->
     <link
       rel="preload"
-      href="assets/models/lead.glb?rev=20261229-r3"
+      href="assets/models/lead.glb?rev=20261229-r4"
       as="fetch"
       crossorigin
       fetchpriority="low"
     />
     <link
       rel="preload"
-      href="assets/models/kite.glb?rev=20261229-r3"
+      href="assets/models/kite.glb?rev=20261229-r4"
       as="fetch"
       crossorigin
       fetchpriority="low"
     />
     <link
       rel="preload"
-      href="assets/models/peregrine.glb?rev=20261229-r3"
+      href="assets/models/peregrine.glb?rev=20261229-r4"
       as="fetch"
       crossorigin
       fetchpriority="low"
     />
     <link
       rel="preload"
-      href="assets/models/scout.glb?rev=20261229-r3"
+      href="assets/models/scout.glb?rev=20261229-r4"
       as="fetch"
       crossorigin
       fetchpriority="low"
@@ -110,7 +110,7 @@
           ><span class="brand-symbol">A<span>F</span></span
           ><span>群岛前线 <small>ARCHIPELAGO FRONTLINE</small></span></a
         ><span class="build-label"
-          >SINGLE PLAYER <i></i> v0.10.0 / 20261229-r3</span
+          >SINGLE PLAYER <i></i> v0.11.0 / 20261229-r4</span
         >
       </header>
       <main class="menu-content">
@@ -526,7 +526,7 @@
       <div class="sortie-sheet">
         <header>
           <div>
-            <p class="overline">ARCHIPELAGO　/　09</p>
+            <p class="overline">ARCHIPELAGO　/　10</p>
             <h2 id="opsTitle">精选行动 <span>FEATURED OPS</span></h2>
           </div>
           <button data-close="featuredMenu" type="button">
@@ -1375,7 +1375,7 @@
                 <kbd>V</kbd><span>近战 · 击回 / Melee · Return frag</span>
               </div>
               <div>
-                <kbd>E</kbd><span>交互 · 按住救援 / Use · Hold to revive</span>
+                <kbd>E</kbd><span>交接或交互 · 按住救援 / Use or pass · Hold to revive</span>
               </div>
               <div><kbd>B</kbd><span>部署支援站 / Place field kit</span></div>
               <div>
@@ -1708,12 +1708,27 @@
             </p>
             <h3 class="manual-title">信标夺运 / SIGNAL RUN</h3>
             <p class="manual-note">
-              徒步自动拾取信标，运回己方接收区停留 1.5 秒。先送达 3
-              次获胜。信标掉落 18 秒无人拾取则归中。携标的 AI
-              瞄准时会减速，趁机追上。<br /><span
-                >Signal Run: collect on foot. Hold your uplink for 1.5 s. First
-                to 3. Unclaimed drops reset after 18 s. AI carriers slow down to
-                aim, giving pursuers a chance to close.</span
+              徒步靠近信标自动拾取。回蓝圈连续传输 1.5 秒，先到 3 分获胜。首枚在中路；
+              16 和 32 人队伍还要争夺东西两侧的空投。掉落后 18 秒无人捡起则归中。<br /><span
+                >Signal Run: collect on foot. Hold blue for 1.5 s to score. First
+                to 3 wins. Start at centre. In 16v16 and 32v32 watch for drops on
+                both flanks. Unclaimed cases reset to centre after 18 s.</span
+              >
+            </p>
+            <p class="manual-note">
+              接力：面向 3.5 米内的持标队友，按 E 接过信标。自己持标时同样操作可交出。
+              交棒后掩护队友送达，得 120 分。传输时不能交接。<br /><span
+                >Handoff: face a teammate within 3.5 m. Tap E to give or take
+                the beacon before the upload begins. A pass that leads to a
+                delivery earns 120 points.</span
+              >
+            </p>
+            <p class="manual-note">
+              截击：敌军持标时长按 T，选右侧后松开，派小队抢占回程路口。
+              击中正在传输的敌人即可打断，不必击倒。重连需要 0.45 秒。<br /><span
+                >Cutoff: when the enemy carries, hold T, choose right and
+                release. Your squad moves ahead of the runner. A hit resets an
+                active upload. Reconnection takes 0.45 s.</span
               >
             </p>
             <h3 class="manual-title">交战强度 / DIFFICULTY</h3>
@@ -1929,11 +1944,11 @@
             </p>
             <p class="manual-note">
               徒步长按 T，用鼠标、滚轮或方向键选择。松开 T
-              下令，停在中心松开则保留原指令。上方集结，右侧支援任务（交锋中为自由行动），向下随行
+              下令，停在中心松开则保留原指令。上方集结，右侧支援任务（敌方持标时截击，交锋中自由行动），向下随行
               60 秒，向左驻守原地 45 秒。<br /><span
                 >Hold T on foot, choose with mouse, wheel or arrows, then
-                release T to send. Up: rally. Right: objective (release in
-                Skirmish). Down: follow for 60 s. Left: hold here for 45 s.
+                release T to send. Up: rally. Right: objective (cut off the
+                enemy carrier, release in Skirmish). Down: follow for 60 s. Left: hold here for 45 s.
                 Release at centre to keep your order.</span
               >
             </p>
@@ -2320,6 +2335,9 @@
       <div class="death-content">
         <header class="return-heading">
           <h2>选择增援<span>REDEPLOY</span></h2>
+          <div id="signalReturn" class="hidden">
+            <b id="returnScore"></b><span id="returnSignal"></span>
+          </div>
           <strong id="respawnTimer">5 s</strong>
         </header>
         <div class="exchange">
@@ -2600,9 +2618,9 @@
         true,
       );
     </script>
-    <script src="vendor/three.min.js?rev=20261229-r3"></script>
+    <script src="vendor/three.min.js?rev=20261229-r4"></script>
     <script src="vendor/meshopt_decoder.js"></script>
     <script src="vendor/GLTFLoader.js"></script>
-    <script type="module" src="src/game.js?rev=20261229-r3"></script>
+    <script type="module" src="src/game.js?rev=20261229-r4"></script>
   </body>
 </html>

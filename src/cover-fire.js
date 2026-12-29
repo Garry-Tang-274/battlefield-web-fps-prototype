@@ -4,16 +4,16 @@ import {
   distance,
   lineOfSight,
   surfaceHeight,
-} from "./core.js?rev=20261229-r3";
-import { DIFFICULTIES } from "./config.js?rev=20261229-r3";
-import { carries, isRange } from "./modes.js?rev=20261229-r3";
-import { sightPoint } from "./awareness.js?rev=20261229-r3";
-import { screened } from "./smoke.js?rev=20261229-r3";
+} from "./core.js?rev=20261229-r4";
+import { DIFFICULTIES } from "./config.js?rev=20261229-r4";
+import { carries, isRange } from "./modes.js?rev=20261229-r4";
+import { sightPoint } from "./awareness.js?rev=20261229-r4";
+import { screened } from "./smoke.js?rev=20261229-r4";
 import {
   infantryReach,
   readySight,
   volley,
-} from "./fireteams.js?rev=20261229-r3";
+} from "./fireteams.js?rev=20261229-r4";
 
 const budget = { smg: 12, ar: 9, dmr: 2 };
 

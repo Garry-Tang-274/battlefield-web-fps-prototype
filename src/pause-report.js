@@ -5,29 +5,30 @@ import {
   HOLD_SECONDS,
   activePoint,
   isRange,
-} from "./modes.js?rev=20261229-r3";
+} from "./modes.js?rev=20261229-r4";
 import {
   blackoutTitle,
   ARM_SECONDS,
   CLEAR_SECONDS,
   CUT_SECONDS,
   repairTooLate,
-} from "./blackout.js?rev=20261229-r3";
-import { SPRINT_METRES } from "./escort.js?rev=20261229-r3";
-import { BANK_TIME } from "./salvage.js?rev=20261229-r3";
+} from "./blackout.js?rev=20261229-r4";
+import { SPRINT_METRES } from "./escort.js?rev=20261229-r4";
+import { inbound, UPLINK_TIME } from "./signal-run.js?rev=20261229-r4";
+import { BANK_TIME } from "./salvage.js?rev=20261229-r4";
 import {
   carriedLink,
   pastLine,
   RIG_TIME,
   LINK_TIME,
-} from "./broadside.js?rev=20261229-r3";
-import { entryCue, entryNeedsReset } from "./entry-course.js?rev=20261229-r3";
-import { RAINLINE } from "./rainline.js?rev=20261229-r3";
-import { BATTERY } from "./barrage.js?rev=20261229-r3";
-import { meritBoard } from "./merits.js?rev=20261229-r3";
-import { formatTime } from "./match-ui.js?rev=20261229-r3";
-import { armed, BUILDS } from "./gunplay.js?rev=20261229-r3";
-import { GEAR } from "./config.js?rev=20261229-r3";
+} from "./broadside.js?rev=20261229-r4";
+import { entryCue, entryNeedsReset } from "./entry-course.js?rev=20261229-r4";
+import { RAINLINE } from "./rainline.js?rev=20261229-r4";
+import { BATTERY } from "./barrage.js?rev=20261229-r4";
+import { meritBoard } from "./merits.js?rev=20261229-r4";
+import { formatTime } from "./match-ui.js?rev=20261229-r4";
+import { armed, BUILDS } from "./gunplay.js?rev=20261229-r4";
+import { GEAR } from "./config.js?rev=20261229-r4";
 
 const $ = (id) => document.getElementById(id);
 const node = (tag, label) => {
@@ -261,11 +262,65 @@ export function nextMove(g) {
         BANK_TIME +
         " s to bank your cases.",
     ];
-  if (g.signal?.carrier === p)
+  if (g.signal) {
+    const s = g.signal;
+    if (s.side < 0) {
+      if (s.uplink || s.reconnect)
+        return [
+          "瞄准红圈内的持标者。传输时命中一次就能清空进度。",
+          "Hit the carrier in the red ring to reset an active upload.",
+        ];
+      return p.vehicle
+        ? ["封锁红圈入口，拦截持标者。", "Block the approach to the red ring."]
+        : [
+            "按住 T，选右侧截击后松开。小队会抢占回程路口。",
+            "Hold T, choose right and release to cut off the carrier.",
+          ];
+    }
+    if (s.carrier === p)
+      return s.uplink || s.reconnect
+        ? [
+            "留在蓝圈内，寻找掩护。被敌人击中会清空传输进度。",
+            "Take cover inside blue. Enemy hits reset your upload.",
+          ]
+        : [
+            "返回蓝圈守 " + UPLINK_TIME + " 秒，或面向附近队友按 E 交棒。",
+            "Hold blue for " +
+              UPLINK_TIME +
+              " s or face a nearby ally and tap E to pass.",
+          ];
+    if (s.side === 1)
+      return s.uplink || s.reconnect || p.vehicle
+        ? [
+            "掩护持标队友，压制朝蓝圈射击的敌人。",
+            "Cover the carrier. Suppress fire into the blue ring.",
+          ]
+        : [
+            "掩护队友，或靠近持标者，面向他按 E 接棒。",
+            "Escort the carrier or face them up close and tap E to take over.",
+          ];
+    if (inbound(s)) {
+      const zone =
+        s.x > 0
+          ? ["东侧", "east"]
+          : s.x < 0
+            ? ["西侧", "west"]
+            : ["中路", "at centre"];
+      return [
+        "下一枚信标将在" + zone[0] + "落地。先抢掩体，再徒步拾取。",
+        "Next landing: " + zone[1] + ". Take cover, then collect on foot.",
+      ];
+    }
+    if (s.resetIn)
+      return [
+        "赶往掉落处，徒步捡回信标。",
+        "Recover the dropped beacon on foot before it resets.",
+      ];
     return [
-      "带信标返回蓝色接收区，停留 1.5 秒。",
-      "Deliver the beacon. Stay at home for 1.5 seconds.",
+      "徒步靠近信标即可拾取。面向队友按 E 交接，先传输三次获胜。",
+      "Collect on foot. Face an ally and tap E to pass. First to 3 wins.",
     ];
+  }
   if (g.mode === "skirmish")
     return [
       "先取得 " +

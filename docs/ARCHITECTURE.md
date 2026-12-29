@@ -1,6 +1,6 @@
 # 架构说明 / Architecture
 
-群岛前线 · v0.10.0 最后 18 秒 / Archipelago Frontline · Last Light
+群岛前线 · v0.11.0 信标接力 / Archipelago Frontline · Cut & Run
 
 [index.html](../index.html) 负责部署、战场界面、暂停、重部署和结算。[主循环 `game.js`](../src/game.js) 持有唯一的对局状态。五张地图共用边长 166 米的近距战区和边长 640 米的全域战区。6 对 6、16 对 16 和 32 对 32 是本机编制，最大规模为一名玩家和 63 名 AI 士兵，自动驾驶与炮手另算。没有联机服务器。
 
@@ -83,6 +83,22 @@ The time attack derives its spawn, targets and exit from shop 131. Plates use ra
 | 航标护送 / Escort | `escort.js` 按人数差推进，近距争夺时速度为 55%。全域供能站不能独自推进。 / In 6v6, contested pushes move at 55% speed. A full-map relay can boost a push but cannot move an empty drone. |
 | 黑匣回收、信标夺运、团队交锋 / Salvage, Signal Run, Skirmish | `salvage.js` 按入库黑匣计分；信标带回后上传 1.5 秒，先完成三次获胜；交锋累计全队击倒。 / Bank cases, complete three 1.5 s uplinks at home, or reach the team elimination target. |
 | 自由靶场、限时挑战 / Free Range, Time Trial | `range-course.js` 以实际动作和命中推进可选演练；限时挑战按 10 秒分段统计。 / Optional drills advance on real actions and hits. Time Trial records 10 s splits. |
+
+`signal-run.js` 管理一次连续持有。交接保留同一枚信标，不能重置拦截奖励。面向检查取射击视角，视线和胸口到胸口都必须畅通，按键时重新判定。掉落、归中或得分时清空本次持有的状态，保留本局侧翼顺序。全域得分后按中路、侧翼、中路、另一翼、中路轮换，移动的是下一枚信标，不是玩家或队友。
+
+`signal-run.js` owns one possession. A pass keeps the same beacon and interruption credit. The key-down test checks aim, visibility and a second chest-level path so a lean cannot pass through a corner. Dropping, resetting or scoring clears possession data, preserving the match’s wing order. Full-map cases alternate centre, wing, centre, opposite wing, centre. Only the next case changes site.
+
+`planHandoff` 最多派一名可用队友迎向玩家，近身时暂时放低枪口。按 E 当步交接，`signal-view.js` 和 `hand-motion.js` 同步表现 0.32 秒的递送动作。命中结算验证敌我和圈内上传状态，0.45 秒重连期间不能叠加中断。接收杆、地面环和手表共用模拟时钟。战报在接收区记送达，回放不把决胜分误画作下一次空投。
+
+`planHandoff` assigns at most one available volunteer. A short approach lowers their rifle. Custody transfers immediately on E; `signal-view.js` and `hand-motion.js` share a 0.32 s visual transfer. Only opposing hits on an in-ring upload reset it, and further hits during the 0.45 s reconnect cannot extend it. The dial, poles and ground ring use the match clock. The tape records deliveries at the receiver and omits any next drop on a winning score.
+
+`relayTurns` 只改变信标局的 AI 更新顺序，双方按成对、交替优先的顺序使用每帧寻路额度。名册顺序不动，交接、救援、命令和回放仍能按编号找人。16 对 16 的唯一预备队从本侧街口内收。32 对 32 的外线只随目标移动一部分距离，保留回防路线。
+
+`relayTurns` interleaves AI updates in Signal Run, alternating which side leads each pair into the path budget. Roster indices stay fixed for handoffs, rescues, orders and replay. In 16v16 the lone reserve starts inside its wing. In 32v32 the outer files shadow only part of the beacon's travel, keeping a route back.
+
+护送烟幕沿用救援投烟的观察、弹道和库存。持标者受压且距接收圈边缘超过 5 米时，投手检查预计落点能否遮挡追兵，又不挡返回接收区的直线。交棒或掉落会取消尚未出手的投掷。接应者不参与投掷。
+
+Escort smoke uses the observations, throw simulation and stock of rescue smoke. If the carrier is under pressure and more than 5 m outside the ring, the thrower checks that the projected cloud screens pursuit but leaves the direct return line clear. A pass or drop cancels a pending throw. The volunteer does not throw grenades.
 
 近距普通推进中，外圈守军在攻方取得进度时回到圈内不同位置。人数差为 1 时，以每秒 1/11 的速率推进或回退。每多一人再提速 10%，上限 40%。平手不动，已经突破的区域不会被夺回。
 

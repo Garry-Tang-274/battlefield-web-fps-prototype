@@ -7,10 +7,10 @@ import {
   distance,
   lineOfSight,
   surfaceHeight,
-} from "./core.js?rev=20261229-r3";
-import { flooded, WATER } from "./theatre.js?rev=20261229-r3";
-import { trajectory } from "./barrage.js?rev=20261229-r3";
-import { carries } from "./modes.js?rev=20261229-r3";
+} from "./core.js?rev=20261229-r4";
+import { flooded, WATER } from "./theatre.js?rev=20261229-r4";
+import { trajectory } from "./barrage.js?rev=20261229-r4";
+import { carries } from "./modes.js?rev=20261229-r4";
 
 export const RAINLINE = {
   tubes: 12,

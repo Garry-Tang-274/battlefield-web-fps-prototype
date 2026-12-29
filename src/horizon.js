@@ -1,10 +1,10 @@
-import { noise } from "./ground.js?rev=20261229-r3";
-import { bedrock } from "./bedrock.js?rev=20261229-r3";
-import { maps } from "./art.js?rev=20261229-r3";
-import { twilight, glowInMist } from "./daylight.js?rev=20261229-r3";
-import { clamp, rng } from "./core.js?rev=20261229-r3";
-import { WATER } from "./theatre.js?rev=20261229-r3";
-import { reefField, reefSize } from "./reef-field.js?rev=20261229-r3";
+import { noise } from "./ground.js?rev=20261229-r4";
+import { bedrock } from "./bedrock.js?rev=20261229-r4";
+import { maps } from "./art.js?rev=20261229-r4";
+import { twilight, glowInMist } from "./daylight.js?rev=20261229-r4";
+import { clamp, rng } from "./core.js?rev=20261229-r4";
+import { WATER } from "./theatre.js?rev=20261229-r4";
+import { reefField, reefSize } from "./reef-field.js?rev=20261229-r4";
 import {
   group,
   place,
@@ -14,7 +14,7 @@ import {
   finish,
   lamp,
   batchScenery,
-} from "./scenery.js?rev=20261229-r3";
+} from "./scenery.js?rev=20261229-r4";
 
 const T = window.THREE;
 

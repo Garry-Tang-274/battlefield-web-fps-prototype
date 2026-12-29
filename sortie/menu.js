@@ -1,11 +1,11 @@
-import { routes, deployment } from "./routes.js?rev=20261229-r3";
-import { updateNavigation } from "./browse.js?rev=20261229-r3";
-import { MAPS } from "../src/maps.js?rev=20261229-r3";
-import { BUILD } from "../src/config.js?rev=20261229-r3";
+import { routes, deployment } from "./routes.js?rev=20261229-r4";
+import { updateNavigation } from "./browse.js?rev=20261229-r4";
+import { MAPS } from "../src/maps.js?rev=20261229-r4";
+import { BUILD } from "../src/config.js?rev=20261229-r4";
 
 const $ = id => document.getElementById(id);
 const ordinal = n => String(n).padStart(2, "0");
-const names = { broadside:"舰队决战", training:"自由靶场", escort:"航标护送", salvage:"黑匣回收", conquest:"据点争夺", breakthrough:"前线推进" };
+const names = { signal:"信标夺运", broadside:"舰队决战", training:"自由靶场", escort:"航标护送", salvage:"黑匣回收", conquest:"据点争夺", breakthrough:"前线推进" };
 
 function show() {
   const route = routes.find(r => r.id === location.hash.slice(1)) || routes[0];

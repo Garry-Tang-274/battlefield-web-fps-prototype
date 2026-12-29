@@ -4,25 +4,25 @@ import {
   rng,
   terrainHeight,
   circleFree,
-} from "./core.js?rev=20261229-r3";
+} from "./core.js?rev=20261229-r4";
 import {
   palm,
   frond,
   palmMaterials,
   palmDetail,
-} from "./palms.js?rev=20261229-r3";
-import { model, srgb, tile } from "./art.js?rev=20261229-r3";
+} from "./palms.js?rev=20261229-r4";
+import { model, srgb, tile } from "./art.js?rev=20261229-r4";
 import {
   grassCover,
   paved,
   noise,
   groundMeshHeight,
   trackCover,
-} from "./ground.js?rev=20261229-r3";
-import { saltgrass } from "./saltgrass.js?rev=20261229-r3";
-import { twilight } from "./daylight.js?rev=20261229-r3";
-import { place, batchScenery } from "./scenery.js?rev=20261229-r3";
-import { drawRanges } from "./draw-ranges.js?rev=20261229-r3";
+} from "./ground.js?rev=20261229-r4";
+import { saltgrass } from "./saltgrass.js?rev=20261229-r4";
+import { twilight } from "./daylight.js?rev=20261229-r4";
+import { place, batchScenery } from "./scenery.js?rev=20261229-r4";
+import { drawRanges } from "./draw-ranges.js?rev=20261229-r4";
 
 const T = window.THREE,
   turn = Math.PI * 2;

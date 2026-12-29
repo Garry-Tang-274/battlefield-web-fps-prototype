@@ -1,9 +1,9 @@
 // A coastal coconut palm, from the flared roots to the unopened spears.
 // Distances are in metres. Each frond is a folded strip transported along
 // its curved midrib, not a camera-facing quad.
-import { clamp, rng, terrainHeight } from "./core.js?rev=20261229-r3";
-import { canvasMap, rainfall, srgb } from "./art.js?rev=20261229-r3";
-import { groundMeshHeight } from "./ground.js?rev=20261229-r3";
+import { clamp, rng, terrainHeight } from "./core.js?rev=20261229-r4";
+import { canvasMap, rainfall, srgb } from "./art.js?rev=20261229-r4";
+import { groundMeshHeight } from "./ground.js?rev=20261229-r4";
 
 const T = window.THREE;
 const { cos, sin, PI } = Math;

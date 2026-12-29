@@ -1,10 +1,10 @@
-import { BERTHS, salvoPoint } from "./flotilla.js?rev=20261229-r3";
-import { FLIGHT_TIME } from "./broadside.js?rev=20261229-r3";
-import { group } from "./scenery.js?rev=20261229-r3";
-import { makeFrigate } from "./frigate.js?rev=20261229-r3";
-import { navalEffects } from "./naval-effects.js?rev=20261229-r3";
-import { linkView } from "./link-view.js?rev=20261229-r3";
-import { clamp } from "./core.js?rev=20261229-r3";
+import { BERTHS, salvoPoint } from "./flotilla.js?rev=20261229-r4";
+import { FLIGHT_TIME } from "./broadside.js?rev=20261229-r4";
+import { group } from "./scenery.js?rev=20261229-r4";
+import { makeFrigate } from "./frigate.js?rev=20261229-r4";
+import { navalEffects } from "./naval-effects.js?rev=20261229-r4";
+import { linkView } from "./link-view.js?rev=20261229-r4";
+import { clamp } from "./core.js?rev=20261229-r4";
 const T = window.THREE;
 
 // A brief director feed uses the live models and sky, never soldiers or the

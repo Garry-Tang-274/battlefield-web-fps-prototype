@@ -4,7 +4,7 @@ import {
   distance,
   lineOfSight,
   surfaceHeight,
-} from "./core.js?rev=20261229-r3";
+} from "./core.js?rev=20261229-r4";
 import {
   billet,
   columnGoal,
@@ -13,20 +13,29 @@ import {
   openingPost,
   mainPost,
   supportPost,
+  signalWing,
+  wingGoal,
   laneOf,
-} from "./squads.js?rev=20261229-r3";
+} from "./squads.js?rev=20261229-r4";
+import {
+  canRelay,
+  cutoff,
+  receiving,
+  relaySlot,
+  HOME_RADIUS,
+} from "./signal-run.js?rev=20261229-r4";
 export { laneOf };
 import {
   activePoint,
   carries,
   home,
   teamKey,
-} from "./modes.js?rev=20261229-r3";
-import { escortGoal, escortPost } from "./escort.js?rev=20261229-r3";
-import { salvageGoal } from "./salvage.js?rev=20261229-r3";
-import { squadSlot } from "./orders.js?rev=20261229-r3";
-import { panelGoal } from "./terminal-tactics.js?rev=20261229-r3";
-import { REACH } from "./blackout.js?rev=20261229-r3";
+} from "./modes.js?rev=20261229-r4";
+import { escortGoal, escortPost } from "./escort.js?rev=20261229-r4";
+import { salvageGoal } from "./salvage.js?rev=20261229-r4";
+import { squadSlot } from "./orders.js?rev=20261229-r4";
+import { panelGoal } from "./terminal-tactics.js?rev=20261229-r4";
+import { REACH } from "./blackout.js?rev=20261229-r4";
 
 export function frontAnchor(g, team, lane = 0) {
   if (g.front) return frontPost(g, team, lane);
@@ -112,8 +121,10 @@ export function chooseSpawn(
 ) {
   const landing = !!requested?.ai;
   const full = g.teamSize > 6;
+  const scout = !full && g.signal && member && signalWing(member) && !requested;
   const focus =
     requested ||
+    (scout && { x: g.signal.flank * team * 43, z: team * 10 }) ||
     (member?.column ? billet(g, member, initial) : spawnFocus(g, team, lane));
   const obstacles = g.world.obstacles,
     limit = nav.size - 4;
@@ -204,14 +215,14 @@ export function chooseSpawn(
     }
     for (const b of foe) {
       const d = distance(b, at);
-      if (landing ? d < 1.9 : d < 14 && (requested || full)) return;
+      if (landing ? d < 1.9 : d < 14 && (requested || full || scout)) return;
       if (d < 22) score -= (22 - d) * 5;
       if (
         !initial &&
         d < 42 &&
         lineOfSight(at, { x: b.x, y: (b.y ?? 0) + 1.45, z: b.z }, obstacles)
       ) {
-        if ((full || flank) && !landing && d < 25) return;
+        if ((full || flank || scout) && !landing && d < 25) return;
         score -= !full && ordinary ? 18 : 10;
       }
     }
@@ -376,11 +387,77 @@ export function following(g, bot) {
     !carries(g, bot)
   );
 }
+// Meet the player on the homeward side, rather than chasing the spot
+// they occupied last second. Retain the shoulder on turns, and make way
+// for a rescue, a direct order, covering fire or a retreat to hard cover.
+export function planHandoff(g) {
+  const { signal: s, player: p } = g;
+  if (s.carrier !== p) return;
+  const current = s.receiver == null ? null : g.bots[s.receiver];
+  // A runner who misses the handoff must get their rifle back up.
+  if (s.meetUntil && g.time >= s.meetUntil) {
+    if (current) current.navTime = 0;
+    s.receiver = null;
+    s.meetUntil = 0;
+    s.meetAt = g.time + 2;
+    return;
+  }
+  const available = (b) =>
+    canRelay(g, b) &&
+    !following(g, b) &&
+    !b.evade &&
+    !(b.coverTime > 0) &&
+    !(b.underFire > 0) &&
+    !(b.pressure > 0.42) &&
+    !b.arc &&
+    !g.coverFire?.shooters.some((shot) => shot.id === b.id);
+  if (g.time < s.meetAt && (!current || available(current))) return;
+  s.meetAt = g.time + 0.25;
+  let mate = null,
+    best = 26;
+  const at = cutoff(p, 3, 1);
+  const end = home(1),
+    left = distance(p, end);
+  if (!p.dead && !p.swimming && left > HOME_RADIUS + 1.8) {
+    for (const b of g.bots) {
+      if (!available(b)) continue;
+      const cost =
+        distance(at, b) +
+        (distance(b, end) > left ? 4 : 0) -
+        (b === current ? 5 : 0);
+      if (cost < best) {
+        best = cost;
+        mate = b;
+      }
+    }
+  }
+  if (current !== mate) s.meetUntil = 0;
+  if (
+    mate &&
+    !s.meetUntil &&
+    distance(p, mate) < 7.5 &&
+    lineOfSight(
+      { x: p.x, y: p.y + p.eye, z: p.z },
+      { x: mate.x, y: mate.y + 1.2, z: mate.z },
+      g.world.obstacles,
+    )
+  )
+    s.meetUntil = g.time + 2.5;
+  if (current === mate) return;
+  if (current) current.navTime = 0;
+  s.receiver = mate?.id ?? null;
+  if (!mate) return;
+  mate.navTime = 0;
+  s.shoulder =
+    (mate.x - p.x) * (at.z - p.z) - (mate.z - p.z) * (at.x - p.x) < 0 ? -1 : 1;
+}
+
 export function assignGoal(g, bot, nav) {
   const points = g.world.points;
   const role = bot.role ?? (bot.team === 1 ? bot.id : bot.id - 5);
   const flank = role % 2 ? -1 : 1;
   if (following(g, bot)) return squadSlot(g, bot, nav);
+  if (receiving(g, bot)) return relaySlot(g);
   if (g.blackout && bot.panelJob) return panelGoal(g, bot);
   if (bot.column) return columnGoal(g, bot);
   if (g.escort) return escortGoal(g, bot);
@@ -401,18 +478,14 @@ export function assignGoal(g, bot, nav) {
   if (g.signal) {
     const s = g.signal;
     if (carries(g, bot)) return { ...home(bot.team), stop: 2.3 };
-    if (s.side === bot.team) {
-      // Ahead, behind and beside the courier.
-      return {
-        x: s.x + flank * (role < 2 ? 3.2 : 6.1),
-        z: s.z + ((role % 3) - 1) * 5 * bot.team,
-        stop: 2.4,
-      };
-    }
     if (!s.side) {
-      // Close maps have no columns. Give the hand-off to the nearest
-      // available runner and let the other four cover the approach.
-      const own = distance(bot, s);
+      // Keep the scout on the flank unless they are the only runner
+      // left, already at the case, or recovering an actual drop.
+      const cost = (unit) => {
+        const gap = distance(unit, s);
+        return gap + (signalWing(unit) && gap > 10 && !s.resetIn ? 28 : 0);
+      };
+      const own = cost(bot);
       const closer = g.bots.some((mate) => {
         if (
           mate.team !== bot.team ||
@@ -424,10 +497,22 @@ export function assignGoal(g, bot, nav) {
           following(g, mate)
         )
           return false;
-        const gap = distance(mate, s);
+        const gap = cost(mate);
         return gap < own || (gap === own && mate.id < bot.id);
       });
       if (!closer) return { x: s.x, z: s.z, stop: 0.75 };
+    }
+    if (signalWing(bot)) {
+      const goal = wingGoal(s, bot);
+      if (goal) return goal;
+    }
+    if (s.side === bot.team) {
+      // Ahead, behind and beside the courier.
+      return {
+        x: s.x + flank * (role < 2 ? 3.2 : 6.1),
+        z: s.z + ((role % 3) - 1) * 5 * bot.team,
+        stop: 2.4,
+      };
     }
     // When the opposing side is carrying, two members cut across its
     // route to the bank instead of all chasing the carrier from behind.

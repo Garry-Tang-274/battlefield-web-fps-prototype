@@ -704,8 +704,9 @@
 }
 .sortie-tip {
   font-size: clamp(14px, 1.09vw, 17px);
-  margin-top: 12px;
-  line-height: 1.56;
+  margin-top: 8px;
+  line-height: 1.42;
+  text-wrap: balance;
 }
 #sortieGrid .sortie-tip small {
   display: block;
@@ -714,87 +715,74 @@
   color: #c6d9dc;
   margin: 0;
 }
-/* The current featured operation spans the row. Keep the artwork at its
-   natural aspect instead of stretching one field of view across the screen. */
-@media (min-width: 721px) {
+/* The lead pair share a row. Narrow layouts use the regular stacked card
+   so the image and the bilingual instructions both have room. */
+#sortieGrid > :nth-child(-n + 2) {
+  border-inline-start: 3px solid var(--sand);
+}
+#sortieGrid > :nth-child(-n + 2) .sortie-name {
+  color: var(--sand);
+}
+@media (min-width: 1100px) {
+  #featuredMenu {
+    padding-block: clamp(12px, 2vh, 28px);
+  }
   #sortieGrid {
     grid-template-rows: auto;
+    grid-auto-rows: minmax(max-content, clamp(200px, 27vh, 345px));
+    margin-block: clamp(12px, 1.6vh, 24px);
   }
-  #sortieGrid [data-sortie="lastlight"] {
-    grid-column: 1 / -1;
+  #sortieGrid button {
+    padding: clamp(12px, 1.06vw, 20px);
+  }
+  #sortieGrid .sortie-name {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 0 10px;
+  }
+  #sortieGrid .sortie-name small {
+    margin: 0;
+  }
+  #sortieGrid > :nth-child(-n + 2) {
+    grid-column: span 2;
     display: grid;
-    grid-template-columns: minmax(212px, 23%) minmax(300px, 35%) 1fr;
-    gap: 0 18px;
-    align-items: center;
-    border-inline-start: 3px solid var(--sand);
-    padding: clamp(12px, 1.5vh, 20px) clamp(16px, 2vw, 32px);
+    grid-template-columns: 1fr minmax(max-content, 36%);
+    grid-template-rows: auto auto 1fr;
+    column-gap: 12px;
     background: #102731;
   }
-  #sortieGrid [data-sortie="lastlight"]::before {
-    left: 45%;
-    background-position: 60% 48%;
+  #sortieGrid > :nth-child(-n + 2)::before {
+    left: 40%;
+    background-position: center;
   }
-  #sortieGrid [data-sortie="lastlight"]::after {
+  #sortieGrid > :nth-child(-n + 2)::after {
     background: linear-gradient(
       95deg,
       #071823 7%,
-      #102731 46%,
-      transparent 84%
+      #102731 45%,
+      transparent 78%
     );
   }
-  #sortieGrid [data-sortie="lastlight"] .sortie-name {
-    color: var(--sand);
-    grid-row: 1;
-    font-size: clamp(22px, 2.2vw, 36px);
-    align-self: end;
+  #sortieGrid > :nth-child(-n + 2) .sortie-tip {
+    margin-top: 6px;
+    line-height: 1.4;
   }
-  #sortieGrid [data-sortie="lastlight"] strong {
-    grid-row: 2;
-    align-self: start;
-  }
-  #sortieGrid [data-sortie="lastlight"] .sortie-tip {
-    grid-row: 1 / 3;
+  #sortieGrid > :nth-child(-n + 2) .sortie-top {
+    grid-row: 1 / 4;
     grid-column: 2;
-    margin: 0;
-  }
-  #sortieGrid [data-sortie="lastlight"] .sortie-top {
-    grid-row: 1 / 3;
-    grid-column: 3;
-    justify-content: space-between;
-    gap: 12px;
+    gap: 8px;
     padding: 0;
-    align-items: start;
   }
-  #sortieGrid [data-sortie="lastlight"] .sortie-top span {
+  #sortieGrid > :nth-child(-n + 2) .sortie-top span {
     padding: 5px 9px;
     background: #081c27df;
     white-space: nowrap;
   }
 }
-@media (min-width: 721px) and (max-width: 920px) {
-  #sortieGrid [data-sortie="lastlight"] {
-    grid-template-columns: 172px 1fr 17%;
-  }
-  #sortieGrid [data-sortie="lastlight"] .sortie-top {
-    justify-content: end;
-  }
-  #sortieGrid [data-sortie="lastlight"] .sortie-top span {
-    display: none;
-  }
-  #sortieGrid [data-sortie="lastlight"]::after {
-    background: linear-gradient(95deg, #071823 7%, #102731 53%, transparent);
-  }
-}
-@media (min-width: 1100px) and (max-height: 815px) {
-  #featuredMenu {
-    padding-block: 16px;
-  }
+@media (min-width: 1100px) and (max-height: 900px) {
   .sortie-sheet header p {
     display: none;
-  }
-  #sortieGrid {
-    grid-auto-rows: minmax(max-content, max(210px, 30vh));
-    margin-block: 12px;
   }
 }
 .sortie-sheet > p {

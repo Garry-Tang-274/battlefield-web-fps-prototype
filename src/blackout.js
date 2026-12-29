@@ -5,7 +5,7 @@ import {
   circleFree,
   distance,
   surfaceHeight,
-} from "./core.js?rev=20261229-r3";
+} from "./core.js?rev=20261229-r4";
 
 export const ARM_SECONDS = 2,
   CLEAR_SECONDS = 3,

@@ -1,5 +1,5 @@
-import { distance } from "./core.js?rev=20261229-r3";
-import { following } from "./tactics.js?rev=20261229-r3";
+import { distance } from "./core.js?rev=20261229-r4";
+import { following } from "./tactics.js?rev=20261229-r4";
 import {
   ARM,
   REACH,
@@ -7,7 +7,7 @@ import {
   newWedge,
   wedgePoint,
   openWedge,
-} from "./wedge.js?rev=20261229-r3";
+} from "./wedge.js?rev=20261229-r4";
 
 // One kit shared by each AI side. An explicit player order, a casualty
 // or a firefight takes precedence. The operator has to survive the plant.

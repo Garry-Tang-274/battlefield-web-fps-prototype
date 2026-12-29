@@ -1,7 +1,7 @@
 // Bellmarket shop 131. Share the south seal and north doorway with the
 // collision plan so the race cannot start at a neighbouring storefront.
-import { shops, faces } from "./bellmarket-plan.js?rev=20261229-r3";
-import { distance } from "./core.js?rev=20261229-r3";
+import { shops, faces } from "./bellmarket-plan.js?rev=20261229-r4";
+import { distance } from "./core.js?rev=20261229-r4";
 
 const shop = shops[0];
 const south = faces(shop).find((f) => f.kind === "seal");

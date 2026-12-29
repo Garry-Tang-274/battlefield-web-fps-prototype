@@ -1,8 +1,8 @@
 // The optic belongs to the observer. The shot starts at the trunnion,
 // never at the camera or beyond cover at the visible end of the barrel.
-import { clamp } from "./core.js?rev=20261229-r3";
-import { mountAngles } from "./vehicle-pose.js?rev=20261229-r3";
-import { launchRound } from "./ballistics.js?rev=20261229-r3";
+import { clamp } from "./core.js?rev=20261229-r4";
+import { mountAngles } from "./vehicle-pose.js?rev=20261229-r4";
+import { launchRound } from "./ballistics.js?rev=20261229-r4";
 
 export const GUNS = {
   orca: {

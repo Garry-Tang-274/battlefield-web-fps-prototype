@@ -42,6 +42,30 @@ test("briefings reset conflicting deployment choices while leaving weapon, field
     );
   }
 });
+test("Cut & Run clears the previous sortie and opens a 16v16 foot race at Bellmarket", () => {
+  const ui = { settings: { dusk: true }, weapon: 2, fieldKit: "tech" };
+  for (const previous of ["lastlight", "rainline", "wind", "ember"]) {
+    selectSortie(ui, previous);
+    const map = selectSortie(ui, "relay");
+    assert.equal(map, "bellmarket");
+    assert.equal(ui.mode, "signal");
+    assert.equal(ui.teamSize, 16);
+    assert.equal(ui.attack, 1);
+    assert.equal(ui.axis, 0);
+    assert.equal(ui.assaultRide, "foot");
+    assert.ok(!ui.settings.dusk && !ui.requestDrop);
+    assert.ok(!ui.blackout && !ui.lastLight && !ui.drill && !ui.rocketDrill);
+    assert.equal(ui.weapon, 2);
+    assert.equal(ui.fieldKit, "tech");
+    const round = newRound(ui.mode, ui.attack, ui.teamSize, map);
+    assert.ok(round.signal);
+    assert.equal(round.goal, 3);
+  }
+  selectSortie(ui, "lastlight");
+  assert.ok(ui.lastLight && ui.blackout);
+  assert.equal(ui.attack, -1);
+  assert.equal(ui.teamSize, 6);
+});
 test("the launcher lesson and Iron Tide select different full fields without leaking their flags", () => {
   const ui = { settings: { dusk: true }, assaultRide: "squall" };
   assert.equal(selectSortie(ui, "rainline"), "shipbreak");

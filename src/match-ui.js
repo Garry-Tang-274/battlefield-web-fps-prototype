@@ -10,16 +10,22 @@ import {
   FRONT_BONUS,
   HOLD_SECONDS,
   LINES,
-} from "./modes.js?rev=20261229-r3";
-import { clamp, distance } from "./core.js?rev=20261229-r3";
+} from "./modes.js?rev=20261229-r4";
+import { clamp, distance } from "./core.js?rev=20261229-r4";
+import {
+  dialProgress,
+  dropLabel,
+  inbound,
+  RELAY_BONUS,
+} from "./signal-run.js?rev=20261229-r4";
 import {
   carriedLink,
   linkSite,
   LINK_TIME,
   LINK_HP,
   pastLine,
-} from "./broadside.js?rev=20261229-r3";
-import { linkDestination } from "./broadside-tactics.js?rev=20261229-r3";
+} from "./broadside.js?rev=20261229-r4";
+import { linkDestination } from "./broadside-tactics.js?rev=20261229-r4";
 import {
   BLACKOUT,
   blackoutTitle,
@@ -27,30 +33,30 @@ import {
   CLEAR_SECONDS,
   CUT_SECONDS,
   repairTooLate,
-} from "./blackout.js?rev=20261229-r3";
-import { fieldLimit } from "./theatre.js?rev=20261229-r3";
+} from "./blackout.js?rev=20261229-r4";
+import { fieldLimit } from "./theatre.js?rev=20261229-r4";
 import {
   salvageTarget,
   BANK_TIME,
   PACK_LIMIT,
-} from "./salvage.js?rev=20261229-r3";
+} from "./salvage.js?rev=20261229-r4";
 import {
   SPRINT_METRES,
   SURGE_SPEED,
   RELAY_SECONDS,
-} from "./escort.js?rev=20261229-r3";
-import { orderName } from "./orders.js?rev=20261229-r3";
-import { radioPost } from "./reinforcement.js?rev=20261229-r3";
+} from "./escort.js?rev=20261229-r4";
+import { orderName } from "./orders.js?rev=20261229-r4";
+import { radioPost } from "./reinforcement.js?rev=20261229-r4";
 import {
   playerBase,
   mobilePost,
   combatBay,
-} from "./transport.js?rev=20261229-r3";
+} from "./transport.js?rev=20261229-r4";
 import {
   linePoint,
   laneObjective,
   commandPoint,
-} from "./squads.js?rev=20261229-r3";
+} from "./squads.js?rev=20261229-r4";
 
 const $ = (id) => document.getElementById(id);
 const visible = (id, v) => $(id).classList.toggle("hidden", !v);
@@ -442,7 +448,8 @@ export function missionTarget(g) {
   if (g.salvage && (g.player.haul || !mark)) return salvageTarget(g);
   if (g.signal) {
     if (carries(g, g.player)) return base;
-    if (g.signal.delay <= 0 || g.signal.resetIn > 0) return g.signal;
+    if (mark?.cutoff && g.signal.side === -1) return mark;
+    return g.signal;
   }
   if (mark) return mark;
   if (g.blackout)
@@ -696,6 +703,56 @@ function drawLanes(g, state) {
   }
 }
 
+// The overhead marker measures *you to the case*. The header measures the
+// other leg, from the carrier to the near edge of their receiving ring.
+export function signalReading(g) {
+  const s = g.signal;
+  const tone = s.side === 1 ? "blue" : s.side === -1 ? "red" : "neutral";
+  const task = carries(g, g.player)
+    ? "运回信标 / RETURN"
+    : s.side > 0
+      ? "护送队友 / ESCORT"
+      : "截击敌方 / INTERCEPT";
+  if (s.reconnect)
+    return [
+      s.side === 1 ? "我方中断 / BLUE RESET" : "敌方中断 / RED RESET",
+      "等待重连 / RECONNECT",
+      "lost",
+    ];
+  if (s.uplink > 0) {
+    const pct = Math.floor((100 * s.uplink) / UPLINK_TIME + 1e-9);
+    return [
+      (s.side === 1 ? "我方 / BLUE " : "敌方 / RED ") + pct + "%",
+      "正在传输 / SYNC",
+      tone,
+    ];
+  }
+  if (s.side) {
+    const left = Math.max(
+      0,
+      Math.ceil(distance(s, home(s.side)) - HOME_RADIUS),
+    );
+    return [
+      (s.side === 1 ? "距蓝圈 / TO BLUE " : "距红圈 / TO RED ") + left + " m",
+      task,
+      tone,
+    ];
+  }
+  if (inbound(s))
+    return [
+      dropLabel(s) + " " + Math.ceil(s.delay) + " s",
+      "信标投送 / DROP",
+      tone,
+    ];
+  if (s.resetIn)
+    return [
+      "归中 / RESET " + Math.ceil(s.resetIn) + " s",
+      "信标掉落 / RECOVER",
+      tone,
+    ];
+  return ["争夺 / FIRST TO 3", MODES.signal.title, tone];
+}
+
 export function missionHeader(g, state = {}) {
   const { player: p, mode, stats, signal: s } = g;
   const m = MODES[mode],
@@ -711,6 +768,7 @@ export function missionHeader(g, state = {}) {
   const header = document.querySelector(".match-header");
   const race = g.course?.entry;
   const final = g.blackout?.lastLight && lastLightReading(g);
+  const link = s && signalReading(g);
   header.classList.toggle("last-light", !!final);
   header.classList.toggle("range", mode === "training");
   header.classList.toggle("entry", !!race);
@@ -755,7 +813,9 @@ export function missionHeader(g, state = {}) {
                     ? "护送 / DELIVER · " + g.goal
                     : g.salvage
                       ? "回收 / FIRST TO " + g.goal
-                      : m.title,
+                      : link
+                        ? link[1]
+                        : m.title,
   );
   visible("pointBadges", points);
   visible("goalText", !points && !g.escort && mode !== "training");
@@ -789,23 +849,14 @@ export function missionHeader(g, state = {}) {
           ? "掩护 / COVER"
           : "收集 / COLLECT",
     );
-  if (s)
-    write(
-      "goalText",
-      s.uplink > 0
-        ? "传输中 / SYNC"
-        : s.delay > 0 && !s.resetIn
-          ? "重置 / " + Math.ceil(s.delay) + " s"
-          : s.resetIn > 0
-            ? "掉落 / " + Math.ceil(s.resetIn) + " s"
-            : carries(g, p)
-              ? "运回 / RETURN"
-              : s.side === 1
-                ? "护送 / ESCORT"
-                : s.side === -1
-                  ? "拦截 / STOP"
-                  : "争夺 / FIRST TO 3",
-    );
+  header.classList.toggle("signal-run", !!s);
+  if (s) {
+    const goal = $("goalText");
+    const [label, , tone] = link;
+    if (goal.dataset.link !== tone) goal.dataset.link = tone;
+    goal.style.setProperty("--sync", (100 * dialProgress(s)).toFixed(1) + "%");
+    write("goalText", label);
+  }
   if (trial) write("goalText", "连击 / CHAIN ×" + stats.streak);
   if (mode === "skirmish") write("goalText", "目标 / FIRST TO " + g.goal);
   let blue = g.tickets.blue,
@@ -981,9 +1032,17 @@ export function missionHeader(g, state = {}) {
     label = "黑匣入库 / BANKING ×" + p.haul;
     progress = p.transfer / BANK_TIME;
   }
-  if (s && carries(g, p) && distance(p, base) < HOME_RADIUS) {
-    label = "信标传输 / UPLOADING";
-    progress = s.uplink / UPLINK_TIME;
+  if (s && (s.uplink || s.reconnect)) {
+    code = "◆";
+    tone = s.reconnect ? "alert" : s.side === 1 ? "ally" : "danger";
+    label = s.reconnect
+      ? "重连 / RECONNECT"
+      : s.side < 0
+        ? "击中持标者 / HIT CARRIER"
+        : carries(g, p)
+          ? "留在圈内 / HOLD"
+          : "掩护队友 / COVER";
+    progress = dialProgress(s);
   }
   visible("captureStatus", !!label && !p.dead);
   if (label) {
@@ -1032,7 +1091,26 @@ export function missionHeader(g, state = {}) {
     );
 }
 
+// Personal score popups are hidden on the spawn screen. Keep the result of
+// a live handoff there until the next case touches down.
+export function signalReport(g) {
+  const s = g.signal;
+  if (s.relayScored) return ["接力送达 / RELAY +" + RELAY_BONUS, "blue"];
+  const [label, , tone] = signalReading(g);
+  return [
+    s.relayed && s.carrier?.name ? s.carrier.name + " · " + label : label,
+    tone,
+  ];
+}
 export function deployment(g, opening = false, mates = [], approaches = []) {
+  visible("signalReturn", !!g.signal);
+  if (g.signal) {
+    const [label, tone] = signalReport(g);
+    const root = $("signalReturn");
+    if (root.dataset.tone !== tone) root.dataset.tone = tone;
+    write("returnScore", g.tickets.blue + " : " + g.tickets.red);
+    write("returnSignal", label);
+  }
   const bays = $("combatBays");
   const showBays = g.teamSize > 6 && !isRange(g.mode);
   if (opening || !showBays) bays.dataset.selected = "foot";
@@ -1205,7 +1283,11 @@ export function highlights(g) {
     [s.bestChain > 1 ? "×" + s.bestChain : 0, "连杀 / CHAIN"],
     [s.relays, "接通中继 / RELAYS"],
     [s.cuts, "终端断电 / CUTS"],
-    [g.blackout?.lastLight ? 0 : s.interrupts, "打断操作 / INTERRUPTS"],
+    [s.relayAssists, "接力助攻 / RELAY ASSISTS"],
+    [
+      g.blackout?.lastLight ? 0 : s.interrupts,
+      g.signal ? "打断传输 / SYNC STOPS" : "打断操作 / INTERRUPTS",
+    ],
     [s.revives, "救援 / REVIVES"],
     [s.requests, "呼叫支援 / CALLS"],
     [s.spotAssists, "侦察助攻 / SPOT ASSISTS"],
@@ -1214,7 +1296,10 @@ export function highlights(g) {
     [s.headshots, "精准 / HEADSHOTS"],
     [s.bestStreak > 1 ? s.bestStreak : 0, "单次出击 / STREAK"],
     [s.longest ? s.longest + " m" : 0, "最远击杀 / LONGEST"],
-    [s.assists, "助攻 / ASSISTS"],
+    [
+      s.relayAssists ? s.assists - s.relayAssists : s.assists,
+      s.relayAssists ? "其他助攻 / OTHER ASSISTS" : "助攻 / ASSISTS",
+    ],
   ]
     .filter(([n]) => n)
     .slice(0, 3);

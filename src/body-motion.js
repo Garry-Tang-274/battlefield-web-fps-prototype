@@ -1,6 +1,6 @@
 // Presentation only. Never turn the unit or move its combat capsule to fit
 // an animation. Source and footprint directions are resolved at contact.
-import { circleFree, clamp, lerp } from "./core.js?rev=20261229-r3";
+import { circleFree, clamp, lerp } from "./core.js?rev=20261229-r4";
 
 // Choose by apparent size, not just metres: a magnified target should still
 // have a face and legible kit. Hysteresis keeps the same rig around a cutoff.
@@ -201,8 +201,8 @@ export function supportArm(rig) {
     magazine.position.set(0, 0, 0);
     uplink.visible = false;
   }
-  function apply(load, aid, panel, time, progress) {
-    if (!load.grip && aid < 0.001 && panel < 0.001) {
+  function apply(load, aid, panel, time, progress, offer = 0) {
+    if (!load.grip && aid < 0.001 && panel < 0.001 && offer < 0.001) {
       if (active) reset();
       return;
     }
@@ -223,6 +223,11 @@ export function supportArm(rig) {
     aim.add(v);
     reach.copy(palm).lerp(aim, grip);
     reach.x -= 0.075 * Math.sin(Math.PI * grip);
+    if (offer > 0)
+      reach.lerp(
+        aim.set(-0.54, 1.91 + 0.035 * Math.sin(time * 9), -0.38),
+        offer,
+      );
     if (aid > 0) {
       const push = Math.cos(time * 9.5);
       reach.lerp(
@@ -255,8 +260,8 @@ export function supportArm(rig) {
     // Open the elbow outside the chest rig before the magazine comes down.
     solve(
       reach,
-      grip * 0.41 + draw * 0.47 + stow * 0.12,
-      (0.9 + 0.15 * tap) * panel - 1.83 * aid,
+      grip * 0.41 + draw * 0.47 + stow * 0.12 + 0.64 * offer,
+      (0.9 + 0.15 * tap) * panel - 1.83 * aid - 0.82 * offer,
       panel,
     );
     if (uplink.visible) {

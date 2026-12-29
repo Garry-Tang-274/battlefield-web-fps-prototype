@@ -648,7 +648,7 @@ h1 {
   aspect-ratio: 2;
   margin: auto;
   background: currentColor;
-  mask: url("../assets/loadout.webp?rev=20261229-r3") center var(--pose) / 100%
+  mask: url("../assets/loadout.webp?rev=20261229-r4") center var(--pose) / 100%
     500% no-repeat;
 }
 .loadout svg {
@@ -1158,6 +1158,36 @@ a:hover {
 }
 #markerLink {
   color: #ffc56b;
+}
+#markerLink.owned,
+.signal-run #goalText[data-link="blue"] {
+  color: var(--blue);
+}
+#markerLink.enemy,
+.signal-run #goalText[data-link="red"] {
+  color: #ffab92;
+}
+.signal-run #goalText[data-link="lost"] {
+  color: #ffd17a;
+}
+.signal-run #goalText {
+  position: relative;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    #0b1d23ed 10% 90%,
+    transparent
+  );
+}
+.signal-run #goalText::after {
+  content: "";
+  position: absolute;
+  inset: auto 8% 0;
+  height: 3px;
+  background: linear-gradient(90deg, currentColor var(--sync), transparent 0);
 }
 #markerOrder {
   color: #b8fba6;
@@ -2803,6 +2833,16 @@ a:hover {
   padding: 9px 12px;
   font-size: 14px;
 }
+.interaction.handoff {
+  background: linear-gradient(90deg, #0d3b40f5, #091c25e6);
+  box-shadow: inset 0 -2px #74e7d5;
+  color: #e6fffc;
+  font-weight: 700;
+}
+.interaction.handoff kbd {
+  background: #82f1df;
+  color: #092829;
+}
 .lower-left {
   position: absolute;
   bottom: 34px;
@@ -3835,11 +3875,11 @@ a:hover {
   position: relative;
   height: 166px;
   border: 1px solid #afcfce66;
-  background: #12292e url("../assets/sights/hip.jpg?rev=20261229-r3") center
+  background: #12292e url("../assets/sights/hip.jpg?rev=20261229-r4") center
     no-repeat;
 }
 #calibration > div:last-child {
-  background-image: url("../assets/sights/optic.jpg?rev=20261229-r3");
+  background-image: url("../assets/sights/optic.jpg?rev=20261229-r4");
 }
 #calibration > div > span {
   position: absolute;
@@ -4422,9 +4462,6 @@ a:hover {
   #deployMap:not([hidden]) + .death-content #combatBays {
     width: 100%;
   }
-  #deployMap:not([hidden]) + .death-content #nextKit {
-    max-width: 100%;
-  }
   #deployMap:not([hidden]) + .death-content :is(h2, strong, p) {
     margin: 6px 0;
   }
@@ -4549,6 +4586,48 @@ a:hover {
   color: var(--sand);
   font-size: clamp(16px, 2.5vh, 22px);
   font-variant-numeric: tabular-nums;
+}
+#signalReturn {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  font-variant-numeric: tabular-nums;
+  color: var(--sand);
+  font-size: 14px;
+}
+#deathScreen #returnSignal {
+  display: inline;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: inherit;
+  margin: 0;
+}
+#signalReturn[data-tone="blue"] {
+  color: var(--blue);
+}
+#signalReturn[data-tone="red"] {
+  color: #ffab92;
+}
+#signalReturn[data-tone="lost"] {
+  color: #ffd17a;
+}
+@media (max-width: 1119px) {
+  #deathScreen .return-heading:has(#signalReturn:not(.hidden)) h2 span {
+    display: none;
+  }
+}
+@media (max-width: 580px) {
+  #deathScreen .return-heading:has(#signalReturn:not(.hidden)) {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  #signalReturn {
+    order: 1;
+    width: 100%;
+  }
 }
 .exchange {
   position: relative;
@@ -6505,23 +6584,23 @@ noscript {
 }
 .map-tabs [data-map="breakwater"],
 .field-report[data-area="breakwater"] {
-  --view: url("../assets/breakwater.webp?rev=20261229-r3");
+  --view: url("../assets/breakwater.webp?rev=20261229-r4");
 }
 .map-tabs [data-map="railhead"],
 .field-report[data-area="railhead"] {
-  --view: url("../assets/railhead.webp?rev=20261229-r3");
+  --view: url("../assets/railhead.webp?rev=20261229-r4");
 }
 .map-tabs [data-map="floodgate"],
 .field-report[data-area="floodgate"] {
-  --view: url("../assets/floodgate.webp?rev=20261229-r3");
+  --view: url("../assets/floodgate.webp?rev=20261229-r4");
 }
 .map-tabs [data-map="bellmarket"],
 .field-report[data-area="bellmarket"] {
-  --view: url("../assets/bellmarket.webp?rev=20261229-r3");
+  --view: url("../assets/bellmarket.webp?rev=20261229-r4");
 }
 .map-tabs [data-map="shipbreak"],
 .field-report[data-area="shipbreak"] {
-  --view: url("../assets/shipbreak.webp?rev=20261229-r3");
+  --view: url("../assets/shipbreak.webp?rev=20261229-r4");
 }
 .map-tabs button {
   text-align: left;
@@ -6675,6 +6754,7 @@ noscript {
 }
 #nextKit {
   width: min(364px, 80vw);
+  max-width: 100%;
   margin: 0 auto 14px;
 }
 #nextKit button {
@@ -7208,6 +7288,7 @@ noscript {
 #combatBays {
   grid-template-columns: repeat(7, minmax(0, 1fr));
   width: min(580px, 82vw);
+  max-width: 100%;
   margin: 0 auto 14px;
 }
 #combatBays button {

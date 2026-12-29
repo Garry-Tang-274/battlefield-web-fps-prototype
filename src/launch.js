@@ -1,6 +1,6 @@
 // Paint the preview while the larger scene modules load. The same
 // briefing then seeds the deployment controls, even without this preview.
-import { initialBriefing } from "./sorties.js?rev=20261229-r3";
+import { initialBriefing } from "./sorties.js?rev=20261229-r4";
 
 const brief = initialBriefing();
 const image = document.getElementById("launchScene");

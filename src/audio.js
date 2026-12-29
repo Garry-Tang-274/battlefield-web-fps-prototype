@@ -8,25 +8,25 @@ import {
   runningGear,
   spatialLoop,
   trafficMixer,
-} from "./motor-audio.js?rev=20261229-r3";
-import { Score } from "./music.js?rev=20261229-r3";
-import { Dispatch } from "./dispatch.js?rev=20261229-r3";
-import { Coast } from "./coast-audio.js?rev=20261229-r3";
-import { audibleArc } from "./audio-naval.js?rev=20261229-r3";
-import { RainlineMix, fallingRound } from "./audio-rainline.js?rev=20261229-r3";
-import { clamp, lineOfSight, rng } from "./core.js?rev=20261229-r3";
-import { foleyBank } from "./foley.js?rev=20261229-r3";
-import { GEAR } from "./config.js?rev=20261229-r3";
-import { flareWarning } from "./canopy.js?rev=20261229-r3";
+} from "./motor-audio.js?rev=20261229-r4";
+import { Score } from "./music.js?rev=20261229-r4";
+import { Dispatch } from "./dispatch.js?rev=20261229-r4";
+import { Coast } from "./coast-audio.js?rev=20261229-r4";
+import { audibleArc } from "./audio-naval.js?rev=20261229-r4";
+import { RainlineMix, fallingRound } from "./audio-rainline.js?rev=20261229-r4";
+import { clamp, lineOfSight, rng } from "./core.js?rev=20261229-r4";
+import { foleyBank } from "./foley.js?rev=20261229-r4";
+import { GEAR } from "./config.js?rev=20261229-r4";
+import { flareWarning } from "./canopy.js?rev=20261229-r4";
 import {
   FieldHearing,
   shotVoice,
   soundShadow,
   reflections,
   powerVoice,
-} from "./combat-audio.js?rev=20261229-r3";
-import { GATE_SECONDS } from "./gates.js?rev=20261229-r3";
-import { DOCK_HEIGHT } from "./escort.js?rev=20261229-r3";
+} from "./combat-audio.js?rev=20261229-r4";
+import { GATE_SECONDS } from "./gates.js?rev=20261229-r4";
+import { DOCK_HEIGHT } from "./escort.js?rev=20261229-r4";
 
 const commsCues = {
   pin: ["map", 0.3],
@@ -2298,6 +2298,16 @@ export class BattlefieldAudio {
       case "equip":
         this.sample("cloth", 0.255, 0.96, 0.14);
         this.sample("latch", 0.267, 0.87, 0.25, { delay: 0.143 });
+        break;
+      case "passCase":
+        this.sample("latch", 0.29, 1.13, -0.28, { dry: true });
+        this.sample("cloth", 0.28, rate, -0.18, { delay: 0.052 });
+        this.sample("catch", 0.23, 0.82, -0.04, { delay: 0.241 });
+        break;
+      case "takeCase":
+        this.sample("cloth", 0.26, rate, -0.08);
+        this.sample("catch", 0.35, 0.81, -0.23, { delay: 0.16 });
+        this.sample("latch", 0.32, 0.93, -0.29, { dry: true, delay: 0.264 });
         break;
       case "throw":
         this.sample("latch", 0.282, 1.27, -0.26);

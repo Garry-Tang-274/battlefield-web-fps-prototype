@@ -5,8 +5,8 @@ import {
   batchScenery,
   half,
   sign,
-} from "./scenery.js?rev=20261229-r3";
-import { glowMap } from "./art.js?rev=20261229-r3";
+} from "./scenery.js?rev=20261229-r4";
+import { glowMap } from "./art.js?rev=20261229-r4";
 
 const T = window.THREE;
 const black = 0x1c272b,

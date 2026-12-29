@@ -4,7 +4,7 @@ import { FIXED_DT } from "../src/config.js";
 import { box, distance } from "../src/core.js";
 import { acquire, watchPoint } from "../src/awareness.js";
 import { home, newRound } from "../src/modes.js";
-import { formSquads, planColumns } from "../src/squads.js";
+import { billet, formSquads, planColumns, relayTurns } from "../src/squads.js";
 import { assignGoal } from "../src/tactics.js";
 import { walkRoute } from "../src/steering.js";
 
@@ -32,6 +32,56 @@ function match(size = 16) {
   formSquads(g, () => 0.4);
   return g;
 }
+
+test("signal navigation feeds both sides into each path budget without changing bot IDs", () => {
+  for (const size of [6, 16, 32]) {
+    const { bots } = match(size);
+    const turns = relayTurns(bots);
+    assert.deepEqual(new Set(turns), new Set(bots));
+    assert.equal(turns.length, bots.length);
+    assert.ok(bots.every((b, id) => b.id === id && turns.includes(b)));
+    let lead = 0;
+    for (const b of turns) {
+      lead += b.team;
+      assert.ok(Math.abs(lead) <= 1);
+    }
+    for (const team of [1, -1])
+      assert.deepEqual(
+        turns.filter((b) => b.team === team),
+        bots.filter((b) => b.team === team),
+      );
+  }
+});
+
+test("the sole 16v16 reserve opens inside either wing, with equal travel on opposite teams", () => {
+  for (const draw of [0.1, 0.9]) {
+    const g = match();
+    formSquads(g, () => draw);
+    const crew = g.bots.filter((b) => b.column.rank);
+    const allies = crew.filter((b) => b.team === 1);
+    assert.equal(allies.length, 4);
+    for (const a of allies) {
+      const r = crew.find((b) => b.team === -1 && b.slot === a.slot);
+      assert.equal(a.lane, -r.lane);
+      for (const initial of [true, false]) {
+        const blue = billet(g, a, initial);
+        const red = billet(g, r, initial);
+        assert.ok(blue.x * a.lane > 20 && blue.x * a.lane < 36);
+        assert.deepEqual(red, { x: -blue.x, z: -blue.z });
+      }
+      assert.equal(assignGoal(g, a).x, -assignGoal(g, r).x);
+    }
+    // The nearest runner goes directly to the case. Compare the two
+    // covering slots on either side of the objective, not that runner.
+    for (const slot of [2, 3]) {
+      const leads = g.bots.filter((b) => !b.lane && b.slot === slot);
+      assert.ok(leads.every((b) => !b.runner));
+      const blue = assignGoal(g, leads[0]);
+      const red = assignGoal(g, leads[1]);
+      assert.deepEqual(red, { ...blue, x: -blue.x, z: -blue.z });
+    }
+  }
+});
 
 test("signal wings bracket the broadcast return path, not the courier's last position", () => {
   for (const size of [16, 32])

@@ -1,6 +1,6 @@
-import { canvasMap, tile } from "./art.js?rev=20261229-r3";
-import { rng } from "./core.js?rev=20261229-r3";
-import { rangePaving } from "./ground.js?rev=20261229-r3";
+import { canvasMap, tile } from "./art.js?rev=20261229-r4";
+import { rng } from "./core.js?rev=20261229-r4";
+import { rangePaving } from "./ground.js?rev=20261229-r4";
 import {
   cube,
   finish,
@@ -8,7 +8,7 @@ import {
   half,
   lamp,
   sign,
-} from "./scenery.js?rev=20261229-r3";
+} from "./scenery.js?rev=20261229-r4";
 
 const T = window.THREE;
 // The player starts at z=44, not at the south edge of the slab. The four

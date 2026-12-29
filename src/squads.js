@@ -1,22 +1,23 @@
 // Match-scale decisions. A four-member squad has a route, an assignment
 // and a short-lived shared sighting; no world-wide target is broadcast.
-import { clamp, distance } from "./core.js?rev=20261229-r3";
-import { carries, home } from "./modes.js?rev=20261229-r3";
-import { STRIP } from "./theatre.js?rev=20261229-r3";
-import { escortPost, escortGoal } from "./escort.js?rev=20261229-r3";
-import { salvageGoal } from "./salvage.js?rev=20261229-r3";
+import { clamp, distance } from "./core.js?rev=20261229-r4";
+import { carries, home } from "./modes.js?rev=20261229-r4";
+import { cutoff } from "./signal-run.js?rev=20261229-r4";
+import { STRIP } from "./theatre.js?rev=20261229-r4";
+import { escortPost, escortGoal } from "./escort.js?rev=20261229-r4";
+import { salvageGoal } from "./salvage.js?rev=20261229-r4";
 import {
   atRisk,
   leadCovers,
   secureGround,
   securityGoal,
-} from "./consolidation.js?rev=20261229-r3";
+} from "./consolidation.js?rev=20261229-r4";
 import {
   planPanels,
   redirectOffline,
-} from "./terminal-tactics.js?rev=20261229-r3";
+} from "./terminal-tactics.js?rev=20261229-r4";
 
-import { lanePressure } from "./broadside-tactics.js?rev=20261229-r3";
+import { lanePressure } from "./broadside-tactics.js?rev=20261229-r4";
 
 const axes = [-1, 0, 1];
 export const laneOf = (q) => (Math.abs(q.x) < 100 ? 0 : Math.sign(q.x));
@@ -50,6 +51,21 @@ const section = (g, lane, team) => {
   if (team < 0) strip.reverse();
   return strip;
 };
+// A frame funds only a few new paths. Feeding that budget the roster
+// (all blue, then all red) gives one side a head start at every drop.
+// Pair the two files, alternating who goes first. Do not reorder the
+// roster itself: orders, battle traces and incoming hits use its IDs.
+export function relayTurns(bots) {
+  const blue = bots.filter((b) => b.team === 1);
+  const red = bots.filter((b) => b.team === -1);
+  const turns = [];
+  for (let i = 0; i < Math.max(blue.length, red.length); i++) {
+    if (i % 2) turns.push(red[i], blue[i]);
+    else turns.push(blue[i], red[i]);
+  }
+  return turns.filter(Boolean);
+}
+
 function split(g, team, reserves) {
   const order = [0, -1, 1, ...reserves];
   if (team === 1 && g.axis) {
@@ -71,7 +87,11 @@ function split(g, team, reserves) {
 
 export function formSquads(g, rng = Math.random) {
   g.columns = null;
-  if (g.teamSize <= 6 || !g.bots.length) return;
+  if (!g.bots.length) return;
+  if (g.teamSize <= 6) {
+    if (g.signal) g.signal.flank = rng() < 0.5 ? 1 : -1;
+    return;
+  }
   // With a moving objective, mirrored reserves virtually guarantee a trade
   // on the wings. Pick each side's rotation independently; every island
   // still gets a full squad before any receives its second or third.
@@ -85,6 +105,10 @@ export function formSquads(g, rng = Math.random) {
   const reserve = (side) => (rotate ? rotation() : [side, 0, -side, 0, -side]);
   const blue = split(g, 1, reserve(flank)),
     red = split(g, -1, reserve(-flank));
+  if (g.signal) {
+    g.signal.flank = rng() < 0.5 ? 1 : -1;
+    g.signal.westFirst = rng() < 0.5;
+  }
   g.columns = {
     groups: [...blue, ...red],
     next: 0,
@@ -176,6 +200,14 @@ export function openingPost(g, team, lane) {
 
 const spread = [0, -23, 24];
 export function billet(g, b, initial) {
+  if (g.signal && signalWing(b) && b.lane === g.signal.flank * b.team) {
+    // Only two scouts stage here. The centre and the other flank still
+    // deploy behind the receiver. Every new life uses the safety search.
+    return {
+      x: b.lane * (b.slot === 1 ? 45 : 52),
+      z: b.team * (b.slot === 1 ? 19 : 13),
+    };
+  }
   const base = openingPost(g, b.team, b.lane),
     rank = b.column.rank;
   const step = b.slot - 1.5;
@@ -185,7 +217,15 @@ export function billet(g, b, initial) {
   let x = base.x + shift + step * 4.7;
   if (b.lane && !g.signal && !g.escort)
     x = b.lane * clamp(Math.abs(x), 176, 243);
-  if (g.signal) x = base.x + shift * 0.55 + step * 5;
+  if (g.signal) {
+    // The single spare in 16v16 starts one street inward. A fixed west
+    // offset used to put one reserve on the centre road and the other
+    // beyond the shops. In 32v32 the centre has two spare files.
+    x =
+      g.teamSize === 16
+        ? base.x + (rank ? -b.lane * 12 : 0) + step * 5 * b.team
+        : base.x + shift * 0.55 + step * 5;
+  }
   // A defender needs time to return AND spend three seconds at the
   // cabinet. Retain the opening formation and the human deployment post.
   const repairWave = !initial && g.blackout && g.front && facing < 0;
@@ -440,7 +480,64 @@ export function planColumns(g, force = false) {
 }
 
 export const signalWing = (b) =>
-  b.column?.rank === 0 && !!b.lane && (b.slot === 1 || b.slot === 2);
+  b.column
+    ? b.column.rank === 0 && !!b.lane && (b.slot === 1 || b.slot === 2)
+    : b.role === 4;
+
+// A flank is a one-way approach, not a leash. Once the scout turns
+// inward, a detour around a building must not restart the long leg.
+export function wingGoal(s, b) {
+  const team = b.team;
+  const compact = !b.column;
+  const lane = compact ? s.flank * team : b.lane;
+  const deep = b.slot === 2;
+  const outside = lane === s.flank * team;
+  const same = s.side === team;
+  if (same && !compact && !(outside && deep)) return null;
+  if (compact && s.resetIn) return null;
+  const lateralDrop = !s.side && !s.resetIn && Math.abs(s.x) > 30;
+  // On a side drop the far pair holds the inside road. Crossing the
+  // entire field after the case would put them behind both escorts.
+  if (lateralDrop && s.x * lane < 0)
+    return {
+      x: Math.sign(s.x) * (deep ? 10 : 20),
+      z: -team * (deep ? 31 : 19),
+      stop: 2,
+    };
+  if (outside && !lateralDrop && !s.resetIn) {
+    if (b.z * team <= (compact ? -10 : -14)) b.signalCutLife = b.lives;
+    else if (b.x * lane > 18 && b.signalCutLife !== b.lives) {
+      if (compact) return { x: lane * 29, z: -team * 22, stop: 1.5 };
+      if (!s.side)
+        return {
+          x: b.lane * (deep ? 56 : 51),
+          z: -team * (deep ? 42 : 36),
+          stop: 1.7,
+        };
+      return {
+        x: b.lane * (deep ? 41 : 33),
+        z: -team * (deep ? 34 : 26),
+        stop: 1.7,
+      };
+    }
+  }
+  // Leave a single rifle on the next return route, not six escorts
+  // running at the same heels. A loose beacon always has priority.
+  if (same || (compact && !s.side))
+    return {
+      x: lane * (compact ? 11 : 13),
+      z: -team * (compact ? 30 : 24),
+      stop: 1.8,
+    };
+  const point = cutoff(s, compact ? 21 : deep ? 29 : 16, -team);
+  const offset = lane * (compact ? 4.2 : deep ? 7 : 4);
+  const edge = compact ? 78 : 292;
+  return {
+    x: clamp(point.x + offset, -edge, edge),
+    z: clamp(point.z, -edge, edge),
+    stop: 1.7,
+  };
+}
 
 // A 16-person side only has one spare squad. Its inside pair meets the
 // runner on the return leg; the other two keep the original flank.
@@ -461,27 +558,9 @@ function caseGoal(g, b) {
   // Each lead wing sends its SMG and rifle to different depths of the
   // opposing return route, starting before pickup. Only the broadcast
   // beacon and the receiver are known, not the carrier's intended path.
-  if (!same && signalWing(b)) {
-    const deep = b.slot === 2;
-    // Send just the right-hand pair around the first firefight. Once
-    // across, a detour around a building must not restart the approach.
-    if (b.lane === team) {
-      if (b.z * team <= -27) b.signalCutLife = b.lives;
-      else if (b.x * team > 18 && b.signalCutLife !== b.lives)
-        return {
-          x: team * (deep ? 65 : 57),
-          z: team * (deep ? -48 : -43),
-          stop: 1.7,
-        };
-    }
-    const end = home(-team);
-    const t = Math.min(1, (deep ? 25 : 14) / Math.max(1, distance(s, end)));
-    const x = s.x * (1 - t) + end.x * t + b.lane * (deep ? 11 : 5);
-    return {
-      x: clamp(x, -292, 292),
-      z: clamp(s.z + t * (end.z - s.z), -292, 292),
-      stop: 1.7,
-    };
+  if (signalWing(b)) {
+    const goal = wingGoal(s, b);
+    if (goal) return goal;
   }
   if (relayEscort(g, b)) {
     const ahead = b.slot === 1;
@@ -494,35 +573,49 @@ function caseGoal(g, b) {
   // Two centre reserves used to occupy the same street. Split those
   // columns, then keep the outer screens off the courier's heels.
   if (rank && g.teamSize === 32) {
-    const lane = b.lane
-      ? b.lane * (rank === 1 ? 32 : 50)
-      : rank === 1
-        ? -13
-        : 13;
-    const row = b.lane
-      ? !s.side
-        ? 18
-        : same
-          ? -10
-          : 11
-      : !s.side
-        ? 26
-        : same
-          ? 4
-          : 18;
+    const side = b.lane || (rank === 1 ? -1 : 1);
+    const inner = !b.lane;
+    const outer = b.lane && rank === 2;
+    // When the beacon switches wings, the outside file moves only part
+    // of the way. It can cut back across the far road instead of
+    // chasing the convoy out into the channel.
+    const width = inner ? 20 : outer ? 52 : 39;
+    const shift = inner ? clamp(s.x, -38, 38) : s.x * (outer ? 0.16 : 0.33);
+    const depth = s.z * (inner ? 1 : outer ? 0.56 : 0.87);
+    let row;
+    if (inner) row = !s.side ? 30 : same ? 4 : 19;
+    else if (outer) row = b.lane * s.x < -30 ? -29 : 25;
+    else row = !s.side ? 19 : same ? -11 : 13;
     return {
-      x: clamp(s.x + lane + (b.slot - 1.5) * 5, -292, 292),
-      z: clamp(s.z + team * (row + (b.slot % 2 ? 6 : -6)), -292, 292),
+      x: clamp(shift + side * width + (b.slot - 1.5) * 6.5, -292, 292),
+      z: clamp(depth + team * row + (b.slot % 2 ? 8 : -8), -292, 292),
+      stop: 2.3,
+    };
+  }
+  // The spare file on a 16-person side covers the road out of the
+  // district. A pickup across the island shouldn't pull the whole
+  // file behind the leading squad. Its inside pair can still escort.
+  if (rank && b.lane && g.teamSize === 16) {
+    const deep = b.slot === 0 || b.slot === 3;
+    const far = b.lane * s.x < -28;
+    return {
+      x:
+        b.lane * (deep ? 36 : 22) +
+        clamp(s.x, -64, 64) * 0.31 +
+        (b.slot < 2 ? -6 : 6) * team,
+      z:
+        team * (far ? -22 : same ? -6 : deep ? 14 : 26) + (b.slot % 2 ? 7 : -7),
       stop: 2.3,
     };
   }
   const span = 15 + rank * 11;
-  const cross = (b.slot - 1.5) * 5.5;
+  const singleReserve = g.teamSize === 16;
+  const cross = (b.slot - 1.5) * 5.5 * (singleReserve ? team : 1);
   // Face the moving formation towards its own receiver on either team.
   // The centre runs with the carrier, with wider rear guards and a
   // reserve still covering the original approach after a turnover.
   const moving = s.side && rank === 0;
-  const zStep = (b.slot % 2 ? 6 : -5) * (moving ? team : 1);
+  const zStep = (b.slot % 2 ? 6 : -5) * (moving || singleReserve ? team : 1);
   let row;
   if (!s.side) row = rank === 0 ? 6 : 24;
   else if (rank) row = same ? -11 : 14;

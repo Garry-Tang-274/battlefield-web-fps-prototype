@@ -367,6 +367,8 @@ test("material contacts, movement and field devices render finite, non-empty fol
     "strike",
     "canopy",
     "equip",
+    "passCase",
+    "takeCase",
     "throw",
     "supply",
   ])
@@ -1019,6 +1021,30 @@ function fieldBench(names) {
   };
   return mock;
 }
+
+test("the beacon unclamps before a pass and snaps into place after a catch", () => {
+  for (const [action, sounds] of [
+    ["passCase", ["latch", "cloth", "catch"]],
+    ["takeCase", ["cloth", "catch", "latch"]],
+  ]) {
+    const { audio, ctx, sources } = fieldBench("cloth catch latch");
+    audio.motion(action);
+    assert.deepEqual(
+      sources.map((source) => source.buffer),
+      sounds,
+    );
+    const [first, middle, last] = sources.map((source) => source.startAt);
+    assert.ok(
+      first <= ctx.currentTime + 0.01 && first < middle && middle < last,
+    );
+    assert.ok(last < ctx.currentTime + 0.32);
+    ctx.suspend = () => (ctx.state = "suspended");
+    audio.pause();
+    assert.equal(ctx.state, "suspended");
+    audio.clearFront();
+    assert.ok(sources.every((source) => source.stopAt === ctx.currentTime));
+  }
+});
 
 test("a mantle catches the rim before planting and settling on the same material", () => {
   for (const [surface, grip] of [

@@ -4,12 +4,13 @@ import {
   circleFree,
   moveCircle,
   surfaceHeight,
-} from "./core.js?rev=20261229-r3";
-import { carries } from "./modes.js?rev=20261229-r3";
-import { following } from "./tactics.js?rev=20261229-r3";
-import { passingStep } from "./lane-clearance.js?rev=20261229-r3";
-import { throughDoor } from "./door-order.js?rev=20261229-r3";
-import { relayEscort } from "./squads.js?rev=20261229-r3";
+} from "./core.js?rev=20261229-r4";
+import { carries } from "./modes.js?rev=20261229-r4";
+import { following } from "./tactics.js?rev=20261229-r4";
+import { passingStep } from "./lane-clearance.js?rev=20261229-r4";
+import { throughDoor } from "./door-order.js?rev=20261229-r4";
+import { relayEscort, signalWing } from "./squads.js?rev=20261229-r4";
+import { meeting } from "./signal-run.js?rev=20261229-r4";
 
 // Movement draws peripheral vision. Even a full sprint directly behind
 // the guard has to make a sound and turn them before it becomes a target.
@@ -207,7 +208,7 @@ function clearHullCorner(g, b, dt) {
   }
 }
 
-export function walkRoute(g, b, next, walls, dt) {
+export function walkRoute(g, b, next, walls, dt, meet = meeting(g, b)) {
   const length = b.dest ? distance(b, b.dest) : 0;
   const action = b.coverTime > 0 && b.coverDest?.kind;
   const waiting =
@@ -244,7 +245,7 @@ export function walkRoute(g, b, next, walls, dt) {
     ux = dx / d,
     uz = dz / d;
   const join =
-    (g.order?.kind === "follow" || g.order?.panel != null) &&
+    (g.order?.kind === "follow" || g.order?.panel != null || g.order?.cutoff) &&
     length > 6 &&
     following(g, b);
   // A powered drone can outrun a walking escort. Catch up from behind,
@@ -261,7 +262,7 @@ export function walkRoute(g, b, next, walls, dt) {
   // Don't drop to a jog below courier speed 36 m short of a moving signal.
   const chase =
     g.signal?.side &&
-    (b.column?.rank === 0 || relayEscort(g, b)) &&
+    (b.column?.rank === 0 || signalWing(b) || relayEscort(g, b)) &&
     length > 7 &&
     !b.assisting &&
     g.player.medic !== b &&
@@ -278,7 +279,7 @@ export function walkRoute(g, b, next, walls, dt) {
     b.burstPause > 0.24 &&
     !b.underFire &&
     b.pressure < 0.22;
-  const fast = (b.column && length > 36) || join || chase;
+  const fast = (b.column && length > 36) || join || chase || meet;
   const inTransit =
     fast &&
     (b.duty === "relief" ||
@@ -295,7 +296,7 @@ export function walkRoute(g, b, next, walls, dt) {
         ? 5.25
         : carries(g, b) && (!g.signal || !b.target)
           ? 4.8
-          : b.target && !closeGap
+          : b.target && !closeGap && !meet
             ? 2.95 * (b.gun?.mobility ?? 1)
             : fast
               ? 5.85

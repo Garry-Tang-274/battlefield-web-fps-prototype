@@ -1,22 +1,30 @@
 // Pure match rules. game.js owns the live round and dispatches returned events.
-import { MATCH_SECONDS, START_TICKETS } from "./config.js?rev=20261229-r3";
-import { blackoutStep } from "./blackout.js?rev=20261229-r3";
+import { MATCH_SECONDS, START_TICKETS } from "./config.js?rev=20261229-r4";
+import { blackoutStep } from "./blackout.js?rev=20261229-r4";
 import {
   newBroadside,
   broadsideStep,
   carriedLink,
-} from "./broadside.js?rev=20261229-r3";
-import { newEscort, escortStep } from "./escort.js?rev=20261229-r3";
-import { newSalvage, salvageStep } from "./salvage.js?rev=20261229-r3";
-import { newField } from "./field-kit.js?rev=20261229-r3";
-import { newRadio } from "./radio-support.js?rev=20261229-r3";
-import { combatLog } from "./commendations.js?rev=20261229-r3";
+} from "./broadside.js?rev=20261229-r4";
+import { newEscort, escortStep } from "./escort.js?rev=20261229-r4";
+import { newSalvage, salvageStep } from "./salvage.js?rev=20261229-r4";
+import { newSignal, signalStep } from "./signal-run.js?rev=20261229-r4";
+export {
+  home,
+  dropSignal,
+  UPLINK_TIME,
+  HOME_RADIUS,
+  PICKUP_RADIUS,
+} from "./signal-run.js?rev=20261229-r4";
+import { newField } from "./field-kit.js?rev=20261229-r4";
+import { newRadio } from "./radio-support.js?rev=20261229-r4";
+import { combatLog } from "./commendations.js?rev=20261229-r4";
 import {
   clamp,
   distance,
   ticketDrain,
   updateCapture,
-} from "./core.js?rev=20261229-r3";
+} from "./core.js?rev=20261229-r4";
 
 export const MODES = {
   broadside: {
@@ -76,10 +84,10 @@ export const MODES = {
     seconds: 360,
     goal: 3,
     copy: [
-      "徒步接近信标，运回己方接收区。先送达 3 次。",
-      "Collect on foot. Bring it home three times to win.",
+      "徒步拾取，E 交接。回蓝圈守 1.5 秒，先到 3 分。",
+      "E to pass. Hold blue for 1.5 s. First to 3.",
     ],
-    briefing: "徒步拾取信标 · 运回蓝色接收区 / BRING THE BEACON HOME",
+    briefing: "E 交接信标 · 命中打断传输 / E HANDOFF · HIT TO INTERRUPT",
   },
   skirmish: {
     title: "团队交锋 / SKIRMISH",
@@ -114,14 +122,10 @@ export const MODES = {
 };
 export const isRange = (mode) => !!MODES[mode].range;
 export const teamKey = (team) => (team === 1 ? "blue" : "red");
-export const home = (team) => ({ x: 0, z: 46 * team });
 export const FRONT_BONUS = 90;
 export const HOLD_SECONDS = 12;
 export const LAST_PUSH = 60;
 export const LINES = 3;
-export const UPLINK_TIME = 1.5;
-export const HOME_RADIUS = 5;
-export const PICKUP_RADIUS = 2.3;
 
 export function scoreLimit(mode, size) {
   if (size > 6) {
@@ -175,7 +179,7 @@ export function newRound(mode, attack = 1, teamSize = 6, map) {
     overtime: false,
     grace: 0,
     tickets: { blue: bank, red: bank },
-    signal: mode === "signal" ? newSignal(0) : null,
+    signal: mode === "signal" ? newSignal() : null,
     escort: mode === "escort" ? newEscort(teamSize, map) : null,
     salvage: mode === "salvage" ? newSalvage(teamSize) : null,
     field: newField(),
@@ -192,6 +196,7 @@ export function newRound(mode, attack = 1, teamSize = 6, map) {
       headshots: 0,
       captures: 0,
       deliveries: 0,
+      relayAssists: 0,
       escorted: 0,
       relays: 0,
       deployments: 0,
@@ -449,87 +454,12 @@ function lineStep(g, dt) {
   return report;
 }
 
-function newSignal(delay) {
-  return { x: 0, z: 0, carrier: null, side: 0, delay, resetIn: 0, uplink: 0 };
-}
 export function carries(g, unit) {
   return (
     g.signal?.carrier === unit ||
     !!(g.salvage && unit?.haul > 0) ||
     !!carriedLink(g, unit)
   );
-}
-export function dropSignal(g, unit) {
-  if (!g.signal || g.signal.carrier !== unit) return false;
-  // Clamp the drop to the navigation grid. Newly dropped cases are locked
-  // briefly so the drop is visible before a second player picks it up.
-  const edge = g.teamSize > 6 ? 298 : 78;
-  Object.assign(g.signal, newSignal(0.65), {
-    x: clamp(unit.x, -edge, edge),
-    z: clamp(unit.z, -edge, edge),
-    resetIn: 18,
-  });
-  return true;
-}
-function signalStep(g, dt, reachable) {
-  const s = g.signal;
-  if (s.delay > 0) {
-    s.delay = Math.max(0, s.delay - dt);
-    return null;
-  }
-  if (s.carrier) {
-    const unit = s.carrier;
-    if (unit === g.player ? unit.dead : !unit.alive) {
-      dropSignal(g, unit);
-      return { type: "drop" };
-    }
-    s.x = unit.x;
-    s.z = unit.z;
-    if (Math.hypot(s.x, s.z - 46 * s.side) < HOME_RADIUS) s.uplink += dt;
-    else s.uplink = 0;
-    if (s.uplink >= UPLINK_TIME) {
-      const team = s.side;
-      g.tickets[teamKey(team)]++;
-      if (unit === g.player) {
-        g.stats.deliveries++;
-        g.stats.score += 450;
-      } else if (
-        team === 1 &&
-        !g.player.dead &&
-        distance(g.player, unit) < 14
-      ) {
-        g.stats.assists++;
-        g.stats.score += 120;
-      }
-      Object.assign(s, newSignal(5));
-      return { type: "delivery", team };
-    }
-    return null;
-  }
-  if (s.resetIn > 0) {
-    s.resetIn -= dt;
-    if (s.resetIn <= 0) {
-      Object.assign(s, newSignal(0));
-      return { type: "return" };
-    }
-  }
-  let nearest = null,
-    min = PICKUP_RADIUS;
-  for (let i = -1; i < g.bots.length; i++) {
-    const unit = i < 0 ? g.player : g.bots[i];
-    if (i < 0 ? unit.dead || unit.vehicle : !unit.alive) continue;
-    const d = (unit.x - s.x) ** 2 + (unit.z - s.z) ** 2;
-    if (d < min * min && (!reachable || reachable(unit, s))) {
-      nearest = unit;
-      min = Math.sqrt(d);
-    }
-  }
-  if (!nearest) return null;
-  s.carrier = nearest;
-  s.side = nearest === g.player ? 1 : nearest.team;
-  s.resetIn = 0;
-  if (nearest === g.player) g.stats.pickups++;
-  return { type: "pickup", team: s.side };
 }
 
 function race(g, dt, reachable) {

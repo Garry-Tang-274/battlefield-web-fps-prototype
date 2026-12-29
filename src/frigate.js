@@ -1,7 +1,7 @@
-import { HULL_SECTIONS as sections } from "./flotilla.js?rev=20261229-r3";
-import { Yard } from "./shipyard.js?rev=20261229-r3";
-import { canvasMap, srgb } from "./art.js?rev=20261229-r3";
-import { group } from "./scenery.js?rev=20261229-r3";
+import { HULL_SECTIONS as sections } from "./flotilla.js?rev=20261229-r4";
+import { Yard } from "./shipyard.js?rev=20261229-r4";
+import { canvasMap, srgb } from "./art.js?rev=20261229-r4";
+import { group } from "./scenery.js?rev=20261229-r4";
 
 const T = window.THREE;
 const navy = 0x27343d,

@@ -1,5 +1,5 @@
-import { canvasMap } from "./art.js?rev=20261229-r3";
-import { rng } from "./core.js?rev=20261229-r3";
+import { canvasMap } from "./art.js?rev=20261229-r4";
+import { rng } from "./core.js?rev=20261229-r4";
 const T = globalThis.THREE;
 
 // All the skeletons share four draws, including the contact marks. Edges,

@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#07161e">
   <title>出击手册 · 群岛前线 / Archipelago Frontline</title>
-  <meta name="description" content="十三种开局，实机截图和上手按键。选择群岛前线的地图、行动与出击载具组合，复制链接，或直接进入部署菜单。">
+  <meta name="description" content="十四种开局，实机截图和上手按键。选择群岛前线的地图、行动与出击载具组合，复制链接，或直接进入部署菜单。">
   <link rel="icon" href="../assets/icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="sortie.css?rev=20261229-r3">
+  <link rel="stylesheet" href="sortie.css?rev=20261229-r4">
   <style>
     .browse {display:flex;align-items:center;gap:6px;position:absolute;bottom:10px;right:10px}
     .browse[hidden] {display:none}
@@ -23,7 +23,7 @@
       #guide-link {font-size:14px;min-height:36px;padding:6px 0;flex-basis:100%}
     }
   </style>
-  <script type="module" src="menu.js?rev=20261229-r3"></script>
+  <script type="module" src="menu.js?rev=20261229-r4"></script>
 </head>
 <body>
   <main>
@@ -46,8 +46,8 @@
       </nav>
       <article aria-live="polite">
         <figure>
-          <img id="shot" src="../assets/screenshots/lastlight.jpg" alt="最后 18 秒" width="1920" height="1080">
-          <figcaption><span id="number">01 / 13</span> IN GAME</figcaption>
+          <img id="shot" src="../assets/screenshots/cutrun.jpg" alt="信标接力 · Cut &amp; Run" width="1920" height="1080">
+          <figcaption><span id="number">01 / 14</span> IN GAME</figcaption>
           <div class="browse" hidden>
             <a id="previous" aria-label="上一个开局 / Previous start" aria-keyshortcuts="ArrowLeft">←</a>
             <a id="next" aria-label="下一个开局 / Next start" aria-keyshortcuts="ArrowRight">→</a>
@@ -55,12 +55,12 @@
         </figure>
         <div class="brief">
           <div class="brief-title">
-            <h2 id="heading">最后 18 秒</h2>
-            <span id="mission">断舰湾 · 断电奇袭</span>
+            <h2 id="heading">信标接力 · Cut &amp; Run</h2>
+            <span id="mission">钟楼街 · 信标夺运</span>
           </div>
           <p id="tip"></p><p lang="en" id="hint"></p>
           <div class="actions">
-            <a class="primary" id="launch" href="../?sortie=lastlight">进入部署 <span>DEPLOY →</span></a>
+            <a class="primary" id="launch" href="../?sortie=relay">进入部署 <span>DEPLOY →</span></a>
             <button id="copy" type="button">复制出击链接</button>
             <a id="guide-link" hidden>复制手册链接 · <span lang="en">Copy guide</span></a>
           </div>

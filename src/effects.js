@@ -1,18 +1,18 @@
-import { WATER, FULL_LIMIT } from "./theatre.js?rev=20261229-r3";
-import { fieldCanister } from "./throw.js?rev=20261229-r3";
-import { GUNS } from "./ordnance.js?rev=20261229-r3";
-import { billboardPass, spriteState } from "./blast-view.js?rev=20261229-r3";
-import { footprint } from "./walker.js?rev=20261229-r3";
-import { maps, glowMap, srgb } from "./art.js?rev=20261229-r3";
-import { smokeTexture } from "./atmosphere.js?rev=20261229-r3";
-import { surfaceImpact, targetImpact } from "./impact-view.js?rev=20261229-r3";
-import { strikeMarks } from "./strike-marks.js?rev=20261229-r3";
+import { WATER, FULL_LIMIT } from "./theatre.js?rev=20261229-r4";
+import { fieldCanister } from "./throw.js?rev=20261229-r4";
+import { GUNS } from "./ordnance.js?rev=20261229-r4";
+import { billboardPass, spriteState } from "./blast-view.js?rev=20261229-r4";
+import { footprint } from "./walker.js?rev=20261229-r4";
+import { maps, glowMap, srgb } from "./art.js?rev=20261229-r4";
+import { smokeTexture } from "./atmosphere.js?rev=20261229-r4";
+import { surfaceImpact, targetImpact } from "./impact-view.js?rev=20261229-r4";
+import { strikeMarks } from "./strike-marks.js?rev=20261229-r4";
 import {
   clamp,
   castWorld,
   moveCircle,
   surfaceHeight,
-} from "./core.js?rev=20261229-r3";
+} from "./core.js?rev=20261229-r4";
 
 const T = window.THREE;
 const rand = Math.random;

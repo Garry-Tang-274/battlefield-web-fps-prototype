@@ -1,7 +1,7 @@
 // Fixed-clock weight shifts belong to the simulation: a moving helmet
 // and a kneeling boot must be in the same place through every optic and LOD.
-import { clamp, damp, lerp } from "./core.js?rev=20261229-r3";
-import { fieldAction } from "./body-motion.js?rev=20261229-r3";
+import { clamp, damp, lerp } from "./core.js?rev=20261229-r4";
+import { fieldAction } from "./body-motion.js?rev=20261229-r4";
 
 export const stepLength = 1.126;
 export function atRest() {
@@ -11,13 +11,20 @@ export function atRest() {
     amount: 0,
     engagement: 0,
     tucked: 0,
+    offering: 0,
     pressure: 0,
     forward: 1,
     side: 0,
   };
 }
 
-export function stepStance(bot, dt, helpingPlayer = false, covering = false) {
+export function stepStance(
+  bot,
+  dt,
+  helpingPlayer = false,
+  covering = false,
+  meet = false,
+) {
   const h = (bot.stance ??= atRest());
   const action = fieldAction(bot);
   h.working = damp(h.working, action.operate ? 1 : 0, 13, dt);
@@ -30,10 +37,11 @@ export function stepStance(bot, dt, helpingPlayer = false, covering = false) {
   h.pressure = damp(h.pressure, action.pressure, 10, dt);
   h.tucked = damp(h.tucked, action.rushing ? 1 : 0, 10, dt);
   const free = 1 - Math.max(h.assisting, h.working);
+  h.offering = damp(h.offering, meet ? free : 0, 15, dt);
   h.amount = damp(h.amount, bot.moving ? free : 0, 13, dt);
   h.engagement = damp(
     h.engagement,
-    (bot.target || covering) && !action.rushing ? free : 0,
+    (bot.target || covering) && !action.rushing && !meet ? free : 0,
     10,
     dt,
   );

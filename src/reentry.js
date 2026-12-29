@@ -1,18 +1,18 @@
-import { linePoint } from "./squads.js?rev=20261229-r3";
+import { linePoint } from "./squads.js?rev=20261229-r4";
 import {
   approachRoute,
   chooseSpawn,
   flankPost,
   frontAnchor,
-} from "./tactics.js?rev=20261229-r3";
-import { clamp, distance, raySphere, rng } from "./core.js?rev=20261229-r3";
-import { chartSpan } from "./theatre.js?rev=20261229-r3";
+} from "./tactics.js?rev=20261229-r4";
+import { clamp, distance, raySphere, rng } from "./core.js?rev=20261229-r4";
+import { chartSpan } from "./theatre.js?rev=20261229-r4";
 import {
   CLEAR_SECONDS,
   REACH,
   repairTooLate,
-} from "./blackout.js?rev=20261229-r3";
-import { sprintSeconds } from "./movement.js?rev=20261229-r3";
+} from "./blackout.js?rev=20261229-r4";
+import { sprintSeconds } from "./movement.js?rev=20261229-r4";
 
 const compass = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 const sectors = ["北", "东北", "东", "东南", "南", "西南", "西", "西北"];

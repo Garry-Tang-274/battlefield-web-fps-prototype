@@ -1,9 +1,22 @@
 // A briefing fills the existing deployment controls. No mode bypass,
 // auto-start, persistent settings writes or separate round simulation.
-import { BUILD } from "./config.js?rev=20261229-r3";
-import { MAPS } from "./maps.js?rev=20261229-r3";
+import { BUILD } from "./config.js?rev=20261229-r4";
+import { MAPS } from "./maps.js?rev=20261229-r4";
 
 export const SORTIES = {
+  relay: {
+    title: "信标接力",
+    en: "CUT & RUN",
+    map: "bellmarket",
+    size: 16,
+    mode: "signal",
+    axis: 0,
+    label: "钟楼街 · 信标夺运",
+    type: "BELLMARKET · SIGNAL RUN",
+    tip: "徒步捡信标，对准队友按 E 交接。回蓝圈守住 1.5 秒。",
+    description:
+      "Grab the beacon on foot. Face an ally and press E to pass. Hold blue for 1.5 s.",
+  },
   lastlight: {
     title: "最后 18 秒",
     en: "LAST LIGHT",

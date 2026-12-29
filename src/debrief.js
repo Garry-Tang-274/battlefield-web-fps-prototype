@@ -3,13 +3,13 @@ import {
   readTrace,
   featuredMoments,
   exchangeView,
-} from "./battle-trace.js?rev=20261229-r3";
-import { chartSpan } from "./theatre.js?rev=20261229-r3";
-import { drawTrace, color } from "./trace-chart.js?rev=20261229-r3";
-import { clamp } from "./core.js?rev=20261229-r3";
-import { MODES } from "./modes.js?rev=20261229-r3";
-import { blackoutTitle, CLEAR_SECONDS } from "./blackout.js?rev=20261229-r3";
-import { formatTime } from "./match-ui.js?rev=20261229-r3";
+} from "./battle-trace.js?rev=20261229-r4";
+import { chartSpan } from "./theatre.js?rev=20261229-r4";
+import { drawTrace, color } from "./trace-chart.js?rev=20261229-r4";
+import { clamp } from "./core.js?rev=20261229-r4";
+import { MODES } from "./modes.js?rev=20261229-r4";
+import { blackoutTitle, CLEAR_SECONDS } from "./blackout.js?rev=20261229-r4";
+import { formatTime } from "./match-ui.js?rev=20261229-r4";
 
 const $ = (id) => document.getElementById(id);
 const elapsed = (t) => formatTime(Math.floor(t + 1e-5));

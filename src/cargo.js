@@ -1,4 +1,4 @@
-import { box } from "./core.js?rev=20261229-r3";
+import { box } from "./core.js?rev=20261229-r4";
 
 // A row is the two cases lashed across one pallet. Keeping the original
 // footprint in the spatial grid lets every query (including AI vision,

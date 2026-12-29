@@ -3,20 +3,21 @@ import {
   distance,
   lineOfSight,
   surfaceHeight,
-} from "./core.js?rev=20261229-r3";
-import { carriedLink } from "./broadside.js?rev=20261229-r3";
-import { sightPoint } from "./awareness.js?rev=20261229-r3";
-import { carries, isRange } from "./modes.js?rev=20261229-r3";
-import { flooded } from "./theatre.js?rev=20261229-r3";
-import { AID_SECONDS, aidEnabled } from "./rescue.js?rev=20261229-r3";
-import { MAX_CLOUDS, screened } from "./smoke.js?rev=20261229-r3";
-import { makeThrow, predictThrow } from "./throw.js?rev=20261229-r3";
+} from "./core.js?rev=20261229-r4";
+import { carriedLink } from "./broadside.js?rev=20261229-r4";
+import { sightPoint } from "./awareness.js?rev=20261229-r4";
+import { carries, isRange } from "./modes.js?rev=20261229-r4";
+import { receiving, home, HOME_RADIUS } from "./signal-run.js?rev=20261229-r4";
+import { flooded } from "./theatre.js?rev=20261229-r4";
+import { AID_SECONDS, aidEnabled } from "./rescue.js?rev=20261229-r4";
+import { MAX_CLOUDS, screened } from "./smoke.js?rev=20261229-r4";
+import { makeThrow, predictThrow } from "./throw.js?rev=20261229-r4";
 import {
   fragStock,
   fragThrow,
   planFrag,
   spendFrag,
-} from "./frag-tactics.js?rev=20261229-r3";
+} from "./frag-tactics.js?rev=20261229-r4";
 
 // One short, interruptible action, never a spawned curtain. An ally is
 // still needed to do the work and every shooter still needs a clear sight.
@@ -50,6 +51,7 @@ function available(g, b, frag = false) {
     !b.operating &&
     b.panelJob?.role !== "operator" &&
     !carries(g, b) &&
+    !receiving(g, b) &&
     !b.arc &&
     !(b.reloadTime > 0) &&
     !(b.pressure > 0.52) &&
@@ -87,6 +89,14 @@ function request(g, u, committed = null) {
     u.underFire > lead ||
     u.pressure > 0.16 + lead * 0.26 ||
     g.time - u.lastDamage + lead < 2;
+  // Cover a retreat, not the receiver itself. A late toss wouldn't
+  // bloom before the runner arrives. Recheck possession at release.
+  if (g.signal?.carrier === u && pressured && !u.swimming && !u.para) {
+    const end = home(g.signal.side);
+    end.y = surfaceHeight(end.x, end.z) + 1.08;
+    if (distance(u, end) > HOME_RADIUS + 5)
+      return { kind: "relay", target: u, urgency: 5, end };
+  }
   // A single shared case has no other lane to divert defenders.
   if (g.broadside && g.teamSize === 6) {
     const link = carriedLink(g, u);
@@ -233,6 +243,7 @@ function choose(g, state) {
           rank <= score ||
           state.sites.some((s) => distance(s, at) < 20) ||
           inTheWay(g, b, at) ||
+          (job.end && blocks(at, point, job.end, 6.1)) ||
           !blocks(at, point, threat, 4.2) ||
           !observed(g, eye, point, at, threat, u, job)
         )
@@ -276,6 +287,7 @@ function toss(g, plan, pitch) {
     Math.abs(at.y - end.y) > 1 ||
     flooded(end.x, end.z) ||
     inTheWay(g, b, end) ||
+    (job.end && blocks(end, point, job.end, 6.1)) ||
     !blocks(end, point, threat, 4.2) ||
     !open(g, eye, end)
   )

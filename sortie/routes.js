@@ -1,6 +1,12 @@
-import { BUILD } from "../src/config.js?rev=20261229-r3";
+import { BUILD } from "../src/config.js?rev=20261229-r4";
 
 export const routes = [
+  {
+    id:"relay", preset:true, photo:"cutrun", title:"信标接力", en:"Cut & Run",
+    map:"bellmarket", operation:"signal",
+    tip:"先抢中路，第 2、4 枚信标分落两翼。徒步靠近拾取，对准 3.5 米内队友按 E 交接。回蓝圈守 1.5 秒，先传输 3 次获胜。敌方持标时长按 T，选右侧「截击」再松开。命中可打断传输。",
+    hint:"Rush mid. Beacons 2 and 4 land on opposite flanks. Collect on foot. Face an ally within 3.5 m and press E to pass or receive. Hold blue for 1.5 s. First to 3 wins. To intercept, hold T, point right and release. Hit the carrier to stop an upload.",
+  },
   {
     id:"lastlight", preset:true, photo:"lastlight", title:"最后 18 秒", en:"Last Light",
     map:"shipbreak", operation:"breakthrough",

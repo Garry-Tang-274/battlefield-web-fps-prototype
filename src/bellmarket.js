@@ -1,24 +1,24 @@
 // Bellmarket: the two vehicle crossings are exposed. The market, tea
 // houses and courtyards on either side form the infantry route.
-import { box } from "./core.js?rev=20261229-r3";
-import { group, lamp } from "./scenery.js?rev=20261229-r3";
-import { span } from "./line-span.js?rev=20261229-r3";
-import { srgb, rainfall } from "./art.js?rev=20261229-r3";
-import { bellTower, towerParts } from "./bellmarket-skyline.js?rev=20261229-r3";
+import { box } from "./core.js?rev=20261229-r4";
+import { group, lamp } from "./scenery.js?rev=20261229-r4";
+import { span } from "./line-span.js?rev=20261229-r4";
+import { srgb, rainfall } from "./art.js?rev=20261229-r4";
+import { bellTower, towerParts } from "./bellmarket-skyline.js?rev=20261229-r4";
 import {
   block,
   stand,
   infill,
   wall,
   counter,
-} from "./bellmarket-blocks.js?rev=20261229-r3";
+} from "./bellmarket-blocks.js?rev=20261229-r4";
 import {
   CLOCK,
   shops,
   rangeSide,
   streetCover,
   streetPlan,
-} from "./bellmarket-plan.js?rev=20261229-r3";
+} from "./bellmarket-plan.js?rev=20261229-r4";
 
 const T = window.THREE;
 const cloth = [0xd94834, 0xfac55c, 0x257c8a, 0xf7dfac, 0x43816e];

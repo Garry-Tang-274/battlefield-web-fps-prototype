@@ -1,4 +1,4 @@
-import { orderNames } from "./orders.js?rev=20261229-r3";
+import { orderName } from "./orders.js?rev=20261229-r4";
 
 const icons = {
   rally: "M5 22V3m0 1h13l-3 4 3 4H5",
@@ -31,14 +31,19 @@ export function createOrderWheel() {
     started = null,
     index = -1,
     choices,
+    cutoff,
     x = 0,
     y = 0;
-  function select(i) {
-    if (i === index) return;
+  function select(i, force = false) {
+    if (!force && i === index) return;
     index = i;
     slices.forEach((slice, n) => slice.classList.toggle("selected", n === i));
     hint.textContent =
-      i < 0 ? "鼠标、滚轮或方向键 / Mouse · Wheel · Arrows" : help[choices[i]];
+      i < 0
+        ? "鼠标、滚轮或方向键 / Mouse · Wheel · Arrows"
+        : cutoff && choices[i] === "task"
+          ? "抢占信标前方路口 / Cut off the carrier"
+          : help[choices[i]];
     root.classList.toggle("chosen", i >= 0);
     root.querySelector("strong").textContent =
       i < 0 ? "小队 / SQUAD" : "松开 T / SEND";
@@ -47,6 +52,16 @@ export function createOrderWheel() {
     open = false;
     started = null;
     root.hidden = true;
+  }
+  function label(slice, i) {
+    const kind = choices[i];
+    const [zh, en] = orderName({
+      kind,
+      cutoff: cutoff && kind === "task",
+    }).split(" / ");
+    slice.querySelector("b").textContent = zh;
+    slice.querySelector("small").textContent = en;
+    slice.querySelector("path").setAttribute("d", icons[kind]);
   }
   return {
     get open() {
@@ -59,6 +74,12 @@ export function createOrderWheel() {
       started = performance.now();
     },
     update(g) {
+      // A turnover while T is held must show the order release will send.
+      if (open && cutoff !== (g.signal?.side === -1)) {
+        cutoff = !cutoff;
+        label(slices[1], 1);
+        if (index === 1) select(1, true);
+      }
       if (started === null || open || performance.now() - started < 230)
         return false;
       choices = [
@@ -67,17 +88,11 @@ export function createOrderWheel() {
         "follow",
         "guard",
       ];
+      cutoff = g.signal?.side === -1;
       open = true;
       x = y = 0;
-      index = -2;
-      slices.forEach((slice, i) => {
-        const kind = choices[i];
-        const [zh, en] = orderNames[kind].split(" / ");
-        slice.querySelector("b").textContent = zh;
-        slice.querySelector("small").textContent = en;
-        slice.querySelector("path").setAttribute("d", icons[kind]);
-      });
-      select(-1);
+      slices.forEach(label);
+      select(-1, true);
       root.hidden = false;
       return true;
     },
