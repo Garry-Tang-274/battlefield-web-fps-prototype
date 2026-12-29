@@ -1,5 +1,16 @@
 # 更新记录 / Changelog
 
+## v0.9.1 · 断电突围 / Blackout Relief
+
+- **阵亡后自己选路。** 五张地图的 6 对 6 推进和断电奇袭都能按 **1** 走主路、**2** 绕侧路，**空格**确认。橙色扇区标出最后受击方向，金色虚线预览步行路线。侧路被封锁或目标已变时，留在增援页重新选择。
+- **Choose a return route.** In 6v6 Breakthrough and Blackout on all five maps, press **1** for Main or **2** for Flank, then **Space** to deploy. The orange arc marks the last hit. Gold dashes preview the walk. If a flank is blocked or its sector closes, choose again.
+- **终端交接。** 在操作中的队友身旁按住 **E** 待命，不会清空对方的进度。队友中断才从零接手。最后 3 秒内，若只有原操作员来得及，界面会提示掩护。入侵仍需 2 秒，掩护 18 秒，修复 3 秒。
+- **Back up an operator.** Hold **E** beside a working ally without taking over. If interrupted, they yield to you for a fresh attempt. Cover the original operator if there is no time to switch. Hacking still takes 2 s, guarding 18 s and clearing 3 s.
+- **攻守路线和反应时间。** 潮线港与潮门电站的部分终端移到开阔处。岬角货场 C 攻方和断舰湾 A 守方分路增援。近距断电警戒员能在钟楼街破门，倒计时开始就回防。所有 6 对 6 玩法中，双方相同岗位的首次反应延迟不再受队色影响。
+- **Routes and reaction time.** Moved obstructed terminals on Breakwater and Floodgate. Reinforcements split at Railhead C on attack and Shipbreak A on defence. Close Blackout guards can breach Bellmarket shops until the countdown begins. In every 6v6 mode, matching roles get the same first-contact delay on both teams.
+- **开局简报。** 载入画面跟随地图或精选行动。网络短暂中断时，必要脚本或出错的模型与贴图可自动重试一次。预览缺失不妨碍进入游戏。
+- **Briefing.** The loading scene follows the selected map or Featured Op. An initial script failure or transient model or texture error gets one automatic retry. A missing preview does not block deployment.
+
 ## v0.9.0 · 钟楼巷战 / Breach & Clear
 
 - **钟楼街。** 第五张地图，支持三档规模。21 家店铺里有 16 家可以穿行或设防。两条主街留给装甲，步兵可以翻窗、绕过果摊，从侧巷抢点。钟楼广场易手时能听见钟声。

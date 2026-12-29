@@ -310,6 +310,49 @@ test("A flanker must walk up, face the seal and finish arming it; both sides hav
     assert.equal(item.health, 0);
   }
 });
+test("only close Blackout guards can cut a shortcut before a hack", () => {
+  for (const team of [-1, 1]) {
+    const { g, nav, b, item } = teamFixture(team);
+    Object.assign(g, { mode: "breakthrough", blackout: {}, front: {} });
+    assert.equal(breachTeams(g), null);
+    g.front = null;
+    g.sappers = breachTeams(g);
+    const kit = g.sappers[team];
+    const q = { panel: { state: "online" } };
+    for (const role of [null, "operator", "reserve"]) {
+      b.panelJob = role && { q, role };
+      approachDoor(g, nav, b);
+      assert.equal(kit.task, null);
+    }
+    b.panelJob = { q, role: "guard" };
+    q.panel.state = "armed";
+    approachDoor(g, nav, b);
+    assert.equal(kit.task, null);
+    q.panel.state = "online";
+    approachDoor(g, nav, b);
+    assert.equal(kit.task.item, item);
+  }
+});
+
+test("a live hack or a reassignment interrupts a Blackout breach before it opens", () => {
+  for (const event of ["armed", "reserve", "operator"]) {
+    const { g, nav, b, item } = teamFixture();
+    Object.assign(g, { mode: "breakthrough", blackout: {} });
+    g.sappers = breachTeams(g);
+    const kit = g.sappers[1];
+    b.panelJob = { q: { panel: { state: "online" } }, role: "guard" };
+    approachDoor(g, nav, b);
+    b.z = b.dest.z;
+    assert.equal(stepBreachTeam(g, kit, nav.refresh), "plant");
+    if (event === "armed") b.panelJob.q.panel.state = event;
+    else b.panelJob.role = event;
+    g.time += ARM + 0.3;
+    assert.equal(stepBreachTeam(g, kit, nav.refresh), undefined);
+    assert.ok(!kit.task && !kit.placed && !item.collider.disabled);
+    assert.equal(kit.ready, g.time + RECYCLE);
+  }
+});
+
 test("Fire, death, explicit orders and an existing player Wedge take priority over a bot shortcut", () => {
   for (const conflict of ["casualty", "contact", "order", "claim"]) {
     const { g, nav, b, kit, item, step } = teamFixture();

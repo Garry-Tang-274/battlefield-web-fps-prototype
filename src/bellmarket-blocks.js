@@ -1,6 +1,6 @@
-import { rng } from "./core.js?rev=20261229-r1";
-import { fitRoom, produce } from "./bellmarket-detail.js?rev=20261229-r1";
-import { canvasMap } from "./art.js?rev=20261229-r1";
+import { rng } from "./core.js?rev=20261229-r2";
+import { fitRoom, produce } from "./bellmarket-detail.js?rev=20261229-r2";
+import { canvasMap } from "./art.js?rev=20261229-r2";
 import {
   group,
   cube,
@@ -11,18 +11,18 @@ import {
   half,
   finish,
   watchGlass,
-} from "./scenery.js?rev=20261229-r1";
+} from "./scenery.js?rev=20261229-r2";
 import {
   LEAF,
   CLEAR,
   MASONRY,
   STOREY,
   faces,
-} from "./bellmarket-plan.js?rev=20261229-r1";
+} from "./bellmarket-plan.js?rev=20261229-r2";
 import {
   upperStoreys,
   facadeColors,
-} from "./bellmarket-skyline.js?rev=20261229-r1";
+} from "./bellmarket-skyline.js?rev=20261229-r2";
 
 const T = window.THREE;
 const shadow = 0x242d2d,

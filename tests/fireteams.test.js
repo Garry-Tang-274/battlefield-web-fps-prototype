@@ -265,6 +265,36 @@ test("difficulty changes enemy duels with the player, not the strength of either
   for (const i of [2, 3]) assert.ok(low[i] < normal[i] && normal[i] < high[i]);
 });
 
+test("identical roster slots see the same first-contact delay on both teams", () => {
+  function firstContact(size, team, role, id) {
+    const { g, add } = lane(18);
+    g.teamSize = size;
+    g.player.dead = true;
+    const b = add(role, 0, 0, team);
+    b.id = id;
+    b.gun = infantryKit(team, role, size);
+    const enemy = add(0, 0, -18, -team);
+    assert.equal(acquire(g, b), enemy);
+    return [b.gun.id, b.reaction];
+  }
+  for (const size of [6, 16, 32]) {
+    for (let i = 0; i < size - 1; i++) {
+      // Only full-map kits count the human as the lead slot.
+      const red = size === 6 ? i : i + 1;
+      assert.deepEqual(
+        firstContact(size, 1, i, i),
+        firstContact(size, -1, red, size - 1 + red),
+      );
+    }
+  }
+  // Filling the human slot with a bot must not shift the other team.
+  for (let role = 0; role < 6; role++)
+    assert.deepEqual(
+      firstContact(6, 1, role, role),
+      firstContact(6, -1, role, 6 + role),
+    );
+});
+
 test("different sight ranges and handling change contact, not just labels", () => {
   const { g, add } = lane(74);
   const rifle = add(0),

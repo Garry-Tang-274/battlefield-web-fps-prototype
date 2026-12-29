@@ -1,6 +1,6 @@
 # 架构说明 / Architecture
 
-群岛前线 · v0.9.0 钟楼巷战 / Archipelago Frontline · Breach & Clear
+群岛前线 · v0.9.1 断电突围 / Archipelago Frontline · Blackout Relief
 
 [index.html](../index.html) 负责部署、战场界面、暂停、重部署和结算。[主循环 `game.js`](../src/game.js) 持有唯一的对局状态。五张地图共用边长 166 米的近距战区和边长 640 米的全域战区。6 对 6、16 对 16 和 32 对 32 是本机编制，最大规模为一名玩家和 63 名 AI 士兵，自动驾驶与炮手另算。没有联机服务器。
 
@@ -60,9 +60,9 @@ Simulation and rendering share evolving smoke volumes. Smoke interferes with ide
 
 The street plan supplies walls, lintels, openings and stalls to both rendering and simulation. Each seal is a single barricade section. The Wedge mounts on the face hit by a sight probe. Arming and cooldown use match time. Opening a panel refreshes nearby navigation before testing exposure to the short pressure pulse. The sound cue points to the breach, not the operator.
 
-[`door-order.js`](../src/door-order.js) 根据封板编号和法线安排门侧站位。只有封板碰撞失效才从待命转为突入。前两人分别走门洞中线两侧，通道被载具堵住时回到普通寻路。[`breach-team.js`](../src/breach-team.js) 仅在据点争夺、普通推进和团队交锋中为双方 AI 各分配一个独立装置；侧翼队员从当前路线选择捷径，必须能走到门边，遇敌、救援或接到命令时让出任务。
+[`door-order.js`](../src/door-order.js) 根据封板编号和法线安排门侧站位。只有封板碰撞失效才从待命转为突入。前两人分别走门洞中线两侧，通道被载具堵住时回到普通寻路。[`breach-team.js`](../src/breach-team.js) 在据点争夺、普通推进、团队交锋和近距断电中为双方 AI 各分配一个独立装置；侧翼队员从当前路线选择捷径，必须能走到门边，遇敌、救援或接到命令时让出任务。断电模式只有近距警戒员可以破门；转为操作员、候补或终端开始倒计时就停止。
 
-A stack order stores a panel index and face normal. The first pair splits across the threshold only after collision is disabled. A blocked passage falls back to ordinary routing. In Conquest, ordinary Breakthrough and Skirmish each AI side shares one independent kit. Flankers choose a shortcut from their route, walk up to the door and yield to contacts, rescue or explicit orders.
+A stack order stores a panel index and face normal. The first pair splits across the threshold only after collision is disabled. A blocked passage falls back to ordinary routing. In Conquest, ordinary Breakthrough, Skirmish and close Blackout each AI side shares one independent kit. Flankers choose a shortcut from their route, walk up to the door and yield to contacts, rescue or explicit orders. In Blackout, only close-map guards can breach. A countdown or promotion to operator or reserve cancels the task.
 
 [`entry-course.js`](../src/entry-course.js) 从 131 号店的平面推导出生位置、靶位和终点。破门竞速沿用靶场弹道，四靶仅接受玩家常规枪械的伤害。K 重试重建演练，保留当前输入方式和本次练习最快完整一局的分段。离开后不保存。
 
@@ -92,6 +92,10 @@ In close flag play, perimeter guards return to distinct positions in the circle 
 
 Both Breakthrough variants add 90 s per non-final advance and retask survivors in place. Flag overtime on all map sizes lasts at most 60 s, with a 4 s grace period after a push stops. Blackout grants at most 20 s only if attempts already under way can finish the line. AI assigns operators and cover; a bypassed third terminal is not credited as a cut.
 
+终端布局先检验交互圈是否完全在据点内，再检查柜体四周 1.82 米的地表净空。潮门电站近距 B 优先使用南侧入口，全域 D 按原顺序选址。玩家按住 E 不会挤掉正在工作的队友。接替者从零开始；修复和断电同一模拟步完成时，修复优先。剩余时间不足以重开一次修复时，仍保留可按时完成的操作。
+
+A terminal needs its entire interaction ring inside the sector and 1.82 m of ground clearance. Close Headgate B favours the southern approach; full D keeps its own layout. Holding E leaves a working ally in place. A replacement starts at zero. A clear wins a same-tick tie. An operator can still finish after the window for starting a fresh repair closes.
+
 ### 舰队决战 / Broadside
 
 `broadside-tactics.js` 在导航网格上为每条路线选取轮换拾取点及两侧可架设位置。步兵越线（近距 14 米，全域 24 米）后在空地连续操作 1.4 秒，受击、走开或松键会丢失进度。天线的 280 点耐久和三段命中体由枪弹与爆炸共用。携带者倒地会掉箱；正在施救的队员不接箱。预备队和巡航武直参考最近 78 秒内各路的失守情况重新选路。
@@ -108,6 +112,7 @@ On a single lane, a carrier under pressure or rigging within 9 m of the line or 
 - **分路 / Lanes.** `squads.js` 将全域步兵分成四人小队。后续防线的进攻部署点按本路第二名地面成员的进度限速前移。`consolidation.js` 在全域争夺易手后可留下临时警戒组。 / Four-person squads take separate routes. On later lines, the attacking spawn advances at a bounded speed behind the second grounded arrival. Newly captured full-map Conquest flags can retain a rear guard.
 - **感知 / Perception.** [`awareness.js`](../src/awareness.js) 错峰搜索，以约 15 Hz 刷新目视追踪。连续目视才估算部分提前量，失去视线后只保留短时位置记忆。`hearing.js` 记录声源发生处的粗略方位；开阔地枪声的可闻半径为 38 米，潜行配置缩至 13 米。遮挡降低可闻范围，静音设置不影响 AI。 / Staggered searches feed roughly 15 Hz visual tracks. Partial lead requires consecutive observations. Lost contacts leave short-lived positions; sounds leave coarse locations, not moving targets. Cover muffles the 38 m standard and 13 m Hush reports. Muting playback does not deafen AI.
 - **难度 / Difficulty.** `engagement` 只在敌方步兵以玩家或其座驾为目标时应用所选档位。反应、提前量、散布和发射时保存的枪械伤害取同一档位。AI 互射和打击天线按标准档结算。 / Enemy infantry apply the selected level against the player or their vehicle. Reaction, lead, spread and the damage profile stored at launch use that level. AI duels and fire at links use Regular.
+- **首次交火 / First contact.** 所有 6 对 6 玩法按队内槽位对 4 取余，分别增加 0、27、54 或 81 毫秒反应延迟。相同岗位不再因全局编号不同而有快慢之分。16 和 32 人编制已按四人组对齐，沿用原来的错峰顺序。 / All 6v6 modes stagger acquisition by 0, 27, 54 or 81 ms from the within-team slot modulo four. Matching roles no longer differ just because their global IDs differ. The already aligned full squads keep their original stagger.
 - **交火 / Engagement.** `fireteams.js` 区分 AR-4、VX-9 和 S-82 的交战距离、连射与伤害。远距射手要停稳，受压或丢失目标会重新瞄准。定向射击前复核遮挡和友军。符合条件的近处队友在穿过玩家瞄准线前压低身体；头盔、枪口和命中体一起下降，仍有碰撞。 / Riflemen, close fighters and marksmen have distinct ranges, bursts and damage. Marksmen must settle at distance; pressure or lost sight interrupts aim. Directed fire rechecks cover and allies. Nearby allies can duck when crossing a clear player firing lane. Helmet, muzzle and hit volumes lower together; collision stays active.
 - **追逐 / Pursuit.** `steering.js` 让瞄准中的 AI 持标者使用普通持枪速度。追兵只在已经盯住持标者、落后且没有受到压制时，利用点射间歇追赶。 / Aiming with the signal uses the normal AI weapon pace. Pursuers can close between bursts only when behind, tracking the carrier and free of pressure.
 - **移动 / Routing.** `core.js` 的四邻接 A\* 在 2 米步兵网格上用二叉堆选点，检查完整连边。每显示帧近距最多处理一个步兵寻路任务，全域三个。障碍变化只刷新附近区域。`steering.js` 和 `maneuver.js` 负责让路、绕车与找掩体。 / Four-connected A\* uses a binary heap and checks whole edges on a 2 m infantry grid. Each frame budgets one close or three full-map infantry route jobs. Obstacle changes refresh nearby cells. Local steering handles yielding, vehicle avoidance and cover.
@@ -115,6 +120,10 @@ On a single lane, a carrier under pressure or rigging within 9 m of the line or 
 近距推进的守军依据上一条进攻路线分守两翼，受压时回到圈内。队形目标在墙内时，`steering.js` 为普通站位寻找邻近可走的格子，不挪动终端交互点。[`lane-clearance.js`](../src/lane-clearance.js) 按瞄准线和前进方向选择小幅侧移。人物仍有碰撞体，不能隔着队友射击。
 
 In close Breakthrough, defenders watch the approach from opposite wings and move in under pressure. Close formations replace blocked posts with nearby walkable cells without moving interaction points. Allies take short sidesteps based on aim and travel direction. Their bodies still block shots.
+
+近距两种推进的空闲警戒方向取对手实际集结点，和队色无关。岬角货场 C 的攻方与断舰湾 A 的守方分路部署，保留一路原有进场路线。存活单位不因换线改变位置。
+
+In both close pushes, idle patrols face the actual opposing approach regardless of colour. Railhead C attackers and Shipbreak A defenders split their arrivals while keeping one file on the original road. Changing sectors never moves survivors.
 
 ### 指令、支援与重返战场 / Orders, support and re-entry
 
@@ -129,6 +138,10 @@ Map support checks charge, cooldown, airspace and range both in preview and on c
 `field-kit.js` 的医疗、工程、侦察和前哨共用一个跨重部署的冷却。`forward-post.js` 的前哨用 3 秒接通，预留玩家一次、小队两次增援。附近威胁会干扰它，敌军可在无人防守时占领 2.5 秒拆除。`reinforcement.js` 在确认时重新检查落脚点，成功部署才扣次数；选点被堵时要求重新选择。
 
 Medic, Tech, Recon and Post share a cooldown across lives. A field post links in 3 s and reserves one return for the player and two for the squad. Nearby threats jam it; an uncontested 2.5 s overrun removes it. Re-entry rechecks space at confirmation, spends a use only on success and never silently substitutes another route.
+
+`reentry.js`、`deploy-map.js` 与 `tactics.js` 共用主路和侧路坐标。侧路按地图、攻守和目标旋转原集结点，保持攻方 30 米、守方 25 米的集结半径。图上标的是区域，确认时再选落脚点：至少 4 米直行空间，有通往目标的路线，14 米内无敌兵，25 米内无直视的敌兵。选项绑定当前据点；受阻或已过线时不回退到基地。每次倒地，选路图和确认共用按阵亡次数、战线生成的选点序列。预览只按地形预估步程，选路时及每隔约 0.8 秒重算。不探测敌军、不读取移动车辆，也不消耗对局随机数。确认时以实际占位和威胁为准。
+
+The re-entry map and spawn search share the same posts. Flanks rotate the approach by map, side and sector, preserving a 30 m attacking or 25 m defending radius. Pins denote areas. Confirmation checks for 4 m of forward clearance, a route to the objective, no hostile infantry within 14 m and no visible hostile infantry within 25 m. A blocked or expired flank cannot silently return the player to HQ. The preview and confirmation sample the same candidate cells for a given death count and sector. The map updates on selection and about every 0.8 s. It uses terrain only, without probing enemies, moving vehicles or the match random stream. Confirmation applies live occupancy and threats.
 
 `rescue.js` 在舰队决战、争夺、推进（含断电）、护送和夺运中开放救援。拖带逐步移动原伤员，不能穿墙；同一伤员只允许一人救治。队友到达并完成救援后，玩家可选择带着原有装备和弹药原地重返。`reentry.js` 展示过去 6 秒的实际损伤及受击时方向，不实时跟踪击倒者。
 
@@ -182,9 +195,9 @@ Squadmates reserve individual landings and can divert from their current positio
 
 ## 从资源到画面 / From assets to pixels
 
-[`art.js`](../src/art.js) 的 `artFiles()` 列出 66 项战场资源：44 个 GLB（28 个工作间模型、16 个扫描模型）、两张天空全景和十组双贴图。[`check-art.mjs`](../scripts/check-art.mjs) 还检查界面预览、音乐和电台，合计 89 项；该数字不是首屏请求数。
+[`art.js`](../src/art.js) 的 `artFiles()` 列出 66 项战场资源：44 个 GLB（28 个工作间模型、16 个扫描模型）、两张天空全景和十组双贴图。[`check-art.mjs`](../scripts/check-art.mjs) 还检查界面预览、音乐和电台，合计 96 项；该数字不是首屏请求数。
 
-The battlefield manifest contains 66 assets: 44 GLBs (28 workshop models and 16 scans), two sky panoramas and ten texture pairs. The art checker also covers previews, music and radio. Its 89 entries are not a launch request count.
+The battlefield manifest contains 66 assets: 44 GLBs (28 workshop models and 16 scans), two sky panoramas and ten texture pairs. The art checker also covers previews, music and radio. Its 96 entries are not a launch request count.
 
 [模型工作间 / Model workshop](../tools/art/) 将遮蔽烘入顶点色，按关节与材质合并网格。`lead.glb`、`operator.glb`、`patrol.glb` 分别含 137,454、29,766、3,171 个三角形。这里按文件内每个网格图元计一次，不含外挂装备，也不是每帧绘制量。
 
@@ -192,9 +205,13 @@ The offline workshop bakes occlusion into vertex colours and merges meshes by jo
 
 ### 加载与预热 / Loading and warm-up
 
-入口预载四个依赖较深的模块，低优先级预取四个大模型。`asset-stream.js` 在 HTTP/2 或 HTTP/3 下最多同时处理 24 项，其他或未知协议为 6 项；响应按完成顺序解码，最多同时解码 6 项。首个错误中止其余下载，入口可重试。`terrain-fields.js` 尝试在工作线程生成地表分布和降雨高度，来不及或不可用时用同一算法在本地生成。
+`launch.js` 与部署菜单从 `sorties.js` 读取同一份简报。精选行动优先于地图参数和本地偏好。预览图或预览模块缺失时仍可出击。在线首次打开时，若必需模块未载入，1.1 秒后重载一次；重载失败显示手动重试。
 
-The page preloads four deep modules and starts four large models at low priority. The asset queue handles 24 jobs over HTTP/2 or HTTP/3, six otherwise, with at most six decodes in response-completion order. The first error aborts outstanding downloads; the page offers retry. Terrain and rain grids use a worker when ready, otherwise the same deterministic function on the main thread.
+The early preview and deployment menu share a briefing. A named sortie takes precedence over the map parameter and saved region. Missing preview art or its optional module does not block play. On an initial online navigation a failed game module triggers one reload after 1.1 s, then manual recovery.
+
+入口预载四个依赖较深的模块，低优先级预取四个大模型。`asset-stream.js` 在 HTTP/2 或 HTTP/3 下最多同时处理 24 项，其他或未知协议为 6 项；响应按完成顺序解码，最多同时解码 6 项。模型或贴图遇到未指定等待时长的 502、503 或 504 时，仅该项在 750 毫秒后重试一次。首个未恢复的错误中止其余下载。`terrain-fields.js` 尝试在工作线程生成地表分布和降雨高度，来不及或不可用时用同一算法在本地生成。
+
+The page preloads four deep modules and starts four large models at low priority. The asset queue handles 24 jobs over HTTP/2 or HTTP/3, six otherwise, with at most six decodes in response-completion order. A model or texture returning 502, 503 or 504 without a Retry-After header retries once after 750 ms. The first unrecovered error aborts outstanding downloads. Terrain and rain grids use a worker when ready, otherwise the same deterministic function on the main thread.
 
 [`staging.js`](../src/staging.js) 在部署前预热世界、第一人称武器和整备特写三套场景，期间准备声音与界面图层。随后正射测绘战术地图，提交几何缓冲，并在实际视角绘制合成帧。访问过的地图保留静态场景，按战区大小缓存导航与底图。首次切换到未预热的阴影组合时保留画面、显示进度，避免直接进入未编译的场景。
 
@@ -253,6 +270,10 @@ Pause reads existing objectives and player counters. The tactical trace samples 
 `localStorage` 使用 `frontline.` 前缀。`settings.v2` 保存设置；`record.v2` 保留原 6 对 6 争夺纪录，其余按规则、攻守和规模追加适用后缀，例如 `record.v2.blackout.-1.v32`。`region.v1`、`size.v1`、`garage.v1`、`skins.v1`、`field.v1`、`merits.v1` 分别保存地图、规模、装备与配置、涂装、支援类型和单局功勋最佳值。存储不可用时，设置或结算界面会提示。
 
 Browser keys share the `frontline.` prefix. `settings.v2` stores preferences. The unsuffixed `record.v2` preserves 6v6 Conquest; other records add rule, side and size where applicable. The v1 keys above store region, scale, loadout and builds, finishes, field kit and single-round merit bests. Settings and results report unavailable storage.
+
+[实测记录](PLAYTEST.md)分开记录同一开局的模拟对照、受控地图检查和真实键鼠走位。模拟用第六名 AI 替换玩家，不写入正式对局逻辑或生涯记录。
+
+The [playtest record](PLAYTEST.md) separates paired simulations, controlled map checks and keyboard/mouse play. The sixth AI replaces the player only in the close-map simulation harness, outside the shipped round and career logic.
 
 GitHub Pages 从 `main` 根目录提供静态文件，无需构建或运行时 CDN。发布时同步 `src/config.js` 的 `VERSION`、`BUILD` 与入口、本地模块和资源 URL 的修订号。[本地启动器](../scripts/start_server.py) 使用 HTTP/1.1，要求浏览器重新验证缓存。
 

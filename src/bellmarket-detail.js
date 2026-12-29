@@ -1,9 +1,9 @@
 // Reuse one mosaic, two screen prints and the scenery palette across the
 // district. The back-wall fittings leave both sides of every opening clear.
-import { rng } from "./core.js?rev=20261229-r1";
-import { canvasMap } from "./art.js?rev=20261229-r1";
-import { cube, group, material, sides } from "./scenery.js?rev=20261229-r1";
-import { MASONRY } from "./bellmarket-plan.js?rev=20261229-r1";
+import { rng } from "./core.js?rev=20261229-r2";
+import { canvasMap } from "./art.js?rev=20261229-r2";
+import { cube, group, material, sides } from "./scenery.js?rev=20261229-r2";
+import { MASONRY } from "./bellmarket-plan.js?rev=20261229-r2";
 
 const T = window.THREE;
 const rattan = 0xbd8b52,

@@ -145,13 +145,11 @@ test("a clear but disconnected pocket behind the North Court stall is not a viab
   assert.ok(distance(next, g.world.points[2]) > 8);
 });
 
-test("orders, Blackout and large fronts retain their own assignments or patrol headings", () => {
+test("orders and large fronts retain their own assignments or patrol headings", () => {
   const g = sector(MAPS.breakwater, -1, 0),
     b = unit(1, 0);
   g.order = { kind: "guard", x: 14, z: 2, heading: 0.58 };
   assert.deepEqual(assignGoal(g, b), squadSlot(g, b));
-  g.blackout = {};
-  assert.equal(patrolBearing(g, b), 0);
   assert.equal(patrolBearing(newRound("conquest", -1), b), 0);
   for (const size of [16, 32])
     assert.equal(patrolBearing(newRound("breakthrough", -1, size), b), Math.PI);

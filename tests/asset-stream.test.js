@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { setImmediate as tick } from "node:timers/promises";
-import { streamAssets } from "../src/asset-stream.js";
+import { fetchAsset, streamAssets } from "../src/asset-stream.js";
 
 const paths = Array.from({ length: 65 }, (_, i) => "item-" + i);
 
@@ -47,6 +47,45 @@ for (const [protocol, width] of [
     },
   );
 }
+
+test("retry one gateway failure, preserving the asset URL and cancellation signal", async (t) => {
+  const { signal } = new AbortController();
+  const asset = "scout.glb?rev=test";
+  const request = t.mock.method(globalThis, "fetch", async (url, init) => {
+    assert.equal(url, asset);
+    assert.equal(init.signal, signal);
+    const retry = init.cache === "reload";
+    return new Response(null, { status: retry ? 504 : 503 });
+  });
+  assert.equal((await fetchAsset(asset, signal)).status, 504);
+  assert.equal(request.mock.callCount(), 2);
+});
+
+test("permanent errors and server backoff are not retried automatically", async (t) => {
+  const { signal } = new AbortController();
+  const request = t.mock.method(globalThis, "fetch", async (url) =>
+    url === "missing"
+      ? new Response(null, { status: 404 })
+      : new Response(null, { status: 503, headers: { "Retry-After": "60" } }),
+  );
+  assert.equal((await fetchAsset("missing", signal)).status, 404);
+  assert.equal((await fetchAsset("busy", signal)).status, 503);
+  assert.equal(request.mock.callCount(), 2);
+});
+
+test("aborting the stream during backoff prevents a second request", async (t) => {
+  const controller = new AbortController();
+  const request = t.mock.method(
+    globalThis,
+    "fetch",
+    async () => new Response(null, { status: 502 }),
+  );
+  const pending = fetchAsset("sky", controller.signal);
+  await tick();
+  controller.abort();
+  await assert.rejects(pending, { name: "AbortError" });
+  assert.equal(request.mock.callCount(), 1);
+});
 
 test("a slow response never stalls unrelated models", async () => {
   const slow = Promise.withResolvers();

@@ -9,13 +9,13 @@ import {
   place,
   batchScenery,
   finish,
-} from "./scenery.js?rev=20261229-r1";
-import { EXIT, EXIT_RADIUS } from "./entry-course.js?rev=20261229-r1";
-import { showObjective } from "./objectives.js?rev=20261229-r1";
-import { gridView } from "./grid-view.js?rev=20261229-r1";
-import { operationView } from "./operation-view.js?rev=20261229-r1";
-import { home, HOME_RADIUS, UPLINK_TIME } from "./modes.js?rev=20261229-r1";
-import { surfaceHeight } from "./core.js?rev=20261229-r1";
+} from "./scenery.js?rev=20261229-r2";
+import { EXIT, EXIT_RADIUS } from "./entry-course.js?rev=20261229-r2";
+import { showObjective } from "./objectives.js?rev=20261229-r2";
+import { gridView } from "./grid-view.js?rev=20261229-r2";
+import { operationView } from "./operation-view.js?rev=20261229-r2";
+import { home, HOME_RADIUS, UPLINK_TIME } from "./modes.js?rev=20261229-r2";
+import { surfaceHeight } from "./core.js?rev=20261229-r2";
 const T = window.THREE;
 
 function receiver(parent, team) {

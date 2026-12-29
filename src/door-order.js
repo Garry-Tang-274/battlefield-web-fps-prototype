@@ -1,7 +1,7 @@
 // The door is the anchor for both phases. No enemy locations, actor
 // references or damage events travel with the order or the public snapshot.
-import { circleFree, distance } from "./core.js?rev=20261229-r1";
-import { screened } from "./smoke.js?rev=20261229-r1";
+import { circleFree, distance } from "./core.js?rev=20261229-r2";
+import { screened } from "./smoke.js?rev=20261229-r2";
 
 export const STACK_REACH = 24;
 

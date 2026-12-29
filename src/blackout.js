@@ -5,7 +5,7 @@ import {
   circleFree,
   distance,
   surfaceHeight,
-} from "./core.js?rev=20261229-r1";
+} from "./core.js?rev=20261229-r2";
 
 export const ARM_SECONDS = 2,
   CLEAR_SECONDS = 3,
@@ -22,10 +22,31 @@ export function reservePanel(q, walls) {
     [-1.6, -1.9],
     [1.42, 2.04],
     [0, 0],
+    // The centre can be a solid relay base or a hangar rack. Keep the
+    // entire interaction ring within the sector, with room on both sides.
+    [-3.6, 0],
+    [3.6, 0],
+    [0, 3.6],
+    [0, -3.6],
+    [-3.2, 3.2],
+    [3.2, 3.2],
+    [-3.2, -3.2],
+    [3.2, -3.2],
   ];
-  const [dx, dz] = offsets.find(([x, z]) =>
-    circleFree(q.x + x, q.z + z, 1.82, walls),
-  ) ?? [0, 0];
+  if (q.panelOffset) offsets.unshift(q.panelOffset);
+  const slot = offsets.find(
+    ([x, z]) =>
+      Math.hypot(x, z) + REACH <= (q.radius ?? 8) &&
+      circleFree(
+        q.x + x,
+        q.z + z,
+        1.82,
+        walls,
+        surfaceHeight(q.x + x, q.z + z),
+      ),
+  );
+  if (!slot) throw new Error("No space for terminal " + q.id);
+  const [dx, dz] = slot;
   const x = q.x + dx,
     z = q.z + dz,
     y = surfaceHeight(x, z);
@@ -70,22 +91,35 @@ export const onLine = (g, q) =>
 export function panelSide(g, t) {
   return t.state === "off" ? 0 : t.state === "armed" ? -g.attack : g.attack;
 }
-export function panelPrompt(t) {
+// A clear which completes on the cut tick wins the tie. The current
+// technician can still finish after the window for a fresh repair closes.
+export function repairTooLate(t, progress = t.work) {
+  return t.state === "armed" && t.left + 1e-8 < CLEAR_SECONDS * (1 - progress);
+}
+export function panelPrompt(t, waiting = false) {
+  if (t.worker != null && t.worker !== "player")
+    return waiting ? "候补待命 / STANDING BY" : "按住候补 / HOLD AS BACKUP";
   return t.state === "armed"
-    ? "按住排除入侵 / HOLD TO CLEAR"
-    : "按住入侵终端 / HOLD TO HACK";
+    ? "按住修复 / HOLD TO CLEAR · " + CLEAR_SECONDS + " s"
+    : "按住入侵 / HOLD TO HACK · " + ARM_SECONDS + " s";
+}
+
+function inReach(p, t, reachable) {
+  return (
+    !repairTooLate(t, t.worker === "player" ? t.work : 0) &&
+    distance(p, t) <= REACH &&
+    (!reachable || reachable(p, t))
+  );
 }
 
 export function reachablePanel(g, reachable) {
   if (!g.blackout) return null;
-  const p = g.player;
   for (const q of g.world.points) {
     const t = q.panel;
     if (
       onLine(g, q) &&
       panelSide(g, t) === 1 &&
-      distance(p, t) <= REACH &&
-      (!reachable || reachable(p, t))
+      inReach(g.player, t, reachable)
     )
       return t;
   }
@@ -118,14 +152,9 @@ function operator(g, q, reachable) {
   const t = q.panel,
     side = panelSide(g, t),
     p = g.player;
-  if (
-    side === 1 &&
-    p.using === t.id &&
-    canWork(g, p) &&
-    distance(p, t) <= REACH &&
-    (!reachable || reachable(p, t))
-  )
-    return p;
+  const ready =
+    side === 1 && p.using === t.id && canWork(g, p) && inReach(p, t, reachable);
+  if (ready && (t.worker == null || t.worker === "player")) return p;
   let best = null,
     cost = Infinity;
   for (const b of g.bots) {
@@ -158,7 +187,9 @@ function operator(g, q, reachable) {
       cost = rank;
     }
   }
-  return best;
+  // Holding E beside a working ally queues a relief, never a progress
+  // reset. If that ally is interrupted, the player starts a fresh hold.
+  return ready && best?.id !== t.worker ? p : best;
 }
 
 function report(g, q, kind, personal, present) {

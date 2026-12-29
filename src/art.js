@@ -1,7 +1,7 @@
-import { BUILD } from "./config.js?rev=20261229-r1";
-import { rng } from "./core.js?rev=20261229-r1";
-import { FLEET } from "./vehicles.js?rev=20261229-r1";
-import { streamAssets } from "./asset-stream.js?rev=20261229-r1";
+import { BUILD } from "./config.js?rev=20261229-r2";
+import { rng } from "./core.js?rev=20261229-r2";
+import { FLEET } from "./vehicles.js?rev=20261229-r2";
+import { fetchAsset, streamAssets } from "./asset-stream.js?rev=20261229-r2";
 
 const T = globalThis.THREE;
 export const loadout = ["ar", "vx", "m12", "s82", "p17"];
@@ -93,7 +93,7 @@ export async function loadArt(progress) {
   const files = artFiles();
   let done = 0;
   async function read(path, signal) {
-    const response = await fetch(url(path), { signal });
+    const response = await fetchAsset(url(path), signal);
     if (!response.ok) throw new Error(path + ": HTTP " + response.status);
     return path.endsWith(".glb") ? response.arrayBuffer() : response.blob();
   }

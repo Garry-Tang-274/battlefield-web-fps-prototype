@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { distance } from "../src/core.js";
 import { MAPS } from "../src/maps.js";
 import { assaultPoints } from "../src/theatre.js";
-import { assignGoal } from "../src/tactics.js";
+import { assignGoal, frontAnchor, patrolBearing } from "../src/tactics.js";
 import {
   directRelief,
   formSquads,
@@ -102,6 +102,26 @@ test("each active panel sends one operator, one replacement and a spaced cordon;
         assert.equal(jobs(g, q, attack, "operator").length, 0);
       }
     }
+});
+
+test("idle close Blackout guards face the opposing approach after swapping sides or advancing", () => {
+  for (const attack of [1, -1]) {
+    const g = front(6, attack);
+    for (const stage of [0, 1, 2]) {
+      g.stage = stage;
+      planColumns(g, true);
+      for (const team of [1, -1]) {
+        const q = g.world.points[stage];
+        const at = frontAnchor(g, -team);
+        const guards = jobs(g, q, team, "guard");
+        assert.ok(guards.length > 0);
+        for (const b of guards) {
+          Object.assign(b, assignGoal(g, b));
+          assert.equal(patrolBearing(g, b), Math.atan2(b.x - at.x, b.z - at.z));
+        }
+      }
+    }
+  }
 });
 
 test("an interruption promotes a reserve, an active player gets cover, and a direct order keeps precedence", () => {

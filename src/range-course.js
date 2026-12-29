@@ -1,8 +1,8 @@
-import { GEAR, RIFT } from "./config.js?rev=20261229-r1";
-import { entryCue, atExit, race } from "./entry-course.js?rev=20261229-r1";
-import { distance } from "./core.js?rev=20261229-r1";
-import { screened } from "./smoke.js?rev=20261229-r1";
-import { hullCenter } from "./armor.js?rev=20261229-r1";
+import { GEAR, RIFT } from "./config.js?rev=20261229-r2";
+import { entryCue, atExit, race } from "./entry-course.js?rev=20261229-r2";
+import { distance } from "./core.js?rev=20261229-r2";
+import { screened } from "./smoke.js?rev=20261229-r2";
+import { hullCenter } from "./armor.js?rev=20261229-r2";
 
 // Progress comes from actual contacts, movement and equipment events.
 // Nothing is scripted onto the island: complete drills early, skip one,

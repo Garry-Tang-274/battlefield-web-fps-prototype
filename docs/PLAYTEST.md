@@ -1,5 +1,48 @@
 # 验证记录 / Playtest record
 
+## v0.9.1 · 断电突围 / Blackout Relief
+
+`20261229-r2` · Windows · Chrome（无头 / headless）· ANGLE / Direct3D 11 · 832 项自动测试、96 项资源检查及入口检查通过。 / 832 tests, 96 asset checks and entry-point checks passed.
+
+[进攻 / Attack](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261229-r2&map=bellmarket&operation=blackout&size=6) · [防守 / Defend](https://garry-tang-274.github.io/battlefield-web-fps-prototype/?build=20261229-r2&map=bellmarket&operation=blackout&size=6&role=defend) · [部署图 / Return map](../assets/screenshots/flank.jpg)
+
+### 阵亡后选哪条路 / Choosing a way back
+
+- **键鼠实战。** 窗口模式下从钟楼街的普通攻方开局出发，沿导航跑到南市，按住 E 完成入侵。第 16.4 秒倒地，按 2 选侧路、1 切回主路，再点击侧路并按空格。第 22.1 秒已在西南侧重新出发，保留 AR-4。另一局在 A 点受击中断，倒地标记与终端字母分开显示。未启用系统锁鼠。 / **Keyboard and mouse.** From a normal Bellmarket attack, followed navigation to South Market and held E to hack. Down at 16.4 s, selected Flank with 2, Main with 1, then clicked Flank and pressed Space. Back on the southwest approach at 22.1 s with the AR-4. A second run was interrupted at A, with the casualty marker and terminal letter drawn separately. Windowed controls, no native pointer capture.
+- **选路。** 对五张图、两种近距推进、三段战线、攻守两侧分别检查主路和侧路。每项取 64 个阵亡序号。在无人员干扰的地图上，7,680 次预览和实际选点一致。另测 3,840 次侧路选点，均有至少 4 米直行空间，路径终点在操作或占领范围内。实际确认还要检查人员、视线和车辆，落点可能变动。受控场景覆盖敌军封锁、换线失效、900 × 490 与 835 × 481 窗口、切回全域选路及交锋自动重生。 / **Routes.** Five maps × two close rules × three sectors × two sides × two approaches × 64 death counts. All 7,680 previews agreed with the selected cells on unoccupied maps. A separate 3,840 flank samples had 4 m of forward clearance and routes ending in reach. Live occupancy, sightlines and vehicles may change the return. Controlled checks covered blocked or expired posts, two short viewports, full-map lane selection and automatic Skirmish posts.
+- **交接。** 在潮线港 C、潮门电站 B 的受控站位，实测松开 E 取消、蹲姿入侵、站姿修复。守在队友身边按住 E 不清空队友进度；队友倒下后从零接手。若只剩原操作员能赶上，战场和暂停页都提示掩护。 / **Handover.** At controlled positions on Breakwater C and Floodgate B, tested release to cancel, crouched hacks and standing repairs. Holding E left the ally’s progress intact. The player started from zero after the ally fell. The HUD and pause report called for cover when only the original technician could finish.
+- **载入。** 核对八个精选行动和五张地图的简报。模拟一次必需模块和一次模型请求返回 503 后，原开局仍能进入。持续失败时自动重载一次后转为手动重试。预览图片或预览脚本缺失不会挡住菜单，模型 404 不会反复请求。 / **Loading.** Checked eight Featured Ops and five map briefings. A single 503 on a required module and another on a model recovered to the selected start. Repeated module failure stopped at manual retry after one reload. Missing preview art or script did not block the menu. A missing model (404) did not retry automatically.
+
+### 攻守整局对照 / Paired matches
+
+以解压后的 v0.9.0 为基线，另取未参与调试的起始种子。每种组合 20 个种子、每个种子交换攻守，两个版本各 280 局。运行浏览器内的实际对局逻辑，标准难度，每秒模拟 120 步，按每秒 60 帧分配寻路预算。只在测试中用第六名 AI 替代玩家。配对开局相同，局面分岔后随机数消耗可能不同。下表是逐线突破的局数，过 C 即攻方胜利。
+
+The baseline ran from the extracted v0.9.0 package. Each setup used 20 fresh seeds and swapped team colours on attack for each seed, giving 280 rounds per version. Browser runs used Regular difficulty, 120 ticks and 60 pathfinding budgets per second. The test harness replaced the player with a sixth bot. Each pair began alike but random draws could diverge later. Each column counts rounds that cleared A, B and C. Clearing C wins the attack.
+
+| 6 对 6 · 每行 40 局 / 40 each | v0.9.0 · A / B / C | v0.9.1 · A / B / C | 新版攻胜：蓝 / 红 · Attack wins by colour |
+| --- | ---: | ---: | ---: |
+| 潮线港断电 / Breakwater Blackout | 31 / 30 / 0 | 27 / 24 / 22 | 11 / 11 |
+| 钟楼街断电 / Bellmarket Blackout | 25 / 15 / 15 | 31 / 17 / 17 | 7 / 10 |
+| 潮门电站断电 / Floodgate Blackout | 25 / 15 / 15 | 27 / 26 / 25 | 15 / 10 |
+| 岬角货场断电 / Railhead Blackout | 34 / 27 / 8 | 33 / 28 / 17 | 9 / 8 |
+| 断舰湾断电 / Shipbreak Blackout | 40 / 38 / 36 | 32 / 28 / 28 | 15 / 13 |
+| 岬角货场推进 / Railhead Breakthrough | 37 / 24 / 11 | 35 / 23 / 21 | 12 / 9 |
+| 断舰湾推进 / Shipbreak Breakthrough | 40 / 32 / 31 | 34 / 28 / 24 | 10 / 14 |
+
+**潮线港的瓶颈在 C 柜，不是火力。** 旧版到达 C 线的 30 局里，攻方没有一次开始操作。机库终端从 (37, −34) 移到 (33.4, −34)；新版 24 局进入 C 线，完成 68 次入侵，其中 46 次被修复，22 次断电。五图共检查 60 个终端，柜体周围 960 个站位在站姿和蹲姿下均有交互视线。从距柜体约 17 米的方向采样，957 个有效起点均能导航到操作范围，另外 3 个方向附近没有可用起点。
+
+**Breakwater C was obstructed.** In 30 baseline rounds that reached C, attackers never started a hack. The hangar terminal moved from (37, −34) to (33.4, −34). In the 24 new rounds reaching C, 68 hacks led to 46 repairs and 22 cuts. Across all 60 terminals, 960 near positions had both standing and crouched sightlines. All 957 valid starts sampled around the 17 m ring reached interaction range. Three directions had no nearby start.
+
+**两版比较。** 五图断电攻方从 74/200 胜变为 109/200；两图普通推进从 42/80 变为 45/80。断舰湾断电从 36/40 降到 28/40，仍偏进攻；钟楼街和岬角货场断电各 17/40。全部 280 局平均时长 222.8 → 207.6 秒，部署后不足 3 秒倒地的记录为 3 → 2 次。另在五图各跑完争夺、交锋、夺运、回收、护送和舰队决战各一局。小样本用于发现卡点，不预测真人胜率。
+
+**Across maps.** Blackout attacks won 74/200 before and 109/200 after. Regular pushes went from 42/80 to 45/80. Shipbreak Blackout still favoured attackers at 28/40, down from 36/40. Bellmarket and Railhead Blackout each finished at 17/40. Mean duration across the 280 rounds fell from 222.8 to 207.6 s. Downs less than 3 s after deployment numbered 3 and 2. Thirty additional runs completed the six other team rules on each map. These samples diagnose bottlenecks, not human win rates.
+
+### 编号为什么会影响交火 / First-contact delay
+
+旧版用全局编号对 4 取余后乘 27 毫秒。近距两队岗位从零起算，编号却连续分配，换边会改变同岗位的反应时间。单项对照固定已调整的路线和同一批 140 场开局，蓝、红各进攻 70 次。旧延迟规则两边分别赢 44、24 局；仅把红队放在每步处理顺序的前面是 46、34 局；仅按队内槽位算延迟是 41、40 局。采用后一项，不改处理顺序。上表的独立样本中，蓝攻 79/140、红攻 75/140。
+
+The old delay added 27 ms times global ID modulo four. Close roles start at zero on both teams, but IDs run across the roster. Swapping colour could change a matching role’s delay. On the same revised routes and 140 diagnostic starts, blue and red each attacked 70 times. Blue/red attack wins were 44/24 under the old delay, 46/34 when only processing red first and 41/40 when only indexing delay by team slot. The release uses team slots and keeps the original update order. In the separate table sample blue attacks won 79/140 and red 75/140.
+
 ## v0.9.0 · 钟楼巷战 / Breach & Clear
 
 `20261229-r1` · Windows · Chrome（无头 / headless）· ANGLE / Direct3D 11 · 812 项自动测试、92 项资源检查及入口检查通过。 / 812 tests, 92 asset checks and entry-point checks passed.

@@ -1,3 +1,18 @@
+// Keep successful downloads when a gateway drops one model or texture.
+// A server-specified pause, a permanent error or a second failure goes
+// straight to the existing manual reload screen.
+export async function fetchAsset(url, signal) {
+  const response = await fetch(url, { signal });
+  if (
+    ![502, 503, 504].includes(response.status) ||
+    response.headers.has("Retry-After")
+  )
+    return response;
+  await new Promise((resolve) => setTimeout(resolve, 750));
+  signal.throwIfAborted();
+  return fetch(url, { signal, cache: "reload" });
+}
+
 // Compressed downloads may overlap. Only six assets at a time can enter
 // mesh or image decoding, regardless of connection speed or cache state.
 const DECODERS = 6;

@@ -92,13 +92,19 @@ for (const match of html.matchAll(/(?:src|href)="([^"#]+)"/g)) {
     console.error("Missing page asset:", match[1]);
   }
 }
-if (/https?:\/\//.test(html.match(/<script[\s\S]*$/)?.[0] || "")) {
-  failed = true;
-  console.error("Runtime scripts must be local");
-}
 // The stand-alone sortie guide reads BUILD and MAPS from the game.
 // Don't let an old copy of the guide generate mixed-version launch links.
 const guide = fs.readFileSync(path.join(root, "sortie/index.html"), "utf8");
+// A local module may precede an external link to the repository. Check
+// each script tag and its inline code, not the rest of the document.
+for (const page of [html, guide]) {
+  for (const [script] of page.matchAll(/<script\b[\s\S]*?<\/script\s*>/gi)) {
+    if (/https?:\/\/|\bsrc\s*=\s*["']?(?:\/\/|data:)/i.test(script)) {
+      failed = true;
+      console.error("Runtime scripts must be local");
+    }
+  }
+}
 for (const ref of ["menu.js", "sortie.css"]) {
   if (
     !guide.includes(`"${ref}?rev=${build}"`) ||

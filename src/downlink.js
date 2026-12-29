@@ -1,18 +1,18 @@
 // Optical artillery sight. The live world is drawn once with the game's
 // perspective camera looking down. The 2D layer contains instrumentation
 // only: the world-space footprint, optical contacts and launch telemetry.
-import { clamp, lineOfSight } from "./core.js?rev=20261229-r1";
-import { RAINLINE } from "./rainline.js?rev=20261229-r1";
-import { BATTERY } from "./barrage.js?rev=20261229-r1";
+import { clamp, lineOfSight } from "./core.js?rev=20261229-r2";
+import { RAINLINE } from "./rainline.js?rev=20261229-r2";
+import { BATTERY } from "./barrage.js?rev=20261229-r2";
 import {
   altitude,
   span,
   sightPlot,
   reticlePoint,
-} from "./salvo-sight.js?rev=20261229-r1";
-import { LINK_HP, LINK_TIME } from "./broadside.js?rev=20261229-r1";
-import { laneCode, laneName } from "./escort.js?rev=20261229-r1";
-import { screened } from "./smoke.js?rev=20261229-r1";
+} from "./salvo-sight.js?rev=20261229-r2";
+import { LINK_HP, LINK_TIME } from "./broadside.js?rev=20261229-r2";
+import { laneCode, laneName } from "./escort.js?rev=20261229-r2";
+import { screened } from "./smoke.js?rev=20261229-r2";
 
 // Local image recognition only. Never mark an obscured body, reveal a
 // hidden occupant, tag anyone for allies or attach a rocket to a mover.

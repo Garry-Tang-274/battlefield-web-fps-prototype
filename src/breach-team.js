@@ -1,5 +1,5 @@
-import { distance } from "./core.js?rev=20261229-r1";
-import { following } from "./tactics.js?rev=20261229-r1";
+import { distance } from "./core.js?rev=20261229-r2";
+import { following } from "./tactics.js?rev=20261229-r2";
 import {
   ARM,
   REACH,
@@ -7,12 +7,15 @@ import {
   newWedge,
   wedgePoint,
   openWedge,
-} from "./wedge.js?rev=20261229-r1";
+} from "./wedge.js?rev=20261229-r2";
 
 // One kit shared by each AI side. An explicit player order, a casualty
 // or a firefight takes precedence. The operator has to survive the plant.
 export function breachTeams(g) {
-  if (g.blackout || !["conquest", "breakthrough", "skirmish"].includes(g.mode))
+  if (
+    (g.blackout && g.front) ||
+    !["conquest", "breakthrough", "skirmish"].includes(g.mode)
+  )
     return null;
   const doors = g.world.barricades.filter((b) => b.kind === "seal");
   if (!doors.length) return null;
@@ -21,6 +24,12 @@ export function breachTeams(g) {
 }
 
 function available(g, b) {
+  // Guards can cut a shortcut on the way in. A promotion to operator or
+  // reserve, or a running countdown, calls them back even during a plant.
+  if (g.blackout) {
+    const job = b.panelJob;
+    if (job?.role !== "guard" || job.q.panel.state !== "online") return false;
+  }
   return (
     b.alive &&
     !b.target &&

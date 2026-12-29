@@ -3,6 +3,7 @@ import path from "node:path";
 import assert from "node:assert/strict";
 import { artFiles, loadout } from "../src/art.js";
 import { SORTIES } from "../src/sorties.js";
+import { MAPS } from "../src/maps.js";
 
 // These node names are sockets in the game, not cosmetic asset metadata.
 const shared = [
@@ -275,11 +276,10 @@ export function checkArt(root) {
     "loadout.webp",
     "sights/hip.jpg",
     "sights/optic.jpg",
-    "breakwater.webp",
-    "railhead.webp",
-    "floodgate.webp",
-    "shipbreak.webp",
-    "bellmarket.webp",
+    ...Object.keys(MAPS).map((id) => id + ".webp"),
+    ...Object.keys(MAPS)
+      .filter((id) => id !== "breakwater")
+      .map((id) => "briefings/" + id + ".webp"),
     ...Object.keys(SORTIES).map((id) => "sorties/" + id + ".webp"),
     "radio/dispatch.ogg",
     ...[

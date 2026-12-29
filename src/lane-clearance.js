@@ -5,10 +5,10 @@ import {
   distance,
   lineOfSight,
   surfaceHeight,
-} from "./core.js?rev=20261229-r1";
-import { firingLane } from "./fireteams.js?rev=20261229-r1";
-import { activePoint, carries } from "./modes.js?rev=20261229-r1";
-import { screened } from "./smoke.js?rev=20261229-r1";
+} from "./core.js?rev=20261229-r2";
+import { firingLane } from "./fireteams.js?rev=20261229-r2";
+import { activePoint, carries } from "./modes.js?rev=20261229-r2";
+import { screened } from "./smoke.js?rev=20261229-r2";
 
 const BODY = 1.15,
   BORE = 0.74;

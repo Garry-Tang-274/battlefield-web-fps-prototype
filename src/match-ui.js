@@ -10,45 +10,46 @@ import {
   FRONT_BONUS,
   HOLD_SECONDS,
   LINES,
-} from "./modes.js?rev=20261229-r1";
-import { clamp, distance } from "./core.js?rev=20261229-r1";
+} from "./modes.js?rev=20261229-r2";
+import { clamp, distance } from "./core.js?rev=20261229-r2";
 import {
   carriedLink,
   linkSite,
   LINK_TIME,
   LINK_HP,
   pastLine,
-} from "./broadside.js?rev=20261229-r1";
-import { linkDestination } from "./broadside-tactics.js?rev=20261229-r1";
+} from "./broadside.js?rev=20261229-r2";
+import { linkDestination } from "./broadside-tactics.js?rev=20261229-r2";
 import {
   BLACKOUT,
   ARM_SECONDS,
   CLEAR_SECONDS,
   CUT_SECONDS,
-} from "./blackout.js?rev=20261229-r1";
-import { fieldLimit } from "./theatre.js?rev=20261229-r1";
+  repairTooLate,
+} from "./blackout.js?rev=20261229-r2";
+import { fieldLimit } from "./theatre.js?rev=20261229-r2";
 import {
   salvageTarget,
   BANK_TIME,
   PACK_LIMIT,
-} from "./salvage.js?rev=20261229-r1";
+} from "./salvage.js?rev=20261229-r2";
 import {
   SPRINT_METRES,
   SURGE_SPEED,
   RELAY_SECONDS,
-} from "./escort.js?rev=20261229-r1";
-import { orderName } from "./orders.js?rev=20261229-r1";
-import { radioPost } from "./reinforcement.js?rev=20261229-r1";
+} from "./escort.js?rev=20261229-r2";
+import { orderName } from "./orders.js?rev=20261229-r2";
+import { radioPost } from "./reinforcement.js?rev=20261229-r2";
 import {
   playerBase,
   mobilePost,
   combatBay,
-} from "./transport.js?rev=20261229-r1";
+} from "./transport.js?rev=20261229-r2";
 import {
   linePoint,
   laneObjective,
   commandPoint,
-} from "./squads.js?rev=20261229-r1";
+} from "./squads.js?rev=20261229-r2";
 
 const $ = (id) => document.getElementById(id);
 const visible = (id, v) => $(id).classList.toggle("hidden", !v);
@@ -543,6 +544,12 @@ export function terminalReading(g, t) {
   if (t.state === "off" || t.worker === "player") return null;
   const armed = t.state === "armed";
   const hostile = armed === (g.attack === 1);
+  if (repairTooLate(t))
+    return {
+      label: "即将断电 / CUT IMMINENT",
+      progress: null,
+      tone: hostile ? "ally" : "danger",
+    };
   if (t.work) {
     const action = hostile
       ? armed
@@ -567,14 +574,25 @@ export function terminalReading(g, t) {
   };
 }
 
-function gridLabel(g) {
+export function alarmAction(attack, panel) {
+  if (repairTooLate(panel)) return "断电 / CUT IN";
+  if (attack === 1) return "掩护 / GUARD";
+  return panel.worker != null && panel.worker !== "player"
+    ? "掩护 / COVER"
+    : "修复 / CLEAR";
+}
+
+export function gridLabel(g) {
   const atk = g.attack === 1,
     armed = [];
+  let action = null;
   for (const q of g.world.points)
-    if (q.panel.state === "armed")
+    if (q.panel.state === "armed") {
+      const label = alarmAction(g.attack, q.panel);
+      action = !action || action === label ? label : "倒计时 / TIMER";
       armed.push(q.id + " " + Math.ceil(q.panel.left) + "s");
-  if (armed.length)
-    return (atk ? "掩护 / GUARD  " : "修复 / CLEAR  ") + armed.join("  ");
+    }
+  if (armed.length) return action + "  " + armed.join("  ");
   if (g.front) return atk ? "切断两处 / CUT 2" : "保住两处 / KEEP 2";
   return atk ? "入侵 / HACK" : "守住 / DEFEND";
 }
@@ -727,6 +745,10 @@ export function missionHeader(g, state = {}) {
     red = limit - blue;
     left = attack ? "突破 / TAKEN" : "守住 / LEFT";
     right = attack ? "防线 / LEFT" : "突破 / TAKEN";
+    if (g.blackout && !g.front) {
+      left = attack ? "断电 / OFF" : "供电 / ON";
+      right = attack ? "供电 / ON" : "断电 / OFF";
+    }
     if (g.front) {
       const held = g.front.held;
       const offense =
@@ -929,7 +951,7 @@ export function missionHeader(g, state = {}) {
     );
 }
 
-export function deployment(g, opening = false, mates = []) {
+export function deployment(g, opening = false, mates = [], approaches = []) {
   const bays = $("combatBays");
   const showBays = g.teamSize > 6 && !isRange(g.mode);
   if (opening || !showBays) bays.dataset.selected = "foot";
@@ -975,7 +997,7 @@ export function deployment(g, opening = false, mates = []) {
     g.mode +
     g.teamSize +
     (g.escort ? g.escort.lanes.map((q) => q.locked).join(":") : "") +
-    (g.front ? ":" + g.stage : "") +
+    (g.mode === "breakthrough" ? ":" + g.stage : "") +
     (post ? "bison" : "") +
     (beacon ? "post" : "") +
     available.map((q) => q.id).join("");
@@ -1004,7 +1026,12 @@ export function deployment(g, opening = false, mates = []) {
     if (post) choices.push(new Option("野牛 · 机动部署 / BISON", "bison"));
     if (beacon) choices.push(new Option("前哨 / POST", "post"));
     choices.push(
-      new Option(label, "base"),
+      ...(approaches.length
+        ? approaches.map(
+            (p) =>
+              new Option(p.key + "　" + p.title + "　" + p.detail, p.value),
+          )
+        : [new Option(label, "base")]),
       ...available.map(
         (q) => new Option(q.id + " · " + q.name + " / " + q.en, q.id),
       ),

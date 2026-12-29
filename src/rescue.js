@@ -4,10 +4,10 @@ import {
   lineOfSight,
   surfaceHeight,
   moveCircle,
-} from "./core.js?rev=20261229-r1";
-import { flooded } from "./theatre.js?rev=20261229-r1";
-import { carries, saveTicket } from "./modes.js?rev=20261229-r1";
-import { medicalBoost } from "./field-kit.js?rev=20261229-r1";
+} from "./core.js?rev=20261229-r2";
+import { flooded } from "./theatre.js?rev=20261229-r2";
+import { carries, saveTicket } from "./modes.js?rev=20261229-r2";
+import { medicalBoost } from "./field-kit.js?rev=20261229-r2";
 
 export const AID_SECONDS = 1.65;
 export const PULL_SECONDS = 3.5;

@@ -31,40 +31,42 @@
     />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
-    <link rel="stylesheet" href="src/style.css?rev=20261229-r1" />
-    <link rel="stylesheet" href="src/briefings.css?rev=20261229-r1" />
-    <link rel="stylesheet" href="src/instruments.css?rev=20261229-r1" />
-    <link rel="stylesheet" href="src/downlink.css?rev=20261229-r1" />
+    <link rel="stylesheet" href="src/style.css?rev=20261229-r2" />
+    <link rel="stylesheet" href="src/briefings.css?rev=20261229-r2" />
+    <link rel="stylesheet" href="src/instruments.css?rev=20261229-r2" />
+    <link rel="stylesheet" href="src/downlink.css?rev=20261229-r2" />
+    <!-- Paint the selected operation while the larger scene modules load. -->
+    <script id="launchPreview" type="module" src="src/launch.js?rev=20261229-r2"></script>
     <!-- Fetch the roots of the deepest scene branches with the entry script. -->
-    <link rel="modulepreload" href="src/fleet.js?rev=20261229-r1" />
-    <link rel="modulepreload" href="src/districts.js?rev=20261229-r1" />
-    <link rel="modulepreload" href="src/aviation.js?rev=20261229-r1" />
-    <link rel="modulepreload" href="src/operation-view.js?rev=20261229-r1" />
+    <link rel="modulepreload" href="src/fleet.js?rev=20261229-r2" />
+    <link rel="modulepreload" href="src/districts.js?rev=20261229-r2" />
+    <link rel="modulepreload" href="src/aviation.js?rev=20261229-r2" />
+    <link rel="modulepreload" href="src/operation-view.js?rev=20261229-r2" />
     <!-- Let large first-batch transfers fill the gaps between script imports. -->
     <link
       rel="preload"
-      href="assets/models/lead.glb?rev=20261229-r1"
+      href="assets/models/lead.glb?rev=20261229-r2"
       as="fetch"
       crossorigin
       fetchpriority="low"
     />
     <link
       rel="preload"
-      href="assets/models/kite.glb?rev=20261229-r1"
+      href="assets/models/kite.glb?rev=20261229-r2"
       as="fetch"
       crossorigin
       fetchpriority="low"
     />
     <link
       rel="preload"
-      href="assets/models/peregrine.glb?rev=20261229-r1"
+      href="assets/models/peregrine.glb?rev=20261229-r2"
       as="fetch"
       crossorigin
       fetchpriority="low"
     />
     <link
       rel="preload"
-      href="assets/models/scout.glb?rev=20261229-r1"
+      href="assets/models/scout.glb?rev=20261229-r2"
       as="fetch"
       crossorigin
       fetchpriority="low"
@@ -79,13 +81,12 @@
     <div class="grain" aria-hidden="true"></div>
     <section id="menu" class="screen">
       <div id="launch">
-        <img
-          src="assets/breakwater.jpg?rev=20261229-r1"
-          alt=""
-          fetchpriority="high"
-        />
+        <img id="launchScene" alt="" fetchpriority="high" />
         <div class="launch-brief">
-          <h1><small>EMBER COAST</small>余烬海岸</h1>
+          <h1>
+            <small id="launchEnglish" lang="en">ARCHIPELAGO FRONTLINE</small>
+            <span id="launchTitle">群岛前线</span>
+          </h1>
           <div>
             <b id="launchTopic">操作提示 / CONTROLS</b>
             <p id="launchTip">使用键鼠游玩，按 P 暂停。</p>
@@ -109,7 +110,7 @@
           ><span class="brand-symbol">A<span>F</span></span
           ><span>群岛前线 <small>ARCHIPELAGO FRONTLINE</small></span></a
         ><span class="build-label"
-          >SINGLE PLAYER <i></i> v0.9.0 / 20261229-r1</span
+          >SINGLE PLAYER <i></i> v0.9.1 / 20261229-r2</span
         >
       </header>
       <main class="menu-content">
@@ -1570,11 +1571,12 @@
             <p class="manual-note">
               攻方徒步靠近终端，按住 E 入侵 2 秒，再保护它 18
               秒。防守方在倒计时结束前按住 E 修复 3
-              秒。受伤或松手会打断操作，换人也要从头开始。<br /><span>
-                Attackers: on foot, hold E at the terminal for 2 s, then guard
-                it for 18 s. Defenders: complete a 3 s hold before the countdown
-                ends. Damage, releasing E or handing off resets the
-                interaction.</span
+              秒。受伤、松手或换人都会重置进度。队友正在操作时，按住 E
+              待命，只有队友中断才会接手。<br /><span>
+                On foot, hold E to hack for 2 s, then guard for 18 s. Defenders
+                need 3 s to repair. Damage, releasing E or changing operators
+                resets progress. Hold E beside a working ally to take over only
+                if interrupted.</span
               >
             </p>
             <p class="manual-note">
@@ -1835,6 +1837,14 @@
               >
             </p>
             <h3 class="manual-title">复活与重部署 / RESPAWN &amp; REJOIN</h3>
+            <p class="manual-note">
+              6 对 6 推进和断电奇袭：阵亡后点击地图或按 1 选主路、2 选侧路，空格确认。方位和直线距离从当前目标算起，金色虚线预估步行路线。主路随前线推进；侧路受阻或目标已变，需重新选择。<br /><span
+                >In 6v6 Breakthrough and Blackout, click a post or press 1 for
+                Main or 2 for Flank. Press Space to return. Bearings and distances
+                are from the objective. Gold dashes preview the walk. Main follows
+                the front. Reselect if a flank is blocked or the sector changes.</span
+              >
+            </p>
             <p class="manual-note">
               全域阵亡后，点击部署地图上的路标或下方的队员，确认后才会重新部署。也可从「部署位置」下拉框选择。交战、乘车、运送任务物品或救援中的队员暂不可选。<br /><span
                 >On full maps, select a post on the deployment map or a
@@ -2250,6 +2260,7 @@
             height="672"
             aria-label="实时部署地图 / Live deployment map"
           ></canvas>
+          <small id="routeEstimate" hidden></small>
           <div id="deploymentPins"></div>
           <i id="joinRing" hidden></i>
         </div>
@@ -2257,6 +2268,12 @@
           id="squadPosts"
           role="group"
           aria-label="加入队友 / Rejoin a squadmate"
+        ></div>
+        <div
+          id="approachPosts"
+          role="group"
+          aria-label="相对目标的进场方位 / Approaches relative to the objective"
+          hidden
         ></div>
       </div>
       <div class="death-content">
@@ -2497,14 +2514,31 @@
     <script>
       // A missing dependency prevents game.js itself from running.
       document.getElementById("retryButton").onclick = () => location.reload();
+      let reconnecting = false;
       document.addEventListener(
         "error",
         (event) => {
           if (
             !(event.target instanceof HTMLScriptElement) ||
+            event.target.id === "launchPreview" ||
+            reconnecting ||
             !document.getElementById("launch")
           )
             return;
+          // Failed ES imports stay failed for this document. Retry a fresh
+          // visit once; a reload (including our own) always gets the dialog.
+          if (
+            event.target.type === "module" &&
+            location.protocol !== "file:" &&
+            navigator.onLine &&
+            performance.getEntriesByType("navigation")[0]?.type === "navigate"
+          ) {
+            reconnecting = true;
+            document.getElementById("launchStage").textContent =
+              "载入中断，正在重试 / RECONNECTING";
+            setTimeout(() => location.reload(), 1100);
+            return;
+          }
           document.getElementById("errorMessage").textContent =
             location.protocol === "file:"
               ? "请通过本地启动器打开游戏。 / Open the game with the local launcher."
@@ -2516,9 +2550,9 @@
         true,
       );
     </script>
-    <script src="vendor/three.min.js?rev=20261229-r1"></script>
+    <script src="vendor/three.min.js?rev=20261229-r2"></script>
     <script src="vendor/meshopt_decoder.js"></script>
     <script src="vendor/GLTFLoader.js"></script>
-    <script type="module" src="src/game.js?rev=20261229-r1"></script>
+    <script type="module" src="src/game.js?rev=20261229-r2"></script>
   </body>
 </html>

@@ -1,33 +1,33 @@
-import { chartSpan } from "./theatre.js?rev=20261229-r1";
-import { navalMap } from "./naval-map.js?rev=20261229-r1";
+import { chartSpan } from "./theatre.js?rev=20261229-r2";
+import { navalMap } from "./naval-map.js?rev=20261229-r2";
 import {
   BATTERY,
   direction,
   footprint,
   salvoPattern,
-} from "./barrage.js?rev=20261229-r1";
-import { clamp, distance } from "./core.js?rev=20261229-r1";
-import { activePoint, home, isRange, LINES } from "./modes.js?rev=20261229-r1";
-import { aidEnabled, canRevive } from "./rescue.js?rev=20261229-r1";
-import { laneOf, spawnFocus } from "./tactics.js?rev=20261229-r1";
+} from "./barrage.js?rev=20261229-r2";
+import { clamp, distance } from "./core.js?rev=20261229-r2";
+import { activePoint, home, isRange, LINES } from "./modes.js?rev=20261229-r2";
+import { aidEnabled, canRevive } from "./rescue.js?rev=20261229-r2";
+import { laneOf, spawnFocus } from "./tactics.js?rev=20261229-r2";
 import {
   canDirect,
   supportPost,
   laneObjective,
   commandPoint,
-} from "./squads.js?rev=20261229-r1";
-import { hasLanes, missionTarget } from "./match-ui.js?rev=20261229-r1";
-import { playerBase, mobilePost } from "./transport.js?rev=20261229-r1";
-import { KITS } from "./field-kit.js?rev=20261229-r1";
-import { flightX } from "./escort.js?rev=20261229-r1";
-import { GATE_WIDTH } from "./gates.js?rev=20261229-r1";
-import { screened } from "./smoke.js?rev=20261229-r1";
+} from "./squads.js?rev=20261229-r2";
+import { hasLanes, missionTarget } from "./match-ui.js?rev=20261229-r2";
+import { playerBase, mobilePost } from "./transport.js?rev=20261229-r2";
+import { KITS } from "./field-kit.js?rev=20261229-r2";
+import { flightX } from "./escort.js?rev=20261229-r2";
+import { GATE_WIDTH } from "./gates.js?rev=20261229-r2";
+import { screened } from "./smoke.js?rev=20261229-r2";
 import {
   LINK_RADIUS,
   RELAY_RADIUS,
   RADIO,
-} from "./radio-support.js?rev=20261229-r1";
-import { REACH } from "./blackout.js?rev=20261229-r1";
+} from "./radio-support.js?rev=20261229-r2";
+import { REACH } from "./blackout.js?rev=20261229-r2";
 
 const side = 224,
   center = side / 2,
@@ -279,12 +279,30 @@ function objectives(c, g, { x, z, overview, local, scale, enlarged }) {
     c.fillStyle = "#071a20de";
     c.fill();
     c.stroke();
+    // On the close return map a casualty at the cabinet can cover the
+    // letter entirely. Keep the circle in place; offset only its label.
+    let labelZ = pz;
+    if (
+      enlarged &&
+      !overview &&
+      g.player.dead &&
+      g.mode === "breakthrough" &&
+      active &&
+      distance(g.player, panel ?? point) * scale < 12
+    ) {
+      labelZ += z(g.player.z) >= pz ? -17 : 17;
+      disk(c, px, labelZ, 6.4);
+      c.fillStyle = ink;
+      c.fill();
+      c.lineWidth = 0.9;
+      c.stroke();
+    }
     c.fillStyle = c.strokeStyle;
     c.font = overview ? "bold 7px Arial" : "bold 9px Arial";
     c.fillText(
       panel?.state === "off" ? "×" : point.id,
       px,
-      pz + (overview ? 2.4 : 3),
+      labelZ + (overview ? 2.4 : 3),
     );
     if (
       overview &&

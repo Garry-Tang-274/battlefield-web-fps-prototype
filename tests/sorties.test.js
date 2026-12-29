@@ -5,7 +5,39 @@ import { routes, deployment } from "../sortie/routes.js";
 import { BUILD } from "../src/config.js";
 import { MAPS } from "../src/maps.js";
 import { MODES } from "../src/modes.js";
-import { SORTIES } from "../src/sorties.js";
+import { SORTIES, launchBrief, selectSortie } from "../src/sorties.js";
+
+test("the loading photo, instructions and deployment describe the same operation", () => {
+  for (const [sortie, s] of Object.entries(SORTIES)) {
+    const query = new URLSearchParams({ sortie, map: "railhead" });
+    const b = launchBrief(query, "shipbreak");
+    assert.equal(b.sortie, sortie);
+    assert.equal(b.map, selectSortie({ settings: {} }, b.sortie));
+    assert.equal(b.title, s.title);
+    assert.equal(b.en, s.en);
+    assert.deepEqual(b.hint, [s.label + " / " + s.type, s.tip, s.description]);
+    assert.ok(b.image.pathname.endsWith("/assets/sorties/" + sortie + ".webp"));
+    assert.equal(b.image.searchParams.get("rev"), BUILD);
+    assert.ok(existsSync(b.image));
+  }
+});
+
+test("links, preferences and default theatre resolve only to known local photos", () => {
+  for (const [id, map] of Object.entries(MAPS)) {
+    const b = launchBrief(new URLSearchParams({ map: id }), "railhead");
+    assert.equal(b.map, id);
+    assert.equal(b.title, map.name);
+    assert.equal(b.en, map.en);
+    assert.ok(!b.hint);
+    assert.equal(b.image.searchParams.get("rev"), BUILD);
+    assert.ok(existsSync(b.image));
+    const invalid = new URLSearchParams("sortie=__proto__&map=../invalid");
+    assert.deepEqual(launchBrief(invalid, id), b);
+  }
+  const def = launchBrief(new URLSearchParams("map=constructor"), "bad");
+  assert.equal(def.map, "breakwater");
+  assert.ok(def.image.pathname.endsWith("/assets/breakwater.jpg"));
+});
 
 test("sorties link to the game root with valid maps, modes and existing stills", () => {
   assert.equal(new Set(routes.map((r) => r.id)).size, routes.length);

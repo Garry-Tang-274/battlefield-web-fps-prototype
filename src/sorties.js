@@ -1,6 +1,7 @@
 // A briefing fills the existing deployment controls. No mode bypass,
 // auto-start, persistent settings writes or separate round simulation.
-import { BUILD } from "./config.js?rev=20261229-r1";
+import { BUILD } from "./config.js?rev=20261229-r2";
+import { MAPS } from "./maps.js?rev=20261229-r2";
 
 export const SORTIES = {
   entry: {
@@ -113,6 +114,54 @@ export const SORTIES = {
       "Take the range course: aim, screen and break an armored target.",
   },
 };
+const still = (file) =>
+  new URL("../assets/" + file + "?rev=" + BUILD, import.meta.url);
+const sortieImage = (key) => still("sorties/" + key + ".webp");
+
+// The loading screen and deployment share one validated route. A named
+// operation owns its theatre even when a link also supplies a different map.
+export function launchBrief(query, saved) {
+  const key = query.get("sortie");
+  if (Object.hasOwn(SORTIES, key)) {
+    const s = SORTIES[key];
+    return {
+      sortie: key,
+      map: s.map,
+      title: s.title,
+      en: s.en,
+      image: sortieImage(key),
+      hint: [s.label + " / " + s.type, s.tip, s.description],
+    };
+  }
+  const id = query.get("map");
+  const map = Object.hasOwn(MAPS, id)
+    ? MAPS[id]
+    : Object.hasOwn(MAPS, saved)
+      ? MAPS[saved]
+      : MAPS.breakwater;
+  return {
+    map: map.id,
+    title: map.name,
+    en: map.en,
+    image: still(
+      map.id === "breakwater"
+        ? "breakwater.jpg"
+        : "briefings/" + map.id + ".webp",
+    ),
+  };
+}
+
+let initial;
+export function initialBriefing() {
+  if (initial) return initial;
+  let stored;
+  try {
+    stored = localStorage.getItem("frontline.region.v1");
+  } catch {}
+  initial = launchBrief(new URLSearchParams(location.search), stored);
+  return initial;
+}
+
 export function selectSortie(ui, id) {
   if (!Object.hasOwn(SORTIES, id)) return false;
   const plan = SORTIES[id];
@@ -137,10 +186,7 @@ export function bindSorties(onPick) {
     b.dataset.sortie = key;
     const sky = s.dusk ? "暮海 / DUSK" : "白昼 / DAY";
     const scale = s.mode === "training" ? "SOLO" : s.size + " v " + s.size;
-    const image = new URL(
-      "../assets/sorties/" + key + ".webp?rev=" + BUILD,
-      import.meta.url,
-    );
+    const image = sortieImage(key);
     b.style.setProperty("--scene", "url(" + image.href + ")");
     b.innerHTML = `<span class="sortie-top"><span>${scale}　·　${sky}</span><i>↗</i></span>
       <span class="sortie-name">${s.title}<small>${s.en}</small></span>

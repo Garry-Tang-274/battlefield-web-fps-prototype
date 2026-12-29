@@ -4,7 +4,7 @@ import {
   distance,
   lineOfSight,
   surfaceHeight,
-} from "./core.js?rev=20261229-r1";
+} from "./core.js?rev=20261229-r2";
 import {
   billet,
   columnGoal,
@@ -14,30 +14,65 @@ import {
   mainPost,
   supportPost,
   laneOf,
-} from "./squads.js?rev=20261229-r1";
+} from "./squads.js?rev=20261229-r2";
 export { laneOf };
 import {
   activePoint,
   carries,
   home,
   teamKey,
-} from "./modes.js?rev=20261229-r1";
-import { escortGoal, escortPost } from "./escort.js?rev=20261229-r1";
-import { salvageGoal } from "./salvage.js?rev=20261229-r1";
-import { squadSlot } from "./orders.js?rev=20261229-r1";
-import { panelGoal } from "./terminal-tactics.js?rev=20261229-r1";
+} from "./modes.js?rev=20261229-r2";
+import { escortGoal, escortPost } from "./escort.js?rev=20261229-r2";
+import { salvageGoal } from "./salvage.js?rev=20261229-r2";
+import { squadSlot } from "./orders.js?rev=20261229-r2";
+import { panelGoal } from "./terminal-tactics.js?rev=20261229-r2";
+import { REACH } from "./blackout.js?rev=20261229-r2";
 
 export function frontAnchor(g, team, lane = 0) {
   if (g.front) return frontPost(g, team, lane);
   const points = g.world.points;
   const stage = Math.min(g.stage, points.length - 1);
   const q = points[stage];
-  const dir = team === g.attack ? -1 : 1;
+  const attacking = team === g.attack;
+  // Split the wave around the train and the winches. Keep the right
+  // file on the original road; only new deployments use these posts.
+  if (lane <= 0 && q.approach?.attack === attacking)
+    return { x: q.approach.x, z: q.approach.z };
+  const dir = attacking ? -1 : 1;
   const next =
     points[stage + dir] ||
     (dir === -1 ? { x: q.x + 6, z: q.z + 36 } : { x: q.x + 10, z: q.z - 34 });
   const scale = (dir === -1 ? 30 : 25) / distance(q, next);
   return { x: q.x + (next.x - q.x) * scale, z: q.z + (next.z - q.z) * scale };
+}
+
+// A deliberate side approach, not another roll of the automatic spawn.
+// Rotation preserves the staging distance on each side. Tie the selection
+// to this sector so that an advance cannot move a pending deployment.
+export function flankPost(g) {
+  if (g.mode !== "breakthrough" || g.teamSize !== 6) return null;
+  const q = g.world.points[g.stage];
+  const turns = g.world.map?.flanks?.[q?.id];
+  if (!turns) return null;
+  const road = frontAnchor(g, 1, 1);
+  const a = (turns[g.attack === 1 ? 0 : 1] * Math.PI) / 180;
+  const dx = road.x - q.x,
+    dz = road.z - q.z;
+  return {
+    x: q.x + dx * Math.cos(a) - dz * Math.sin(a),
+    z: q.z + dz * Math.cos(a) + dx * Math.sin(a),
+    flank: true,
+    value: "flank:" + q.id,
+  };
+}
+
+// A path can end at the nearest free cell on the wrong side of a
+// blockage. A compact approach must end inside the actual objective.
+export function approachRoute(nav, from, q, mobile) {
+  const target = q.panel ?? q;
+  const path = nav.route(from, target, mobile);
+  const reach = q.panel ? REACH : (q.radius ?? 8);
+  return path.length && distance(path.at(-1), target) <= reach ? path : [];
 }
 
 // The map, player and squad planner use the same physical staging posts.
@@ -83,7 +118,8 @@ export function chooseSpawn(
   // shoulder on ordinary deployments, but keep every legal fallback and
   // never redirect a requested post, crew drop-off or squad formation.
   const ordinary = !requested && !member;
-  const checkExit = ordinary && (initial || !full);
+  const flank = !full && requested?.flank;
+  const checkExit = flank || (ordinary && (initial || !full));
   const patrols =
     full && ordinary
       ? g.world.fleet.filter(
@@ -117,6 +153,7 @@ export function chooseSpawn(
       // whole corridor bonus is worth less than one enemy sightline.
       const ahead = (focus.x - at.x) * sin + (focus.z - at.z) * cos;
       const blocked = clear(9) ? 0 : clear(4) ? 9 : clear(2) ? 12 : 16;
+      if (flank && blocked > 9) return Infinity;
       return blocked + Math.max(0, ahead - 5) * 2;
     }
     // Prefer a shoulder or a few steps back to jumping a whole echelon
@@ -165,11 +202,17 @@ export function chooseSpawn(
         d < 42 &&
         lineOfSight(at, { x: b.x, y: (b.y ?? 0) + 1.45, z: b.z }, obstacles)
       ) {
-        if (full && !landing && d < 25) return;
+        if ((full || flank) && !landing && d < 25) return;
         score -= !full && ordinary ? 18 : 10;
       }
     }
     if (score > bestScore) {
+      // A side post can be cut off by a moving gate. Check only on a
+      // deliberate return, never in the per-frame map or AI spawn path.
+      if (flank) {
+        const q = g.world.points[g.stage];
+        if (!approachRoute(nav, at, q, g.world.mobile).length) return;
+      }
       best = at;
       bestScore = score;
     }
@@ -234,10 +277,10 @@ export function deployHeading(g, spawn, team, lane = 0) {
     : Math.atan2(spawn.x - goal.x, spawn.z - goal.z);
 }
 
-// Close pushes always follow A → B → C, even with blue on defence. Sweep
+// Both close pushes follow A → B → C, even with blue on defence. Sweep
 // the opposing approach when idle; a report or an order takes precedence.
 export function patrolBearing(g, bot) {
-  if (g.mode !== "breakthrough" || g.front || g.blackout)
+  if (g.mode !== "breakthrough" || g.front)
     return (g.front ? g.attack : 1) * bot.team === 1 ? 0 : Math.PI;
   const at = frontAnchor(g, -bot.team);
   return Math.atan2(bot.x - at.x, bot.z - at.z);

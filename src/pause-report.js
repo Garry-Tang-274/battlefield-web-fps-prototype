@@ -5,28 +5,29 @@ import {
   HOLD_SECONDS,
   activePoint,
   isRange,
-} from "./modes.js?rev=20261229-r1";
+} from "./modes.js?rev=20261229-r2";
 import {
   BLACKOUT,
   ARM_SECONDS,
   CLEAR_SECONDS,
   CUT_SECONDS,
-} from "./blackout.js?rev=20261229-r1";
-import { SPRINT_METRES } from "./escort.js?rev=20261229-r1";
-import { BANK_TIME } from "./salvage.js?rev=20261229-r1";
+  repairTooLate,
+} from "./blackout.js?rev=20261229-r2";
+import { SPRINT_METRES } from "./escort.js?rev=20261229-r2";
+import { BANK_TIME } from "./salvage.js?rev=20261229-r2";
 import {
   carriedLink,
   pastLine,
   RIG_TIME,
   LINK_TIME,
-} from "./broadside.js?rev=20261229-r1";
-import { entryCue, entryNeedsReset } from "./entry-course.js?rev=20261229-r1";
-import { RAINLINE } from "./rainline.js?rev=20261229-r1";
-import { BATTERY } from "./barrage.js?rev=20261229-r1";
-import { meritBoard } from "./merits.js?rev=20261229-r1";
-import { formatTime } from "./match-ui.js?rev=20261229-r1";
-import { armed, BUILDS } from "./gunplay.js?rev=20261229-r1";
-import { GEAR } from "./config.js?rev=20261229-r1";
+} from "./broadside.js?rev=20261229-r2";
+import { entryCue, entryNeedsReset } from "./entry-course.js?rev=20261229-r2";
+import { RAINLINE } from "./rainline.js?rev=20261229-r2";
+import { BATTERY } from "./barrage.js?rev=20261229-r2";
+import { meritBoard } from "./merits.js?rev=20261229-r2";
+import { formatTime } from "./match-ui.js?rev=20261229-r2";
+import { armed, BUILDS } from "./gunplay.js?rev=20261229-r2";
+import { GEAR } from "./config.js?rev=20261229-r2";
 
 const $ = (id) => document.getElementById(id);
 const node = (tag, label) => {
@@ -128,8 +129,12 @@ export function nextMove(g) {
         const t = active[0];
         const left = t.left.toFixed(1) + " s";
         if (!attack) {
+          // Pausing releases E. The player's previous hold cannot be
+          // counted as progress toward a new repair after resuming.
           const open = active.find(
-            (t) => t.left + t.work * CLEAR_SECONDS >= CLEAR_SECONDS,
+            (t) =>
+              (t.worker == null || t.worker === "player") &&
+              !repairTooLate(t, 0),
           );
           if (open)
             return [
@@ -145,9 +150,25 @@ export function nextMove(g) {
                 CLEAR_SECONDS +
                 " s to restore it.",
             ];
+          const ally = active.find(
+            (t) =>
+              t.worker != null && t.worker !== "player" && !repairTooLate(t),
+          );
+          if (ally)
+            return repairTooLate(ally, 0)
+              ? [
+                  ally.id + " · 掩护正在修复的队友，已来不及换人。",
+                  "Cover the technician at " + ally.id + ". No time to switch.",
+                ]
+              : [
+                  ally.id + " · 掩护队友，靠近按住 E 候补。",
+                  "Cover your ally at " +
+                    ally.id +
+                    ". Hold E nearby as backup.",
+                ];
           return [
-            t.id + " · 即将断电，守住其余终端。",
-            t.id + " · " + left + " to cut. Defend the next terminal.",
+            t.id + " · 剩 " + left + "，已来不及修复。",
+            t.id + " · " + left + " to cut. Too late to repair.",
           ];
         }
         if (g.front && g.blackout.critical == null)

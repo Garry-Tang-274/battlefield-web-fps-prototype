@@ -1,19 +1,21 @@
-import { chartSpan } from "./theatre.js?rev=20261229-r1";
-import { squadPost } from "./reinforcement.js?rev=20261229-r1";
-import { spawnFocus } from "./tactics.js?rev=20261229-r1";
-import { isRange } from "./modes.js?rev=20261229-r1";
+import { chartSpan } from "./theatre.js?rev=20261229-r2";
+import { squadPost } from "./reinforcement.js?rev=20261229-r2";
+import { spawnFocus } from "./tactics.js?rev=20261229-r2";
+import { isRange } from "./modes.js?rev=20261229-r2";
 import {
   mobilePost,
   playerBase,
   combatBay,
-} from "./transport.js?rev=20261229-r1";
-import { deployment, formatTime } from "./match-ui.js?rev=20261229-r1";
-import { drawChart, laneCounts } from "./tactical-map.js?rev=20261229-r1";
+} from "./transport.js?rev=20261229-r2";
+import { deployment, formatTime } from "./match-ui.js?rev=20261229-r2";
+import { drawChart, laneCounts } from "./tactical-map.js?rev=20261229-r2";
 import {
   lastExchange,
+  approachLens,
+  closePosts,
   reliefLane,
   spreadPosts,
-} from "./reentry.js?rev=20261229-r1";
+} from "./reentry.js?rev=20261229-r2";
 
 function recap($, p) {
   const loss = lastExchange(p);
@@ -41,13 +43,14 @@ function recap($, p) {
 
 // Mark the incapacitation point and a coarse incoming sector. The arc
 // stays in world space even when the attacker moves or is recycled.
-function overlay(c, field, g, pins) {
+function overlay(c, field, g, pins, posts, lens, trail) {
   const size = field.clientWidth;
   if (size < 200) return; // Map is hidden on short screens.
   const unit = 224 / size;
+  const metres = size / (2 * (lens?.span ?? chartSpan(true)));
   const at = (q) => ({
-    x: size * (0.5 + q.x / (2 * chartSpan(true))),
-    y: size * (0.5 + q.z / (2 * chartSpan(true))),
+    x: size / 2 + (q.x - (lens?.x ?? 0)) * metres,
+    y: size / 2 + (q.z - (lens?.z ?? 0)) * metres,
   });
   const dead = at(g.player),
     loss = g.player.incoming.at(-1);
@@ -56,11 +59,53 @@ function overlay(c, field, g, pins) {
   const flags = g.escort?.lanes ?? g.world.points;
   const marks = [
     dead,
-    ...flags.filter((q) => !g.front || q.band === g.stage).map(at),
+    ...flags
+      .filter((q) => !g.front || q.band === g.stage)
+      .map((q) => at(q.panel ?? q)),
   ];
   const buttons = [...pins.children];
-  const anchors = buttons.map((b) => at(pin(g, b.dataset.post).point));
+  const anchors = posts.map(at);
   const locations = spreadPosts(anchors, marks, size);
+  if (lens) {
+    const q = g.world.points[g.stage];
+    const goal = at(q.panel ?? q);
+    const radius = 9.3 / unit + 4;
+    if (trail) {
+      c.save();
+      // Keep the objective's letter visible when the path runs to its centre.
+      c.beginPath();
+      c.rect(0, 0, size, size);
+      c.moveTo(goal.x + radius, goal.y);
+      c.arc(goal.x, goal.y, radius, 0, 2 * Math.PI);
+      c.clip("evenodd");
+      c.beginPath();
+      for (const p of trail.points) {
+        const v = at(p);
+        c.lineTo(v.x, v.y);
+      }
+      c.lineJoin = c.lineCap = "round";
+      c.lineWidth = 5;
+      c.strokeStyle = "#0c262cdb";
+      c.stroke();
+      c.setLineDash([6, 5]);
+      c.lineWidth = 2.5;
+      c.strokeStyle = "#ffdc9e";
+      c.stroke();
+      const start = at(trail.points[0]);
+      c.setLineDash([]);
+      c.beginPath();
+      c.arc(start.x, start.y, 4, 0, 2 * Math.PI);
+      c.fillStyle = "#0c262c";
+      c.fill();
+      c.stroke();
+      c.restore();
+    }
+    c.beginPath();
+    c.arc(goal.x, goal.y, radius, 0, 2 * Math.PI);
+    c.strokeStyle = "#ffdc9e";
+    c.lineWidth = 2;
+    c.stroke();
+  }
   for (const [i, b] of buttons.entries()) {
     const a = anchors[i],
       s = locations[i];
@@ -85,10 +130,7 @@ function overlay(c, field, g, pins) {
   c.translate(dead.x, dead.y);
   if (loss.arc !== null) {
     const angle = (loss.arc * Math.PI) / 4 - Math.PI / 2;
-    const range = Math.max(
-      29,
-      Math.min(72, (loss.distance * size) / (2 * chartSpan(true))),
-    );
+    const range = Math.max(29, Math.min(72, loss.distance * metres));
     const ink = c.createRadialGradient(0, 0, 4, 0, 0, range);
     ink.addColorStop(0, "#ff9452cf");
     ink.addColorStop(1, "#f7673444");
@@ -124,7 +166,9 @@ function overlay(c, field, g, pins) {
 
 // Use the real survey and normal contact visibility, not replay intel.
 // Pins designate deployment areas. The dropdown is also the keyboard path.
-function pin(g, value) {
+function pin(g, value, approaches) {
+  const entry = approaches.find((p) => p.value === value);
+  if (entry) return entry;
   if (value === "post") return { point: g.field.station, label: "前哨" };
   if (value === "base") return { point: playerBase(g), label: "HQ" };
   if (value === "front") return { point: spawnFocus(g, 1), label: "前线" };
@@ -144,18 +188,20 @@ function locate(el, point) {
   el.style.top = percent(point.z);
 }
 
-export function createDeployMap(sound) {
+export function createDeployMap(sound, approach) {
   const $ = (id) => document.getElementById(id);
   const screen = $("deployMap"),
     pins = $("deploymentPins"),
-    group = $("squadPosts");
+    group = $("squadPosts"),
+    paths = $("approachPosts");
   const bays = $("combatBays"),
     select = $("spawnSelect"),
     ring = $("joinRing");
   const counts = $("postCounts");
   const field = $("deploymentChart"),
     c = field.getContext("2d");
-  const response = $("reliefLane");
+  const response = $("reliefLane"),
+    estimate = $("routeEstimate");
   c.scale(3, 3);
   function pick(value) {
     if (
@@ -192,21 +238,47 @@ export function createDeployMap(sound) {
   });
   let next = 0,
     signature = "",
-    posts = [];
+    posts = [],
+    approaches = [],
+    sector,
+    selected,
+    trail,
+    reroute;
   return (g, chart, opening = false, force = false) => {
     const full = g.teamSize > 6 && !isRange(g.mode);
+    if (opening || sector !== g.stage) {
+      sector = g.stage;
+      approaches = closePosts(g);
+      selected = trail = null;
+      reroute = 0;
+      estimate.hidden = true;
+      paths.hidden = !approaches.length;
+      group.hidden = !full;
+      screen.hidden = !full && !approaches.length;
+      $("hud").classList.toggle("reinforcing", !screen.hidden);
+      paths.replaceChildren(
+        ...approaches.map((p) => {
+          const b = button(p.value, p.title + "　" + p.detail);
+          const key = document.createElement("kbd");
+          key.textContent = p.key;
+          b.setAttribute("aria-keyshortcuts", p.key);
+          const detail = document.createElement("small");
+          detail.textContent = p.detail;
+          b.append(key, p.title, detail);
+          return b;
+        }),
+      );
+    }
     if (opening) {
-      screen.hidden = !full;
       recap($, g.player);
-      response.hidden = true;
-      $("hud").classList.toggle("reinforcing", full);
+      response.hidden = ring.hidden = true;
+      posts = [];
       signature = "";
       hover = null;
     }
-    if (!full) return deployment(g, opening);
-    let refresh = force || g.time >= next;
-    if (refresh) {
-      next = g.time + 0.14;
+    if (screen.hidden) return deployment(g, opening);
+    let refresh = opening || force || g.time >= next;
+    if (refresh && full) {
       posts = mates.map((_, i) => squadPost(g, i));
       const [west, mid, east] = laneCounts(g);
       const lane = reliefLane(g, [west, mid, east]);
@@ -218,17 +290,33 @@ export function createDeployMap(sound) {
       }
       counts.textContent =
         "友军 / ALLIES　W " + west + "　M " + mid + "　E " + east;
+    }
+    const ready = deployment(g, opening, posts, approaches);
+    const mode = bays.dataset.selected;
+    const active = mode === "foot" ? select.value : null;
+    if (signature !== select.dataset.points || (!full && active !== selected))
+      refresh = true;
+    if (refresh) {
+      next = g.time + 0.14;
+      if (!full) {
+        const q = g.world.points[g.stage];
+        const cutting = q.panel?.state === "armed";
+        const role = g.attack === 1 ? "进攻 / ATK" : "防守 / DEF";
+        counts.textContent =
+          role +
+          "　" +
+          q.id +
+          " · " +
+          q.name +
+          (cutting ? "　⚡ " + Math.ceil(q.panel.left) + " s" : "");
+      }
       $("postClock").textContent = g.overtime
         ? "加时 / OT"
         : formatTime(g.remaining);
     }
-    const ready = deployment(g, opening, posts);
-    const mode = bays.dataset.selected;
-    const active = mode === "foot" ? select.value : null;
     if (!response.hidden)
       response.setAttribute("aria-pressed", String(response.value === active));
     if (signature !== select.dataset.points) {
-      refresh = true;
       signature = select.dataset.points;
       const areas = [...select.options].filter(
         (o) => o.value && !o.value.startsWith("squad:"),
@@ -236,7 +324,7 @@ export function createDeployMap(sound) {
       pins.replaceChildren(
         ...areas.map((o) => {
           const b = button(o.value, o.text);
-          b.textContent = pin(g, o.value).label;
+          b.textContent = pin(g, o.value, approaches).label;
           return b;
         }),
       );
@@ -251,9 +339,31 @@ export function createDeployMap(sound) {
       }
       b.setAttribute("aria-pressed", String(active === value));
     }
-    if (refresh) {
-      drawChart(c, chart, g, true);
-      overlay(c, field, g, pins);
+    if (refresh && field.clientWidth) {
+      if (!full && (active !== selected || g.time >= reroute)) {
+        // Re-read changed barricades without running a search on every HUD tick.
+        const post = approaches.find((p) => p.value === active);
+        trail = post ? approach(post.point) : null;
+        reroute = g.time + 0.8;
+        estimate.hidden = !trail;
+        const label = trail ? "步程 / ROUTE ≈ " + trail.metres + " m" : "";
+        if (estimate.textContent !== label) estimate.textContent = label;
+      }
+      const anchors = [...pins.children].map(
+        (b) => pin(g, b.dataset.post, approaches).point,
+      );
+      const q = g.world.points[g.stage];
+      const lens = full
+        ? null
+        : approachLens([g.player, q.panel ?? q, ...anchors]);
+      drawChart(c, chart, g, true, lens);
+      overlay(c, field, g, pins, anchors, lens, trail);
+    }
+    selected = active;
+    if (!full) {
+      for (const b of paths.children)
+        b.setAttribute("aria-pressed", String(active === b.dataset.post));
+      return ready;
     }
     let focus = active ? null : combatBay(g, mode)?.vehicle;
     for (const [i, b] of mates.entries()) {

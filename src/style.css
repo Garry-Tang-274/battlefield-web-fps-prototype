@@ -648,7 +648,7 @@ h1 {
   aspect-ratio: 2;
   margin: auto;
   background: currentColor;
-  mask: url("../assets/loadout.webp?rev=20261229-r1") center var(--pose) / 100%
+  mask: url("../assets/loadout.webp?rev=20261229-r2") center var(--pose) / 100%
     500% no-repeat;
 }
 .loadout svg {
@@ -3835,11 +3835,11 @@ a:hover {
   position: relative;
   height: 166px;
   border: 1px solid #afcfce66;
-  background: #12292e url("../assets/sights/hip.jpg?rev=20261229-r1") center
+  background: #12292e url("../assets/sights/hip.jpg?rev=20261229-r2") center
     no-repeat;
 }
 #calibration > div:last-child {
-  background-image: url("../assets/sights/optic.jpg?rev=20261229-r1");
+  background-image: url("../assets/sights/optic.jpg?rev=20261229-r2");
 }
 #calibration > div > span {
   position: absolute;
@@ -4267,6 +4267,24 @@ a:hover {
   width: 100%;
   display: block;
 }
+#routeEstimate {
+  position: absolute;
+  bottom: 3px;
+  left: 4px;
+  padding: 2px 6px;
+  color: var(--sand);
+  background: #081c22e8;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+#routeEstimate::before {
+  content: "";
+  display: inline-block;
+  width: 21px;
+  margin: 0 6px 3px 0;
+  border-top: 2px dashed;
+}
 #deploymentPins button,
 #joinRing {
   position: absolute;
@@ -4323,13 +4341,25 @@ a:hover {
   border-color: #c4ffb5;
   background: #c4ffb51c;
 }
-#squadPosts {
+#squadPosts,
+#approachPosts {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 7px;
   margin-top: 14px;
   height: 52px;
 }
+#approachPosts {
+  grid-template-columns: 1fr 1fr;
+}
+#approachPosts kbd {
+  font: inherit;
+  font-size: 12px;
+  border: 1px solid currentColor;
+  padding: 0 4px;
+  margin-right: 7px;
+}
+#approachPosts button,
 #squadPosts button {
   color: #c4ffb5;
   border: 1px solid #96cfaa8a;
@@ -4337,6 +4367,7 @@ a:hover {
   font-size: 13px;
   letter-spacing: 0.03em;
 }
+#approachPosts small,
 #squadPosts small {
   display: block;
   font-size: 11px;
@@ -4349,6 +4380,8 @@ a:hover {
   background: #183136;
   opacity: 1;
 }
+#approachPosts button:hover,
+#approachPosts button[aria-pressed="true"],
 #squadPosts button:hover:enabled,
 #squadPosts button[aria-pressed="true"] {
   color: var(--sand);
@@ -6372,23 +6405,23 @@ noscript {
 }
 .map-tabs [data-map="breakwater"],
 .field-report[data-area="breakwater"] {
-  --view: url("../assets/breakwater.webp?rev=20261229-r1");
+  --view: url("../assets/breakwater.webp?rev=20261229-r2");
 }
 .map-tabs [data-map="railhead"],
 .field-report[data-area="railhead"] {
-  --view: url("../assets/railhead.webp?rev=20261229-r1");
+  --view: url("../assets/railhead.webp?rev=20261229-r2");
 }
 .map-tabs [data-map="floodgate"],
 .field-report[data-area="floodgate"] {
-  --view: url("../assets/floodgate.webp?rev=20261229-r1");
+  --view: url("../assets/floodgate.webp?rev=20261229-r2");
 }
 .map-tabs [data-map="bellmarket"],
 .field-report[data-area="bellmarket"] {
-  --view: url("../assets/bellmarket.webp?rev=20261229-r1");
+  --view: url("../assets/bellmarket.webp?rev=20261229-r2");
 }
 .map-tabs [data-map="shipbreak"],
 .field-report[data-area="shipbreak"] {
-  --view: url("../assets/shipbreak.webp?rev=20261229-r1");
+  --view: url("../assets/shipbreak.webp?rev=20261229-r2");
 }
 .map-tabs button {
   text-align: left;

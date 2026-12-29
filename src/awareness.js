@@ -1,16 +1,16 @@
-import { clamp, distance, lineOfSight } from "./core.js?rev=20261229-r1";
-import { canEngage, heavyHull, hullCenter } from "./armor.js?rev=20261229-r1";
-import { DIFFICULTIES } from "./config.js?rev=20261229-r1";
-import { carries } from "./modes.js?rev=20261229-r1";
-import { signalWing } from "./squads.js?rev=20261229-r1";
-import { notices, shareContact } from "./steering.js?rev=20261229-r1";
-import { listen, scanBearing } from "./hearing.js?rev=20261229-r1";
-import { screened } from "./smoke.js?rev=20261229-r1";
-import { freePatch, shelterFrom } from "./maneuver.js?rev=20261229-r1";
-import { engagement, infantryReach } from "./fireteams.js?rev=20261229-r1";
-import { warning } from "./barrage.js?rev=20261229-r1";
-export { volley } from "./fireteams.js?rev=20261229-r1";
-export { planManeuver, sidestep } from "./maneuver.js?rev=20261229-r1";
+import { clamp, distance, lineOfSight } from "./core.js?rev=20261229-r2";
+import { canEngage, heavyHull, hullCenter } from "./armor.js?rev=20261229-r2";
+import { DIFFICULTIES } from "./config.js?rev=20261229-r2";
+import { carries } from "./modes.js?rev=20261229-r2";
+import { signalWing } from "./squads.js?rev=20261229-r2";
+import { notices, shareContact } from "./steering.js?rev=20261229-r2";
+import { listen, scanBearing } from "./hearing.js?rev=20261229-r2";
+import { screened } from "./smoke.js?rev=20261229-r2";
+import { freePatch, shelterFrom } from "./maneuver.js?rev=20261229-r2";
+import { engagement, infantryReach } from "./fireteams.js?rev=20261229-r2";
+import { warning } from "./barrage.js?rev=20261229-r2";
+export { volley } from "./fireteams.js?rev=20261229-r2";
+export { planManeuver, sidestep } from "./maneuver.js?rev=20261229-r2";
 
 export function sightPoint(g, u) {
   if (u.chassis) return hullCenter(u);
@@ -187,12 +187,16 @@ export function acquire(g, b) {
       distance(best, b.recalled) < 5;
     const handling =
       b.gun?.id === "smg" ? 0.88 : b.gun?.id === "dmr" ? 1.12 : 1;
+    // Compact kits start at role zero on both sides. A global ID would
+    // charge the same rifleman a different delay depending on team size.
+    // Full squads already line up modulo four after the human leader.
+    const slot = g.teamSize === 6 ? (b.role ?? b.id) : b.id;
     b.reaction =
       DIFFICULTIES[engagement(g, b, best)].reaction *
         handling *
         (known ? 0.63 : 1) +
       (best?.para ? 0.35 : 0) +
-      0.027 * (b.id % 4) +
+      0.027 * (slot % 4) +
       0.21 * (b.pressure || 0);
     b.burst = 0;
     b.arc = 0;

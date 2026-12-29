@@ -1,4 +1,4 @@
-import { BUILD } from "../src/config.js?rev=20261229-r1";
+import { BUILD } from "../src/config.js?rev=20261229-r2";
 
 export const routes = [
   {

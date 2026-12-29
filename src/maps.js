@@ -1,11 +1,14 @@
-import { POINTS } from "./config.js?rev=20261229-r1";
+import { POINTS } from "./config.js?rev=20261229-r2";
 
+// Close redeployment turns in degrees from the original approach road,
+// clockwise on the chart, [attack, defence]. Zero rejoins the right file.
 export const MAPS = {
   breakwater: {
     id: "breakwater",
     name: "潮线港",
     en: "BREAKWATER",
     number: "01",
+    flanks: { A: [50, -60], B: [70, -60], C: [-60, 50] },
     points: POINTS,
     brief: ["穿过潮汐站，夺回中继塔与机库。", "Retake the relay and hangar."],
     title: "潮线之上，<br/>寸土不让",
@@ -18,10 +21,18 @@ export const MAPS = {
     name: "岬角货场",
     en: "RAILHEAD",
     number: "02",
+    flanks: { A: [-50, 50], B: [-50, 50], C: [0, -60] },
     points: [
       { id: "A", name: "东月台", en: "EAST PLATFORM", x: 23, z: 17 },
       { id: "B", name: "转运棚", en: "TRANSFER SHED", x: 0, z: -3 },
-      { id: "C", name: "西吊场", en: "WEST GANTRY", x: -28, z: -27 },
+      {
+        id: "C",
+        name: "西吊场",
+        en: "WEST GANTRY",
+        x: -28,
+        z: -27,
+        approach: { attack: true, x: -27, z: 3 },
+      },
     ],
     brief: [
       "沿铁路越过储罐列车，穿行转运棚。",
@@ -37,9 +48,17 @@ export const MAPS = {
     name: "潮门电站",
     en: "FLOODGATE",
     number: "03",
+    flanks: { A: [50, -70], B: [60, -60], C: [-50, 70] },
     points: [
       { id: "A", name: "泵站前庭", en: "PUMP YARD", x: -32, z: 23 },
-      { id: "B", name: "主闸", en: "HEADGATE", x: 0, z: -3 },
+      {
+        id: "B",
+        name: "主闸",
+        en: "HEADGATE",
+        x: 0,
+        z: -3,
+        panelOffset: [0, 4],
+      },
       { id: "C", name: "调压池", en: "VALVE COURT", x: 31, z: -26 },
     ],
     brief: [
@@ -56,8 +75,16 @@ export const MAPS = {
     name: "断舰湾",
     en: "SHIPBREAK",
     number: "04",
+    flanks: { A: [50, 0], B: [60, -60], C: [-50, -50] },
     points: [
-      { id: "A", name: "绞盘场", en: "WINCH YARD", x: -29, z: 25 },
+      {
+        id: "A",
+        name: "绞盘场",
+        en: "WINCH YARD",
+        x: -29,
+        z: 25,
+        approach: { attack: false, x: -31, z: 0 },
+      },
       { id: "B", name: "龙骨口", en: "KEEL CUT", x: 0, z: -8 },
       { id: "C", name: "分段台", en: "CUTTING BED", x: 32, z: -35 },
     ],
@@ -75,6 +102,7 @@ export const MAPS = {
     name: "钟楼街",
     en: "BELLMARKET",
     number: "05",
+    flanks: { A: [50, -60], B: [60, -60], C: [-60, 60] },
     points: [
       { id: "A", name: "南市", en: "SOUTH MARKET", x: -28, z: 22 },
       { id: "B", name: "钟楼广场", en: "CLOCK SQUARE", x: 0, z: -3 },

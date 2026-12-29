@@ -1,7 +1,7 @@
-import { canvasMap, srgb } from "./art.js?rev=20261229-r1";
-import { rng } from "./core.js?rev=20261229-r1";
-import { twilight, portTime } from "./daylight.js?rev=20261229-r1";
-import { powerUniforms, powerVertex } from "./line-power.js?rev=20261229-r1";
+import { canvasMap, srgb } from "./art.js?rev=20261229-r2";
+import { rng } from "./core.js?rev=20261229-r2";
+import { twilight, portTime } from "./daylight.js?rev=20261229-r2";
+import { powerUniforms, powerVertex } from "./line-power.js?rev=20261229-r2";
 const T = window.THREE;
 
 // Paint the rebates, slats and ironwork once rather than drawing dozens
